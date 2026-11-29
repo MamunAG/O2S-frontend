@@ -248,7 +248,7 @@ export function RegisterForm({ apiUrl }: RegisterFormProps) {
         <p className="mt-3 text-center text-sm text-slate-600 dark:text-slate-300">
           Already have an account?{" "}
           <Link
-            href="/"
+            href="/sign-in"
             className="font-medium text-slate-900 underline underline-offset-4 transition hover:text-primary dark:text-slate-100"
           >
             Sign in

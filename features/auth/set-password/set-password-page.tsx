@@ -100,7 +100,8 @@ export function SetPasswordPage() {
       document.cookie = serializeAuthSessionCookie()
       markPasswordChangeRequired(false)
       toast.success("Your new password is set.")
-      router.replace("/")
+      // a full load: a client navigation could replay a cached redirect of "/" back to /sign-in
+      window.location.replace("/")
     } catch (caught) {
       const message = caught instanceof Error ? caught.message : "Unable to set the new password right now."
       setError(message)

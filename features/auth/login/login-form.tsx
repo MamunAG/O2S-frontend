@@ -123,7 +123,10 @@ export function LoginForm({ apiUrl }: LoginFormProps) {
       const target = accessToken
         ? await resolveReturnPath({ apiUrl, accessToken, user: (payload.data?.user ?? null) as AuthUser | null })
         : "/"
-      router.push(target)
+      // A full page load, not router.push: while signed out, Next's client router may have cached "/" (or the page
+      // returned to) as the middleware's redirect to /sign-in, and router.push would replay that redirect and leave
+      // the user here with "Login successful". A fresh request carries the new auth_session cookie.
+      window.location.assign(target)
     } catch (error) {
       const fallback = "Login failed. Please check your credentials."
       const errorMessage = error instanceof Error ? error.message : fallback
