@@ -2,7 +2,7 @@ import type {
   ApiResponse,
   PaginatedResponse,
   SizeFilterValues,
-  SizeFormValues,
+  SizePayload,
   SizeRecord,
 } from "./size.types"
 
@@ -66,10 +66,14 @@ function appendFilterParams(url: URL, filters: Partial<SizeFilterValues>) {
   }
 }
 
-function buildSizePayload(values: SizeFormValues) {
+function buildSizePayload({ sizeName, serialNo, isActive }: SizePayload) {
+  const serial = serialNo?.trim()
+
   return {
-    sizeName: values.sizeName.trim(),
-    isActive: values.isActive,
+    sizeName: sizeName.trim(),
+    // null clears the stored one; left out, it is not changed.
+    ...(serial !== undefined ? { serialNo: serial ? Number(serial) : null } : {}),
+    isActive,
   }
 }
 
@@ -148,7 +152,7 @@ export async function createSize({
   apiUrl: string
   accessToken: string
   organizationId?: string
-  payload: SizeFormValues
+  payload: SizePayload
 }) {
   const response = await fetch(buildApiUrl(apiUrl, "/api/v1/size"), {
     method: "POST",
@@ -180,7 +184,7 @@ export async function updateSize({
   accessToken: string
   organizationId?: string
   id: string
-  payload: SizeFormValues
+  payload: SizePayload
 }) {
   const response = await fetch(buildApiUrl(apiUrl, `/api/v1/size/${id}`), {
     method: "PATCH",

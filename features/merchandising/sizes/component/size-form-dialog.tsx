@@ -32,14 +32,19 @@ type SizeFormProps = {
 
 type SizeFormDialogProps = SizeFormProps & { open: boolean }
 
-type TextFieldName = Exclude<keyof SizeFormValues, "isActive">
+type TextFieldName = Exclude<keyof SizeFormValues, "isActive" | "serialNo">
 
-type ValidationError = { field: TextFieldName; label: string; message: string }
+type FieldName = TextFieldName | "serialNo"
+
+type ValidationError = { field: FieldName; label: string; message: string }
 
 // The backend SizeValidator's required fields and lengths, in the form's order.
 const TEXT_FIELDS: Array<{ name: TextFieldName; label: string; required?: boolean; maxLength: number }> = [
   { name: "sizeName", label: "Size name", required: true, maxLength: 50 },
 ]
+
+// The API's serial no is a 32-bit integer.
+const MAX_SERIAL_NO = 2147483647
 
 function fieldId(name: keyof SizeFormValues) {
   return `size-field-${name}`
@@ -57,6 +62,11 @@ function validateSize(values: SizeFormValues) {
     } else if (value.length > maxLength) {
       errors.push({ field: name, label, message: `${label} must be ${maxLength} characters or fewer.` })
     }
+  }
+
+  const serialNo = values.serialNo.trim()
+  if (serialNo && (!/^[0-9]+$/.test(serialNo) || Number(serialNo) > MAX_SERIAL_NO)) {
+    errors.push({ field: "serialNo", label: "Serial no", message: "Serial no must be a whole number, 0 or more." })
   }
 
   return errors
@@ -107,7 +117,7 @@ function SizeForm({
       : "Update the selected merchandising size record."
 
   const errors = saveTried && !loading ? validateSize(draft) : []
-  const errorOf = (name: TextFieldName) => errors.find((entry) => entry.field === name)?.message
+  const errorOf = (name: FieldName) => errors.find((entry) => entry.field === name)?.message
 
   function update<K extends keyof SizeFormValues>(key: K, value: SizeFormValues[K]) {
     onValuesChange({ ...draft, [key]: value })
@@ -163,6 +173,7 @@ function SizeForm({
           {loading ? (
             <div className="space-y-4 py-2">
               <Skeleton className="h-11 w-full rounded-xl" />
+              <Skeleton className="h-11 w-full rounded-xl" />
               <Skeleton className="h-28 w-full rounded-2xl" />
             </div>
           ) : (
@@ -178,6 +189,26 @@ function SizeForm({
                   aria-invalid={Boolean(errorOf("sizeName"))}
                 />
                 <FieldErrorMessage message={errorOf("sizeName")} />
+              </div>
+
+              <div className="space-y-2">
+                <FieldLabel htmlFor={fieldId("serialNo")}>Serial no</FieldLabel>
+                <Input
+                  id={fieldId("serialNo")}
+                  type="number"
+                  inputMode="numeric"
+                  min={0}
+                  step={1}
+                  value={draft.serialNo}
+                  onChange={(event) => update("serialNo", event.target.value)}
+                  placeholder="Input serial no"
+                  disabled={disabled}
+                  aria-invalid={Boolean(errorOf("serialNo"))}
+                />
+                <p className="text-[11px] leading-5 text-slate-500 dark:text-slate-400">
+                  Lists and pickers show the lowest number first, then by name. Sizes without one come last.
+                </p>
+                <FieldErrorMessage message={errorOf("serialNo")} />
               </div>
 
               <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-4 dark:border-white/10 dark:bg-white/3">

@@ -399,6 +399,7 @@ export function SizeWorkspace({ apiUrl }: { apiUrl: string }) {
 
       setEditorValues({
         sizeName: rec.sizeName ?? "",
+        serialNo: rec.serialNo != null ? String(rec.serialNo) : "",
         isActive: rec.isActive !== false,
       })
     } catch (caught) {

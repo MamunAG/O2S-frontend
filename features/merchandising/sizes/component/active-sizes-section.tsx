@@ -154,6 +154,13 @@ export function ActiveSizesSection({
       ),
     },
     {
+      id: "serialNo",
+      header: "Serial no",
+      cell: ({ row }) => (
+        <p className="text-xs text-slate-700 tabular-nums dark:text-slate-200">{row.original.serialNo ?? "-"}</p>
+      ),
+    },
+    {
       id: "status",
       header: "Status",
       cell: ({ row }) => (
@@ -250,6 +257,7 @@ export function ActiveSizesSection({
       emptyState={emptyState}
       columnClassNames={{
         name: "h-8 py-1",
+        serialNo: "h-8 py-1 pr-6 text-right",
         status: "h-8 py-1",
         created: "h-8 py-1",
         updated: "h-8 py-1",
@@ -289,6 +297,9 @@ export function ActiveSizesSection({
 
           <div className="mt-3 flex flex-wrap gap-2">
             <Badge variant={getStatusTone(size)} className="rounded-full px-3 py-1">{getStatusLabel(size)}</Badge>
+            {size.serialNo != null ? (
+              <Badge variant="outline" className="rounded-full px-3 py-1">Serial no {size.serialNo}</Badge>
+            ) : null}
           </div>
 
           <div className="mt-4 space-y-1 text-xs text-slate-500 dark:text-slate-400">

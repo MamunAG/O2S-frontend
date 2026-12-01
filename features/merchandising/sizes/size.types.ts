@@ -29,6 +29,7 @@ export type PaginatedResponse<T> = {
 export type SizeRecord = {
   id: string
   sizeName: string
+  serialNo?: number | null
   isActive?: boolean
   created_by_id?: string | null
   updated_by_id?: string | null
@@ -48,8 +49,13 @@ export type SizeFilterValues = {
 
 export type SizeFormValues = {
   sizeName: string
+  /** A whole number as typed; "" = none. */
+  serialNo: string
   isActive: boolean
 }
+
+/** What a save sends: the quick add on the Jobs page leaves the serial no out. */
+export type SizePayload = Omit<SizeFormValues, "serialNo"> & Partial<Pick<SizeFormValues, "serialNo">>
 
 /** What the user may do on the Size Setup menu. */
 export type SizeAccessRules = {
@@ -65,5 +71,6 @@ export const EMPTY_FILTERS: SizeFilterValues = {
 
 export const EMPTY_FORM_VALUES: SizeFormValues = {
   sizeName: "",
+  serialNo: "",
   isActive: true,
 }
