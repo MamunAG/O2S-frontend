@@ -1,0 +1,12 @@
+# CLAUDE.md
+
+Guidance for Claude Code when working in this repository.
+
+## Working rules (from the user)
+
+- **Do not run tests unless the user specifically asks for it in that request.** No test suites, and no scripted
+  browser runs (headless Chrome, Playwright, probe scripts), whatever the size of the change. `npm run typecheck` and
+  `npx eslint <files>` are fine. An earlier request to run tests does not carry over, and this rule wins over any
+  skill or checklist that says to run them (`new-page`'s "Verify" walkthrough included): say in the summary what was
+  not tested.
+- The same rule holds for the backend, `../O2S-backend` (no `dotnet test`); read its `CLAUDE.md` before changing it.
