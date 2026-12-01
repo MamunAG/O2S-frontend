@@ -10,6 +10,7 @@ import type { DragEvent } from "react"
 import { z } from "zod"
 
 import { AppCombobox, type AppComboboxLoadParams, type AppComboboxLoadResult, type AppComboboxOption } from "@/components/app-combobox"
+import { AppListPageLink } from "@/components/app-list-page-link"
 import { Button } from "@/components/ui/button"
 import { AppDatePicker } from "@/components/app-date-picker"
 import { Calendar } from "@/components/ui/calendar"
@@ -1215,6 +1216,7 @@ export function TnaFormDialog({
                           <label htmlFor="tna-buyer" className="text-sm font-medium text-nowrap px-1">
                             Buyer <span className="text-destructive">*</span>
                           </label>
+                          <AppListPageLink href="/merchandising/masters/buyers" label="buyer" className="mr-1" />
                           <AppCombobox
                             value={selectedBuyer}
                             onValueChange={(buyer) => {
@@ -1246,6 +1248,7 @@ export function TnaFormDialog({
                           <label htmlFor="tna-job" className="text-sm font-medium text-nowrap px-1">
                             Job <span className="text-destructive">*</span>
                           </label>
+                          <AppListPageLink href="/merchandising/production/orders/purchase-order" label="job" className="mr-1" />
                           <AppCombobox
                             value={selectedJob}
                             key={selectedBuyerId || "buyer-empty"}

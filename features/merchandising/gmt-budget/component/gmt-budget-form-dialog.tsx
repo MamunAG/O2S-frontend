@@ -10,6 +10,7 @@ import { BadgeDollarSign, Calculator, FileText, History, Info, Layers, Loader2, 
 import { toast } from "sonner"
 
 import type { AppComboboxLoadParams, AppComboboxOption } from "@/components/app-combobox"
+import { AppListPageLink } from "@/components/app-list-page-link"
 import { AppConfirmDialog } from "@/components/app-confirm-dialog"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -456,7 +457,10 @@ export function GmtBudgetFormDialog({
                         "Master Info",
                         <div className="grid max-w-full min-w-0 gap-4 md:grid-cols-2 xl:grid-cols-4">
                           <div className={FIELD_CLASS}>
-                            <FieldLabel required>Buyer</FieldLabel>
+                            <div className="flex items-center gap-1">
+                              <FieldLabel required>Buyer</FieldLabel>
+                              <AppListPageLink href="/merchandising/masters/buyers" label="buyer" className="size-3.5 [&>svg]:size-3" />
+                            </div>
                             <LookupCombobox
                               value={budget.buyerId}
                               label={budget.buyer}
@@ -471,7 +475,10 @@ export function GmtBudgetFormDialog({
                             />
                           </div>
                           <div className={FIELD_CLASS}>
-                            <FieldLabel required>Style</FieldLabel>
+                            <div className="flex items-center gap-1">
+                              <FieldLabel required>Style</FieldLabel>
+                              <AppListPageLink href="/merchandising/masters/styles" label="style" className="size-3.5 [&>svg]:size-3" />
+                            </div>
                             <LookupCombobox
                               key={`s-${budget.buyerId}`}
                               value={budget.styleId}
@@ -487,7 +494,10 @@ export function GmtBudgetFormDialog({
                             />
                           </div>
                           <div className={FIELD_CLASS}>
-                            <FieldLabel required>PO</FieldLabel>
+                            <div className="flex items-center gap-1">
+                              <FieldLabel required>PO</FieldLabel>
+                              <AppListPageLink href="/merchandising/production/orders/purchase-order" label="job" className="size-3.5 [&>svg]:size-3" />
+                            </div>
                             <LookupCombobox
                               key={`p-${budget.styleId}`}
                               value={budget.poId}
@@ -502,7 +512,10 @@ export function GmtBudgetFormDialog({
                             {po ? <p className="text-[11px] text-slate-500">{po.colors.length} colour(s), {po.sizes.length} size(s), {po.lines.length} line(s)</p> : null}
                           </div>
                           <div className={FIELD_CLASS}>
-                            <FieldLabel required>GMT Costing</FieldLabel>
+                            <div className="flex items-center gap-1">
+                              <FieldLabel required>GMT Costing</FieldLabel>
+                              <AppListPageLink href="/merchandising/production/costing-budget/gmt-costing" label="GMT costing" className="size-3.5 [&>svg]:size-3" />
+                            </div>
                             <LookupCombobox
                               key={`c-${budget.styleId}`}
                               value={budget.costId}
@@ -531,7 +544,10 @@ export function GmtBudgetFormDialog({
                             <LookupCombobox value={budget.fabricSourceId} label={budget.fabricSource} loadItems={loadSources} placeholder="Fabric source" disabled={readOnly} inputClassName={INPUT_CLASS} onChange={(o) => update({ fabricSourceId: o ? String(o.value) : null, fabricSource: o?.label ?? "" })} />
                           </div>
                           <div className={FIELD_CLASS}>
-                            <FieldLabel>Commercial Factory</FieldLabel>
+                            <div className="flex items-center gap-1">
+                              <FieldLabel>Commercial Factory</FieldLabel>
+                              <AppListPageLink href="/app-config/core/factory" label="factory" className="size-3.5 [&>svg]:size-3" />
+                            </div>
                             <LookupCombobox value={budget.commercialFactoryId} label={budget.commercialFactory} loadItems={loadFactories} placeholder="Factory" disabled={readOnly} inputClassName={INPUT_CLASS} onChange={(o) => update({ commercialFactoryId: o ? String(o.value) : null, commercialFactory: o?.label ?? "" })} />
                           </div>
                           <div className={FIELD_CLASS}>

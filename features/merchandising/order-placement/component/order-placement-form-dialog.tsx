@@ -5,6 +5,7 @@ import { useRef, useState } from "react"
 import { ClipboardCheck, Info, Loader2, PackageCheck, Settings } from "lucide-react"
 
 import { AppCombobox, type AppComboboxLoadParams, type AppComboboxLoadResult, type AppComboboxOption } from "@/components/app-combobox"
+import { AppListPageLink } from "@/components/app-list-page-link"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -366,19 +367,31 @@ export function OrderPlacementFormDialog({
                         </CardHeader>
                         <CardContent className="grid max-w-full min-w-0 gap-3 px-3 pb-3 sm:px-4 md:grid-cols-2 xl:grid-cols-3">
                           <div className={FIELD_CLASS}>
-                            <FieldLabel required>Buyer</FieldLabel>
+                            <div className="flex items-center gap-1">
+                              <FieldLabel required>Buyer</FieldLabel>
+                              <AppListPageLink href="/merchandising/masters/buyers" label="buyer" className="size-3.5 [&>svg]:size-3" />
+                            </div>
                             <AppCombobox open={buyerOpen} onOpenChange={setBuyerOpen} value={selectedBuyer} onValueChange={(option) => { setActiveFillDownRowIndex(null); setActiveFillDownField(null); onBuyerOptionChange(option); onJobOptionChange(null); onValuesChange({ ...values, buyerId: option?.value ?? "", jobId: "", orderPlacementDetails: [] }) }} loadItems={loadBuyerOptions} placeholder="Search buyer" disabled={isEditMode} showClear={Boolean(values.buyerId) && !isEditMode} />
                           </div>
                           <div className={FIELD_CLASS}>
-                            <FieldLabel required>Job</FieldLabel>
+                            <div className="flex items-center gap-1">
+                              <FieldLabel required>Job</FieldLabel>
+                              <AppListPageLink href="/merchandising/production/orders/purchase-order" label="job" className="size-3.5 [&>svg]:size-3" />
+                            </div>
                             <AppCombobox open={jobOpen} onOpenChange={setJobOpen} value={selectedJob} onValueChange={(option) => void handleJobChange(option)} loadItems={loadJobOptions} placeholder={values.buyerId ? "Search job" : "Select buyer first"} disabled={isEditMode || !values.buyerId || loadingJobDetails} loading={loadingJobDetails} showClear={Boolean(values.jobId) && !isEditMode} />
                           </div>
                           <div className={FIELD_CLASS}>
-                            <FieldLabel required>Currency</FieldLabel>
+                            <div className="flex items-center gap-1">
+                              <FieldLabel required>Currency</FieldLabel>
+                              <AppListPageLink href="/app-config/data/currencies" label="currency" className="size-3.5 [&>svg]:size-3" />
+                            </div>
                             <AppCombobox open={currencyOpen} onOpenChange={setCurrencyOpen} value={selectedCurrency} onValueChange={handleCurrencyChange} loadItems={loadCurrencyOptions} placeholder="Search currency" showClear={Boolean(values.currencyId)} />
                           </div>
                           <div className={FIELD_CLASS}>
-                            <FieldLabel required>Factory</FieldLabel>
+                            <div className="flex items-center gap-1">
+                              <FieldLabel required>Factory</FieldLabel>
+                              <AppListPageLink href="/app-config/core/factory" label="factory" className="size-3.5 [&>svg]:size-3" />
+                            </div>
                             <AppCombobox open={supplierOpen} onOpenChange={setSupplierOpen} value={selectedSupplier} onValueChange={(option) => { onSupplierOptionChange(option); update("factoryId", option?.value ?? "") }} loadItems={loadSupplierOptions} placeholder="Search supplier factory" showClear={Boolean(values.factoryId)} />
                           </div>
                           <div className={FIELD_CLASS}>

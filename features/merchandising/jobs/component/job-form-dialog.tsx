@@ -23,6 +23,7 @@ import {
   type AppComboboxLoadParams,
   type AppComboboxOption,
 } from "@/components/app-combobox"
+import { AppListPageLink } from "@/components/app-list-page-link"
 import { AppSelect } from "@/components/app-select"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -1258,7 +1259,10 @@ export function JobFormDialog({
                             ) : null}
                           </div>
                           <div className={JOB_DIALOG_FIELD_CLASS}>
-                            <FieldLabel required>Factory</FieldLabel>
+                            <div className="flex items-center gap-1">
+                              <FieldLabel required>Factory</FieldLabel>
+                              <AppListPageLink href="/app-config/core/factory" label="factory" className="size-3.5 [&>svg]:size-3" />
+                            </div>
                             <AppCombobox
                               open={factoryOpen}
                               onOpenChange={setFactoryOpen}
@@ -1278,7 +1282,10 @@ export function JobFormDialog({
                             />
                           </div>
                           <div className={JOB_DIALOG_FIELD_CLASS}>
-                            <FieldLabel required>Buyer</FieldLabel>
+                            <div className="flex items-center gap-1">
+                              <FieldLabel required>Buyer</FieldLabel>
+                              <AppListPageLink href="/merchandising/masters/buyers" label="buyer" className="size-3.5 [&>svg]:size-3" />
+                            </div>
                             <AppCombobox
                               open={buyerOpen}
                               onOpenChange={setBuyerOpen}
@@ -1312,7 +1319,10 @@ export function JobFormDialog({
                             />
                           </div>
                           <div className={JOB_DIALOG_FIELD_CLASS}>
-                            <FieldLabel>Merchandiser</FieldLabel>
+                            <div className="flex items-center gap-1">
+                              <FieldLabel>Merchandiser</FieldLabel>
+                              <AppListPageLink href="/hr-payroll/employee" label="employee" className="size-3.5 [&>svg]:size-3" />
+                            </div>
                             <AppCombobox
                               open={employeeOpen}
                               onOpenChange={setEmployeeOpen}
@@ -1530,7 +1540,10 @@ export function JobFormDialog({
                                         />
                                       </div>
                                       <div className={JOB_DIALOG_FIELD_CLASS}>
-                                        <FieldLabel required>Style</FieldLabel>
+                                        <div className="flex items-center gap-1">
+                                          <FieldLabel required>Style</FieldLabel>
+                                          <AppListPageLink href="/merchandising/masters/styles" label="style" className="size-3.5 [&>svg]:size-3" />
+                                        </div>
                                         <AppCombobox
                                           open={
                                             openRowControl ===
@@ -1568,7 +1581,10 @@ export function JobFormDialog({
                                         />
                                       </div>
                                       <div className={JOB_DIALOG_FIELD_CLASS}>
-                                        <FieldLabel required>Size</FieldLabel>
+                                        <div className="flex items-center gap-1">
+                                          <FieldLabel required>Size</FieldLabel>
+                                          <AppListPageLink href="/merchandising/masters/sizes" label="size" className="size-3.5 [&>svg]:size-3" />
+                                        </div>
                                         <AppCombobox
                                           open={
                                             openRowControl ===
@@ -1604,7 +1620,10 @@ export function JobFormDialog({
                                         />
                                       </div>
                                       <div className={JOB_DIALOG_FIELD_CLASS}>
-                                        <FieldLabel required>Color</FieldLabel>
+                                        <div className="flex items-center gap-1">
+                                          <FieldLabel required>Color</FieldLabel>
+                                          <AppListPageLink href="/merchandising/masters/colors" label="color" className="size-3.5 [&>svg]:size-3" />
+                                        </div>
                                         <AppCombobox
                                           open={
                                             openRowControl ===

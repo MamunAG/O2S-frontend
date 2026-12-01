@@ -9,6 +9,7 @@ import {
   type AppComboboxLoadResult,
   type AppComboboxOption,
 } from "@/components/app-combobox"
+import { AppListPageLink } from "@/components/app-list-page-link"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -198,7 +199,10 @@ function MenuForm({
           ) : (
             <>
               <div className="space-y-2">
-                <FieldLabel htmlFor={fieldId("moduleId")} required>Module</FieldLabel>
+                <div className="flex items-center gap-1">
+                  <FieldLabel htmlFor={fieldId("moduleId")} required>Module</FieldLabel>
+                  <AppListPageLink href="/app-config/core/module-entry" label="module" />
+                </div>
                 <AppCombobox
                   open={moduleOpen}
                   onOpenChange={setModuleOpen}
