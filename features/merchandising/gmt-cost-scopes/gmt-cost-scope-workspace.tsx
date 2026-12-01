@@ -1,23 +1,31 @@
 "use client"
 
-import { useCallback, useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
-import { Loader2, Plus, RefreshCcw, Trash2, Undo2 } from "lucide-react"
+import { Loader2, Trash2, Undo2 } from "lucide-react"
 import { toast } from "sonner"
 
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
-import { Badge } from "@/components/ui/badge"
+import { ModulePageHeader } from "@/components/module-page-header"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { ScrollArea } from "@/components/ui/scroll-area"
-import { Skeleton } from "@/components/ui/skeleton"
 import { fetchCurrentMenuPermission } from "@/features/iam/menu-permissions/menu-permission.service"
 import { parseStoredAuthUser } from "@/lib/auth-session"
 import { readSelectedOrganizationId, SELECTED_ORGANIZATION_CHANGED_EVENT } from "@/lib/organization-selection"
 
-import { ActiveGmtCostScopesSection } from "./component/active-gmt-cost-scopes-section"
-import { DeletedGmtCostScopesSection } from "./component/deleted-gmt-cost-scopes-section"
+import { ActiveGmtCostScopesSection, EmptyState } from "./component/active-gmt-cost-scopes-section"
 import { GmtCostScopeFormDialog } from "./component/gmt-cost-scope-form-dialog"
+import { DeletedGmtCostScopesSection, type DeletedGmtCostScopeActionMode } from "./component/deleted-gmt-cost-scopes-section"
 import {
   createGmtCostScope,
   fetchGmtCostScope,
@@ -27,73 +35,41 @@ import {
   softDeleteGmtCostScope,
   updateGmtCostScope,
 } from "./gmt-cost-scope.service"
-import type { GmtCostScopeFilterValues, GmtCostScopeFormValues, GmtCostScopeRecord, PaginationMeta } from "./gmt-cost-scope.types"
+import {
+  EMPTY_FILTERS,
+  EMPTY_FORM_VALUES,
+  type GmtCostScopeAccessRules,
+  type GmtCostScopeFilterValues,
+  type GmtCostScopeFormValues,
+  type GmtCostScopeRecord,
+  type PaginationMeta,
+} from "./gmt-cost-scope.types"
 
-type GmtCostScopeEditorMode = "create" | "edit"
-type PendingDeleteMode = "restore" | "permanent"
-type GmtCostScopeAccessRules = {
-  canView: boolean
-  canCreate: boolean
-  canUpdate: boolean
-  canDelete: boolean
-}
+type EditorMode = "create" | "edit"
 
 const GMT_COST_SCOPE_MENU_NAME = "GMT Cost Scope Setup"
-const EMPTY_ACCESS_RULES: GmtCostScopeAccessRules = {
-  canView: false,
-  canCreate: false,
-  canUpdate: false,
-  canDelete: false,
-}
 
-const DEFAULT_FILTERS: GmtCostScopeFilterValues = {
-  name: "",
-  isActive: "",
-}
+const NO_ACCESS: GmtCostScopeAccessRules = { canView: false, canCreate: false, canUpdate: false, canDelete: false }
+const FULL_ACCESS: GmtCostScopeAccessRules = { canView: true, canCreate: true, canUpdate: true, canDelete: true }
 
-const DEFAULT_FORM_VALUES: GmtCostScopeFormValues = {
-  name: "",
-  isActive: true,
-}
+const CARD_CLASS =
+  "overflow-hidden border-white/60 bg-white/85 shadow-[0_20px_80px_rgba(15,23,42,0.08)] backdrop-blur dark:border-white/10 dark:bg-slate-950/75"
 
+// Inline-size containment: one-line text and the table never widen the page on a phone.
+const PAGE_CLASS = "min-w-0 space-y-4 p-2 [contain:inline-size] sm:p-3 lg:p-4"
+
+/** The name shown in dialogs and the recently-deleted banner. */
 function getGmtCostScopeLabel(gmtCostScope: GmtCostScopeRecord) {
   return gmtCostScope.name
 }
 
-function normalizeAuthFailure(message: string) {
-  return (
-    message.toLowerCase().includes("session expired") ||
-    message.toLowerCase().includes("unauthorized") ||
-    message.toLowerCase().includes("forbidden")
-  )
+function isAuthFailure(message: string) {
+  const lower = message.toLowerCase()
+  return lower.includes("session expired") || lower.includes("unauthorized")
 }
 
-function WorkspaceSkeleton() {
-  return (
-    <div className="flex h-full min-h-0 flex-col overflow-hidden">
-      <ScrollArea className="h-full">
-        <div className="space-y-6 p-4 sm:p-6 lg:p-8">
-          <Card className="border-white/60 bg-white/80 shadow-[0_20px_80px_rgba(15,23,42,0.08)] backdrop-blur dark:border-white/10 dark:bg-slate-950/70">
-            <CardContent className="p-6 sm:p-8">
-              <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
-                <div className="min-w-0 flex-1 space-y-3">
-                  <Skeleton className="h-4 w-32" />
-                  <Skeleton className="h-10 w-full max-w-72" />
-                  <Skeleton className="h-4 w-full max-w-2xl" />
-                </div>
-                <div className="flex flex-col gap-3 sm:flex-row">
-                  <Skeleton className="h-10 w-full rounded-xl sm:w-28" />
-                  <Skeleton className="h-10 w-full rounded-xl sm:w-36" />
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-          <Skeleton className="h-64 rounded-3xl" />
-          <Skeleton className="h-[32rem] rounded-3xl" />
-        </div>
-      </ScrollArea>
-    </div>
-  )
+function errorMessage(caught: unknown, fallback: string) {
+  return caught instanceof Error ? caught.message : fallback
 }
 
 function DeleteConfirmDialog({
@@ -119,7 +95,7 @@ function DeleteConfirmDialog({
             <span className="font-medium text-slate-900 dark:text-slate-100">
               {gmtCostScope ? getGmtCostScopeLabel(gmtCostScope) : "this GMT cost scope"}
             </span>
-            . You can restore it from the recently deleted card before removing it permanently.
+            . You can restore it from the deleted list before removing it permanently.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
@@ -134,7 +110,7 @@ function DeleteConfirmDialog({
   )
 }
 
-function RecentlyDeletedDialog({
+function DeletedActionDialog({
   open,
   action,
   gmtCostScope,
@@ -143,7 +119,7 @@ function RecentlyDeletedDialog({
   onConfirm,
 }: {
   open: boolean
-  action: PendingDeleteMode
+  action: DeletedGmtCostScopeActionMode
   gmtCostScope: GmtCostScopeRecord | null
   working: boolean
   onOpenChange: (open: boolean) => void
@@ -180,589 +156,506 @@ function RecentlyDeletedDialog({
   )
 }
 
+function PageSkeleton() {
+  return (
+    <>
+      <Card className={CARD_CLASS}>
+        <CardContent className="px-3 py-2 sm:px-4">
+          <div className="space-y-2">
+            <div className="h-6 w-56 rounded-full bg-slate-200 dark:bg-slate-800" />
+            <div className="h-4 w-full max-w-md rounded-full bg-slate-200 dark:bg-slate-800" />
+          </div>
+        </CardContent>
+      </Card>
+      <Card className={CARD_CLASS}>
+        <CardContent className="p-6">
+          <div className="space-y-3">
+            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+              <div className="h-9 rounded-xl bg-slate-200 dark:bg-slate-800" />
+              <div className="h-9 rounded-xl bg-slate-200 dark:bg-slate-800" />
+              <div className="h-9 rounded-xl bg-slate-200 dark:bg-slate-800" />
+              <div className="h-9 rounded-xl bg-slate-200 dark:bg-slate-800" />
+            </div>
+            <div className="h-72 rounded-2xl bg-slate-100 dark:bg-slate-900" />
+          </div>
+        </CardContent>
+      </Card>
+      <Card className={CARD_CLASS}>
+        <CardContent className="px-3 py-2 sm:px-4">
+          <div className="h-5 w-44 rounded-full bg-slate-200 dark:bg-slate-800" />
+        </CardContent>
+      </Card>
+    </>
+  )
+}
+
 export function GmtCostScopeWorkspace({ apiUrl }: { apiUrl: string }) {
   const router = useRouter()
-  const [loadingGmtCostScopes, setLoadingGmtCostScopes] = useState(true)
-  const [loadingDeletedGmtCostScopes, setLoadingDeletedGmtCostScopes] = useState(true)
-  const [error, setError] = useState("")
-  const [deletedError, setDeletedError] = useState("")
+
   const [refreshVersion, setRefreshVersion] = useState(0)
   const [selectedOrganizationId, setSelectedOrganizationId] = useState(() =>
     typeof window === "undefined" ? "" : readSelectedOrganizationId(),
   )
-  const [accessRules, setAccessRules] = useState<GmtCostScopeAccessRules | null>(null)
-  const [loadingAccessRules, setLoadingAccessRules] = useState(true)
-  const [accessError, setAccessError] = useState("")
 
   const [gmtCostScopes, setGmtCostScopes] = useState<GmtCostScopeRecord[]>([])
   const [meta, setMeta] = useState<PaginationMeta | null>(null)
   const [page, setPage] = useState(1)
   const [limit, setLimit] = useState(10)
+  const [activeFilters, setActiveFilters] = useState<GmtCostScopeFilterValues>(EMPTY_FILTERS)
+
   const [deletedGmtCostScopes, setDeletedGmtCostScopes] = useState<GmtCostScopeRecord[]>([])
   const [deletedMeta, setDeletedMeta] = useState<PaginationMeta | null>(null)
   const [deletedPage, setDeletedPage] = useState(1)
   const [deletedLimit, setDeletedLimit] = useState(5)
-
-  const [draftFilters, setDraftFilters] = useState<GmtCostScopeFilterValues>(DEFAULT_FILTERS)
-  const [activeFilters, setActiveFilters] = useState<GmtCostScopeFilterValues>(DEFAULT_FILTERS)
-  const [deletedDraftFilters, setDeletedDraftFilters] = useState<GmtCostScopeFilterValues>(DEFAULT_FILTERS)
-  const [deletedActiveFilters, setDeletedActiveFilters] = useState<GmtCostScopeFilterValues>(DEFAULT_FILTERS)
+  const [deletedFilters, setDeletedFilters] = useState<GmtCostScopeFilterValues>(EMPTY_FILTERS)
 
   const [editorOpen, setEditorOpen] = useState(false)
-  const [editorMode, setEditorMode] = useState<GmtCostScopeEditorMode>("create")
+  const [editorMode, setEditorMode] = useState<EditorMode>("create")
   const [editorLoading, setEditorLoading] = useState(false)
   const [editorSubmitting, setEditorSubmitting] = useState(false)
   const [editorError, setEditorError] = useState("")
-  const [editorInitialValues, setEditorInitialValues] = useState<GmtCostScopeFormValues>(DEFAULT_FORM_VALUES)
+  const [editorValues, setEditorValues] = useState<GmtCostScopeFormValues>(EMPTY_FORM_VALUES)
   const [editingId, setEditingId] = useState<string | null>(null)
+  // Goes up whenever the dialog opens or closes, so a slow answer for an earlier one is dropped.
+  const editorSessionRef = useRef(0)
 
   const [deleteTarget, setDeleteTarget] = useState<GmtCostScopeRecord | null>(null)
   const [deleteWorking, setDeleteWorking] = useState(false)
-  const [recentlyDeletedGmtCostScope, setRecentlyDeletedGmtCostScope] = useState<GmtCostScopeRecord | null>(null)
-  const [pendingActionTarget, setPendingActionTarget] = useState<GmtCostScopeRecord | null>(null)
-  const [pendingActionMode, setPendingActionMode] = useState<PendingDeleteMode | null>(null)
-  const [pendingActionWorking, setPendingActionWorking] = useState(false)
-  const handleAuthFailure = useCallback((message: string) => {
-    if (!normalizeAuthFailure(message)) return false
+  const [recentlyDeleted, setRecentlyDeleted] = useState<GmtCostScopeRecord | null>(null)
+  const [pendingTarget, setPendingTarget] = useState<GmtCostScopeRecord | null>(null)
+  const [pendingMode, setPendingMode] = useState<DeletedGmtCostScopeActionMode | null>(null)
+  const [pendingWorking, setPendingWorking] = useState(false)
 
-    if (typeof window !== "undefined") {
+  const organizationId = selectedOrganizationId || undefined
+
+  // Which organization's access was last read, and which list request last finished: "loading" and "error" are
+  // derived from these instead of set inside the effects (react-hooks/set-state-in-effect).
+  const accessKey = JSON.stringify([organizationId, refreshVersion])
+  const [loadedAccess, setLoadedAccess] = useState<{ key: string; rules: GmtCostScopeAccessRules; error: string } | null>(null)
+  const access = loadedAccess?.rules ?? null
+
+  const requestKey = JSON.stringify([
+    page, limit, activeFilters, deletedPage, deletedLimit, deletedFilters, organizationId, refreshVersion,
+  ])
+  const [loaded, setLoaded] = useState<{ key: string; organizationId: string | undefined; error: string } | null>(null)
+  const loading = loaded?.key !== requestKey
+  const error = !loading && loaded ? loaded.error : ""
+
+  const handleAuthFailure = useCallback(
+    (message: string) => {
+      if (!isAuthFailure(message)) return false
+
       window.localStorage.removeItem("access_token")
       window.localStorage.removeItem("refresh_token")
       window.localStorage.removeItem("auth_user")
-    }
+      router.replace("/sign-in")
+      return true
+    },
+    [router],
+  )
 
-    router.replace("/sign-in")
-    return true
-  }, [router])
+  /** The stored token, or null after sending the user to sign in. */
+  const readToken = useCallback(() => {
+    const token = window.localStorage.getItem("access_token")
+    if (!token) handleAuthFailure("Your session expired. Please sign in again.")
+    return token
+  }, [handleAuthFailure])
+
+  const closeEditor = useCallback(() => {
+    editorSessionRef.current += 1
+    setEditorOpen(false)
+    setEditorValues(EMPTY_FORM_VALUES)
+    setEditorError("")
+    setEditorLoading(false)
+    setEditorSubmitting(false)
+    setEditingId(null)
+  }, [])
 
   useEffect(() => {
-    if (typeof window === "undefined") return
-
     function handleOrganizationChange(event: Event) {
-      const nextOrganizationId = event instanceof CustomEvent ? event.detail?.organizationId : readSelectedOrganizationId()
-      setSelectedOrganizationId(nextOrganizationId || "")
+      const next = (event instanceof CustomEvent ? event.detail?.organizationId : readSelectedOrganizationId()) || ""
+      if (next === selectedOrganizationId) return
+      setSelectedOrganizationId(next)
+      // the pages, the filters and anything open belong to the organization just left
+      setPage(1)
+      setActiveFilters(EMPTY_FILTERS)
+      setDeletedPage(1)
+      setDeletedFilters(EMPTY_FILTERS)
+      closeEditor()
+      setDeleteTarget(null)
+      setRecentlyDeleted(null)
+      setPendingTarget(null)
+      setPendingMode(null)
     }
 
     window.addEventListener(SELECTED_ORGANIZATION_CHANGED_EVENT, handleOrganizationChange)
     return () => window.removeEventListener(SELECTED_ORGANIZATION_CHANGED_EVENT, handleOrganizationChange)
-  }, [])
+  }, [closeEditor, selectedOrganizationId])
 
+  const triggerRefresh = useCallback(() => setRefreshVersion((current) => current + 1), [])
+
+  // What the user may do here; a global admin skips the menu check.
   useEffect(() => {
-    if (typeof window === "undefined") return
-    let active = true
+    const token = readToken()
+    if (!token) return
 
-    async function loadAccessRules() {
-      setLoadingAccessRules(true)
-      setAccessError("")
+    let cancelled = false
+    const isAdmin = parseStoredAuthUser(window.localStorage.getItem("auth_user"))?.role === "admin"
+    const request: Promise<GmtCostScopeAccessRules> = isAdmin
+      ? Promise.resolve(FULL_ACCESS)
+      : fetchCurrentMenuPermission({ apiUrl, accessToken: token, organizationId, menuName: GMT_COST_SCOPE_MENU_NAME })
 
-      try {
-        const token = window.localStorage.getItem("access_token")
-        if (!token) {
-          handleAuthFailure("Your session expired. Please sign in again.")
-          return
-        }
-
-        const storedUser = parseStoredAuthUser(window.localStorage.getItem("auth_user"))
-        if (storedUser?.role === "admin") {
-          if (active) setAccessRules({ canView: true, canCreate: true, canUpdate: true, canDelete: true })
-          return
-        }
-
-        const permission = await fetchCurrentMenuPermission({
-          apiUrl,
-          accessToken: token,
-          organizationId: selectedOrganizationId || undefined,
-          menuName: GMT_COST_SCOPE_MENU_NAME,
-        })
-
-        if (!active) return
-        setAccessRules({
-          canView: permission.canView,
-          canCreate: permission.canCreate,
-          canUpdate: permission.canUpdate,
-          canDelete: permission.canDelete,
-        })
-      } catch (caughtError) {
-        if (!active) return
-        const message = caughtError instanceof Error ? caughtError.message : "Unable to load your GMT cost scope menu access right now."
+    request
+      .then((rules) => {
+        if (!cancelled) setLoadedAccess({ key: accessKey, rules, error: "" })
+      })
+      .catch((caught: unknown) => {
+        if (cancelled) return
+        const message = errorMessage(caught, "Unable to load your GMT cost scope menu access right now.")
         if (handleAuthFailure(message)) return
-        setAccessRules(EMPTY_ACCESS_RULES)
-        setAccessError(message)
-      } finally {
-        if (active) setLoadingAccessRules(false)
-      }
-    }
-
-    void loadAccessRules()
-    return () => { active = false }
-  }, [apiUrl, handleAuthFailure, refreshVersion, selectedOrganizationId])
-
-  const openEditDialog = useCallback(async (gmtCostScopeId: string) => {
-    if (!accessRules?.canUpdate) {
-      toast.error("You do not have permission to update GMT cost scopes.")
-      return
-    }
-
-    setEditorMode("edit")
-    setEditingId(gmtCostScopeId)
-    setEditorError("")
-    setEditorSubmitting(false)
-    setEditorLoading(true)
-    setEditorInitialValues(DEFAULT_FORM_VALUES)
-    setEditorOpen(true)
-
-    try {
-      const token = window.localStorage.getItem("access_token")
-      if (!token) {
-        handleAuthFailure("Your session expired. Please sign in again.")
-        return
-      }
-
-      const record = await fetchGmtCostScope({
-        apiUrl,
-        accessToken: token,
-        organizationId: selectedOrganizationId || undefined,
-        id: gmtCostScopeId,
+        toast.error(message)
+        setLoadedAccess({ key: accessKey, rules: NO_ACCESS, error: message })
       })
 
-      setEditorInitialValues({ name: record.name ?? "", isActive: record.isActive !== false })
-    } catch (caughtError) {
-      const message = caughtError instanceof Error ? caughtError.message : "Unable to load the GMT cost scope record right now."
+    return () => {
+      cancelled = true
+    }
+  }, [accessKey, apiUrl, handleAuthFailure, organizationId, readToken])
+
+  const canLoad = loadedAccess?.key === accessKey && loadedAccess.rules.canView
+  // The deleted list is only for users who may delete.
+  const canSeeDeleted = Boolean(access?.canDelete)
+
+  // Loads the active and the deleted page together; a newer request cancels the older one's result.
+  useEffect(() => {
+    if (!canLoad) return
+
+    const token = readToken()
+    if (!token) return
+
+    let cancelled = false
+
+    Promise.all([
+      fetchGmtCostScopes({ apiUrl, accessToken: token, page, limit, filters: activeFilters, organizationId }),
+      canSeeDeleted
+        ? fetchGmtCostScopes({
+            apiUrl,
+            accessToken: token,
+            page: deletedPage,
+            limit: deletedLimit,
+            filters: deletedFilters,
+            deletedOnly: true,
+            organizationId,
+          })
+        : null,
+    ])
+      .then(([active, deleted]) => {
+        if (cancelled) return
+        setGmtCostScopes(active.items)
+        setMeta(active.meta)
+        setDeletedGmtCostScopes(deleted?.items ?? [])
+        setDeletedMeta(deleted?.meta ?? null)
+        setLoaded({ key: requestKey, organizationId, error: "" })
+      })
+      .catch((caught: unknown) => {
+        if (cancelled) return
+        const message = errorMessage(caught, "Unable to load GMT cost scopes right now.")
+        if (handleAuthFailure(message)) return
+        toast.error(message)
+        setLoaded({ key: requestKey, organizationId, error: message })
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [activeFilters, apiUrl, canLoad, canSeeDeleted, deletedFilters, deletedLimit, deletedPage, handleAuthFailure, limit, organizationId, page, readToken, requestKey])
+
+  function openCreateDialog() {
+    editorSessionRef.current += 1
+    setEditorMode("create")
+    setEditorError("")
+    setEditingId(null)
+    setEditorValues(EMPTY_FORM_VALUES)
+    setEditorOpen(true)
+  }
+
+  const openEditDialog = useCallback(async (id: string) => {
+    const session = ++editorSessionRef.current
+    const isCurrent = () => editorSessionRef.current === session
+
+    setEditorMode("edit")
+    setEditingId(id)
+    setEditorValues(EMPTY_FORM_VALUES)
+    setEditorOpen(true)
+    setEditorLoading(true)
+    setEditorError("")
+
+    try {
+      const token = readToken()
+      if (!token) return
+
+      const rec = await fetchGmtCostScope({ apiUrl, accessToken: token, id, organizationId })
+      if (!isCurrent()) return
+
+      setEditorValues({
+        name: rec.name ?? "",
+        costDescription: rec.costDescription ?? "",
+        sortOrder: String(rec.sortOrder ?? 0),
+        isProcessCost: rec.isProcessCost === true,
+        isGmtProcess: rec.isGmtProcess === true,
+        isOtherTypeCost: rec.isOtherTypeCost === true,
+        isCommission: rec.isCommission === true,
+        isCommissionPercentage: rec.isCommissionPercentage === true,
+        isActive: rec.isActive !== false,
+      })
+    } catch (caught) {
+      if (!isCurrent()) return
+      const message = errorMessage(caught, "Unable to load the GMT cost scope record right now.")
       if (!handleAuthFailure(message)) {
         setEditorError(message)
         toast.error(message)
       }
     } finally {
-      setEditorLoading(false)
+      if (isCurrent()) setEditorLoading(false)
     }
-  }, [accessRules?.canUpdate, apiUrl, handleAuthFailure, selectedOrganizationId])
+  }, [apiUrl, handleAuthFailure, organizationId, readToken])
 
-  const openPendingActionDialog = useCallback((gmtCostScope: GmtCostScopeRecord, mode: PendingDeleteMode) => {
-    if (mode === "restore" && !accessRules?.canUpdate) {
-      toast.error("You do not have permission to restore GMT cost scopes.")
-      return
-    }
-
-    if (mode === "permanent" && !accessRules?.canDelete) {
-      toast.error("You do not have permission to permanently delete GMT cost scopes.")
-      return
-    }
-
-    setPendingActionTarget(gmtCostScope)
-    setPendingActionMode(mode)
-  }, [accessRules?.canDelete, accessRules?.canUpdate])
-
-  useEffect(() => {
-    if (typeof window === "undefined") return
-    let active = true
-
-    async function loadGmtCostScopes() {
-      if (loadingAccessRules) return
-      if (!accessRules?.canView) {
-        setGmtCostScopes([])
-        setMeta(null)
-        setLoadingGmtCostScopes(false)
-        return
-      }
-
-      setLoadingGmtCostScopes(true)
-      setError("")
-
-      try {
-        const token = window.localStorage.getItem("access_token")
-        if (!token) {
-          handleAuthFailure("Your session expired. Please sign in again.")
-          return
-        }
-
-        const response = await fetchGmtCostScopes({
-          apiUrl,
-          accessToken: token,
-          organizationId: selectedOrganizationId || undefined,
-          page,
-          limit,
-          filters: activeFilters,
-        })
-
-        if (!active) return
-        setGmtCostScopes(response.items)
-        setMeta(response.meta)
-      } catch (caughtError) {
-        if (!active) return
-        const message = caughtError instanceof Error ? caughtError.message : "Unable to load GMT cost scopes right now."
-        if (handleAuthFailure(message)) return
-        setError(message)
-      } finally {
-        if (active) setLoadingGmtCostScopes(false)
-      }
-    }
-
-    void loadGmtCostScopes()
-    return () => { active = false }
-  }, [accessRules?.canView, activeFilters, apiUrl, handleAuthFailure, limit, loadingAccessRules, page, refreshVersion, selectedOrganizationId])
-
-  useEffect(() => {
-    if (typeof window === "undefined") return
-    let active = true
-
-    async function loadDeletedGmtCostScopes() {
-      if (loadingAccessRules) return
-      if (!accessRules?.canView || !accessRules.canDelete) {
-        setDeletedGmtCostScopes([])
-        setDeletedMeta(null)
-        setLoadingDeletedGmtCostScopes(false)
-        return
-      }
-
-      setLoadingDeletedGmtCostScopes(true)
-      setDeletedError("")
-
-      try {
-        const token = window.localStorage.getItem("access_token")
-        if (!token) {
-          handleAuthFailure("Your session expired. Please sign in again.")
-          return
-        }
-
-        const response = await fetchGmtCostScopes({
-          apiUrl,
-          accessToken: token,
-          organizationId: selectedOrganizationId || undefined,
-          page: deletedPage,
-          limit: deletedLimit,
-          filters: deletedActiveFilters,
-          deletedOnly: true,
-        })
-
-        if (!active) return
-        setDeletedGmtCostScopes(response.items)
-        setDeletedMeta(response.meta)
-      } catch (caughtError) {
-        if (!active) return
-        const message = caughtError instanceof Error ? caughtError.message : "Unable to load deleted GMT cost scopes right now."
-        if (handleAuthFailure(message)) return
-        setDeletedError(message)
-      } finally {
-        if (active) setLoadingDeletedGmtCostScopes(false)
-      }
-    }
-
-    void loadDeletedGmtCostScopes()
-    return () => { active = false }
-  }, [accessRules?.canDelete, accessRules?.canView, apiUrl, deletedActiveFilters, deletedLimit, deletedPage, handleAuthFailure, loadingAccessRules, refreshVersion, selectedOrganizationId])
-  const activeCount = useMemo(() => gmtCostScopes.filter((gmtCostScope) => gmtCostScope.isActive !== false && !gmtCostScope.deleted_at).length, [gmtCostScopes])
-
-  function triggerRefresh() {
-    setRefreshVersion((current) => current + 1)
-  }
-
-  function resetActiveFilters() {
-    setDraftFilters(DEFAULT_FILTERS)
-    setActiveFilters(DEFAULT_FILTERS)
-    setPage(1)
-  }
-
-  function openCreateDialog() {
-    if (!accessRules?.canCreate) {
-      toast.error("You do not have permission to create GMT cost scopes.")
-      return
-    }
-
-    setEditorMode("create")
-    setEditingId(null)
-    setEditorError("")
-    setEditorInitialValues(DEFAULT_FORM_VALUES)
-    setEditorLoading(false)
-    setEditorSubmitting(false)
-    setEditorOpen(true)
-  }
-
-  function requestSoftDelete(gmtCostScope: GmtCostScopeRecord) {
-    if (!accessRules?.canDelete) {
-      toast.error("You do not have permission to delete GMT cost scopes.")
-      return
-    }
-
-    setDeleteTarget(gmtCostScope)
-  }
-
-  async function submitEditor(values: GmtCostScopeFormValues) {
-    if (editorSubmitting || editorLoading) return
-
-    if (editorMode === "create" && !accessRules?.canCreate) {
-      toast.error("You do not have permission to create GMT cost scopes.")
-      return
-    }
-
-    if (editorMode === "edit" && !accessRules?.canUpdate) {
-      toast.error("You do not have permission to update GMT cost scopes.")
-      return
-    }
+  // The dialog calls this only with values that pass its checks.
+  const submitEditor = useCallback(async (values: GmtCostScopeFormValues) => {
+    const session = editorSessionRef.current
+    const isCurrent = () => editorSessionRef.current === session
 
     setEditorSubmitting(true)
     setEditorError("")
 
     try {
-      const token = window.localStorage.getItem("access_token")
-      if (!token) {
-        handleAuthFailure("Your session expired. Please sign in again.")
-        return
-      }
+      const token = readToken()
+      if (!token) return
 
       if (editorMode === "create") {
-        await createGmtCostScope({ apiUrl, accessToken: token, organizationId: selectedOrganizationId || undefined, payload: values })
-      } else if (editingId !== null) {
-        await updateGmtCostScope({ apiUrl, accessToken: token, organizationId: selectedOrganizationId || undefined, id: editingId, payload: values })
+        await createGmtCostScope({ apiUrl, accessToken: token, payload: values, organizationId })
+        toast.success("GMT cost scope created successfully.")
+      } else if (editingId != null) {
+        await updateGmtCostScope({ apiUrl, accessToken: token, id: editingId, payload: values, organizationId })
+        toast.success("GMT cost scope updated successfully.")
       }
 
-      setEditorOpen(false)
-      setEditorInitialValues(DEFAULT_FORM_VALUES)
-      setEditingId(null)
+      if (isCurrent()) closeEditor()
       triggerRefresh()
-      toast.success(editorMode === "create" ? "GMT cost scope saved successfully" : "GMT cost scope updated successfully")
-    } catch (caughtError) {
-      const message = caughtError instanceof Error ? caughtError.message : "Unable to save the GMT cost scope right now."
+    } catch (caught) {
+      const message = errorMessage(caught, "Unable to save the GMT cost scope right now.")
       if (!handleAuthFailure(message)) {
-        setEditorError(message)
+        if (isCurrent()) setEditorError(message)
         toast.error(message)
       }
     } finally {
-      setEditorSubmitting(false)
+      if (isCurrent()) setEditorSubmitting(false)
     }
-  }
+  }, [apiUrl, closeEditor, editingId, editorMode, handleAuthFailure, organizationId, readToken, triggerRefresh])
 
-  async function confirmSoftDelete() {
+  const confirmSoftDelete = useCallback(async () => {
     if (!deleteTarget || deleteWorking) return
-    if (!accessRules?.canDelete) {
-      toast.error("You do not have permission to delete GMT cost scopes.")
-      return
-    }
-
     setDeleteWorking(true)
 
     try {
-      const token = window.localStorage.getItem("access_token")
-      if (!token) {
-        handleAuthFailure("Your session expired. Please sign in again.")
-        return
-      }
+      const token = readToken()
+      if (!token) return
 
-      await softDeleteGmtCostScope({ apiUrl, accessToken: token, organizationId: selectedOrganizationId || undefined, id: deleteTarget.id })
-      setRecentlyDeletedGmtCostScope(deleteTarget)
+      await softDeleteGmtCostScope({ apiUrl, accessToken: token, id: deleteTarget.id, organizationId })
+      setRecentlyDeleted(deleteTarget)
       setDeleteTarget(null)
+      toast.success("GMT cost scope moved to recently deleted.")
       triggerRefresh()
-      toast.success("GMT cost scope deleted successfully")
-    } catch (caughtError) {
-      const message = caughtError instanceof Error ? caughtError.message : "Unable to delete the GMT cost scope right now."
+    } catch (caught) {
+      const message = errorMessage(caught, "Unable to delete the GMT cost scope right now.")
       if (!handleAuthFailure(message)) toast.error(message)
     } finally {
       setDeleteWorking(false)
     }
-  }
+  }, [apiUrl, deleteTarget, deleteWorking, handleAuthFailure, organizationId, readToken, triggerRefresh])
 
-  async function confirmPendingAction() {
-    if (!pendingActionTarget || !pendingActionMode || pendingActionWorking) return
-    setPendingActionWorking(true)
+  const openPendingAction = useCallback((gmtCostScope: GmtCostScopeRecord, mode: DeletedGmtCostScopeActionMode) => {
+    setPendingTarget(gmtCostScope)
+    setPendingMode(mode)
+  }, [])
+
+  const confirmPendingAction = useCallback(async () => {
+    if (!pendingTarget || !pendingMode || pendingWorking) return
+    setPendingWorking(true)
 
     try {
-      const token = window.localStorage.getItem("access_token")
-      if (!token) {
-        handleAuthFailure("Your session expired. Please sign in again.")
-        return
-      }
+      const token = readToken()
+      if (!token) return
 
-      if (pendingActionMode === "restore") {
-        if (!accessRules?.canUpdate) {
-          toast.error("You do not have permission to restore GMT cost scopes.")
-          return
-        }
-        await restoreGmtCostScope({ apiUrl, accessToken: token, organizationId: selectedOrganizationId || undefined, id: pendingActionTarget.id })
-        toast.success("GMT cost scope restored successfully")
+      if (pendingMode === "restore") {
+        await restoreGmtCostScope({ apiUrl, accessToken: token, id: pendingTarget.id, organizationId })
+        toast.success("GMT cost scope restored successfully.")
       } else {
-        if (!accessRules?.canDelete) {
-          toast.error("You do not have permission to permanently delete GMT cost scopes.")
-          return
-        }
-        await permanentlyDeleteGmtCostScope({ apiUrl, accessToken: token, organizationId: selectedOrganizationId || undefined, id: pendingActionTarget.id })
-        toast.success("GMT cost scope deleted permanently")
+        await permanentlyDeleteGmtCostScope({ apiUrl, accessToken: token, id: pendingTarget.id, organizationId })
+        toast.success("GMT cost scope deleted permanently.")
       }
 
-      setRecentlyDeletedGmtCostScope(null)
-      setPendingActionTarget(null)
-      setPendingActionMode(null)
+      if (recentlyDeleted?.id === pendingTarget.id) setRecentlyDeleted(null)
+      setPendingTarget(null)
+      setPendingMode(null)
       triggerRefresh()
-    } catch (caughtError) {
-      const message = caughtError instanceof Error ? caughtError.message : "Unable to complete the delete action right now."
+    } catch (caught) {
+      const message = errorMessage(caught, "Unable to complete the delete action right now.")
       if (!handleAuthFailure(message)) toast.error(message)
     } finally {
-      setPendingActionWorking(false)
+      setPendingWorking(false)
     }
-  }
+  }, [apiUrl, handleAuthFailure, organizationId, pendingMode, pendingTarget, pendingWorking, readToken, recentlyDeleted, triggerRefresh])
 
-  const deletedTotal = deletedMeta?.total ?? deletedGmtCostScopes.length
   const activeTotal = meta?.total ?? gmtCostScopes.length
+  const deletedTotal = deletedMeta?.total ?? deletedGmtCostScopes.length
+  const activeOnPage = gmtCostScopes.filter((gmtCostScope) => gmtCostScope.isActive !== false).length
 
-  if ((loadingAccessRules || loadingGmtCostScopes) && gmtCostScopes.length === 0 && (loadingAccessRules || loadingDeletedGmtCostScopes) && deletedGmtCostScopes.length === 0 && !error && !deletedError && !accessError) {
-    return <WorkspaceSkeleton />
-  }
+  // The state shown instead of the tables, if any.
+  const problem =
+    access && !access.canView
+      ? {
+          title: "GMT cost scope access unavailable",
+          description:
+            loadedAccess?.error || "You do not have permission to view the GMT cost scopes menu for the selected organization.",
+          actionLabel: "Retry",
+        }
+      : error
+        ? { title: "Unable to load GMT cost scopes", description: error, actionLabel: "Try again" }
+        : null
 
-  if (!loadingAccessRules && accessRules && !accessRules.canView) {
-    return (
-      <div className="space-y-6">
-        <Card className="border-white/60 bg-white/80 shadow-[0_20px_80px_rgba(15,23,42,0.08)] backdrop-blur dark:border-white/10 dark:bg-slate-950/70">
-          <CardContent className="p-6 sm:p-8">
-            <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-              <div>
-                <p className="text-sm font-medium uppercase tracking-[0.18em] text-slate-500 dark:text-slate-400">Merchandising</p>
-                <h1 className="mt-2 text-3xl font-semibold tracking-tight">GMT Cost Scopes</h1>
-                <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600 dark:text-slate-300">Manage merchandising GMT cost scope master data.</p>
-              </div>
-              <Button type="button" variant="outline" onClick={triggerRefresh} className="rounded-xl"><RefreshCcw className="size-3.5" />Retry</Button>
-            </div>
-          </CardContent>
-        </Card>
-        <Card className="border-white/60 bg-white/80 shadow-[0_20px_80px_rgba(15,23,42,0.08)] backdrop-blur dark:border-white/10 dark:bg-slate-950/70">
-          <CardContent className="p-6 sm:p-8">
-            <div className="flex flex-col items-center justify-center gap-2 rounded-3xl border border-dashed border-slate-200 px-6 py-12 text-center dark:border-white/10">
-              <p className="text-lg font-semibold text-slate-950 dark:text-white">GMT cost scope access unavailable</p>
-              <p className="max-w-xl text-sm leading-6 text-slate-600 dark:text-slate-300">{accessError || "You do not have permission to view the GMT Cost Scope Setup menu for the selected organization."}</p>
-              <Button type="button" variant="outline" onClick={triggerRefresh} className="mt-4 rounded-xl"><RefreshCcw className="size-3.5" />Retry</Button>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-    )
-  }
+  // Nothing of this organization has finished loading yet (also while redirecting to sign-in).
+  const starting = !problem && (!access || !loaded || loaded.organizationId !== organizationId)
 
-  if (error) {
-    return (
-      <div className="space-y-6">
-        <Card className="border-white/60 bg-white/80 shadow-[0_20px_80px_rgba(15,23,42,0.08)] backdrop-blur dark:border-white/10 dark:bg-slate-950/70">
-          <CardContent className="p-6 sm:p-8">
-            <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-              <div>
-                <p className="text-sm font-medium uppercase tracking-[0.18em] text-slate-500 dark:text-slate-400">Merchandising</p>
-                <h1 className="mt-2 text-3xl font-semibold tracking-tight">GMT Cost Scopes</h1>
-                <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600 dark:text-slate-300">Manage merchandising GMT cost scope master data.</p>
-              </div>
-              <Button type="button" variant="outline" onClick={triggerRefresh} className="rounded-xl"><RefreshCcw className="size-3.5" />Retry</Button>
-            </div>
-          </CardContent>
-        </Card>
-        <Card className="border-white/60 bg-white/80 shadow-[0_20px_80px_rgba(15,23,42,0.08)] backdrop-blur dark:border-white/10 dark:bg-slate-950/70">
-          <CardContent className="p-6 sm:p-8">
-            <div className="flex flex-col items-center justify-center gap-2 rounded-3xl border border-dashed border-slate-200 px-6 py-12 text-center dark:border-white/10">
-              <p className="text-lg font-semibold text-slate-950 dark:text-white">Unable to load GMT cost scopes</p>
-              <p className="max-w-xl text-sm leading-6 text-slate-600 dark:text-slate-300">{error}</p>
-              <Button type="button" variant="outline" onClick={triggerRefresh} className="mt-4 rounded-xl"><RefreshCcw className="size-3.5" />Try again</Button>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-    )
-  }
+  const header = (
+    <ModulePageHeader
+      eyebrow="Merchandising master data"
+      title="GMT Cost Scopes"
+      description="Create, review, and maintain merchandising GMT cost scope records for the selected organization."
+      badges={
+        problem
+          ? []
+          : [
+              { label: `Total ${activeTotal}`, variant: "secondary" },
+              { label: `Active ${activeOnPage}` },
+              ...(canSeeDeleted ? [{ label: `Deleted ${deletedTotal}` }] : []),
+              ...(recentlyDeleted ? [{ label: "Recently deleted", variant: "destructive" as const }] : []),
+            ]
+      }
+      onRefresh={triggerRefresh}
+      onCreate={!problem && access?.canCreate ? openCreateDialog : undefined}
+      createLabel="New GMT cost scope"
+    />
+  )
+
   return (
     <div className="flex h-full min-h-0 flex-col overflow-hidden">
       <ScrollArea className="h-full">
-        <div className="space-y-6 p-4 sm:p-6 lg:p-8">
-          <Card className="overflow-hidden border-white/60 bg-white/85 shadow-[0_20px_80px_rgba(15,23,42,0.08)] backdrop-blur dark:border-white/10 dark:bg-slate-950/75">
-            <CardContent className="p-4 sm:p-8 sm:py-2">
-              <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-                <div className="space-y-1.5">
-                  <p className="text-sm font-medium uppercase tracking-[0.18em] text-slate-500 dark:text-slate-400">Merchandising master data</p>
-                  <h1 className="text-2xl font-semibold tracking-tight text-slate-950 dark:text-white sm:text-4xl">GMT Cost Scopes</h1>
-                  <p className="max-w-2xl text-sm leading-6 text-slate-600 dark:text-slate-300">Create, review, and maintain merchandising GMT cost scope records for the selected organization.</p>
-                  <div className="flex flex-wrap gap-2 pt-2">
-                    <Badge variant="secondary" className="rounded-full px-3 py-1">Total {activeTotal}</Badge>
-                    <Badge variant="outline" className="rounded-full px-3 py-1">Active {activeCount}</Badge>
-                    <Badge variant="outline" className="rounded-full px-3 py-1">Deleted {deletedTotal}</Badge>
-                    {recentlyDeletedGmtCostScope ? <Badge variant="destructive" className="rounded-full px-3 py-1">Recently deleted</Badge> : null}
-                  </div>
-                </div>
-                <div className="flex flex-col gap-3 sm:flex-row">
-                  <Button type="button" variant="outline" onClick={triggerRefresh} className="rounded-xl"><RefreshCcw className="size-3.5" />Refresh</Button>
-                  {accessRules?.canCreate ? <Button type="button" onClick={openCreateDialog} className="rounded-xl"><Plus className="size-3.5" />New GMT cost scope</Button> : null}
-                </div>
-              </div>
-            </CardContent>
-          </Card>
+        <div className={PAGE_CLASS}>
+          {starting ? (
+            <PageSkeleton />
+          ) : problem ? (
+            <>
+              {header}
+              <EmptyState
+                title={problem.title}
+                description={problem.description}
+                actionLabel={problem.actionLabel}
+                onAction={triggerRefresh}
+              />
+            </>
+          ) : (
+            <>
+              {header}
 
-          {recentlyDeletedGmtCostScope ? (
-            <Card className="border-amber-200 bg-amber-50/80 shadow-sm dark:border-amber-500/30 dark:bg-amber-500/10">
-              <CardContent className="p-4 sm:p-5">
-                <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-                  <div className="space-y-1">
-                    <p className="text-sm font-semibold text-amber-950 dark:text-amber-50">Recently deleted GMT cost scope</p>
-                    <p className="text-sm text-amber-900/80 dark:text-amber-100/85">{getGmtCostScopeLabel(recentlyDeletedGmtCostScope)} was soft deleted and can still be restored.</p>
-                  </div>
-                  <div className="flex flex-wrap gap-2">
-                    {accessRules?.canUpdate ? <Button type="button" variant="outline" className="rounded-xl border-amber-300 bg-white/70 text-amber-950 hover:bg-white dark:border-amber-400/40 dark:bg-transparent dark:text-amber-50" onClick={() => openPendingActionDialog(recentlyDeletedGmtCostScope, "restore")}><Undo2 className="size-3.5" />Restore</Button> : null}
-                    {accessRules?.canDelete ? <Button type="button" variant="destructive" className="rounded-xl" onClick={() => openPendingActionDialog(recentlyDeletedGmtCostScope, "permanent")}><Trash2 className="size-3.5" />Delete permanently</Button> : null}
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          ) : null}
+              {recentlyDeleted ? (
+                <Card className="border-amber-200 bg-amber-50/80 shadow-sm dark:border-amber-500/30 dark:bg-amber-500/10">
+                  <CardContent className="p-4 sm:p-5">
+                    <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+                      <div className="space-y-1">
+                        <p className="text-sm font-semibold text-amber-950 dark:text-amber-50">Recently deleted GMT cost scope</p>
+                        <p className="text-sm text-amber-900/80 dark:text-amber-100/85">
+                          {getGmtCostScopeLabel(recentlyDeleted)} was soft deleted and can still be restored.
+                        </p>
+                      </div>
+                      {access?.canDelete ? (
+                        <div className="flex flex-wrap gap-2">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            className="rounded-xl border-amber-300 bg-white/70 text-amber-950 hover:bg-white dark:border-amber-400/40 dark:bg-transparent dark:text-amber-50"
+                            onClick={() => openPendingAction(recentlyDeleted, "restore")}
+                          >
+                            <Undo2 className="size-3.5" />
+                            Restore
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="destructive"
+                            className="rounded-xl"
+                            onClick={() => openPendingAction(recentlyDeleted, "permanent")}
+                          >
+                            <Trash2 className="size-3.5" />
+                            Delete permanently
+                          </Button>
+                        </div>
+                      ) : null}
+                    </div>
+                  </CardContent>
+                </Card>
+              ) : null}
 
-          <ActiveGmtCostScopesSection
-            gmtCostScopes={gmtCostScopes}
-            meta={meta}
-            page={page}
-            limit={limit}
-            loadingGmtCostScopes={loadingGmtCostScopes}
-            draftFilters={draftFilters}
-            activeFilters={activeFilters}
-            onDraftFiltersChange={setDraftFilters}
-            onActiveFiltersChange={setActiveFilters}
-            onPageChange={setPage}
-            onLimitChange={setLimit}
-            onCreateGmtCostScope={openCreateDialog}
-            onEditGmtCostScope={openEditDialog}
-            onDeleteGmtCostScope={requestSoftDelete}
-            onResetFilters={resetActiveFilters}
-            canCreateGmtCostScope={Boolean(accessRules?.canCreate)}
-            canUpdateGmtCostScope={Boolean(accessRules?.canUpdate)}
-            canDeleteGmtCostScope={Boolean(accessRules?.canDelete)}
-          />
+              <ActiveGmtCostScopesSection
+                data={gmtCostScopes}
+                meta={meta}
+                loading={loading}
+                page={page}
+                limit={limit}
+                filters={activeFilters}
+                access={access ?? NO_ACCESS}
+                onFilterChange={(next) => {
+                  setActiveFilters(next)
+                  setPage(1)
+                }}
+                onPageChange={setPage}
+                onLimitChange={setLimit}
+                onEdit={openEditDialog}
+                onDelete={setDeleteTarget}
+              />
 
-          {accessRules?.canDelete ? (
-            <DeletedGmtCostScopesSection
-              deletedGmtCostScopes={deletedGmtCostScopes}
-              deletedMeta={deletedMeta}
-              deletedPage={deletedPage}
-              deletedLimit={deletedLimit}
-              loadingDeletedGmtCostScopes={loadingDeletedGmtCostScopes}
-              deletedError={deletedError}
-              deletedDraftFilters={deletedDraftFilters}
-              deletedActiveFilters={deletedActiveFilters}
-              onDeletedDraftFiltersChange={setDeletedDraftFilters}
-              onDeletedActiveFiltersChange={setDeletedActiveFilters}
-              onDeletedPageChange={setDeletedPage}
-              onDeletedLimitChange={setDeletedLimit}
-              onOpenAction={openPendingActionDialog}
-              canRestoreGmtCostScope={Boolean(accessRules?.canUpdate)}
-              canPermanentlyDeleteGmtCostScope={Boolean(accessRules?.canDelete)}
-            />
-          ) : null}
+              {canSeeDeleted ? (
+                <DeletedGmtCostScopesSection
+                  data={deletedGmtCostScopes}
+                  meta={deletedMeta}
+                  loading={loading}
+                  page={deletedPage}
+                  limit={deletedLimit}
+                  filters={deletedFilters}
+                  access={access ?? NO_ACCESS}
+                  onFilterChange={(next) => {
+                    setDeletedFilters(next)
+                    setDeletedPage(1)
+                  }}
+                  onPageChange={setDeletedPage}
+                  onLimitChange={setDeletedLimit}
+                  onOpenAction={openPendingAction}
+                />
+              ) : null}
+            </>
+          )}
         </div>
       </ScrollArea>
 
       <GmtCostScopeFormDialog
         open={editorOpen}
-        mode={editorMode}
         loading={editorLoading}
         submitting={editorSubmitting}
         error={editorError}
-        initialValues={editorInitialValues}
+        mode={editorMode}
+        values={editorValues}
+        onValuesChange={setEditorValues}
         onOpenChange={(open) => {
-          setEditorOpen(open)
-          if (!open) {
-            setEditorInitialValues(DEFAULT_FORM_VALUES)
-            setEditorError("")
-            setEditorLoading(false)
-            setEditorSubmitting(false)
-            setEditingId(null)
-          }
+          if (!open) closeEditor()
         }}
         onSubmit={submitEditor}
       />
@@ -771,19 +664,21 @@ export function GmtCostScopeWorkspace({ apiUrl }: { apiUrl: string }) {
         open={Boolean(deleteTarget)}
         gmtCostScope={deleteTarget}
         working={deleteWorking}
-        onOpenChange={(open) => { if (!open) setDeleteTarget(null) }}
+        onOpenChange={(open) => {
+          if (!open) setDeleteTarget(null)
+        }}
         onConfirm={confirmSoftDelete}
       />
 
-      <RecentlyDeletedDialog
-        open={Boolean(pendingActionTarget && pendingActionMode)}
-        action={pendingActionMode ?? "restore"}
-        gmtCostScope={pendingActionTarget}
-        working={pendingActionWorking}
+      <DeletedActionDialog
+        open={Boolean(pendingTarget && pendingMode)}
+        action={pendingMode ?? "restore"}
+        gmtCostScope={pendingTarget}
+        working={pendingWorking}
         onOpenChange={(open) => {
           if (!open) {
-            setPendingActionTarget(null)
-            setPendingActionMode(null)
+            setPendingTarget(null)
+            setPendingMode(null)
           }
         }}
         onConfirm={confirmPendingAction}

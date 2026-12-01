@@ -1,4 +1,4 @@
-// Step 3: Merchandising — the masters (buyer, color, size, embellishment, fabric process, GMT cost scope,
+// Step 3: Merchandising — the masters (buyer, color, size, embellishment, GMT cost scope,
 // TNA task), style, job (with its PO tools and AI Assist), order placement and TNA.
 
 import { organizationPath, isRecord, type O2sContext, type O2sRule } from "../adapter"
@@ -162,7 +162,6 @@ export const merchandisingRules: O2sRule[] = [
   ...crudRules("color", `${MERCH}/color`, { label: "This color" }),
   ...crudRules("size", `${MERCH}/size`, { label: "This size" }),
   ...crudRules("embellishment", `${MERCH}/embellishment`, { label: "This embellishment" }),
-  ...crudRules("fabric-process", `${MERCH}/fabric-process`, { label: "This fabric process" }),
   ...crudRules("gmt-cost-scope", `${MERCH}/gmt-cost-scope`, { label: "This cost scope", queryNames: { costName: "name" } }),
   ...crudRules("tna-task", `${MERCH}/tna-task`, { label: "This TNA task" }),
 

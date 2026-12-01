@@ -44,10 +44,10 @@ export type ColorRecord = {
   deleted_at?: string | null
 }
 
+/** Only properties of the backend's ColorParams. */
 export type ColorFilterValues = {
   colorName: string
   colorDisplayName: string
-  colorDescription: string
 }
 
 export type ColorFormValues = {
@@ -56,4 +56,25 @@ export type ColorFormValues = {
   colorDescription: string
   colorHexCode: string
   isActive: boolean
+}
+
+/** What the user may do on the Color Setup menu. */
+export type ColorAccessRules = {
+  canView: boolean
+  canCreate: boolean
+  canUpdate: boolean
+  canDelete: boolean
+}
+
+export const EMPTY_FILTERS: ColorFilterValues = {
+  colorName: "",
+  colorDisplayName: "",
+}
+
+export const EMPTY_FORM_VALUES: ColorFormValues = {
+  colorName: "",
+  colorDisplayName: "",
+  colorDescription: "",
+  colorHexCode: "",
+  isActive: true,
 }

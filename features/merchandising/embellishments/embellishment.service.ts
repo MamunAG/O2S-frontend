@@ -60,20 +60,24 @@ async function readJsonResponse<T>(response: Response) {
 }
 
 function appendFilterParams(url: URL, filters: Partial<EmbellishmentFilterValues>) {
-  const name = filters.name?.trim() ?? ""
-  const remarks = filters.remarks?.trim() ?? ""
-
-  if (name) {
-    url.searchParams.set("name", name)
-  }
-
-  if (remarks) {
-    url.searchParams.set("remarks", remarks)
+  for (const [key, value] of Object.entries(filters)) {
+    const trimmedValue = value?.trim()
+    if (trimmedValue) url.searchParams.set(key, trimmedValue)
   }
 }
 
-function mapActiveStatus(value: boolean) {
-  return value ? "Y" : "N"
+// null, not undefined: a field left out of the payload keeps its stored value, so it could never be cleared.
+function optionalString(value: string) {
+  const trimmedValue = value.trim()
+  return trimmedValue || null
+}
+
+function buildEmbellishmentPayload(values: EmbellishmentFormValues) {
+  return {
+    name: values.name.trim(),
+    remarks: optionalString(values.remarks),
+    isActive: values.isActive,
+  }
 }
 
 export async function fetchEmbellishments({
@@ -160,11 +164,7 @@ export async function createEmbellishment({
       organizationId,
       contentType: "application/json",
     }),
-    body: JSON.stringify({
-      name: payload.name.trim(),
-      remarks: payload.remarks.trim() || undefined,
-      isActive: mapActiveStatus(payload.isActive),
-    }),
+    body: JSON.stringify(buildEmbellishmentPayload(payload)),
   })
 
   const payloadData = await readJsonResponse<EmbellishmentRecord>(response)
@@ -196,11 +196,7 @@ export async function updateEmbellishment({
       organizationId,
       contentType: "application/json",
     }),
-    body: JSON.stringify({
-      name: payload.name.trim(),
-      remarks: payload.remarks.trim() || undefined,
-      isActive: mapActiveStatus(payload.isActive),
-    }),
+    body: JSON.stringify(buildEmbellishmentPayload(payload)),
   })
 
   const payloadData = await readJsonResponse<EmbellishmentRecord>(response)

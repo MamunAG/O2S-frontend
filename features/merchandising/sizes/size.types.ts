@@ -41,6 +41,7 @@ export type SizeRecord = {
   deleted_at?: string | null
 }
 
+/** Only properties of the backend's SizeParams. */
 export type SizeFilterValues = {
   sizeName: string
 }
@@ -48,4 +49,21 @@ export type SizeFilterValues = {
 export type SizeFormValues = {
   sizeName: string
   isActive: boolean
+}
+
+/** What the user may do on the Size Setup menu. */
+export type SizeAccessRules = {
+  canView: boolean
+  canCreate: boolean
+  canUpdate: boolean
+  canDelete: boolean
+}
+
+export const EMPTY_FILTERS: SizeFilterValues = {
+  sizeName: "",
+}
+
+export const EMPTY_FORM_VALUES: SizeFormValues = {
+  sizeName: "",
+  isActive: true,
 }

@@ -389,11 +389,6 @@ export const MODULE_NAVIGATION: ModuleNavigationItem[] = [
                 permissionMenuName: "Style Setup",
               },
               {
-                label: "Fabric Process Setup",
-                href: "/merchandising/masters/fabric-processes",
-                permissionMenuName: "Fabric Process Setup",
-              },
-              {
                 label: "GMT Cost Scope Setup",
                 href: "/merchandising/masters/gmt-cost-scopes",
                 permissionMenuName: "GMT Cost Scope Setup",

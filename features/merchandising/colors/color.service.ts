@@ -5,6 +5,7 @@ import type {
   ColorRecord,
   PaginatedResponse,
 } from "./color.types"
+import { normalizeHexColorCode } from "./color-hex"
 
 function buildApiUrl(apiUrl: string, path: string) {
   return new URL(path, apiUrl)
@@ -60,31 +61,26 @@ async function readJsonResponse<T>(response: Response) {
 }
 
 function appendFilterParams(url: URL, filters: Partial<ColorFilterValues>) {
-  const colorName = filters.colorName?.trim() ?? ""
-  const colorDisplayName = filters.colorDisplayName?.trim() ?? ""
-  const colorDescription = filters.colorDescription?.trim() ?? ""
-
-  if (colorName) {
-    url.searchParams.set("colorName", colorName)
-  }
-
-  if (colorDisplayName) {
-    url.searchParams.set("colorDisplayName", colorDisplayName)
-  }
-
-  if (colorDescription) {
-    url.searchParams.set("colorDescription", colorDescription)
+  for (const [key, value] of Object.entries(filters)) {
+    const trimmedValue = value?.trim()
+    if (trimmedValue) url.searchParams.set(key, trimmedValue)
   }
 }
 
-function normalizeHexColorCode(value: string) {
-  const trimmed = value.trim()
+// null, not undefined: a field left out of the payload keeps its stored value, so it could never be cleared.
+function optionalString(value: string) {
+  const trimmedValue = value.trim()
+  return trimmedValue || null
+}
 
-  if (!trimmed) {
-    return undefined
+function buildColorPayload(values: ColorFormValues) {
+  return {
+    colorName: values.colorName.trim(),
+    colorDisplayName: optionalString(values.colorDisplayName),
+    colorDescription: optionalString(values.colorDescription),
+    colorHexCode: normalizeHexColorCode(values.colorHexCode) || null,
+    isActive: values.isActive,
   }
-
-  return trimmed.startsWith("#") ? trimmed.toUpperCase() : `#${trimmed.toUpperCase()}`
 }
 
 export async function fetchColors({
@@ -171,13 +167,7 @@ export async function createColor({
       organizationId,
       contentType: "application/json",
     }),
-    body: JSON.stringify({
-      colorName: payload.colorName.trim(),
-      colorDisplayName: payload.colorDisplayName.trim() || undefined,
-      colorDescription: payload.colorDescription.trim() || undefined,
-      colorHexCode: normalizeHexColorCode(payload.colorHexCode),
-      isActive: payload.isActive,
-    }),
+    body: JSON.stringify(buildColorPayload(payload)),
   })
 
   const payloadData = await readJsonResponse<ColorRecord>(response)
@@ -209,13 +199,7 @@ export async function updateColor({
       organizationId,
       contentType: "application/json",
     }),
-    body: JSON.stringify({
-      colorName: payload.colorName.trim(),
-      colorDisplayName: payload.colorDisplayName.trim() || undefined,
-      colorDescription: payload.colorDescription.trim() || undefined,
-      colorHexCode: normalizeHexColorCode(payload.colorHexCode),
-      isActive: payload.isActive,
-    }),
+    body: JSON.stringify(buildColorPayload(payload)),
   })
 
   const payloadData = await readJsonResponse<ColorRecord>(response)

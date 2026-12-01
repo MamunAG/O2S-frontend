@@ -1,37 +1,43 @@
 "use client"
 
 import { useMemo } from "react"
-import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, MoreHorizontal, Search } from "lucide-react"
-import { type ColumnDef, getCoreRowModel, useReactTable } from "@tanstack/react-table"
+import { MoreHorizontal, Trash2 } from "lucide-react"
+import type { ColumnDef } from "@tanstack/react-table"
 
-import { AppDataTable } from "@/components/app-data-table"
+import { AppDataFilterForm, FILTER_DEBOUNCE_MS } from "@/components/app-data-filter-form"
+import { AppDataSection } from "@/components/app-data-section"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
-import { Input } from "@/components/ui/input"
-import { Skeleton } from "@/components/ui/skeleton"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
 
-import type { GmtCostScopeFilterValues, GmtCostScopeRecord, PaginationMeta } from "../gmt-cost-scope.types"
+import {
+  EMPTY_FILTERS,
+  type GmtCostScopeAccessRules,
+  type GmtCostScopeFilterValues,
+  type GmtCostScopeRecord,
+  type PaginationMeta,
+} from "../gmt-cost-scope.types"
 
-type DeletedGmtCostScopeActionMode = "restore" | "permanent"
+export type DeletedGmtCostScopeActionMode = "restore" | "permanent"
 
 type DeletedGmtCostScopesSectionProps = {
-  deletedGmtCostScopes: GmtCostScopeRecord[]
-  deletedMeta: PaginationMeta | null
-  deletedPage: number
-  deletedLimit: number
-  loadingDeletedGmtCostScopes: boolean
-  deletedError: string
-  deletedDraftFilters: GmtCostScopeFilterValues
-  deletedActiveFilters: GmtCostScopeFilterValues
-  onDeletedDraftFiltersChange: (nextValues: GmtCostScopeFilterValues) => void
-  onDeletedActiveFiltersChange: (nextValues: GmtCostScopeFilterValues) => void
-  onDeletedPageChange: (nextPage: number) => void
-  onDeletedLimitChange: (nextPageSize: number) => void
+  data: GmtCostScopeRecord[]
+  meta: PaginationMeta | null
+  page: number
+  limit: number
+  loading: boolean
+  filters: GmtCostScopeFilterValues
+  access: GmtCostScopeAccessRules
+  onFilterChange: (nextValues: GmtCostScopeFilterValues) => void
+  onPageChange: (nextPage: number) => void
+  onLimitChange: (nextPageSize: number) => void
   onOpenAction: (gmtCostScope: GmtCostScopeRecord, mode: DeletedGmtCostScopeActionMode) => void
-  canRestoreGmtCostScope: boolean
-  canPermanentlyDeleteGmtCostScope: boolean
 }
 
 function formatDate(value?: string | null) {
@@ -41,212 +47,189 @@ function formatDate(value?: string | null) {
   return new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeStyle: "short" }).format(parsed)
 }
 
-function getUserLabel(user?: { name?: string | null } | null, fallback?: string | null) {
-  return user?.name?.trim() || fallback?.trim() || ""
+function getDeletedByLabel(gmtCostScope: GmtCostScopeRecord) {
+  const user = gmtCostScope.deleted_by_user?.name?.trim() || gmtCostScope.deleted_by_id?.trim() || ""
+  return user ? `Deleted by ${user}` : "Deleted item"
 }
 
 function EmptyState({ title, description }: { title: string; description: string }) {
   return (
     <div className="flex min-h-72 flex-col items-center justify-center rounded-3xl border border-dashed border-slate-200 bg-white/75 px-6 py-12 text-center shadow-[0_20px_80px_rgba(15,23,42,0.06)] backdrop-blur dark:border-white/10 dark:bg-slate-950/60">
-      <h3 className="text-lg font-semibold text-slate-950 dark:text-white">{title}</h3>
+      <div className="flex size-12 items-center justify-center rounded-2xl bg-slate-900 text-white dark:bg-white dark:text-slate-900">
+        <Trash2 className="size-5" />
+      </div>
+      <h3 className="mt-4 text-lg font-semibold text-slate-950 dark:text-white">{title}</h3>
       <p className="mt-2 max-w-lg text-sm leading-6 text-slate-600 dark:text-slate-300">{description}</p>
     </div>
   )
 }
 
-export function DeletedGmtCostScopesSection({
-  deletedGmtCostScopes,
-  deletedMeta,
-  deletedPage,
-  deletedLimit,
-  loadingDeletedGmtCostScopes,
-  deletedError,
-  deletedDraftFilters,
-  deletedActiveFilters,
-  onDeletedDraftFiltersChange,
-  onDeletedActiveFiltersChange,
-  onDeletedPageChange,
-  onDeletedLimitChange,
+function RowActions({
+  gmtCostScope,
   onOpenAction,
-  canRestoreGmtCostScope,
-  canPermanentlyDeleteGmtCostScope,
+}: {
+  gmtCostScope: GmtCostScopeRecord
+  onOpenAction: (gmtCostScope: GmtCostScopeRecord, mode: DeletedGmtCostScopeActionMode) => void
+}) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button type="button" variant="ghost" size="icon-sm" className="rounded-full">
+          <MoreHorizontal className="size-3.5" />
+          <span className="sr-only">Open deleted item actions</span>
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-44">
+        <DropdownMenuItem onSelect={() => onOpenAction(gmtCostScope, "restore")}>Restore GMT cost scope</DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem variant="destructive" onSelect={() => onOpenAction(gmtCostScope, "permanent")}>
+          Delete permanently
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}
+
+export function DeletedGmtCostScopesSection({
+  data,
+  meta,
+  page,
+  limit,
+  loading,
+  filters,
+  access,
+  onFilterChange,
+  onPageChange,
+  onLimitChange,
+  onOpenAction,
 }: DeletedGmtCostScopesSectionProps) {
-  const deletedPageSummary = useMemo(() => {
-    if (!deletedMeta || deletedMeta.total === 0) return "No deleted GMT cost scopes found"
-    const start = (deletedMeta.page - 1) * deletedMeta.limit + 1
-    const end = Math.min(deletedMeta.page * deletedMeta.limit, deletedMeta.total)
-    return `Showing ${start}-${end} of ${deletedMeta.total}`
-  }, [deletedMeta])
+  const filtersActive = Object.values(filters).some((value) => value.trim())
+  // The API asks for Delete on the GMT Cost Scope Setup menu for both restore and permanent delete.
+  const canAct = access.canDelete
 
-  const deletedFilterCount = useMemo(
-    () => [deletedDraftFilters.name].filter((value) => value.trim()).length,
-    [deletedDraftFilters],
+  const pageSummary = useMemo(() => {
+    if (!meta || meta.total === 0) return "No deleted GMT cost scopes found"
+    const start = (meta.page - 1) * meta.limit + 1
+    const end = Math.min(meta.page * meta.limit, meta.total)
+    return `Showing ${start}-${end} of ${meta.total}`
+  }, [meta])
+
+  const columns = useMemo<ColumnDef<GmtCostScopeRecord>[]>(() => [
+    {
+      id: "gmtCostScope",
+      header: "GMT cost scope",
+      cell: ({ row }) => (
+        <div className="pl-4">
+          <p className="truncate text-xs font-semibold text-slate-950 dark:text-slate-50">{row.original.name}</p>
+        </div>
+      ),
+    },
+    {
+      id: "deleted",
+      header: "Deleted",
+      cell: ({ row }) => (
+        <div>
+          <p className="text-xs text-slate-700 dark:text-slate-200">{formatDate(row.original.deleted_at)}</p>
+          <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">{getDeletedByLabel(row.original)}</p>
+        </div>
+      ),
+    },
+    {
+      id: "actions",
+      header: () => <span className="pr-4">Actions</span>,
+      cell: ({ row }) =>
+        canAct ? (
+          <div className="pr-4 text-right">
+            <RowActions gmtCostScope={row.original} onOpenAction={onOpenAction} />
+          </div>
+        ) : (
+          <div className="pr-4 text-right text-xs text-slate-400 dark:text-slate-500">No actions</div>
+        ),
+    },
+  ], [canAct, onOpenAction])
+
+  const clearFilters = () => {
+    onFilterChange(EMPTY_FILTERS)
+    onPageChange(1)
+  }
+
+  const emptyState = (
+    <EmptyState
+      title="No deleted GMT cost scopes found"
+      description={
+        filtersActive
+          ? "Try clearing or relaxing the current filters."
+          : "Soft deleted GMT cost scopes will appear here when users remove them."
+      }
+    />
   )
-  const deletedFiltersActive = Boolean(deletedActiveFilters.name)
-
-  const deletedColumns = useMemo<ColumnDef<GmtCostScopeRecord>[]>(
-    () => [
-      {
-        id: "gmtCostScope",
-        header: "GMT cost scope",
-        cell: ({ row }) => {
-          const gmtCostScope = row.original
-          return (
-            <div className="pl-4">
-              <p className="truncate text-xs font-semibold text-slate-950 dark:text-slate-50">{gmtCostScope.name}</p>
-              <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">ID #{gmtCostScope.id}</p>
-            </div>
-          )
-        },
-      },
-      {
-        id: "deleted",
-        header: "Deleted",
-        cell: ({ row }) => {
-          const gmtCostScope = row.original
-          return (
-            <div className="space-y-1">
-              <p className="text-xs text-slate-700 dark:text-slate-200">{formatDate(gmtCostScope.deleted_at)}</p>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                {getUserLabel(gmtCostScope.deleted_by_user, gmtCostScope.deleted_by_id) || "Deleted item"}
-              </p>
-            </div>
-          )
-        },
-      },
-      {
-        id: "actions",
-        header: () => <span className="pr-4">Actions</span>,
-        cell: ({ row }) => {
-          const gmtCostScope = row.original
-          const hasActions = canRestoreGmtCostScope || canPermanentlyDeleteGmtCostScope
-          if (!hasActions) return <div className="pr-4 text-right text-xs text-slate-400 dark:text-slate-500">No actions</div>
-
-          return (
-            <div className="pr-4 text-right">
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button type="button" variant="ghost" size="icon-sm" className="rounded-full">
-                    <MoreHorizontal className="size-3.5" />
-                    <span className="sr-only">Open deleted item actions</span>
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-48">
-                  {canRestoreGmtCostScope ? <DropdownMenuItem onSelect={() => onOpenAction(gmtCostScope, "restore")}>Restore GMT cost scope</DropdownMenuItem> : null}
-                  {canRestoreGmtCostScope && canPermanentlyDeleteGmtCostScope ? <DropdownMenuSeparator /> : null}
-                  {canPermanentlyDeleteGmtCostScope ? <DropdownMenuItem variant="destructive" onSelect={() => onOpenAction(gmtCostScope, "permanent")}>Delete permanently</DropdownMenuItem> : null}
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </div>
-          )
-        },
-      },
-    ],
-    [canPermanentlyDeleteGmtCostScope, canRestoreGmtCostScope, onOpenAction],
-  )
-
-  const deletedTable = useReactTable({ data: deletedGmtCostScopes, columns: deletedColumns, getCoreRowModel: getCoreRowModel() })
 
   return (
-    <Card className="overflow-hidden border-white/60 bg-white/80 shadow-[0_20px_80px_rgba(15,23,42,0.08)] backdrop-blur dark:border-white/10 dark:bg-slate-950/70">
-      <CardHeader className="border-b border-slate-200/70 dark:border-white/10">
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <CardTitle className="text-lg">Deleted GMT cost scopes</CardTitle>
-            <CardDescription>Restore old soft deleted GMT cost scopes or remove them permanently.</CardDescription>
+    <AppDataSection
+      title="Deleted GMT cost scopes"
+      collapsible
+      defaultCollapsed
+      data={data}
+      columns={columns}
+      loading={loading}
+      pageSummary={pageSummary}
+      page={page}
+      totalPages={meta?.totalPages ?? 1}
+      pageSize={limit}
+      pageSizeOptions={[5, 10, 25, 50]}
+      onPageChange={onPageChange}
+      onPageSizeChange={(nextPageSize) => {
+        onLimitChange(nextPageSize)
+        onPageChange(1)
+      }}
+      getRowId={(gmtCostScope) => gmtCostScope.id}
+      emptyState={emptyState}
+      mobileSkeletonClassName="h-28 rounded-2xl"
+      columnClassNames={{
+        gmtCostScope: "h-8 py-1",
+        deleted: "h-8 py-1",
+        actions: "h-8 py-1",
+      }}
+      headerBadges={
+        <Badge variant="outline" className="w-fit rounded-full px-2.5 py-0.5 text-[11px]">
+          {meta?.total ?? data.length} deleted
+        </Badge>
+      }
+      filters={
+        <AppDataFilterForm
+          fields={[
+            {
+              id: "deletedGmtCostScopeName",
+              label: "GMT cost scope name",
+              kind: "text",
+              value: filters.name,
+              placeholder: "Input GMT cost scope name",
+              onValueChange: (name) => onFilterChange({ ...filters, name }),
+            },
+          ]}
+          debounceMs={FILTER_DEBOUNCE_MS}
+          onReset={clearFilters}
+        />
+      }
+      renderMobileItem={(gmtCostScope) => (
+        <article className="rounded-2xl border border-slate-200/70 bg-white/90 p-4 shadow-sm dark:border-white/10 dark:bg-white/3">
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-sm font-semibold text-slate-950 dark:text-slate-50">{gmtCostScope.name}</p>
+            </div>
+            {canAct ? <RowActions gmtCostScope={gmtCostScope} onOpenAction={onOpenAction} /> : null}
           </div>
-          <Badge variant="outline" className="w-fit rounded-full px-3 py-1">{deletedMeta?.total ?? deletedGmtCostScopes.length} deleted</Badge>
-        </div>
-      </CardHeader>
-      <CardContent className="p-0">
-        <div className="border-b border-slate-200/70 p-4 dark:border-white/10">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-            <div className="grid w-full gap-3 sm:grid-cols-1 lg:max-w-xl">
-              <div className="space-y-1">
-                <label htmlFor="deletedGmtCostScopeName" className="text-xs font-medium text-slate-700 dark:text-slate-300">GMT cost scope name</label>
-                <Input
-                  id="deletedGmtCostScopeName"
-                  value={deletedDraftFilters.name}
-                  className="h-9 rounded-md px-2 text-xs"
-                  onChange={(event) => onDeletedDraftFiltersChange({ ...deletedDraftFilters, name: event.target.value })}
-                  placeholder="Input GMT cost scope name"
-                />
-              </div>
-            </div>
-            <div className="flex flex-col gap-2 sm:flex-row">
-              <Button type="button" className="w-full rounded-xl sm:w-auto" onClick={() => { onDeletedActiveFiltersChange(deletedDraftFilters); onDeletedPageChange(1) }}><Search className="size-3.5" />Search</Button>
-              <Button type="button" variant="outline" className="w-full rounded-xl sm:w-auto" onClick={() => { const cleared = { name: "", isActive: "" }; onDeletedDraftFiltersChange(cleared); onDeletedActiveFiltersChange(cleared); onDeletedPageChange(1) }}>Reset</Button>
-            </div>
+
+          <div className="mt-3 flex flex-wrap gap-2">
+            <Badge variant="destructive" className="rounded-full px-3 py-1">Deleted</Badge>
           </div>
-          <div className="mt-2 flex items-center justify-between">
-            <Badge variant="outline" className="rounded-full px-2.5 py-0.5 text-[11px]">{deletedFilterCount} active filter{deletedFilterCount === 1 ? "" : "s"}</Badge>
-            <p className="text-xs text-slate-500 dark:text-slate-400">{deletedPageSummary}</p>
+
+          <div className="mt-4 space-y-1 text-xs text-slate-500 dark:text-slate-400">
+            <p>Deleted: {formatDate(gmtCostScope.deleted_at)}</p>
+            <p>{getDeletedByLabel(gmtCostScope)}</p>
           </div>
-        </div>
-
-        {deletedError ? <div className="p-4"><EmptyState title="Unable to load deleted GMT cost scopes" description={deletedError} /></div> : null}
-
-        {!deletedError ? (
-          <>
-            <div className="lg:hidden">
-              {loadingDeletedGmtCostScopes ? (
-                <div className="space-y-3 p-4">{Array.from({ length: 5 }).map((_, index) => <Skeleton key={index} className="h-24 rounded-2xl" />)}</div>
-              ) : deletedGmtCostScopes.length > 0 ? (
-                <div className="space-y-3 p-4">
-                  {deletedGmtCostScopes.map((gmtCostScope) => (
-                    <article key={gmtCostScope.id} className="rounded-2xl border border-slate-200/70 bg-white/90 p-4 shadow-sm dark:border-white/10 dark:bg-white/[0.03]">
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="min-w-0 flex-1">
-                          <p className="truncate text-sm font-semibold text-slate-950 dark:text-slate-50">{gmtCostScope.name}</p>
-                          <p className="truncate text-xs text-slate-500 dark:text-slate-400">ID #{gmtCostScope.id}</p>
-                        </div>
-                        {canRestoreGmtCostScope || canPermanentlyDeleteGmtCostScope ? (
-                          <DropdownMenu>
-                            <DropdownMenuTrigger asChild><Button type="button" variant="ghost" size="icon-sm" className="rounded-full"><MoreHorizontal className="size-3.5" /></Button></DropdownMenuTrigger>
-                            <DropdownMenuContent align="end" className="w-48">
-                              {canRestoreGmtCostScope ? <DropdownMenuItem onSelect={() => onOpenAction(gmtCostScope, "restore")}>Restore GMT cost scope</DropdownMenuItem> : null}
-                              {canRestoreGmtCostScope && canPermanentlyDeleteGmtCostScope ? <DropdownMenuSeparator /> : null}
-                              {canPermanentlyDeleteGmtCostScope ? <DropdownMenuItem variant="destructive" onSelect={() => onOpenAction(gmtCostScope, "permanent")}>Delete permanently</DropdownMenuItem> : null}
-                            </DropdownMenuContent>
-                          </DropdownMenu>
-                        ) : null}
-                      </div>
-                      <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">Deleted: {formatDate(gmtCostScope.deleted_at)}</p>
-                      <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{getUserLabel(gmtCostScope.deleted_by_user, gmtCostScope.deleted_by_id) || "Deleted item"}</p>
-                    </article>
-                  ))}
-                </div>
-              ) : (
-                <div className="p-4"><EmptyState title="No deleted GMT cost scopes found" description={deletedFiltersActive ? "Try clearing or relaxing the current filters." : "Soft deleted GMT cost scopes will appear here when users remove them."} /></div>
-              )}
-              <div className="flex flex-col gap-3 border-t border-slate-200/70 px-4 py-4 dark:border-white/10 sm:flex-row sm:items-center sm:justify-between">
-                <p className="text-xs text-slate-500 dark:text-slate-400">{deletedPageSummary}</p>
-                <div className="flex items-center justify-between gap-2">
-                  <Button type="button" variant="outline" size="icon-sm" className="rounded-xl" onClick={() => onDeletedPageChange(1)} disabled={loadingDeletedGmtCostScopes || deletedPage <= 1}><ChevronsLeft className="size-3.5" /></Button>
-                  <Button type="button" variant="outline" size="icon-sm" className="rounded-xl" onClick={() => onDeletedPageChange(Math.max(1, deletedPage - 1))} disabled={loadingDeletedGmtCostScopes || deletedPage <= 1}><ChevronLeft className="size-3.5" /></Button>
-                  <Button type="button" variant="outline" size="icon-sm" className="rounded-xl" onClick={() => onDeletedPageChange(Math.min(deletedMeta?.totalPages ?? 1, deletedPage + 1))} disabled={loadingDeletedGmtCostScopes || deletedPage >= (deletedMeta?.totalPages ?? 1)}><ChevronRight className="size-3.5" /></Button>
-                  <Button type="button" variant="outline" size="icon-sm" className="rounded-xl" onClick={() => onDeletedPageChange(deletedMeta?.totalPages ?? 1)} disabled={loadingDeletedGmtCostScopes || deletedPage >= (deletedMeta?.totalPages ?? 1)}><ChevronsRight className="size-3.5" /></Button>
-                </div>
-              </div>
-            </div>
-
-            <div className="hidden lg:block">
-              <AppDataTable
-                table={deletedTable}
-                pageSummary={deletedPageSummary}
-                page={deletedPage}
-                totalPages={deletedMeta?.totalPages ?? 1}
-                pageSize={deletedLimit}
-                isLoading={loadingDeletedGmtCostScopes}
-                pageSizeOptions={[5, 10, 25, 50]}
-                onPageChange={(nextPage) => onDeletedPageChange(nextPage)}
-                onPageSizeChange={(nextPageSize) => { onDeletedLimitChange(nextPageSize); onDeletedPageChange(1) }}
-                emptyState={<EmptyState title="No deleted GMT cost scopes found" description={deletedFiltersActive ? "Try clearing or relaxing the current filters." : "Soft deleted GMT cost scopes will appear here when users remove them."} />}
-              />
-            </div>
-          </>
-        ) : null}
-      </CardContent>
-    </Card>
+        </article>
+      )}
+    />
   )
 }

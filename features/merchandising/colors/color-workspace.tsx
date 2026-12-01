@@ -1,33 +1,31 @@
 "use client"
 
-import { useCallback, useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
-import {
-  Loader2,
-  Paintbrush,
-  Plus,
-  RefreshCcw,
-  Trash2,
-  Undo2,
-} from "lucide-react"
+import { Loader2, Trash2, Undo2 } from "lucide-react"
 import { toast } from "sonner"
 
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
-import { Badge } from "@/components/ui/badge"
+import { ModulePageHeader } from "@/components/module-page-header"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { ScrollArea } from "@/components/ui/scroll-area"
-import { Skeleton } from "@/components/ui/skeleton"
 import { fetchCurrentMenuPermission } from "@/features/iam/menu-permissions/menu-permission.service"
 import { parseStoredAuthUser } from "@/lib/auth-session"
-import {
-  readSelectedOrganizationId,
-  SELECTED_ORGANIZATION_CHANGED_EVENT,
-} from "@/lib/organization-selection"
+import { readSelectedOrganizationId, SELECTED_ORGANIZATION_CHANGED_EVENT } from "@/lib/organization-selection"
 
+import { ActiveColorsSection, EmptyState } from "./component/active-colors-section"
 import { ColorFormDialog } from "./component/color-form-dialog"
-import { ColorTableSection } from "./component/color-table-section"
-import { DeletedColorsCard } from "./component/deleted-colors-card"
+import { DeletedColorsSection, type DeletedColorActionMode } from "./component/deleted-colors-section"
 import {
   createColor,
   fetchColor,
@@ -37,117 +35,41 @@ import {
   softDeleteColor,
   updateColor,
 } from "./color.service"
-import type {
-  ColorFilterValues,
-  ColorFormValues,
-  ColorRecord,
-  PaginationMeta,
+import {
+  EMPTY_FILTERS,
+  EMPTY_FORM_VALUES,
+  type ColorAccessRules,
+  type ColorFilterValues,
+  type ColorFormValues,
+  type ColorRecord,
+  type PaginationMeta,
 } from "./color.types"
 
-type ColorEditorMode = "create" | "edit"
-type PendingDeleteMode = "soft" | "restore" | "permanent"
-type ColorAccessRules = {
-  canView: boolean
-  canCreate: boolean
-  canUpdate: boolean
-  canDelete: boolean
-}
+type EditorMode = "create" | "edit"
 
 const COLOR_MENU_NAME = "Color Setup"
-const EMPTY_ACCESS_RULES: ColorAccessRules = {
-  canView: false,
-  canCreate: false,
-  canUpdate: false,
-  canDelete: false,
-}
 
-const DEFAULT_FILTERS: ColorFilterValues = {
-  colorName: "",
-  colorDisplayName: "",
-  colorDescription: "",
-}
+const NO_ACCESS: ColorAccessRules = { canView: false, canCreate: false, canUpdate: false, canDelete: false }
+const FULL_ACCESS: ColorAccessRules = { canView: true, canCreate: true, canUpdate: true, canDelete: true }
 
-const DEFAULT_FORM_VALUES: ColorFormValues = {
-  colorName: "",
-  colorDisplayName: "",
-  colorDescription: "",
-  colorHexCode: "",
-  isActive: true,
-}
+const CARD_CLASS =
+  "overflow-hidden border-white/60 bg-white/85 shadow-[0_20px_80px_rgba(15,23,42,0.08)] backdrop-blur dark:border-white/10 dark:bg-slate-950/75"
 
+// Inline-size containment: one-line text and the table never widen the page on a phone.
+const PAGE_CLASS = "min-w-0 space-y-4 p-2 [contain:inline-size] sm:p-3 lg:p-4"
+
+/** The name shown in dialogs and the recently-deleted banner. */
 function getColorLabel(color: ColorRecord) {
   return color.colorDisplayName?.trim() || color.colorName
 }
 
-function normalizeAuthFailure(message: string) {
-  return (
-    message.toLowerCase().includes("session expired") ||
-    message.toLowerCase().includes("unauthorized")
-  )
+function isAuthFailure(message: string) {
+  const lower = message.toLowerCase()
+  return lower.includes("session expired") || lower.includes("unauthorized")
 }
 
-function EmptyState({
-  title,
-  description,
-  actionLabel,
-  onAction,
-}: {
-  title: string
-  description: string
-  actionLabel: string
-  onAction: () => void
-}) {
-  return (
-    <div className="flex min-h-80 flex-col items-center justify-center rounded-3xl border border-dashed border-slate-200 bg-white/75 px-6 py-12 text-center shadow-[0_20px_80px_rgba(15,23,42,0.06)] backdrop-blur dark:border-white/10 dark:bg-slate-950/60">
-      <div className="flex size-12 items-center justify-center rounded-2xl bg-slate-900 text-white dark:bg-white dark:text-slate-900">
-        <Paintbrush className="size-5" />
-      </div>
-      <h3 className="mt-4 text-lg font-semibold text-slate-950 dark:text-white">
-        {title}
-      </h3>
-      <p className="mt-2 max-w-lg text-sm leading-6 text-slate-600 dark:text-slate-300">
-        {description}
-      </p>
-      <Button type="button" onClick={onAction} className="mt-6 rounded-xl">
-        {actionLabel}
-      </Button>
-    </div>
-  )
-}
-
-function WorkspaceSkeleton() {
-  return (
-    <div className="flex h-full min-h-0 flex-col overflow-hidden">
-      <ScrollArea className="h-full">
-        <div className="space-y-6 p-4 sm:p-6 lg:p-8">
-          <Card className="border-white/60 bg-white/80 shadow-[0_20px_80px_rgba(15,23,42,0.08)] backdrop-blur dark:border-white/10 dark:bg-slate-950/70">
-            <CardContent className="p-6 sm:p-8">
-              <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
-                <div className="min-w-0 flex-1 space-y-3">
-                  <Skeleton className="h-4 w-28 sm:w-32" />
-                  <Skeleton className="h-10 w-full max-w-64 sm:max-w-72" />
-                  <Skeleton className="h-4 w-full max-w-full sm:max-w-2xl" />
-                </div>
-                <div className="flex flex-col gap-3 sm:flex-row">
-                  <Skeleton className="h-10 w-full rounded-xl sm:w-28" />
-                  <Skeleton className="h-10 w-full rounded-xl sm:w-24" />
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-
-          <div className="grid gap-4 md:grid-cols-3">
-            <Skeleton className="h-28 rounded-3xl" />
-            <Skeleton className="h-28 rounded-3xl" />
-            <Skeleton className="h-28 rounded-3xl" />
-          </div>
-
-          <Skeleton className="h-64 rounded-3xl" />
-          <Skeleton className="h-[32rem] rounded-3xl" />
-        </div>
-      </ScrollArea>
-    </div>
-  )
+function errorMessage(caught: unknown, fallback: string) {
+  return caught instanceof Error ? caught.message : fallback
 }
 
 function DeleteConfirmDialog({
@@ -173,16 +95,12 @@ function DeleteConfirmDialog({
             <span className="font-medium text-slate-900 dark:text-slate-100">
               {color ? getColorLabel(color) : "this color"}
             </span>
-            . You can restore it from the recently deleted card before removing it permanently.
+            . You can restore it from the deleted list before removing it permanently.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel>Cancel</AlertDialogCancel>
-          <AlertDialogAction
-            variant="destructive"
-            onClick={onConfirm}
-            disabled={working}
-          >
+          <AlertDialogAction variant="destructive" onClick={onConfirm} disabled={working}>
             {working ? <Loader2 className="size-3.5 animate-spin" /> : null}
             Delete
           </AlertDialogAction>
@@ -192,7 +110,7 @@ function DeleteConfirmDialog({
   )
 }
 
-function RecentlyDeletedDialog({
+function DeletedActionDialog({
   open,
   action,
   color,
@@ -201,16 +119,13 @@ function RecentlyDeletedDialog({
   onConfirm,
 }: {
   open: boolean
-  action: PendingDeleteMode
+  action: DeletedColorActionMode
   color: ColorRecord | null
   working: boolean
   onOpenChange: (open: boolean) => void
   onConfirm: () => void
 }) {
-  const title =
-    action === "restore"
-      ? "Restore color"
-      : "Delete color permanently"
+  const title = action === "restore" ? "Restore color" : "Delete color permanently"
   const description =
     action === "restore"
       ? "Bring this color back into the active merchandising list."
@@ -231,11 +146,7 @@ function RecentlyDeletedDialog({
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel>Cancel</AlertDialogCancel>
-          <AlertDialogAction
-            variant={action === "restore" ? "default" : "destructive"}
-            onClick={onConfirm}
-            disabled={working}
-          >
+          <AlertDialogAction variant={action === "restore" ? "default" : "destructive"} onClick={onConfirm} disabled={working}>
             {working ? <Loader2 className="size-3.5 animate-spin" /> : null}
             {action === "restore" ? "Restore" : "Delete permanently"}
           </AlertDialogAction>
@@ -245,868 +156,502 @@ function RecentlyDeletedDialog({
   )
 }
 
+function PageSkeleton() {
+  return (
+    <>
+      <Card className={CARD_CLASS}>
+        <CardContent className="px-3 py-2 sm:px-4">
+          <div className="space-y-2">
+            <div className="h-6 w-56 rounded-full bg-slate-200 dark:bg-slate-800" />
+            <div className="h-4 w-full max-w-md rounded-full bg-slate-200 dark:bg-slate-800" />
+          </div>
+        </CardContent>
+      </Card>
+      <Card className={CARD_CLASS}>
+        <CardContent className="p-6">
+          <div className="space-y-3">
+            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+              <div className="h-9 rounded-xl bg-slate-200 dark:bg-slate-800" />
+              <div className="h-9 rounded-xl bg-slate-200 dark:bg-slate-800" />
+              <div className="h-9 rounded-xl bg-slate-200 dark:bg-slate-800" />
+              <div className="h-9 rounded-xl bg-slate-200 dark:bg-slate-800" />
+            </div>
+            <div className="h-72 rounded-2xl bg-slate-100 dark:bg-slate-900" />
+          </div>
+        </CardContent>
+      </Card>
+      <Card className={CARD_CLASS}>
+        <CardContent className="px-3 py-2 sm:px-4">
+          <div className="h-5 w-44 rounded-full bg-slate-200 dark:bg-slate-800" />
+        </CardContent>
+      </Card>
+    </>
+  )
+}
+
 export function ColorWorkspace({ apiUrl }: { apiUrl: string }) {
   const router = useRouter()
-  const [loadingColors, setLoadingColors] = useState(true)
-  const [loadingDeletedColors, setLoadingDeletedColors] = useState(true)
-  const [error, setError] = useState("")
-  const [deletedError, setDeletedError] = useState("")
+
   const [refreshVersion, setRefreshVersion] = useState(0)
   const [selectedOrganizationId, setSelectedOrganizationId] = useState(() =>
     typeof window === "undefined" ? "" : readSelectedOrganizationId(),
   )
-  const [accessRules, setAccessRules] = useState<ColorAccessRules | null>(null)
-  const [loadingAccessRules, setLoadingAccessRules] = useState(true)
-  const [accessError, setAccessError] = useState("")
 
   const [colors, setColors] = useState<ColorRecord[]>([])
   const [meta, setMeta] = useState<PaginationMeta | null>(null)
   const [page, setPage] = useState(1)
   const [limit, setLimit] = useState(10)
+  const [activeFilters, setActiveFilters] = useState<ColorFilterValues>(EMPTY_FILTERS)
+
   const [deletedColors, setDeletedColors] = useState<ColorRecord[]>([])
   const [deletedMeta, setDeletedMeta] = useState<PaginationMeta | null>(null)
   const [deletedPage, setDeletedPage] = useState(1)
   const [deletedLimit, setDeletedLimit] = useState(5)
-
-  const [draftFilters, setDraftFilters] = useState<ColorFilterValues>(DEFAULT_FILTERS)
-  const [activeFilters, setActiveFilters] = useState<ColorFilterValues>(DEFAULT_FILTERS)
-  const [deletedDraftFilters, setDeletedDraftFilters] = useState<ColorFilterValues>(DEFAULT_FILTERS)
-  const [deletedActiveFilters, setDeletedActiveFilters] = useState<ColorFilterValues>(DEFAULT_FILTERS)
+  const [deletedFilters, setDeletedFilters] = useState<ColorFilterValues>(EMPTY_FILTERS)
 
   const [editorOpen, setEditorOpen] = useState(false)
-  const [editorMode, setEditorMode] = useState<ColorEditorMode>("create")
+  const [editorMode, setEditorMode] = useState<EditorMode>("create")
   const [editorLoading, setEditorLoading] = useState(false)
   const [editorSubmitting, setEditorSubmitting] = useState(false)
   const [editorError, setEditorError] = useState("")
-  const [editorInitialValues, setEditorInitialValues] = useState<ColorFormValues>(DEFAULT_FORM_VALUES)
+  const [editorValues, setEditorValues] = useState<ColorFormValues>(EMPTY_FORM_VALUES)
   const [editingId, setEditingId] = useState<string | null>(null)
+  // Goes up whenever the dialog opens or closes, so a slow answer for an earlier one is dropped.
+  const editorSessionRef = useRef(0)
 
   const [deleteTarget, setDeleteTarget] = useState<ColorRecord | null>(null)
   const [deleteWorking, setDeleteWorking] = useState(false)
+  const [recentlyDeleted, setRecentlyDeleted] = useState<ColorRecord | null>(null)
+  const [pendingTarget, setPendingTarget] = useState<ColorRecord | null>(null)
+  const [pendingMode, setPendingMode] = useState<DeletedColorActionMode | null>(null)
+  const [pendingWorking, setPendingWorking] = useState(false)
 
-  const [recentlyDeletedColor, setRecentlyDeletedColor] = useState<ColorRecord | null>(null)
-  const [pendingActionTarget, setPendingActionTarget] = useState<ColorRecord | null>(null)
-  const [pendingActionMode, setPendingActionMode] = useState<PendingDeleteMode | null>(null)
-  const [pendingActionWorking, setPendingActionWorking] = useState(false)
+  const organizationId = selectedOrganizationId || undefined
 
-  const handleAuthFailure = useCallback((message: string) => {
-    if (!normalizeAuthFailure(message)) {
-      return false
-    }
+  // Which organization's access was last read, and which list request last finished: "loading" and "error" are
+  // derived from these instead of set inside the effects (react-hooks/set-state-in-effect).
+  const accessKey = JSON.stringify([organizationId, refreshVersion])
+  const [loadedAccess, setLoadedAccess] = useState<{ key: string; rules: ColorAccessRules; error: string } | null>(null)
+  const access = loadedAccess?.rules ?? null
 
-    if (typeof window !== "undefined") {
+  const requestKey = JSON.stringify([
+    page, limit, activeFilters, deletedPage, deletedLimit, deletedFilters, organizationId, refreshVersion,
+  ])
+  const [loaded, setLoaded] = useState<{ key: string; organizationId: string | undefined; error: string } | null>(null)
+  const loading = loaded?.key !== requestKey
+  const error = !loading && loaded ? loaded.error : ""
+
+  const handleAuthFailure = useCallback(
+    (message: string) => {
+      if (!isAuthFailure(message)) return false
+
       window.localStorage.removeItem("access_token")
       window.localStorage.removeItem("refresh_token")
       window.localStorage.removeItem("auth_user")
-    }
+      router.replace("/sign-in")
+      return true
+    },
+    [router],
+  )
 
-    router.replace("/sign-in")
-    return true
-  }, [router])
+  /** The stored token, or null after sending the user to sign in. */
+  const readToken = useCallback(() => {
+    const token = window.localStorage.getItem("access_token")
+    if (!token) handleAuthFailure("Your session expired. Please sign in again.")
+    return token
+  }, [handleAuthFailure])
 
-  useEffect(() => {
-    if (typeof window === "undefined") {
-      return
-    }
-
-    function handleOrganizationChange(event: Event) {
-      const nextOrganizationId = event instanceof CustomEvent
-        ? event.detail?.organizationId
-        : readSelectedOrganizationId()
-      setSelectedOrganizationId(nextOrganizationId || "")
-    }
-
-    window.addEventListener(SELECTED_ORGANIZATION_CHANGED_EVENT, handleOrganizationChange)
-
-    return () => {
-      window.removeEventListener(SELECTED_ORGANIZATION_CHANGED_EVENT, handleOrganizationChange)
-    }
+  const closeEditor = useCallback(() => {
+    editorSessionRef.current += 1
+    setEditorOpen(false)
+    setEditorValues(EMPTY_FORM_VALUES)
+    setEditorError("")
+    setEditorLoading(false)
+    setEditorSubmitting(false)
+    setEditingId(null)
   }, [])
 
   useEffect(() => {
-    if (typeof window === "undefined") {
-      return
+    function handleOrganizationChange(event: Event) {
+      const next = (event instanceof CustomEvent ? event.detail?.organizationId : readSelectedOrganizationId()) || ""
+      if (next === selectedOrganizationId) return
+      setSelectedOrganizationId(next)
+      // the pages, the filters and anything open belong to the organization just left
+      setPage(1)
+      setActiveFilters(EMPTY_FILTERS)
+      setDeletedPage(1)
+      setDeletedFilters(EMPTY_FILTERS)
+      closeEditor()
+      setDeleteTarget(null)
+      setRecentlyDeleted(null)
+      setPendingTarget(null)
+      setPendingMode(null)
     }
 
-    let active = true
+    window.addEventListener(SELECTED_ORGANIZATION_CHANGED_EVENT, handleOrganizationChange)
+    return () => window.removeEventListener(SELECTED_ORGANIZATION_CHANGED_EVENT, handleOrganizationChange)
+  }, [closeEditor, selectedOrganizationId])
 
-    async function loadAccessRules() {
-      setLoadingAccessRules(true)
-      setAccessError("")
+  const triggerRefresh = useCallback(() => setRefreshVersion((current) => current + 1), [])
 
-      try {
-        const token = window.localStorage.getItem("access_token")
+  // What the user may do here; a global admin skips the menu check.
+  useEffect(() => {
+    const token = readToken()
+    if (!token) return
 
-        if (!token) {
-          handleAuthFailure("Your session expired. Please sign in again.")
-          return
-        }
+    let cancelled = false
+    const isAdmin = parseStoredAuthUser(window.localStorage.getItem("auth_user"))?.role === "admin"
+    const request: Promise<ColorAccessRules> = isAdmin
+      ? Promise.resolve(FULL_ACCESS)
+      : fetchCurrentMenuPermission({ apiUrl, accessToken: token, organizationId, menuName: COLOR_MENU_NAME })
 
-        const storedUser = parseStoredAuthUser(window.localStorage.getItem("auth_user"))
-
-        if (storedUser?.role === "admin") {
-          if (active) {
-            setAccessRules({
-              canView: true,
-              canCreate: true,
-              canUpdate: true,
-              canDelete: true,
-            })
-          }
-          return
-        }
-
-        const permission = await fetchCurrentMenuPermission({
-          apiUrl,
-          accessToken: token,
-          organizationId: selectedOrganizationId || undefined,
-          menuName: COLOR_MENU_NAME,
-        })
-
-        if (!active) {
-          return
-        }
-
-        setAccessRules({
-          canView: permission.canView,
-          canCreate: permission.canCreate,
-          canUpdate: permission.canUpdate,
-          canDelete: permission.canDelete,
-        })
-      } catch (caughtError) {
-        if (!active) {
-          return
-        }
-
-        const message =
-          caughtError instanceof Error
-            ? caughtError.message
-            : "Unable to load your color menu access right now."
-
-        if (handleAuthFailure(message)) {
-          return
-        }
-
-        setAccessRules(EMPTY_ACCESS_RULES)
-        setAccessError(message)
-      } finally {
-        if (active) {
-          setLoadingAccessRules(false)
-        }
-      }
-    }
-
-    void loadAccessRules()
+    request
+      .then((rules) => {
+        if (!cancelled) setLoadedAccess({ key: accessKey, rules, error: "" })
+      })
+      .catch((caught: unknown) => {
+        if (cancelled) return
+        const message = errorMessage(caught, "Unable to load your color menu access right now.")
+        if (handleAuthFailure(message)) return
+        toast.error(message)
+        setLoadedAccess({ key: accessKey, rules: NO_ACCESS, error: message })
+      })
 
     return () => {
-      active = false
+      cancelled = true
     }
-  }, [apiUrl, handleAuthFailure, refreshVersion, selectedOrganizationId])
+  }, [accessKey, apiUrl, handleAuthFailure, organizationId, readToken])
 
-  const openEditDialog = useCallback(async (colorId: string) => {
-    if (!accessRules?.canUpdate) {
-      toast.error("You do not have permission to update colors.")
-      return
+  const canLoad = loadedAccess?.key === accessKey && loadedAccess.rules.canView
+  // The deleted list is only for users who may delete.
+  const canSeeDeleted = Boolean(access?.canDelete)
+
+  // Loads the active and the deleted page together; a newer request cancels the older one's result.
+  useEffect(() => {
+    if (!canLoad) return
+
+    const token = readToken()
+    if (!token) return
+
+    let cancelled = false
+
+    Promise.all([
+      fetchColors({ apiUrl, accessToken: token, page, limit, filters: activeFilters, organizationId }),
+      canSeeDeleted
+        ? fetchColors({
+            apiUrl,
+            accessToken: token,
+            page: deletedPage,
+            limit: deletedLimit,
+            filters: deletedFilters,
+            deletedOnly: true,
+            organizationId,
+          })
+        : null,
+    ])
+      .then(([active, deleted]) => {
+        if (cancelled) return
+        setColors(active.items)
+        setMeta(active.meta)
+        setDeletedColors(deleted?.items ?? [])
+        setDeletedMeta(deleted?.meta ?? null)
+        setLoaded({ key: requestKey, organizationId, error: "" })
+      })
+      .catch((caught: unknown) => {
+        if (cancelled) return
+        const message = errorMessage(caught, "Unable to load colors right now.")
+        if (handleAuthFailure(message)) return
+        toast.error(message)
+        setLoaded({ key: requestKey, organizationId, error: message })
+      })
+
+    return () => {
+      cancelled = true
     }
+  }, [activeFilters, apiUrl, canLoad, canSeeDeleted, deletedFilters, deletedLimit, deletedPage, handleAuthFailure, limit, organizationId, page, readToken, requestKey])
+
+  function openCreateDialog() {
+    editorSessionRef.current += 1
+    setEditorMode("create")
+    setEditorError("")
+    setEditingId(null)
+    setEditorValues(EMPTY_FORM_VALUES)
+    setEditorOpen(true)
+  }
+
+  const openEditDialog = useCallback(async (id: string) => {
+    const session = ++editorSessionRef.current
+    const isCurrent = () => editorSessionRef.current === session
 
     setEditorMode("edit")
-    setEditingId(colorId)
-    setEditorError("")
-    setEditorSubmitting(false)
-    setEditorLoading(true)
-    setEditorInitialValues(DEFAULT_FORM_VALUES)
+    setEditingId(id)
+    setEditorValues(EMPTY_FORM_VALUES)
     setEditorOpen(true)
+    setEditorLoading(true)
+    setEditorError("")
 
     try {
-      const token = window.localStorage.getItem("access_token")
-      if (!token) {
-        handleAuthFailure("Your session expired. Please sign in again.")
-        return
-      }
+      const token = readToken()
+      if (!token) return
 
-      const record = await fetchColor({
-        apiUrl,
-        accessToken: token,
-        id: colorId,
-        organizationId: selectedOrganizationId || undefined,
+      const rec = await fetchColor({ apiUrl, accessToken: token, id, organizationId })
+      if (!isCurrent()) return
+
+      setEditorValues({
+        colorName: rec.colorName ?? "",
+        colorDisplayName: rec.colorDisplayName ?? "",
+        colorDescription: rec.colorDescription ?? "",
+        colorHexCode: rec.colorHexCode ?? "",
+        isActive: rec.isActive !== false,
       })
-
-      setEditorInitialValues({
-        colorName: record.colorName ?? "",
-        colorDisplayName: record.colorDisplayName ?? "",
-        colorDescription: record.colorDescription ?? "",
-        colorHexCode: record.colorHexCode ?? "",
-        isActive: record.isActive !== false,
-      })
-    } catch (caughtError) {
-      const message =
-        caughtError instanceof Error
-          ? caughtError.message
-          : "Unable to load the color record right now."
-
+    } catch (caught) {
+      if (!isCurrent()) return
+      const message = errorMessage(caught, "Unable to load the color record right now.")
       if (!handleAuthFailure(message)) {
         setEditorError(message)
         toast.error(message)
       }
     } finally {
-      setEditorLoading(false)
+      if (isCurrent()) setEditorLoading(false)
     }
-  }, [accessRules?.canUpdate, apiUrl, handleAuthFailure, selectedOrganizationId])
+  }, [apiUrl, handleAuthFailure, organizationId, readToken])
 
-  const openPendingActionDialog = useCallback(
-    (color: ColorRecord, mode: PendingDeleteMode) => {
-      if (mode === "restore" && !accessRules?.canUpdate) {
-        toast.error("You do not have permission to restore colors.")
-        return
-      }
-
-      if (mode === "permanent" && !accessRules?.canDelete) {
-        toast.error("You do not have permission to permanently delete colors.")
-        return
-      }
-
-      setPendingActionTarget(color)
-      setPendingActionMode(mode)
-    },
-    [accessRules?.canDelete, accessRules?.canUpdate],
-  )
-
-  useEffect(() => {
-    if (typeof window === "undefined") {
-      return
-    }
-
-    let active = true
-
-    async function loadColors() {
-      if (loadingAccessRules) {
-        return
-      }
-
-      if (!accessRules?.canView) {
-        setColors([])
-        setMeta(null)
-        setLoadingColors(false)
-        return
-      }
-
-      setLoadingColors(true)
-      setError("")
-
-      try {
-        const token = window.localStorage.getItem("access_token")
-
-        if (!token) {
-          window.localStorage.removeItem("access_token")
-          window.localStorage.removeItem("refresh_token")
-          window.localStorage.removeItem("auth_user")
-          router.replace("/sign-in")
-          return
-        }
-
-        const response = await fetchColors({
-          apiUrl,
-          accessToken: token,
-          page,
-          limit,
-          filters: activeFilters,
-          organizationId: selectedOrganizationId || undefined,
-        })
-
-        if (!active) {
-          return
-        }
-
-        setColors(response.items)
-        setMeta(response.meta)
-      } catch (caughtError) {
-        if (!active) {
-          return
-        }
-
-        const message =
-          caughtError instanceof Error
-            ? caughtError.message
-            : "Unable to load colors right now."
-
-        if (normalizeAuthFailure(message)) {
-          window.localStorage.removeItem("access_token")
-          window.localStorage.removeItem("refresh_token")
-          window.localStorage.removeItem("auth_user")
-          router.replace("/sign-in")
-          return
-        }
-
-        setError(message)
-      } finally {
-        if (active) {
-          setLoadingColors(false)
-        }
-      }
-    }
-
-    void loadColors()
-
-    return () => {
-      active = false
-    }
-  }, [
-    accessRules?.canView,
-    activeFilters,
-    apiUrl,
-    limit,
-    loadingAccessRules,
-    page,
-    refreshVersion,
-    router,
-    selectedOrganizationId,
-  ])
-
-  useEffect(() => {
-    if (typeof window === "undefined") {
-      return
-    }
-
-    let active = true
-
-    async function loadDeletedColors() {
-      if (loadingAccessRules) {
-        return
-      }
-
-      if (!accessRules?.canView || !accessRules.canDelete) {
-        setDeletedColors([])
-        setDeletedMeta(null)
-        setLoadingDeletedColors(false)
-        return
-      }
-
-      setLoadingDeletedColors(true)
-      setDeletedError("")
-
-      try {
-        const token = window.localStorage.getItem("access_token")
-
-        if (!token) {
-          window.localStorage.removeItem("access_token")
-          window.localStorage.removeItem("refresh_token")
-          window.localStorage.removeItem("auth_user")
-          router.replace("/sign-in")
-          return
-        }
-
-        const response = await fetchColors({
-          apiUrl,
-          accessToken: token,
-          page: deletedPage,
-          limit: deletedLimit,
-          filters: deletedActiveFilters,
-          deletedOnly: true,
-          organizationId: selectedOrganizationId || undefined,
-        })
-
-        if (!active) {
-          return
-        }
-
-        setDeletedColors(response.items)
-        setDeletedMeta(response.meta)
-      } catch (caughtError) {
-        if (!active) {
-          return
-        }
-
-        const message =
-          caughtError instanceof Error
-            ? caughtError.message
-            : "Unable to load deleted colors right now."
-
-        if (normalizeAuthFailure(message)) {
-          window.localStorage.removeItem("access_token")
-          window.localStorage.removeItem("refresh_token")
-          window.localStorage.removeItem("auth_user")
-          router.replace("/sign-in")
-          return
-        }
-
-        setDeletedError(message)
-      } finally {
-        if (active) {
-          setLoadingDeletedColors(false)
-        }
-      }
-    }
-
-    void loadDeletedColors()
-
-    return () => {
-      active = false
-    }
-  }, [
-    accessRules?.canDelete,
-    accessRules?.canView,
-    apiUrl,
-    deletedActiveFilters,
-    deletedLimit,
-    deletedPage,
-    loadingAccessRules,
-    refreshVersion,
-    router,
-    selectedOrganizationId,
-  ])
-
-  const activeCount = useMemo(
-    () => colors.filter((color) => color.isActive !== false && !color.deleted_at).length,
-    [colors],
-  )
-
-  function triggerRefresh() {
-    setRefreshVersion((current) => current + 1)
-  }
-
-  function resetActiveFilters() {
-    setDraftFilters(DEFAULT_FILTERS)
-    setActiveFilters(DEFAULT_FILTERS)
-    setPage(1)
-  }
-
-  function openCreateDialog() {
-    if (!accessRules?.canCreate) {
-      toast.error("You do not have permission to create colors.")
-      return
-    }
-
-    setEditorMode("create")
-    setEditingId(null)
-    setEditorError("")
-    setEditorInitialValues(DEFAULT_FORM_VALUES)
-    setEditorLoading(false)
-    setEditorSubmitting(false)
-    setEditorOpen(true)
-  }
-
-  function requestSoftDelete(color: ColorRecord) {
-    if (!accessRules?.canDelete) {
-      toast.error("You do not have permission to delete colors.")
-      return
-    }
-
-    setDeleteTarget(color)
-  }
-
-  async function submitEditor(values: ColorFormValues) {
-    if (editorSubmitting || editorLoading) {
-      return
-    }
-
-    if (editorMode === "create" && !accessRules?.canCreate) {
-      toast.error("You do not have permission to create colors.")
-      return
-    }
-
-    if (editorMode === "edit" && !accessRules?.canUpdate) {
-      toast.error("You do not have permission to update colors.")
-      return
-    }
+  // The dialog calls this only with values that pass its checks.
+  const submitEditor = useCallback(async (values: ColorFormValues) => {
+    const session = editorSessionRef.current
+    const isCurrent = () => editorSessionRef.current === session
 
     setEditorSubmitting(true)
     setEditorError("")
 
     try {
-      const token = window.localStorage.getItem("access_token")
-      if (!token) {
-        handleAuthFailure("Your session expired. Please sign in again.")
-        return
-      }
+      const token = readToken()
+      if (!token) return
 
       if (editorMode === "create") {
-        await createColor({
-          apiUrl,
-          accessToken: token,
-          payload: values,
-          organizationId: selectedOrganizationId || undefined,
-        })
+        await createColor({ apiUrl, accessToken: token, payload: values, organizationId })
         toast.success("Color created successfully.")
       } else if (editingId != null) {
-        await updateColor({
-          apiUrl,
-          accessToken: token,
-          id: editingId,
-          payload: values,
-          organizationId: selectedOrganizationId || undefined,
-        })
+        await updateColor({ apiUrl, accessToken: token, id: editingId, payload: values, organizationId })
         toast.success("Color updated successfully.")
       }
 
-      setEditorOpen(false)
-      setEditorInitialValues(DEFAULT_FORM_VALUES)
-      setEditingId(null)
+      if (isCurrent()) closeEditor()
       triggerRefresh()
-    } catch (caughtError) {
-      const message =
-        caughtError instanceof Error
-          ? caughtError.message
-          : "Unable to save the color right now."
-
+    } catch (caught) {
+      const message = errorMessage(caught, "Unable to save the color right now.")
       if (!handleAuthFailure(message)) {
-        setEditorError(message)
+        if (isCurrent()) setEditorError(message)
         toast.error(message)
       }
     } finally {
-      setEditorSubmitting(false)
+      if (isCurrent()) setEditorSubmitting(false)
     }
-  }
+  }, [apiUrl, closeEditor, editingId, editorMode, handleAuthFailure, organizationId, readToken, triggerRefresh])
 
-  async function confirmSoftDelete() {
-    if (!deleteTarget || deleteWorking) {
-      return
-    }
-
-    if (!accessRules?.canDelete) {
-      toast.error("You do not have permission to delete colors.")
-      return
-    }
-
+  const confirmSoftDelete = useCallback(async () => {
+    if (!deleteTarget || deleteWorking) return
     setDeleteWorking(true)
 
     try {
-      const token = window.localStorage.getItem("access_token")
-      if (!token) {
-        handleAuthFailure("Your session expired. Please sign in again.")
-        return
-      }
+      const token = readToken()
+      if (!token) return
 
-      await softDeleteColor({
-        apiUrl,
-        accessToken: token,
-        id: deleteTarget.id,
-        organizationId: selectedOrganizationId || undefined,
-      })
-
-      setRecentlyDeletedColor(deleteTarget)
+      await softDeleteColor({ apiUrl, accessToken: token, id: deleteTarget.id, organizationId })
+      setRecentlyDeleted(deleteTarget)
       setDeleteTarget(null)
       toast.success("Color moved to recently deleted.")
       triggerRefresh()
-    } catch (caughtError) {
-      const message =
-        caughtError instanceof Error
-          ? caughtError.message
-          : "Unable to delete the color right now."
-
-      if (!handleAuthFailure(message)) {
-        toast.error(message)
-      }
+    } catch (caught) {
+      const message = errorMessage(caught, "Unable to delete the color right now.")
+      if (!handleAuthFailure(message)) toast.error(message)
     } finally {
       setDeleteWorking(false)
     }
-  }
+  }, [apiUrl, deleteTarget, deleteWorking, handleAuthFailure, organizationId, readToken, triggerRefresh])
 
-  async function confirmPendingAction() {
-    if (!pendingActionTarget || !pendingActionMode || pendingActionWorking) {
-      return
-    }
+  const openPendingAction = useCallback((color: ColorRecord, mode: DeletedColorActionMode) => {
+    setPendingTarget(color)
+    setPendingMode(mode)
+  }, [])
 
-    setPendingActionWorking(true)
+  const confirmPendingAction = useCallback(async () => {
+    if (!pendingTarget || !pendingMode || pendingWorking) return
+    setPendingWorking(true)
 
     try {
-      const token = window.localStorage.getItem("access_token")
-      if (!token) {
-        handleAuthFailure("Your session expired. Please sign in again.")
-        return
-      }
+      const token = readToken()
+      if (!token) return
 
-      if (pendingActionMode === "restore") {
-        if (!accessRules?.canUpdate) {
-          toast.error("You do not have permission to restore colors.")
-          return
-        }
-
-        await restoreColor({
-          apiUrl,
-          accessToken: token,
-          id: pendingActionTarget.id,
-          organizationId: selectedOrganizationId || undefined,
-        })
+      if (pendingMode === "restore") {
+        await restoreColor({ apiUrl, accessToken: token, id: pendingTarget.id, organizationId })
         toast.success("Color restored successfully.")
       } else {
-        if (!accessRules?.canDelete) {
-          toast.error("You do not have permission to permanently delete colors.")
-          return
-        }
-
-        await permanentlyDeleteColor({
-          apiUrl,
-          accessToken: token,
-          id: pendingActionTarget.id,
-          organizationId: selectedOrganizationId || undefined,
-        })
+        await permanentlyDeleteColor({ apiUrl, accessToken: token, id: pendingTarget.id, organizationId })
         toast.success("Color deleted permanently.")
       }
 
-      if (recentlyDeletedColor?.id === pendingActionTarget.id) {
-        setRecentlyDeletedColor(null)
-      }
-
-      setPendingActionTarget(null)
-      setPendingActionMode(null)
+      if (recentlyDeleted?.id === pendingTarget.id) setRecentlyDeleted(null)
+      setPendingTarget(null)
+      setPendingMode(null)
       triggerRefresh()
-    } catch (caughtError) {
-      const message =
-        caughtError instanceof Error
-          ? caughtError.message
-          : "Unable to complete the delete action right now."
-
-      if (!handleAuthFailure(message)) {
-        toast.error(message)
-      }
+    } catch (caught) {
+      const message = errorMessage(caught, "Unable to complete the delete action right now.")
+      if (!handleAuthFailure(message)) toast.error(message)
     } finally {
-      setPendingActionWorking(false)
+      setPendingWorking(false)
     }
-  }
+  }, [apiUrl, handleAuthFailure, organizationId, pendingMode, pendingTarget, pendingWorking, readToken, recentlyDeleted, triggerRefresh])
 
-  const deletedTotal = deletedMeta?.total ?? deletedColors.length
   const activeTotal = meta?.total ?? colors.length
+  const deletedTotal = deletedMeta?.total ?? deletedColors.length
+  const activeOnPage = colors.filter((color) => color.isActive !== false).length
 
-  if (
-    (loadingAccessRules || loadingColors) &&
-    colors.length === 0 &&
-    (loadingAccessRules || loadingDeletedColors) &&
-    deletedColors.length === 0 &&
-    !error &&
-    !deletedError &&
-    !accessError
-  ) {
-    return <WorkspaceSkeleton />
-  }
+  // The state shown instead of the tables, if any.
+  const problem =
+    access && !access.canView
+      ? {
+          title: "Color access unavailable",
+          description:
+            loadedAccess?.error || "You do not have permission to view the Colors menu for the selected organization.",
+          actionLabel: "Retry",
+        }
+      : error
+        ? { title: "Unable to load colors", description: error, actionLabel: "Try again" }
+        : null
 
-  if (!loadingAccessRules && accessRules && !accessRules.canView) {
-    return (
-      <div className="space-y-6">
-        <Card className="border-white/60 bg-white/80 shadow-[0_20px_80px_rgba(15,23,42,0.08)] backdrop-blur dark:border-white/10 dark:bg-slate-950/70">
-          <CardContent className="p-6 sm:p-8">
-            <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-              <div>
-                <p className="text-sm font-medium uppercase tracking-[0.18em] text-slate-500 dark:text-slate-400">
-                  Merchandising
-                </p>
-                <h1 className="mt-2 text-3xl font-semibold tracking-tight">
-                  Colors
-                </h1>
-                <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600 dark:text-slate-300">
-                  Manage merchandising color master data.
-                </p>
-              </div>
-              <Button type="button" variant="outline" onClick={triggerRefresh} className="rounded-xl">
-                <RefreshCcw className="size-3.5" />
-                Retry
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
+  // Nothing of this organization has finished loading yet (also while redirecting to sign-in).
+  const starting = !problem && (!access || !loaded || loaded.organizationId !== organizationId)
 
-        <EmptyState
-          title="Color access unavailable"
-          description={accessError || "You do not have permission to view the Colors menu for the selected organization."}
-          actionLabel="Retry"
-          onAction={triggerRefresh}
-        />
-      </div>
-    )
-  }
-
-  if (error) {
-    return (
-      <div className="space-y-6">
-        <Card className="border-white/60 bg-white/80 shadow-[0_20px_80px_rgba(15,23,42,0.08)] backdrop-blur dark:border-white/10 dark:bg-slate-950/70">
-          <CardContent className="p-6 sm:p-8">
-            <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-              <div>
-                <p className="text-sm font-medium uppercase tracking-[0.18em] text-slate-500 dark:text-slate-400">
-                  Merchandising
-                </p>
-                <h1 className="mt-2 text-3xl font-semibold tracking-tight">
-                  Colors
-                </h1>
-                <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600 dark:text-slate-300">
-                  Manage merchandising color master data.
-                </p>
-              </div>
-              <div className="flex gap-3">
-                <Button type="button" variant="outline" onClick={triggerRefresh} className="rounded-xl">
-                  <RefreshCcw className="size-3.5" />
-                  Retry
-                </Button>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        <EmptyState
-          title="Unable to load colors"
-          description={error}
-          actionLabel="Try again"
-          onAction={triggerRefresh}
-        />
-      </div>
-    )
-  }
+  const header = (
+    <ModulePageHeader
+      eyebrow="Merchandising master data"
+      title="Colors"
+      description="Create, review, and maintain merchandising color records for the selected organization."
+      badges={
+        problem
+          ? []
+          : [
+              { label: `Total ${activeTotal}`, variant: "secondary" },
+              { label: `Active ${activeOnPage}` },
+              ...(canSeeDeleted ? [{ label: `Deleted ${deletedTotal}` }] : []),
+              ...(recentlyDeleted ? [{ label: "Recently deleted", variant: "destructive" as const }] : []),
+            ]
+      }
+      onRefresh={triggerRefresh}
+      onCreate={!problem && access?.canCreate ? openCreateDialog : undefined}
+      createLabel="New color"
+    />
+  )
 
   return (
     <div className="flex h-full min-h-0 flex-col overflow-hidden">
       <ScrollArea className="h-full">
-        <div className="space-y-6 p-4 sm:p-6 lg:p-8">
-          <Card className="overflow-hidden border-white/60 bg-white/85 shadow-[0_20px_80px_rgba(15,23,42,0.08)] backdrop-blur dark:border-white/10 dark:bg-slate-950/75">
-            <CardContent className="p-4 sm:p-8 sm:py-2">
-              <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-                <div className="space-y-1.5">
-                  <p className="text-sm font-medium uppercase tracking-[0.18em] text-slate-500 dark:text-slate-400">
-                    Merchandising master data
-                  </p>
-                  <h1 className="text-2xl font-semibold tracking-tight text-slate-950 dark:text-white sm:text-4xl">
-                    Colors
-                  </h1>
-                  <p className="max-w-2xl text-sm leading-6 text-slate-600 dark:text-slate-300">
-                    Create, review, and maintain merchandising color records for the selected organization.
-                  </p>
+        <div className={PAGE_CLASS}>
+          {starting ? (
+            <PageSkeleton />
+          ) : problem ? (
+            <>
+              {header}
+              <EmptyState
+                title={problem.title}
+                description={problem.description}
+                actionLabel={problem.actionLabel}
+                onAction={triggerRefresh}
+              />
+            </>
+          ) : (
+            <>
+              {header}
 
-                  <div className="flex flex-wrap gap-2 pt-2">
-                    <Badge variant="secondary" className="rounded-full px-3 py-1">
-                      Total {activeTotal}
-                    </Badge>
-                    <Badge variant="outline" className="rounded-full px-3 py-1">
-                      Active {activeCount}
-                    </Badge>
-                    <Badge variant="outline" className="rounded-full px-3 py-1">
-                      Deleted {deletedTotal}
-                    </Badge>
-                    {recentlyDeletedColor ? (
-                      <Badge variant="destructive" className="rounded-full px-3 py-1">
-                        Recently deleted
-                      </Badge>
-                    ) : null}
-                  </div>
-                </div>
+              {recentlyDeleted ? (
+                <Card className="border-amber-200 bg-amber-50/80 shadow-sm dark:border-amber-500/30 dark:bg-amber-500/10">
+                  <CardContent className="p-4 sm:p-5">
+                    <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+                      <div className="space-y-1">
+                        <p className="text-sm font-semibold text-amber-950 dark:text-amber-50">Recently deleted color</p>
+                        <p className="text-sm text-amber-900/80 dark:text-amber-100/85">
+                          {getColorLabel(recentlyDeleted)} was soft deleted and can still be restored.
+                        </p>
+                      </div>
+                      {access?.canDelete ? (
+                        <div className="flex flex-wrap gap-2">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            className="rounded-xl border-amber-300 bg-white/70 text-amber-950 hover:bg-white dark:border-amber-400/40 dark:bg-transparent dark:text-amber-50"
+                            onClick={() => openPendingAction(recentlyDeleted, "restore")}
+                          >
+                            <Undo2 className="size-3.5" />
+                            Restore
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="destructive"
+                            className="rounded-xl"
+                            onClick={() => openPendingAction(recentlyDeleted, "permanent")}
+                          >
+                            <Trash2 className="size-3.5" />
+                            Delete permanently
+                          </Button>
+                        </div>
+                      ) : null}
+                    </div>
+                  </CardContent>
+                </Card>
+              ) : null}
 
-                <div className="flex flex-col gap-3 sm:flex-row">
-                  <Button type="button" variant="outline" onClick={triggerRefresh} className="rounded-xl">
-                    <RefreshCcw className="size-3.5" />
-                    Refresh
-                  </Button>
-                  {accessRules?.canCreate ? (
-                    <Button type="button" onClick={openCreateDialog} className="rounded-xl">
-                      <Plus className="size-3.5" />
-                      New color
-                    </Button>
-                  ) : null}
-                </div>
-              </div>
-            </CardContent>
-          </Card>
+              <ActiveColorsSection
+                data={colors}
+                meta={meta}
+                loading={loading}
+                page={page}
+                limit={limit}
+                filters={activeFilters}
+                access={access ?? NO_ACCESS}
+                onFilterChange={(next) => {
+                  setActiveFilters(next)
+                  setPage(1)
+                }}
+                onPageChange={setPage}
+                onLimitChange={setLimit}
+                onEdit={openEditDialog}
+                onDelete={setDeleteTarget}
+              />
 
-          {recentlyDeletedColor ? (
-            <Card className="border-amber-200 bg-amber-50/80 shadow-sm dark:border-amber-500/30 dark:bg-amber-500/10">
-              <CardContent className="p-4 sm:p-5">
-                <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-                  <div className="space-y-1">
-                    <p className="text-sm font-semibold text-amber-950 dark:text-amber-50">
-                      Recently deleted color
-                    </p>
-                    <p className="text-sm text-amber-900/80 dark:text-amber-100/85">
-                      {getColorLabel(recentlyDeletedColor)} was soft deleted and can still be restored.
-                    </p>
-                  </div>
-                  <div className="flex flex-wrap gap-2">
-                    {accessRules?.canUpdate ? (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        className="rounded-xl border-amber-300 bg-white/70 text-amber-950 hover:bg-white dark:border-amber-400/40 dark:bg-transparent dark:text-amber-50"
-                        onClick={() =>
-                          openPendingActionDialog(recentlyDeletedColor, "restore")
-                        }
-                      >
-                        <Undo2 className="size-3.5" />
-                        Restore
-                      </Button>
-                    ) : null}
-                    {accessRules?.canDelete ? (
-                      <Button
-                        type="button"
-                        variant="destructive"
-                        className="rounded-xl"
-                        onClick={() =>
-                          openPendingActionDialog(recentlyDeletedColor, "permanent")
-                        }
-                      >
-                        <Trash2 className="size-3.5" />
-                        Delete permanently
-                      </Button>
-                    ) : null}
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          ) : null}
-          <ColorTableSection
-            colors={colors}
-            meta={meta}
-            page={page}
-            limit={limit}
-            loadingColors={loadingColors}
-            draftFilters={draftFilters}
-            activeFilters={activeFilters}
-            onDraftFiltersChange={setDraftFilters}
-            onActiveFiltersChange={setActiveFilters}
-            onPageChange={setPage}
-            onLimitChange={setLimit}
-            onCreateColor={openCreateDialog}
-            onEditColor={openEditDialog}
-            onDeleteColor={requestSoftDelete}
-            onResetFilters={resetActiveFilters}
-            canCreateColor={Boolean(accessRules?.canCreate)}
-            canUpdateColor={Boolean(accessRules?.canUpdate)}
-            canDeleteColor={Boolean(accessRules?.canDelete)}
-          />
-
-          {accessRules?.canDelete ? (
-            <DeletedColorsCard
-              deletedColors={deletedColors}
-              deletedMeta={deletedMeta}
-              deletedPage={deletedPage}
-              deletedLimit={deletedLimit}
-              loadingDeletedColors={loadingDeletedColors}
-              deletedError={deletedError}
-              deletedDraftFilters={deletedDraftFilters}
-              deletedActiveFilters={deletedActiveFilters}
-              onDeletedDraftFiltersChange={setDeletedDraftFilters}
-              onDeletedActiveFiltersChange={setDeletedActiveFilters}
-              onDeletedPageChange={setDeletedPage}
-              onDeletedLimitChange={setDeletedLimit}
-              onOpenAction={openPendingActionDialog}
-              onRetry={triggerRefresh}
-              canRestoreColor={Boolean(accessRules?.canUpdate)}
-              canPermanentlyDeleteColor={Boolean(accessRules?.canDelete)}
-            />
-          ) : null}
+              {canSeeDeleted ? (
+                <DeletedColorsSection
+                  data={deletedColors}
+                  meta={deletedMeta}
+                  loading={loading}
+                  page={deletedPage}
+                  limit={deletedLimit}
+                  filters={deletedFilters}
+                  access={access ?? NO_ACCESS}
+                  onFilterChange={(next) => {
+                    setDeletedFilters(next)
+                    setDeletedPage(1)
+                  }}
+                  onPageChange={setDeletedPage}
+                  onLimitChange={setDeletedLimit}
+                  onOpenAction={openPendingAction}
+                />
+              ) : null}
+            </>
+          )}
         </div>
       </ScrollArea>
 
       <ColorFormDialog
         open={editorOpen}
-        mode={editorMode}
         loading={editorLoading}
         submitting={editorSubmitting}
         error={editorError}
-        initialValues={editorInitialValues}
+        mode={editorMode}
+        values={editorValues}
+        onValuesChange={setEditorValues}
         onOpenChange={(open) => {
-          setEditorOpen(open)
-          if (!open) {
-            setEditorInitialValues(DEFAULT_FORM_VALUES)
-            setEditorError("")
-            setEditorLoading(false)
-            setEditorSubmitting(false)
-            setEditingId(null)
-          }
+          if (!open) closeEditor()
         }}
         onSubmit={submitEditor}
       />
@@ -1116,22 +661,20 @@ export function ColorWorkspace({ apiUrl }: { apiUrl: string }) {
         color={deleteTarget}
         working={deleteWorking}
         onOpenChange={(open) => {
-          if (!open) {
-            setDeleteTarget(null)
-          }
+          if (!open) setDeleteTarget(null)
         }}
         onConfirm={confirmSoftDelete}
       />
 
-      <RecentlyDeletedDialog
-        open={Boolean(pendingActionTarget && pendingActionMode)}
-        action={pendingActionMode ?? "restore"}
-        color={pendingActionTarget}
-        working={pendingActionWorking}
+      <DeletedActionDialog
+        open={Boolean(pendingTarget && pendingMode)}
+        action={pendingMode ?? "restore"}
+        color={pendingTarget}
+        working={pendingWorking}
         onOpenChange={(open) => {
           if (!open) {
-            setPendingActionTarget(null)
-            setPendingActionMode(null)
+            setPendingTarget(null)
+            setPendingMode(null)
           }
         }}
         onConfirm={confirmPendingAction}

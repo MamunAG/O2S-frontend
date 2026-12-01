@@ -1,11 +1,7 @@
 "use client"
 
-import { useEffect, useMemo } from "react"
-
-import { zodResolver } from "@hookform/resolvers/zod"
+import { useState, type FormEvent, type ReactNode } from "react"
 import { Loader2 } from "lucide-react"
-import { Controller, useForm, type FieldErrors } from "react-hook-form"
-import { z } from "zod"
 
 import { Button } from "@/components/ui/button"
 import {
@@ -21,308 +17,236 @@ import { ScrollArea } from "@/components/ui/scroll-area"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
-import { useIsMobile } from "@/hooks/use-mobile"
 
 import type { EmbellishmentFormValues } from "../embellishment.types"
 
-type EmbellishmentEditorMode = "create" | "edit"
-
-type EmbellishmentFormDialogProps = {
-  open: boolean
-  mode: EmbellishmentEditorMode
+type EmbellishmentFormProps = {
   loading: boolean
   submitting: boolean
   error: string
-  initialValues: EmbellishmentFormValues
+  mode: "create" | "edit"
+  values: EmbellishmentFormValues
+  onValuesChange: (values: EmbellishmentFormValues) => void
   onOpenChange: (open: boolean) => void
-  onSubmit: (values: EmbellishmentFormValues) => void | Promise<void>
+  onSubmit: (values: EmbellishmentFormValues) => void
 }
 
-type EmbellishmentFieldName = keyof EmbellishmentFormValues
+type EmbellishmentFormDialogProps = EmbellishmentFormProps & { open: boolean }
 
-type ValidationSummaryEntry = {
-  field: EmbellishmentFieldName
-  label: string
-  message: string
-}
+type TextFieldName = Exclude<keyof EmbellishmentFormValues, "isActive">
 
-const MOBILE_MAX_SUMMARY_ERRORS = 3
-const EMBELLISHMENT_FIELD_ORDER: EmbellishmentFieldName[] = [
-  "name",
-  "remarks",
-  "isActive",
+type ValidationError = { field: TextFieldName; label: string; message: string }
+
+// The backend EmbellishmentValidator's required fields and lengths, in the form's order.
+const TEXT_FIELDS: Array<{ name: TextFieldName; label: string; required?: boolean; maxLength: number }> = [
+  { name: "name", label: "Embellishment name", required: true, maxLength: 150 },
+  { name: "remarks", label: "Remarks", maxLength: 1000 },
 ]
 
-const embellishmentFormSchema = z.object({
-  name: z.string().trim().min(1, "Embellishment name is required."),
-  remarks: z.string().transform((value) => value.trim()),
-  isActive: z.boolean(),
-})
-
-function getErrorMessage(error: unknown) {
-  if (typeof error === "string") {
-    return error
-  }
-
-  if (error && typeof error === "object" && "message" in error) {
-    const message = (error as { message?: unknown }).message
-
-    if (typeof message === "string") {
-      return message
-    }
-  }
-
-  return ""
+function fieldId(name: keyof EmbellishmentFormValues) {
+  return `embellishment-field-${name}`
 }
 
-function buildValidationSummary(errors: FieldErrors<EmbellishmentFormValues>) {
-  const entries: ValidationSummaryEntry[] = []
+/** One problem per field at most, in the form's order. */
+function validateEmbellishment(values: EmbellishmentFormValues) {
+  const errors: ValidationError[] = []
 
-  for (const field of EMBELLISHMENT_FIELD_ORDER) {
-    const message = getErrorMessage(errors[field]?.message)
+  for (const { name, label, required, maxLength } of TEXT_FIELDS) {
+    const value = values[name].trim()
 
-    if (!message) {
-      continue
+    if (required && !value) {
+      errors.push({ field: name, label, message: `${label} is required.` })
+    } else if (value.length > maxLength) {
+      errors.push({ field: name, label, message: `${label} must be ${maxLength} characters or fewer.` })
     }
-
-    entries.push({
-      field,
-      label: field === "name" ? "Embellishment name" : field === "remarks" ? "Remarks" : "Active",
-      message,
-    })
   }
 
-  return entries
+  return errors
 }
 
-function getFirstInvalidField(errors: FieldErrors<EmbellishmentFormValues>) {
-  for (const field of EMBELLISHMENT_FIELD_ORDER) {
-    if (errors[field]) {
-      return field
-    }
-  }
-
-  return null
+function FieldLabel({
+  children,
+  htmlFor,
+  required = false,
+}: {
+  children: ReactNode
+  htmlFor: string
+  required?: boolean
+}) {
+  return (
+    <label htmlFor={htmlFor} className="text-sm font-medium">
+      {children}
+      {required ? <span className="text-destructive"> *</span> : null}
+    </label>
+  )
 }
 
 function FieldErrorMessage({ message }: { message?: string }) {
-  if (!message) {
-    return null
-  }
+  if (!message) return null
 
   return <p className="text-[11px] leading-5 text-red-600 dark:text-red-300">{message}</p>
 }
 
-export function EmbellishmentFormDialog({
-  open,
-  mode,
+/** Rendered only while the dialog is open, so each opening starts without validation messages. */
+function EmbellishmentForm({
   loading,
   submitting,
   error,
-  initialValues,
+  mode,
+  values: draft,
+  onValuesChange,
   onOpenChange,
   onSubmit,
-}: EmbellishmentFormDialogProps) {
+}: EmbellishmentFormProps) {
+  // Problems show once a save was tried, and then follow what is typed.
+  const [saveTried, setSaveTried] = useState(false)
+
+  const disabled = loading || submitting
   const title = mode === "create" ? "Create embellishment" : "Edit embellishment"
   const description =
     mode === "create"
       ? "Add a merchandising embellishment master record."
       : "Update the selected merchandising embellishment master record."
-  const isMobile = useIsMobile()
 
-  const {
-    control,
-    clearErrors,
-    handleSubmit,
-    formState: { errors },
-    reset,
-    setFocus,
-  } = useForm<EmbellishmentFormValues>({
-    resolver: zodResolver(embellishmentFormSchema),
-    defaultValues: initialValues,
-    mode: "onSubmit",
-    reValidateMode: "onChange",
-    shouldFocusError: true,
-  })
+  const errors = saveTried && !loading ? validateEmbellishment(draft) : []
+  const errorOf = (name: TextFieldName) => errors.find((entry) => entry.field === name)?.message
 
-  useEffect(() => {
-    reset(initialValues)
-    clearErrors()
-  }, [clearErrors, initialValues, open, reset])
-
-  const validationSummary = useMemo(
-    () => buildValidationSummary(errors),
-    [errors],
-  )
-
-  const visibleValidationSummary = isMobile
-    ? validationSummary.slice(0, MOBILE_MAX_SUMMARY_ERRORS)
-    : validationSummary
-  const hiddenValidationCount = validationSummary.length - visibleValidationSummary.length
-
-  async function handleValidSubmit(values: EmbellishmentFormValues) {
-    await onSubmit(values)
+  function update<K extends keyof EmbellishmentFormValues>(key: K, value: EmbellishmentFormValues[K]) {
+    onValuesChange({ ...draft, [key]: value })
   }
 
-  function handleInvalidSubmit(formErrors: FieldErrors<EmbellishmentFormValues>) {
-    const firstInvalidField = getFirstInvalidField(formErrors)
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (disabled) return
 
-    if (!firstInvalidField) {
+    const [firstError] = validateEmbellishment(draft)
+    if (!firstError) {
+      onSubmit(draft)
       return
     }
 
-    setFocus(firstInvalidField)
-
-    window.requestAnimationFrame(() => {
-      document.getElementById(`embellishment-field-${firstInvalidField}`)?.scrollIntoView({
-        behavior: "smooth",
-        block: "center",
-      })
-    })
+    setSaveTried(true)
+    const input = document.getElementById(fieldId(firstError.field))
+    input?.focus({ preventScroll: true })
+    input?.scrollIntoView({ behavior: "smooth", block: "center" })
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-xl overflow-hidden p-0">
-        <form
-          className="flex max-h-[95dvh] sm:max-h-[calc(100vh-2rem)] flex-col"
-          onSubmit={handleSubmit(handleValidSubmit, handleInvalidSubmit)}
-        >
-          <div className="border-b border-slate-200/70 px-6 pb-4 pt-6 dark:border-white/10">
-            <DialogHeader>
-              <DialogTitle>{title}</DialogTitle>
-              <DialogDescription>{description}</DialogDescription>
-            </DialogHeader>
+    <form className="flex max-h-[95dvh] flex-col sm:max-h-[calc(100vh-2rem)]" noValidate onSubmit={handleSubmit}>
+      <div className="border-b border-slate-200/70 py-1 pl-6 pr-10 dark:border-white/10">
+        <DialogHeader className="gap-0.5">
+          <DialogTitle>{title}</DialogTitle>
+          <DialogDescription>{description}</DialogDescription>
+        </DialogHeader>
 
-            {!loading && error ? (
-              <div className="mt-4 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs leading-5 text-red-800 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-200">
-                {error}
-              </div>
-            ) : null}
-
-            {!loading && validationSummary.length > 0 ? (
-              <div className="mt-3 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs leading-5 text-red-800 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-200">
-                <p className="font-medium">Please fix the following:</p>
-                <ul className="mt-1 space-y-1">
-                  {visibleValidationSummary.map((entry) => (
-                    <li key={entry.field} className="flex gap-2">
-                      <span className="shrink-0 font-medium">{entry.label}:</span>
-                      <span className="min-w-0 flex-1">{entry.message}</span>
-                    </li>
-                  ))}
-                  {hiddenValidationCount > 0 ? (
-                    <li className="font-medium">+{hiddenValidationCount} more</li>
-                  ) : null}
-                </ul>
-              </div>
-            ) : null}
+        {!loading && error ? (
+          <div className="mt-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs leading-5 text-red-800 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-200">
+            {error}
           </div>
+        ) : null}
 
-          <ScrollArea className="min-h-0 flex-1">
-            <div className="space-y-4 px-6 py-5">
-              {loading ? (
-                <div className="space-y-3 py-2">
-                  <Skeleton className="h-7 w-full rounded-md" />
-                  <Skeleton className="h-24 w-full rounded-md" />
-                  <Skeleton className="h-7 w-28 rounded-md" />
-                </div>
-              ) : (
-                <>
-                  <Controller
-                    name="name"
-                    control={control}
-                    render={({ field }) => (
-                      <div id="embellishment-field-name" className="space-y-1.5">
-                        <label
-                          htmlFor={field.name}
-                          className="text-xs font-medium text-slate-700 dark:text-slate-300"
-                        >
-                          Embellishment name <span className="text-red-500">*</span>
-                        </label>
-                        <Input
-                          {...field}
-                          id={field.name}
-                          ref={field.ref}
-                          required
-                          value={field.value}
-                          onChange={field.onChange}
-                          onBlur={field.onBlur}
-                          placeholder="Input embellishment name"
-                          aria-invalid={Boolean(errors.name)}
-                        />
-                        <FieldErrorMessage message={getErrorMessage(errors.name?.message)} />
-                      </div>
-                    )}
-                  />
+        {errors.length > 0 ? (
+          <div className="mt-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs leading-5 text-red-800 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-200">
+            <p className="font-medium">Please fix the following:</p>
+            <ul className="mt-1 space-y-1">
+              {errors.map((entry) => (
+                <li key={entry.field} className="flex gap-2">
+                  <span className="shrink-0 font-medium">{entry.label}:</span>
+                  <span className="min-w-0 flex-1">{entry.message}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
+      </div>
 
-                  <Controller
-                    name="remarks"
-                    control={control}
-                    render={({ field }) => (
-                      <div id="embellishment-field-remarks" className="space-y-1.5">
-                        <label
-                          htmlFor={field.name}
-                          className="text-xs font-medium text-slate-700 dark:text-slate-300"
-                        >
-                          Remarks
-                        </label>
-                        <Textarea
-                          {...field}
-                          id={field.name}
-                          ref={field.ref}
-                          value={field.value}
-                          onChange={field.onChange}
-                          onBlur={field.onBlur}
-                          placeholder="Input remarks"
-                          className="min-h-24"
-                          aria-invalid={Boolean(errors.remarks)}
-                        />
-                        <FieldErrorMessage message={getErrorMessage(errors.remarks?.message)} />
-                      </div>
-                    )}
-                  />
-
-                  <Controller
-                    name="isActive"
-                    control={control}
-                    render={({ field }) => (
-                      <div
-                        id="embellishment-field-isActive"
-                        className="flex items-center justify-between rounded-xl border border-slate-200/50 bg-slate-50/70 px-3 py-3 dark:border-white/5 dark:bg-white/[0.03]"
-                      >
-                        <div>
-                          <p className="text-xs font-medium text-slate-700 dark:text-slate-200">
-                            Active
-                          </p>
-                          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                            Active embellishments are available for use in merchandising flows.
-                          </p>
-                        </div>
-                        <Switch
-                          checked={Boolean(field.value)}
-                          onCheckedChange={field.onChange}
-                          onBlur={field.onBlur}
-                        />
-                      </div>
-                    )}
-                  />
-                </>
-              )}
+      <ScrollArea className="min-h-0 flex-1">
+        <div className="space-y-4 px-6 py-5">
+          {loading ? (
+            <div className="space-y-4 py-2">
+              <Skeleton className="h-11 w-full rounded-xl" />
+              <Skeleton className="h-11 w-full rounded-xl" />
+              <Skeleton className="h-28 w-full rounded-2xl" />
             </div>
-          </ScrollArea>
+          ) : (
+            <>
+              <div className="space-y-2">
+                <FieldLabel htmlFor={fieldId("name")} required>Embellishment name</FieldLabel>
+                <Input
+                  id={fieldId("name")}
+                  value={draft.name}
+                  onChange={(event) => update("name", event.target.value)}
+                  placeholder="Input embellishment name"
+                  disabled={disabled}
+                  aria-invalid={Boolean(errorOf("name"))}
+                />
+                <FieldErrorMessage message={errorOf("name")} />
+              </div>
 
-          <div className="border-t border-slate-200/70 px-6 py-4 dark:border-white/10">
-            <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => onOpenChange(false)} className="rounded-xl">
-                Cancel
-              </Button>
-              <Button type="submit" disabled={loading || submitting} className="rounded-xl">
-                {submitting ? <Loader2 className="size-3.5 animate-spin" /> : null}
-                {mode === "create" ? "Save embellishment" : "Save changes"}
-              </Button>
-            </DialogFooter>
-          </div>
-        </form>
+              <div className="space-y-2">
+                <FieldLabel htmlFor={fieldId("remarks")}>Remarks</FieldLabel>
+                <Textarea
+                  id={fieldId("remarks")}
+                  value={draft.remarks}
+                  onChange={(event) => update("remarks", event.target.value)}
+                  placeholder="Input remarks"
+                  rows={4}
+                  disabled={disabled}
+                  aria-invalid={Boolean(errorOf("remarks"))}
+                />
+                <FieldErrorMessage message={errorOf("remarks")} />
+              </div>
+
+              <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-4 dark:border-white/10 dark:bg-white/3">
+                <div className="flex items-center justify-between gap-4">
+                  <div className="space-y-1">
+                    <FieldLabel htmlFor={fieldId("isActive")}>Active</FieldLabel>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                      Active embellishments are available for use in merchandising flows.
+                    </p>
+                  </div>
+                  <Switch
+                    id={fieldId("isActive")}
+                    checked={draft.isActive}
+                    onCheckedChange={(checked) => update("isActive", checked)}
+                    disabled={disabled}
+                  />
+                </div>
+              </div>
+            </>
+          )}
+        </div>
+      </ScrollArea>
+
+      <div className="border-t border-slate-200/70 px-6 py-2 dark:border-white/10">
+        <DialogFooter>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => onOpenChange(false)}
+            className="h-9 min-w-24 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed"
+          >
+            Cancel
+          </Button>
+          <Button
+            type="submit"
+            disabled={disabled}
+            className="h-9 min-w-28 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed"
+          >
+            {submitting ? <Loader2 className="size-4 animate-spin sm:size-3.5" /> : null}
+            {mode === "create" ? "Save embellishment" : "Save changes"}
+          </Button>
+        </DialogFooter>
+      </div>
+    </form>
+  )
+}
+
+export function EmbellishmentFormDialog({ open, ...form }: EmbellishmentFormDialogProps) {
+  return (
+    <Dialog open={open} onOpenChange={form.onOpenChange}>
+      <DialogContent className="overflow-hidden p-0 sm:max-w-xl">
+        <EmbellishmentForm {...form} />
       </DialogContent>
     </Dialog>
   )

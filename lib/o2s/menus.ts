@@ -21,7 +21,6 @@ export const MENU_NAME_TO_O2S: Record<string, string> = {
   "User Directory": "User Management",
   "Buyer Setup": "Buyer",
   "Style Setup": "Style",
-  "Fabric Process Setup": "Fabric Process",
   "GMT Cost Scope Setup": "GMT Cost Scope",
   "Color Setup": "Color",
   "Size Setup": "Size",

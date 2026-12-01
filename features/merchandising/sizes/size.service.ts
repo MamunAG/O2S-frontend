@@ -44,8 +44,12 @@ async function readJsonResponse<T>(response: Response) {
     payload = null
   }
 
-  if (response.status === 401 || response.status === 403) {
+  if (response.status === 401) {
     throw new Error("Your session expired. Please sign in again.")
+  }
+
+  if (response.status === 403) {
+    throw new Error(payload?.message || "You do not have permission to complete this size action.")
   }
 
   if (!response.ok || !payload?.success) {
@@ -56,10 +60,16 @@ async function readJsonResponse<T>(response: Response) {
 }
 
 function appendFilterParams(url: URL, filters: Partial<SizeFilterValues>) {
-  const sizeName = filters.sizeName?.trim() ?? ""
+  for (const [key, value] of Object.entries(filters)) {
+    const trimmedValue = value?.trim()
+    if (trimmedValue) url.searchParams.set(key, trimmedValue)
+  }
+}
 
-  if (sizeName) {
-    url.searchParams.set("sizeName", sizeName)
+function buildSizePayload(values: SizeFormValues) {
+  return {
+    sizeName: values.sizeName.trim(),
+    isActive: values.isActive,
   }
 }
 
@@ -147,10 +157,7 @@ export async function createSize({
       organizationId,
       contentType: "application/json",
     }),
-    body: JSON.stringify({
-      sizeName: payload.sizeName.trim(),
-      isActive: payload.isActive,
-    }),
+    body: JSON.stringify(buildSizePayload(payload)),
   })
 
   const payloadData = await readJsonResponse<SizeRecord>(response)
@@ -182,10 +189,7 @@ export async function updateSize({
       organizationId,
       contentType: "application/json",
     }),
-    body: JSON.stringify({
-      sizeName: payload.sizeName.trim(),
-      isActive: payload.isActive,
-    }),
+    body: JSON.stringify(buildSizePayload(payload)),
   })
 
   const payloadData = await readJsonResponse<SizeRecord>(response)

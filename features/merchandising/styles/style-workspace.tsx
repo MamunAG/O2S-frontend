@@ -535,8 +535,7 @@ export function StyleWorkspace({ apiUrl }: { apiUrl: string }) {
 
       return {
         items: response.items
-          // O2S sends a boolean; the type still says code-crafter's "Y" / "N".
-          .filter((item) => item.deleted_at == null && !["N", "false"].includes(String(item.isActive)))
+          .filter((item) => item.deleted_at == null && item.isActive !== false)
           .map((item) => ({ value: item.id, label: item.name?.trim() || "Unnamed embellishment" })),
         hasNextPage: response.meta.hasNextPage,
       }

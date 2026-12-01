@@ -39,8 +39,12 @@ async function readJsonResponse<T>(response: Response) {
     payload = null
   }
 
-  if (response.status === 401 || response.status === 403) {
+  if (response.status === 401) {
     throw new Error("Your session expired. Please sign in again.")
+  }
+
+  if (response.status === 403) {
+    throw new Error(payload?.message || "You do not have permission to complete this GMT cost scope action.")
   }
 
   if (!response.ok || !payload?.success) {
@@ -56,6 +60,21 @@ function appendFilterParams(url: URL, filters: Partial<GmtCostScopeFilterValues>
 
   if (name) url.searchParams.set("name", name)
   if (isActive) url.searchParams.set("isActive", isActive)
+}
+
+/** A field left out is not sent: it keeps its stored value on an update, and the API's default on a create. */
+type GmtCostScopePayload = Pick<GmtCostScopeFormValues, "name" | "isActive"> & Partial<GmtCostScopeFormValues>
+
+function buildGmtCostScopePayload({ name, costDescription, sortOrder, isCommission, isCommissionPercentage, ...flags }: GmtCostScopePayload) {
+  return {
+    ...flags,
+    name: name.trim(),
+    ...(costDescription !== undefined ? { costDescription: costDescription.trim() || null } : {}),
+    ...(sortOrder !== undefined ? { sortOrder: Number(sortOrder.trim()) } : {}),
+    ...(isCommission !== undefined
+      ? { isCommission, isCommissionPercentage: isCommission && Boolean(isCommissionPercentage) }
+      : {}),
+  }
 }
 
 export async function fetchGmtCostScopes({
@@ -131,12 +150,12 @@ export async function createGmtCostScope({
   apiUrl: string
   accessToken: string
   organizationId?: string
-  payload: GmtCostScopeFormValues
+  payload: GmtCostScopePayload
 }) {
   const response = await fetch(buildApiUrl(apiUrl, "/api/v1/gmt-cost-scope"), {
     method: "POST",
     headers: buildRequestHeaders({ accessToken, organizationId, contentType: "application/json" }),
-    body: JSON.stringify({ name: payload.name.trim(), isActive: payload.isActive }),
+    body: JSON.stringify(buildGmtCostScopePayload(payload)),
   })
 
   const payloadData = await readJsonResponse<GmtCostScopeRecord>(response)
@@ -159,12 +178,12 @@ export async function updateGmtCostScope({
   accessToken: string
   organizationId?: string
   id: string
-  payload: GmtCostScopeFormValues
+  payload: GmtCostScopePayload
 }) {
   const response = await fetch(buildApiUrl(apiUrl, `/api/v1/gmt-cost-scope/${id}`), {
     method: "PATCH",
     headers: buildRequestHeaders({ accessToken, organizationId, contentType: "application/json" }),
-    body: JSON.stringify({ name: payload.name.trim(), isActive: payload.isActive }),
+    body: JSON.stringify(buildGmtCostScopePayload(payload)),
   })
 
   const payloadData = await readJsonResponse<GmtCostScopeRecord>(response)
