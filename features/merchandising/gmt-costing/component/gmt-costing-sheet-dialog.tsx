@@ -14,7 +14,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 
 import { fetchGmtCostingSheet, type ApiContext } from "../gmt-costing.api"
 import type { GmtCostingListItem, GmtCostingSheet, SheetLine } from "../gmt-costing.types"
-import { formatDate, formatNumber } from "./gmt-ui"
+import { CANCEL_BUTTON_CLASS, DIALOG_FOOTER_CLASS, DIALOG_HEADER_CLASS, formatDate, formatNumber, SAVE_BUTTON_CLASS } from "./gmt-ui"
 
 const cell = "border border-slate-200 px-1.5 py-1 dark:border-white/10"
 const value = (v: number | null | undefined, digits = 4) => (v === null || v === undefined ? "" : formatNumber(v, digits))
@@ -44,8 +44,8 @@ export function GmtCostingSheetDialog({
 
   return (
     <Dialog open onOpenChange={onOpenChange}>
-      <DialogContent className="flex max-h-[90dvh] sm:max-h-[calc(100vh-2rem)] w-[calc(100vw-2rem)] max-w-[calc(100vw-2rem)] flex-col gap-0 p-0 sm:max-w-[min(1400px,calc(100vw-2rem))]">
-        <DialogHeader className="border-b border-slate-200/70 p-4 dark:border-white/10">
+      <DialogContent className="flex max-h-[90dvh] w-[calc(100vw-2rem)] max-w-[calc(100vw-2rem)] flex-col gap-0 overflow-hidden p-0 sm:max-h-[calc(100vh-2rem)] sm:max-w-[min(1400px,calc(100vw-2rem))]">
+        <DialogHeader className={`${DIALOG_HEADER_CLASS} gap-0.5`}>
           <DialogTitle>Costing sheet · {costing.costName}</DialogTitle>
           <DialogDescription>
             {costing.buyerName} · {costing.styleNo}
@@ -139,12 +139,12 @@ export function GmtCostingSheetDialog({
             )}
           </div>
         </ScrollArea>
-        <DialogFooter className="border-t border-slate-200/70 p-3 dark:border-white/10">
-          <Button type="button" variant="outline" className="rounded-xl" onClick={() => onOpenChange(false)}>
+        <DialogFooter className={DIALOG_FOOTER_CLASS}>
+          <Button type="button" variant="outline" className={CANCEL_BUTTON_CLASS} onClick={() => onOpenChange(false)}>
             Close
           </Button>
-          <Button type="button" className="rounded-xl" disabled={!sheet} onClick={() => printSheet(costing.costName)}>
-            {loading ? <Loader2 className="size-3.5 animate-spin" /> : <Printer className="size-3.5" />} Print
+          <Button type="button" className={SAVE_BUTTON_CLASS} disabled={!sheet} onClick={() => printSheet(costing.costName)}>
+            {loading ? <Loader2 className="size-4 animate-spin sm:size-3.5" /> : <Printer className="size-4 sm:size-3.5" />} Print
           </Button>
         </DialogFooter>
       </DialogContent>

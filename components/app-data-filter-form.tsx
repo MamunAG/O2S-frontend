@@ -186,13 +186,17 @@ export function AppDataFilterForm({
                 onChange={(event) => field.onValueChange(event.target.value)}
               />
             ) : field.kind === "select" ? (
-              <AppSelect
-                triggerId={field.id}
-                value={field.value}
-                onValueChange={field.onValueChange}
-                placeholder={field.placeholder}
-                options={field.options}
-              />
+              // Wrapped: inside a form Radix adds a hidden <select> after the trigger, and the cell's space-y would
+              // then put a margin under the trigger, so Reset would sit lower than it.
+              <div>
+                <AppSelect
+                  triggerId={field.id}
+                  value={field.value}
+                  onValueChange={field.onValueChange}
+                  placeholder={field.placeholder}
+                  options={field.options}
+                />
+              </div>
             ) : (
               field.control
             )}

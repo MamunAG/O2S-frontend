@@ -40,7 +40,19 @@ import type {
   GmtFabricCostYarn,
   GmtFabricCostYarnProcess,
 } from "../gmt-costing.types"
-import { CELL_INPUT_CLASS, COMBO_CONTENT_CLASS, LookupCombobox, NumInput, TD_CLASS, TH_CLASS, formatNumber } from "./gmt-ui"
+import {
+  CANCEL_BUTTON_CLASS,
+  CELL_INPUT_CLASS,
+  COMBO_CONTENT_CLASS,
+  DIALOG_FOOTER_CLASS,
+  DIALOG_HEADER_CLASS,
+  LookupCombobox,
+  NumInput,
+  SAVE_BUTTON_CLASS,
+  TD_CLASS,
+  TH_CLASS,
+  formatNumber,
+} from "./gmt-ui"
 
 type Load = (params: AppComboboxLoadParams) => Promise<{ items: AppComboboxOption[]; hasNextPage: boolean }>
 
@@ -129,8 +141,8 @@ export function GmtFabricCostDialog({
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="top-0 left-0 flex h-[100dvh] max-h-[100dvh] w-[100vw] max-w-[100vw] translate-x-0 translate-y-0 flex-col gap-0 rounded-none p-0 sm:top-1/2 sm:left-1/2 sm:h-[calc(100vh-2rem)] sm:w-[calc(100vw-2rem)] sm:max-w-[min(1500px,calc(100vw-2rem))] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-lg">
-        <DialogHeader className="border-b border-slate-200/70 p-4 dark:border-white/10">
+      <DialogContent className="flex h-[90dvh] max-h-[90dvh] w-[calc(100vw-1rem)] max-w-[calc(100vw-1rem)] flex-col gap-0 overflow-hidden rounded-xl p-0 sm:h-[calc(100vh-2rem)] sm:max-h-[calc(100vh-2rem)] sm:w-[calc(100vw-2rem)] sm:max-w-[min(1500px,calc(100vw-2rem))] sm:rounded-lg">
+        <DialogHeader className={`${DIALOG_HEADER_CLASS} gap-0.5`}>
           <DialogTitle>Fabric costing</DialogTitle>
           <DialogDescription>
             {row.fabricItemName || "Fabric"} {row.gmtPartsName ? `· ${row.gmtPartsName}` : ""} · {isForward ? "forward" : "backward"} wastage
@@ -261,8 +273,8 @@ export function GmtFabricCostDialog({
           </ScrollArea>
         </div>
 
-        <DialogFooter className="flex-col gap-2 border-t border-slate-200/70 p-3 sm:flex-row sm:items-center dark:border-white/10">
-          <div className="mr-auto flex flex-wrap items-center gap-2 text-xs">
+        <DialogFooter className={`${DIALOG_FOOTER_CLASS} sm:items-center`}>
+          <div className="order-last sm:order-none sm:mr-auto flex flex-wrap items-center gap-2 text-xs">
             <Badge variant="outline" className="rounded-md" title={`${isForward ? "(ΣE ÷ ΣA − 1)" : "(1 − ΣA ÷ ΣE)"} × 100`}>
               Fabric wastage {formatNumber(wastage, 2)}%
             </Badge>
@@ -274,7 +286,7 @@ export function GmtFabricCostDialog({
             <Button
               type="button"
               variant="outline"
-              className="rounded-xl"
+              className={CANCEL_BUTTON_CLASS}
               onClick={() => {
                 onSet(null)
                 onClose()
@@ -283,13 +295,13 @@ export function GmtFabricCostDialog({
               Remove costing
             </Button>
           ) : null}
-          <Button type="button" variant="outline" className="rounded-xl" onClick={onClose}>
+          <Button type="button" variant="outline" className={CANCEL_BUTTON_CLASS} onClick={onClose}>
             {readOnly ? "Close" : "Cancel"}
           </Button>
           {!readOnly ? (
             <Button
               type="button"
-              className="rounded-xl"
+              className={SAVE_BUTTON_CLASS}
               onClick={() => {
                 const clean = {
                   ...cost,

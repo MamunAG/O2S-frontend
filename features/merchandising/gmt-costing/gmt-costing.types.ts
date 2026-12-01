@@ -259,6 +259,8 @@ export type GmtCostingFilters = {
   toCostDate: string
 }
 
+export const EMPTY_FILTERS: GmtCostingFilters = { costName: "", buyer: null, style: null, isActive: "", fromCostDate: "", toCostDate: "" }
+
 export type PageMeta = {
   total: number
   page: number

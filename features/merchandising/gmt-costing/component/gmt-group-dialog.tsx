@@ -28,7 +28,7 @@ import {
   type GroupKind,
 } from "../gmt-costing.calc"
 import type { GmtCostingDetail } from "../gmt-costing.types"
-import { FieldLabel, INPUT_CLASS } from "./gmt-ui"
+import { CANCEL_BUTTON_CLASS, DIALOG_FOOTER_CLASS, DIALOG_HEADER_CLASS, FieldLabel, INPUT_CLASS, SAVE_BUTTON_CLASS } from "./gmt-ui"
 
 const COLOR_NAME_SUGGESTIONS = ["LIGHT", "AVG", "DEEP"]
 
@@ -137,8 +137,8 @@ export function GmtGroupDialog({
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="sm:max-w-2xl">
-        <DialogHeader>
+      <DialogContent className="flex max-h-[90dvh] flex-col gap-0 overflow-hidden p-0 sm:max-h-[calc(100vh-2rem)] sm:max-w-2xl">
+        <DialogHeader className={`${DIALOG_HEADER_CLASS} gap-0.5`}>
           <DialogTitle>{kind === "size" ? "Size group" : "Color group"}</DialogTitle>
           <DialogDescription>
             {row.fabricItemName || "This row"}
@@ -146,7 +146,7 @@ export function GmtGroupDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-3 text-xs">
+        <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-6 py-4 text-xs">
           <div className="space-y-1.5">
             <FieldLabel htmlFor="gmtGroupName">Group name</FieldLabel>
             <Input
@@ -230,12 +230,12 @@ export function GmtGroupDialog({
           ) : null}
         </div>
 
-        <DialogFooter className="gap-2">
+        <DialogFooter className={DIALOG_FOOTER_CLASS}>
           {!readOnly ? (
             <Button
               type="button"
               variant="outline"
-              className="mr-auto rounded-xl"
+              className={`${CANCEL_BUTTON_CLASS} sm:mr-auto`}
               onClick={() => {
                 onApply(setGroup(rows, kind, row.clientId, oldName, "", [], "row"))
                 onClose()
@@ -244,11 +244,11 @@ export function GmtGroupDialog({
               Clear this row
             </Button>
           ) : null}
-          <Button type="button" variant="outline" className="rounded-xl" onClick={onClose}>
+          <Button type="button" variant="outline" className={CANCEL_BUTTON_CLASS} onClick={onClose}>
             {readOnly ? "Close" : "Cancel"}
           </Button>
           {!readOnly ? (
-            <Button type="button" className="rounded-xl" onClick={apply}>
+            <Button type="button" className={SAVE_BUTTON_CLASS} onClick={apply}>
               <Check className="size-3.5" /> Done
             </Button>
           ) : null}

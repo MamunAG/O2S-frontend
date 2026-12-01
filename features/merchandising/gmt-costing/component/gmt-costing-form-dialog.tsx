@@ -89,7 +89,19 @@ import {
   SupplierSection,
   WastageSection,
 } from "./gmt-costing-sections"
-import { FIELD_CLASS, FieldLabel, INPUT_CLASS, LookupCombobox, NumInput, SECTION_CARD_CLASS, formatNumber } from "./gmt-ui"
+import {
+  CANCEL_BUTTON_CLASS,
+  DIALOG_FOOTER_CLASS,
+  DIALOG_HEADER_CLASS,
+  FIELD_CLASS,
+  FieldLabel,
+  INPUT_CLASS,
+  LookupCombobox,
+  NumInput,
+  SAVE_BUTTON_CLASS,
+  SECTION_CARD_CLASS,
+  formatNumber,
+} from "./gmt-ui"
 import { AppDatePicker } from "@/components/app-date-picker"
 
 export type GmtCostingDialogMode = "create" | "edit" | "view" | "copy"
@@ -142,6 +154,21 @@ function asCopy(source: GmtCosting): GmtCosting {
     updatedDate: null,
     createdByName: null,
     updatedByName: null,
+  }
+}
+
+/** The costing with the CM other cost and the COMMERCIAL commission added, when the scopes have them. */
+function withDefaultCosts(costing: GmtCosting, scopes: CostScope[]): GmtCosting {
+  const cm = scopes.find((s) => s.isOtherTypeCost && named(s, DEFAULT_OTHER_COST_NAME))
+  const commercial = scopes.find((s) => s.isCommission && named(s, DEFAULT_COMMISSION_NAME))
+  return {
+    ...costing,
+    lstGMTOtherCost:
+      cm && !costing.lstGMTOtherCost.some((o) => o.costId === cm.id) ? [...costing.lstGMTOtherCost, emptyOtherCost(cm)] : costing.lstGMTOtherCost,
+    lstGMTCommission:
+      commercial && !costing.lstGMTCommission.some((c) => c.commissionId === commercial.id)
+        ? [...costing.lstGMTCommission, emptyCommission(commercial)]
+        : costing.lstGMTCommission,
   }
 }
 
@@ -222,12 +249,19 @@ export function GmtCostingFormDialog({
   useEffect(() => {
     let active = true
     fetchCostScopes(ctx)
-      .then((list) => active && setScopes(list))
+      .then((list) => {
+        if (!active) return
+        setScopes(list)
+        // a new costing starts with a CM other cost and a COMMERCIAL commission, when the scopes have them
+        if (initialMode !== "create" || defaultsAdded.current || list.length === 0) return
+        defaultsAdded.current = true
+        setCosting((current) => withDefaultCosts(current, list))
+      })
       .catch((caught) => fail(caught, "Unable to load the GMT cost scopes."))
     return () => {
       active = false
     }
-  }, [ctx, fail])
+  }, [ctx, fail, initialMode])
 
   // the style's colors and sizes
   useEffect(() => {
@@ -241,23 +275,6 @@ export function GmtCostingFormDialog({
     }
   }, [costing.styleId, ctx])
   const style = loadedStyle && loadedStyle.id === costing.styleId ? loadedStyle : null
-
-  // a new costing starts with a CM other cost and a COMMERCIAL commission, when the scopes have them
-  useEffect(() => {
-    if (mode !== "create" || defaultsAdded.current || scopes.length === 0) return
-    defaultsAdded.current = true
-    const cm = scopes.find((s) => s.isOtherTypeCost && named(s, DEFAULT_OTHER_COST_NAME))
-    const commercial = scopes.find((s) => s.isCommission && named(s, DEFAULT_COMMISSION_NAME))
-    setCosting((current) => ({
-      ...current,
-      lstGMTOtherCost:
-        cm && !current.lstGMTOtherCost.some((o) => o.costId === cm.id) ? [...current.lstGMTOtherCost, emptyOtherCost(cm)] : current.lstGMTOtherCost,
-      lstGMTCommission:
-        commercial && !current.lstGMTCommission.some((c) => c.commissionId === commercial.id)
-          ? [...current.lstGMTCommission, emptyCommission(commercial)]
-          : current.lstGMTCommission,
-    }))
-  }, [mode, scopes])
 
   const update = useCallback((change: Partial<GmtCosting>) => {
     setCosting((current) => ({ ...current, ...change }))
@@ -406,12 +423,50 @@ export function GmtCostingFormDialog({
         className="h-[95dvh] max-h-[95dvh] w-[calc(100vw-1rem)] max-w-[calc(100vw-1rem)] gap-0 overflow-hidden rounded-xl border-slate-200/70 bg-slate-50 p-0 shadow-2xl sm:top-1/2 sm:left-1/2 sm:h-auto sm:max-h-[calc(100vh-2rem)] sm:w-[calc(100vw-2rem)] sm:max-w-[calc(100vw-2rem)] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-lg 2xl:w-[min(1700px,calc(100vw-2rem))] 2xl:max-w-[min(1700px,calc(100vw-2rem))] dark:border-white/10 dark:bg-[#080a14]"
       >
         <form
-          className="grid h-full min-h-0 w-full max-w-full min-w-0 grid-rows-[minmax(0,1fr)_auto] overflow-hidden sm:max-h-[calc(100vh-2rem)] sm:min-h-[85vh]"
+          className="grid h-full min-h-0 w-full max-w-full min-w-0 grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden sm:max-h-[calc(100vh-2rem)] sm:min-h-[85vh]"
           onSubmit={(event) => {
             event.preventDefault()
             if (!readOnly) void save()
           }}
         >
+          <div className={cn(DIALOG_HEADER_CLASS, "min-w-0 bg-white/80 dark:bg-[#0a0d19]/95")}>
+            <DialogHeader className="gap-1 sm:flex-row sm:items-center sm:justify-between">
+              <div className="min-w-0 space-y-0.5">
+                <DialogTitle>{title}</DialogTitle>
+                <DialogDescription className="truncate">
+                  {costing.costName ? `${costing.costName} · ` : ""}
+                  {costing.buyerName || "Buyer"} · {costing.styleNo || "Style"}
+                  {costing.updatedByName ? ` · last changed by ${costing.updatedByName}` : costing.createdByName ? ` · by ${costing.createdByName}` : ""}
+                </DialogDescription>
+              </div>
+              <div className="flex shrink-0 flex-wrap items-center gap-2">
+                {prices.length ? (
+                  <Badge variant="outline" className="rounded-md">
+                    Price {formatNumber(Math.min(...prices.map((p) => p.price)))}
+                    {prices.length > 1 ? ` – ${formatNumber(Math.max(...prices.map((p) => p.price)))}` : ""} $/pcs
+                  </Badge>
+                ) : null}
+                {readOnly && access.canUpdate ? (
+                  <Button type="button" size="sm" variant="outline" className="rounded-lg" onClick={() => setMode("edit")}>
+                    Edit
+                  </Button>
+                ) : null}
+                <SettingsPopover settings={settings} disabled={readOnly} onChange={changeSettings} />
+              </div>
+            </DialogHeader>
+
+            {!loading && errors.length ? (
+              <div className="mt-2 max-h-28 overflow-y-auto rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs leading-5 text-red-800 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-200">
+                <p className="font-medium">Please fix the following:</p>
+                <ul className="mt-1 list-disc space-y-0.5 pl-4">
+                  {errors.map((e) => (
+                    <li key={e}>{e}</li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
+          </div>
+
           <div className="flex min-h-0 w-full max-w-full min-w-0 overflow-hidden">
             <aside className="hidden w-[220px] shrink-0 border-r border-slate-200/70 bg-white/55 p-3 lg:block dark:border-white/10 dark:bg-[#0a0d19]/90">
               <nav className="space-y-1.5">
@@ -447,42 +502,6 @@ export function GmtCostingFormDialog({
                 viewportClassName="overflow-x-hidden [&>div]:!block [&>div]:!w-full [&>div]:!min-w-0 [&>div]:!max-w-full"
               >
                 <div className="w-full max-w-full min-w-0 space-y-2.5 overflow-x-hidden p-2 sm:p-3">
-                  <DialogHeader className="flex flex-col gap-2 rounded-lg border border-slate-200/70 bg-white/90 p-3 sm:flex-row sm:items-start sm:justify-between dark:border-white/10 dark:bg-[#17131d]/90">
-                    <div className="space-y-1">
-                      <DialogTitle>{title}</DialogTitle>
-                      <DialogDescription>
-                        {costing.costName ? `${costing.costName} · ` : ""}
-                        {costing.buyerName || "Buyer"} · {costing.styleNo || "Style"}
-                        {costing.updatedByName ? ` · last changed by ${costing.updatedByName}` : costing.createdByName ? ` · by ${costing.createdByName}` : ""}
-                      </DialogDescription>
-                    </div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      {prices.length ? (
-                        <Badge variant="outline" className="rounded-md">
-                          Price {formatNumber(Math.min(...prices.map((p) => p.price)))}
-                          {prices.length > 1 ? ` – ${formatNumber(Math.max(...prices.map((p) => p.price)))}` : ""} $/pcs
-                        </Badge>
-                      ) : null}
-                      {readOnly && access.canUpdate ? (
-                        <Button type="button" size="sm" variant="outline" className="rounded-lg" onClick={() => setMode("edit")}>
-                          Edit
-                        </Button>
-                      ) : null}
-                      <SettingsPopover settings={settings} disabled={readOnly} onChange={changeSettings} />
-                    </div>
-                  </DialogHeader>
-
-                  {errors.length ? (
-                    <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs leading-5 text-red-800 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-200">
-                      <p className="font-medium">Please fix the following:</p>
-                      <ul className="mt-1 list-disc space-y-0.5 pl-4">
-                        {errors.map((e) => (
-                          <li key={e}>{e}</li>
-                        ))}
-                      </ul>
-                    </div>
-                  ) : null}
-
                   {loading ? (
                     <div className="grid gap-4 md:grid-cols-2">
                       {Array.from({ length: 10 }).map((_, i) => (
@@ -682,17 +701,17 @@ export function GmtCostingFormDialog({
             </div>
           </div>
 
-          <div className="border-t border-slate-200/70 bg-white/80 px-3 py-3 sm:px-4 dark:border-white/10 dark:bg-[#0a0d19]/95">
-            <DialogFooter className="flex-col gap-2 sm:flex-row sm:items-center sm:gap-2">
+          <div className={cn(DIALOG_FOOTER_CLASS, "bg-white/80 dark:bg-[#0a0d19]/95")}>
+            <DialogFooter className="sm:items-center">
               <p className="mr-auto hidden text-xs text-slate-500 sm:block">
                 {dirty && !readOnly ? "Unsaved changes" : costing.id ? `Costing #${costing.id}` : ""}
               </p>
-              <Button type="button" variant="outline" className="rounded-xl" onClick={requestClose}>
+              <Button type="button" variant="outline" className={CANCEL_BUTTON_CLASS} onClick={requestClose}>
                 {readOnly ? "Close" : "Cancel"}
               </Button>
               {!readOnly ? (
-                <Button type="submit" disabled={loading || saving} className="rounded-xl">
-                  {saving ? <Loader2 className="size-3.5 animate-spin" /> : <FileText className="size-3.5" />}
+                <Button type="submit" disabled={loading || saving} className={SAVE_BUTTON_CLASS}>
+                  {saving ? <Loader2 className="size-4 animate-spin sm:size-3.5" /> : <FileText className="size-4 sm:size-3.5" />}
                   {costing.id ? "Save changes" : "Save GMT costing"}
                 </Button>
               ) : null}

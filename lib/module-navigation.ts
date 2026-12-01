@@ -465,11 +465,6 @@ export const MODULE_NAVIGATION: ModuleNavigationItem[] = [
             href: "/merchandising/production/costing-budget",
             children: [
               {
-                label: "Fabric Costing",
-                href: "/merchandising/production/costing-budget/fabric-costing",
-                permissionMenuName: "Fabric Costing",
-              },
-              {
                 label: "GMT Costing",
                 href: "/merchandising/production/costing-budget/gmt-costing",
                 permissionMenuName: "GMT Costing",

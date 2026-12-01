@@ -8,7 +8,7 @@ import type { AppComboboxLoadParams, AppComboboxOption } from "@/components/app-
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 
-import { INPUT_CLASS, LookupCombobox } from "./gmt-ui"
+import { CANCEL_BUTTON_CLASS, DIALOG_FOOTER_CLASS, DIALOG_HEADER_CLASS, INPUT_CLASS, LookupCombobox, SAVE_BUTTON_CLASS } from "./gmt-ui"
 
 export function PickLookupDialog({
   open,
@@ -36,26 +36,28 @@ export function PickLookupDialog({
         onOpenChange(next)
       }}
     >
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
+      <DialogContent className="flex max-h-[90dvh] flex-col gap-0 overflow-hidden p-0 sm:max-w-md">
+        <DialogHeader className={`${DIALOG_HEADER_CLASS} gap-0.5`}>
           <DialogTitle>{title}</DialogTitle>
           {description ? <DialogDescription>{description}</DialogDescription> : null}
         </DialogHeader>
-        <LookupCombobox
-          value={picked ? picked.value : null}
-          label={picked?.label ?? ""}
-          loadItems={loadItems}
-          placeholder="Search..."
-          inputClassName={INPUT_CLASS}
-          onChange={setPicked}
-        />
-        <DialogFooter>
-          <Button type="button" variant="outline" className="rounded-xl" onClick={() => onOpenChange(false)}>
+        <div className="min-h-0 flex-1 overflow-y-auto px-6 py-4">
+          <LookupCombobox
+            value={picked ? picked.value : null}
+            label={picked?.label ?? ""}
+            loadItems={loadItems}
+            placeholder="Search..."
+            inputClassName={INPUT_CLASS}
+            onChange={setPicked}
+          />
+        </div>
+        <DialogFooter className={DIALOG_FOOTER_CLASS}>
+          <Button type="button" variant="outline" className={CANCEL_BUTTON_CLASS} onClick={() => onOpenChange(false)}>
             Cancel
           </Button>
           <Button
             type="button"
-            className="rounded-xl"
+            className={SAVE_BUTTON_CLASS}
             disabled={!picked}
             onClick={() => {
               if (picked) onPick(picked)

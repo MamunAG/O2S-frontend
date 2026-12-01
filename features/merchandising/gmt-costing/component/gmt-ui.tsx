@@ -17,6 +17,11 @@ export const SECTION_CARD_CLASS =
   "max-w-full min-w-0 scroll-mt-3 overflow-hidden rounded-lg border-slate-200/70 bg-white/75 shadow-none dark:border-white/10 dark:bg-[#17131d]/80"
 export const TH_CLASS = "px-1.5 py-2 text-left font-medium whitespace-nowrap text-foreground"
 export const TD_CLASS = "px-1.5 py-1 align-middle"
+/** A dialog's header and footer bars, and its footer buttons (full size on mobile, compact from sm up). */
+export const DIALOG_HEADER_CLASS = "border-b border-slate-200/70 py-1 pr-10 pl-6 dark:border-white/10"
+export const DIALOG_FOOTER_CLASS = "border-t border-slate-200/70 px-6 py-2 dark:border-white/10"
+export const CANCEL_BUTTON_CLASS = "h-9 min-w-24 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed"
+export const SAVE_BUTTON_CLASS = "h-9 min-w-28 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed"
 
 export function FieldLabel({ children, required = false, htmlFor }: { children: ReactNode; required?: boolean; htmlFor?: string }) {
   return (
