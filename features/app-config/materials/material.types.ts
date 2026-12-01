@@ -27,7 +27,7 @@ export type PaginatedResponse<T> = {
 }
 
 export type MaterialLookupRecord = {
-  id: string | number
+  id: string
   name: string
 }
 
@@ -67,11 +67,10 @@ export type MaterialRecord = {
   deleted_at?: string | null
 }
 
+/** Only properties of the backend's MaterialParams. */
 export type MaterialFilterValues = {
   name: string
   code: string
-  description: string
-  materialGroupId?: string
   isActive: string
 }
 
@@ -83,4 +82,28 @@ export type MaterialFormValues = {
   materialGroupId: string
   imageId: string
   isActive: boolean
+}
+
+/** What the user may do on the Material menu. */
+export type MaterialAccessRules = {
+  canView: boolean
+  canCreate: boolean
+  canUpdate: boolean
+  canDelete: boolean
+}
+
+export const EMPTY_FILTERS: MaterialFilterValues = {
+  name: "",
+  code: "",
+  isActive: "",
+}
+
+export const EMPTY_FORM_VALUES: MaterialFormValues = {
+  name: "",
+  code: "",
+  description: "",
+  unitId: "",
+  materialGroupId: "",
+  imageId: "",
+  isActive: true,
 }

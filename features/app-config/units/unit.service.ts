@@ -1,9 +1,9 @@
 import type {
   ApiResponse,
-  PaginatedResponse,
   UnitFilterValues,
   UnitFormValues,
   UnitRecord,
+  PaginatedResponse,
 } from "./unit.types"
 
 function buildApiUrl(apiUrl: string, path: string) {
@@ -60,17 +60,16 @@ async function readJsonResponse<T>(response: Response) {
 }
 
 function appendFilterParams(url: URL, filters: Partial<UnitFilterValues>) {
-  const name = filters.name?.trim() ?? ""
-  const isActive = filters.isActive ?? "all"
-
-  if (name) {
-    url.searchParams.set("name", name)
+  for (const [key, value] of Object.entries(filters)) {
+    const trimmedValue = value?.trim()
+    if (trimmedValue) url.searchParams.set(key, trimmedValue)
   }
+}
 
-  if (isActive === "active") {
-    url.searchParams.set("isActive", "true")
-  } else if (isActive === "inactive") {
-    url.searchParams.set("isActive", "false")
+function buildUnitPayload(values: UnitFormValues) {
+  return {
+    name: values.name.trim(),
+    isActive: values.isActive,
   }
 }
 
@@ -153,11 +152,12 @@ export async function createUnit({
 }) {
   const response = await fetch(buildApiUrl(apiUrl, "/api/v1/unit"), {
     method: "POST",
-    headers: buildRequestHeaders({ accessToken, organizationId, contentType: "application/json" }),
-    body: JSON.stringify({
-      name: payload.name.trim(),
-      isActive: payload.isActive,
+    headers: buildRequestHeaders({
+      accessToken,
+      organizationId,
+      contentType: "application/json",
     }),
+    body: JSON.stringify(buildUnitPayload(payload)),
   })
 
   const payloadData = await readJsonResponse<UnitRecord>(response)
@@ -167,64 +167,6 @@ export async function createUnit({
   }
 
   return payloadData.data
-}
-
-export async function downloadUnitUploadTemplate({
-  apiUrl,
-  accessToken,
-  organizationId,
-}: {
-  apiUrl: string
-  accessToken: string
-  organizationId?: string
-}) {
-  const response = await fetch(buildApiUrl(apiUrl, "/api/v1/unit/template/upload"), {
-    method: "GET",
-    headers: buildRequestHeaders({ accessToken, organizationId }),
-  })
-
-  if (response.status === 401) {
-    throw new Error("Your session expired. Please sign in again.")
-  }
-
-  if (response.status === 403) {
-    throw new Error("You do not have permission to download the unit template.")
-  }
-
-  if (!response.ok) {
-    throw new Error("Unable to download the unit upload template right now.")
-  }
-
-  return response.blob()
-}
-
-export async function uploadUnitTemplate({
-  apiUrl,
-  accessToken,
-  file,
-  organizationId,
-}: {
-  apiUrl: string
-  accessToken: string
-  file: File
-  organizationId?: string
-}): Promise<{ inserted: number; skipped: number }> {
-  const formData = new FormData()
-  formData.append("file", file)
-
-  const response = await fetch(buildApiUrl(apiUrl, "/api/v1/unit/upload"), {
-    method: "POST",
-    headers: buildRequestHeaders({ accessToken, organizationId }),
-    body: formData,
-  })
-
-  const payload = await readJsonResponse<{ inserted: number; skipped: number }>(response)
-
-  if (!payload.data) {
-    throw new Error("The unit upload completed without a summary.")
-  }
-
-  return payload.data
 }
 
 export async function updateUnit({
@@ -242,11 +184,12 @@ export async function updateUnit({
 }) {
   const response = await fetch(buildApiUrl(apiUrl, `/api/v1/unit/${id}`), {
     method: "PATCH",
-    headers: buildRequestHeaders({ accessToken, organizationId, contentType: "application/json" }),
-    body: JSON.stringify({
-      name: payload.name.trim(),
-      isActive: payload.isActive,
+    headers: buildRequestHeaders({
+      accessToken,
+      organizationId,
+      contentType: "application/json",
     }),
+    body: JSON.stringify(buildUnitPayload(payload)),
   })
 
   const payloadData = await readJsonResponse<UnitRecord>(response)

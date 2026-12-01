@@ -1,10 +1,12 @@
 "use client"
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
-import { Loader2, Plus, RefreshCcw, Trash2, Undo2 } from "lucide-react"
+import { Loader2, Trash2, Undo2 } from "lucide-react"
 import { toast } from "sonner"
 
+import { AppBulkUploadMenu } from "@/components/app-bulk-upload-menu"
+import { ModulePageHeader } from "@/components/module-page-header"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -15,19 +17,16 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
-import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { fetchCurrentMenuPermission } from "@/features/iam/menu-permissions/menu-permission.service"
-import {
-  readSelectedOrganizationId,
-  SELECTED_ORGANIZATION_CHANGED_EVENT,
-} from "@/lib/organization-selection"
+import { parseStoredAuthUser } from "@/lib/auth-session"
+import { readSelectedOrganizationId, SELECTED_ORGANIZATION_CHANGED_EVENT } from "@/lib/organization-selection"
 
-import { ActiveSuppliersSection } from "./component/active-suppliers-section"
-import { DeletedSuppliersSection } from "./component/deleted-suppliers-section"
+import { ActiveSuppliersSection, EmptyState } from "./component/active-suppliers-section"
 import { SupplierFormDialog } from "./component/supplier-form-dialog"
+import { DeletedSuppliersSection, type DeletedSupplierActionMode } from "./component/deleted-suppliers-section"
 import {
   createSupplier,
   downloadSupplierUploadTemplate,
@@ -36,91 +35,44 @@ import {
   permanentlyDeleteSupplier,
   restoreSupplier,
   softDeleteSupplier,
-  uploadSupplierTemplate,
   updateSupplier,
+  uploadSupplierTemplate,
 } from "./supplier.service"
-import type {
-  PaginationMeta,
-  SupplierFilterValues,
-  SupplierFormValues,
-  SupplierRecord,
+import {
+  EMPTY_FILTERS,
+  EMPTY_FORM_VALUES,
+  type SupplierAccessRules,
+  type SupplierFilterValues,
+  type SupplierFormValues,
+  type SupplierRecord,
+  type PaginationMeta,
 } from "./supplier.types"
 
-type SupplierEditorMode = "create" | "edit"
-type PendingDeleteMode = "restore" | "permanent"
-type SupplierAccessRules = {
-  canView: boolean
-  canCreate: boolean
-  canUpdate: boolean
-  canDelete: boolean
-}
+type EditorMode = "create" | "edit"
 
 const SUPPLIER_MENU_NAME = "Supplier Entry"
-const EMPTY_ACCESS_RULES: SupplierAccessRules = {
-  canView: false,
-  canCreate: false,
-  canUpdate: false,
-  canDelete: false,
-}
 
-const DEFAULT_FILTERS: SupplierFilterValues = {
-  name: "",
-  code: "",
-  contact: "",
-  email: "",
-  address: "",
-  isActive: "",
-}
+const NO_ACCESS: SupplierAccessRules = { canView: false, canCreate: false, canUpdate: false, canDelete: false }
+const FULL_ACCESS: SupplierAccessRules = { canView: true, canCreate: true, canUpdate: true, canDelete: true }
 
-const DEFAULT_FORM_VALUES: SupplierFormValues = {
-  name: "",
-  code: "",
-  contact: "",
-  email: "",
-  address: "",
-  remarks: "",
-  isActive: true,
-}
+const CARD_CLASS =
+  "overflow-hidden border-white/60 bg-white/85 shadow-[0_20px_80px_rgba(15,23,42,0.08)] backdrop-blur dark:border-white/10 dark:bg-slate-950/75"
 
+// Inline-size containment: one-line text and the table never widen the page on a phone.
+const PAGE_CLASS = "min-w-0 space-y-4 p-2 [contain:inline-size] sm:p-3 lg:p-4"
+
+/** The name shown in dialogs and the recently-deleted banner. */
 function getSupplierLabel(supplier: SupplierRecord) {
   return supplier.name
 }
 
-function normalizeAuthFailure(message: string) {
-  return (
-    message.toLowerCase().includes("session expired") ||
-    message.toLowerCase().includes("unauthorized") ||
-    message.toLowerCase().includes("forbidden")
-  )
+function isAuthFailure(message: string) {
+  const lower = message.toLowerCase()
+  return lower.includes("session expired") || lower.includes("unauthorized")
 }
 
-function EmptyState({
-  title,
-  description,
-  actionLabel,
-  onAction,
-}: {
-  title: string
-  description: string
-  actionLabel: string
-  onAction: () => void
-}) {
-  return (
-    <div className="flex min-h-80 flex-col items-center justify-center rounded-3xl border border-dashed border-slate-200 bg-white/75 px-6 py-12 text-center shadow-[0_20px_80px_rgba(15,23,42,0.06)] backdrop-blur dark:border-white/10 dark:bg-slate-950/60">
-      <div className="flex size-12 items-center justify-center rounded-2xl bg-slate-900 text-white dark:bg-white dark:text-slate-900">
-        <Plus className="size-5" />
-      </div>
-      <h3 className="mt-4 text-lg font-semibold text-slate-950 dark:text-white">
-        {title}
-      </h3>
-      <p className="mt-2 max-w-lg text-sm leading-6 text-slate-600 dark:text-slate-300">
-        {description}
-      </p>
-      <Button type="button" onClick={onAction} className="mt-6 rounded-xl">
-        {actionLabel}
-      </Button>
-    </div>
-  )
+function errorMessage(caught: unknown, fallback: string) {
+  return caught instanceof Error ? caught.message : fallback
 }
 
 function DeleteConfirmDialog({
@@ -146,17 +98,12 @@ function DeleteConfirmDialog({
             <span className="font-medium text-slate-900 dark:text-slate-100">
               {supplier ? getSupplierLabel(supplier) : "this supplier"}
             </span>
-            . You can restore it from the recently deleted card before removing
-            it permanently.
+            . You can restore it from the deleted list before removing it permanently.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel>Cancel</AlertDialogCancel>
-          <AlertDialogAction
-            variant="destructive"
-            onClick={onConfirm}
-            disabled={working}
-          >
+          <AlertDialogAction variant="destructive" onClick={onConfirm} disabled={working}>
             {working ? <Loader2 className="size-3.5 animate-spin" /> : null}
             Delete
           </AlertDialogAction>
@@ -166,7 +113,7 @@ function DeleteConfirmDialog({
   )
 }
 
-function RecentlyDeletedDialog({
+function DeletedActionDialog({
   open,
   action,
   supplier,
@@ -175,17 +122,16 @@ function RecentlyDeletedDialog({
   onConfirm,
 }: {
   open: boolean
-  action: PendingDeleteMode
+  action: DeletedSupplierActionMode
   supplier: SupplierRecord | null
   working: boolean
   onOpenChange: (open: boolean) => void
   onConfirm: () => void
 }) {
-  const title =
-    action === "restore" ? "Restore supplier" : "Delete supplier permanently"
+  const title = action === "restore" ? "Restore supplier" : "Delete supplier permanently"
   const description =
     action === "restore"
-      ? "Bring this supplier back into the active configuration list."
+      ? "Bring this supplier back into the active list."
       : "This will permanently remove the supplier record and cannot be undone."
 
   return (
@@ -203,11 +149,7 @@ function RecentlyDeletedDialog({
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel>Cancel</AlertDialogCancel>
-          <AlertDialogAction
-            variant={action === "restore" ? "default" : "destructive"}
-            onClick={onConfirm}
-            disabled={working}
-          >
+          <AlertDialogAction variant={action === "restore" ? "default" : "destructive"} onClick={onConfirm} disabled={working}>
             {working ? <Loader2 className="size-3.5 animate-spin" /> : null}
             {action === "restore" ? "Restore" : "Delete permanently"}
           </AlertDialogAction>
@@ -217,311 +159,363 @@ function RecentlyDeletedDialog({
   )
 }
 
-function WorkspaceSkeleton() {
+function PageSkeleton() {
   return (
-    <div className="flex h-full min-h-0 flex-col overflow-hidden">
-      <ScrollArea className="h-full">
-        <div className="space-y-6 p-4 sm:p-6 lg:p-8">
-          <Card className="overflow-hidden border-white/60 bg-white/85 shadow-[0_20px_80px_rgba(15,23,42,0.08)] backdrop-blur dark:border-white/10 dark:bg-slate-950/75">
-            <CardContent className="p-6 sm:p-8">
-              <div className="space-y-3">
-                <div className="h-4 w-48 rounded-full bg-slate-200 dark:bg-slate-800" />
-                <div className="h-10 w-72 rounded-full bg-slate-200 dark:bg-slate-800" />
-                <div className="h-4 w-full max-w-2xl rounded-full bg-slate-200 dark:bg-slate-800" />
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card className="overflow-hidden border-white/60 bg-white/80 shadow-[0_20px_80px_rgba(15,23,42,0.08)] backdrop-blur dark:border-white/10 dark:bg-slate-950/70">
-            <CardContent className="p-6">
-              <div className="space-y-3">
-                <div className="h-5 w-40 rounded-full bg-slate-200 dark:bg-slate-800" />
-                <div className="h-4 w-64 rounded-full bg-slate-200 dark:bg-slate-800" />
-                <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-                  <div className="h-9 rounded-xl bg-slate-200 dark:bg-slate-800" />
-                  <div className="h-9 rounded-xl bg-slate-200 dark:bg-slate-800" />
-                  <div className="h-9 rounded-xl bg-slate-200 dark:bg-slate-800" />
-                </div>
-                <div className="h-72 rounded-2xl bg-slate-100 dark:bg-slate-900" />
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card className="overflow-hidden border-white/60 bg-white/80 shadow-[0_20px_80px_rgba(15,23,42,0.08)] backdrop-blur dark:border-white/10 dark:bg-slate-950/70">
-            <CardContent className="p-6">
-              <div className="space-y-3">
-                <div className="h-5 w-44 rounded-full bg-slate-200 dark:bg-slate-800" />
-                <div className="h-4 w-72 rounded-full bg-slate-200 dark:bg-slate-800" />
-                <div className="h-40 rounded-2xl bg-slate-100 dark:bg-slate-900" />
-              </div>
-            </CardContent>
-          </Card>
-        </div>
-      </ScrollArea>
-    </div>
+    <>
+      <Card className={CARD_CLASS}>
+        <CardContent className="px-3 py-2 sm:px-4">
+          <div className="space-y-2">
+            <div className="h-6 w-56 rounded-full bg-slate-200 dark:bg-slate-800" />
+            <div className="h-4 w-full max-w-md rounded-full bg-slate-200 dark:bg-slate-800" />
+          </div>
+        </CardContent>
+      </Card>
+      <Card className={CARD_CLASS}>
+        <CardContent className="p-6">
+          <div className="space-y-3">
+            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+              <div className="h-9 rounded-xl bg-slate-200 dark:bg-slate-800" />
+              <div className="h-9 rounded-xl bg-slate-200 dark:bg-slate-800" />
+              <div className="h-9 rounded-xl bg-slate-200 dark:bg-slate-800" />
+              <div className="h-9 rounded-xl bg-slate-200 dark:bg-slate-800" />
+            </div>
+            <div className="h-72 rounded-2xl bg-slate-100 dark:bg-slate-900" />
+          </div>
+        </CardContent>
+      </Card>
+      <Card className={CARD_CLASS}>
+        <CardContent className="px-3 py-2 sm:px-4">
+          <div className="h-5 w-44 rounded-full bg-slate-200 dark:bg-slate-800" />
+        </CardContent>
+      </Card>
+    </>
   )
 }
 
 export function SupplierWorkspace({ apiUrl }: { apiUrl: string }) {
   const router = useRouter()
-  const uploadInputRef = useRef<HTMLInputElement | null>(null)
-  const [loadingSuppliers, setLoadingSuppliers] = useState(true)
-  const [loadingDeletedSuppliers, setLoadingDeletedSuppliers] = useState(true)
-  const [error, setError] = useState("")
-  const [deletedError, setDeletedError] = useState("")
+
   const [refreshVersion, setRefreshVersion] = useState(0)
   const [selectedOrganizationId, setSelectedOrganizationId] = useState(() =>
-    typeof window === "undefined" ? "" : readSelectedOrganizationId()
+    typeof window === "undefined" ? "" : readSelectedOrganizationId(),
   )
-  const [accessRules, setAccessRules] = useState<SupplierAccessRules | null>(
-    null
-  )
-  const [loadingAccessRules, setLoadingAccessRules] = useState(true)
-  const [accessError, setAccessError] = useState("")
 
   const [suppliers, setSuppliers] = useState<SupplierRecord[]>([])
   const [meta, setMeta] = useState<PaginationMeta | null>(null)
   const [page, setPage] = useState(1)
   const [limit, setLimit] = useState(10)
+  const [activeFilters, setActiveFilters] = useState<SupplierFilterValues>(EMPTY_FILTERS)
+
   const [deletedSuppliers, setDeletedSuppliers] = useState<SupplierRecord[]>([])
   const [deletedMeta, setDeletedMeta] = useState<PaginationMeta | null>(null)
   const [deletedPage, setDeletedPage] = useState(1)
   const [deletedLimit, setDeletedLimit] = useState(5)
-
-  const [activeFilters, setActiveFilters] =
-    useState<SupplierFilterValues>(DEFAULT_FILTERS)
-  const [deletedFilters, setDeletedFilters] =
-    useState<SupplierFilterValues>(DEFAULT_FILTERS)
+  const [deletedFilters, setDeletedFilters] = useState<SupplierFilterValues>(EMPTY_FILTERS)
 
   const [editorOpen, setEditorOpen] = useState(false)
-  const [editorMode, setEditorMode] = useState<SupplierEditorMode>("create")
+  const [editorMode, setEditorMode] = useState<EditorMode>("create")
   const [editorLoading, setEditorLoading] = useState(false)
   const [editorSubmitting, setEditorSubmitting] = useState(false)
   const [editorError, setEditorError] = useState("")
-  const [editorInitialValues, setEditorInitialValues] =
-    useState<SupplierFormValues>(DEFAULT_FORM_VALUES)
+  const [editorValues, setEditorValues] = useState<SupplierFormValues>(EMPTY_FORM_VALUES)
   const [editingId, setEditingId] = useState<string | null>(null)
-  const [downloadingTemplate, setDownloadingTemplate] = useState(false)
-  const [uploadingTemplate, setUploadingTemplate] = useState(false)
+  // Goes up whenever the dialog opens or closes, so a slow answer for an earlier one is dropped.
+  const editorSessionRef = useRef(0)
 
   const [deleteTarget, setDeleteTarget] = useState<SupplierRecord | null>(null)
   const [deleteWorking, setDeleteWorking] = useState(false)
-  const [recentlyDeletedSupplier, setRecentlyDeletedSupplier] =
-    useState<SupplierRecord | null>(null)
-  const [pendingActionTarget, setPendingActionTarget] =
-    useState<SupplierRecord | null>(null)
-  const [pendingActionMode, setPendingActionMode] =
-    useState<PendingDeleteMode | null>(null)
-  const [pendingActionWorking, setPendingActionWorking] = useState(false)
+  const [recentlyDeleted, setRecentlyDeleted] = useState<SupplierRecord | null>(null)
+  const [pendingTarget, setPendingTarget] = useState<SupplierRecord | null>(null)
+  const [pendingMode, setPendingMode] = useState<DeletedSupplierActionMode | null>(null)
+  const [pendingWorking, setPendingWorking] = useState(false)
+  const [downloadingTemplate, setDownloadingTemplate] = useState(false)
+  const [uploadingTemplate, setUploadingTemplate] = useState(false)
+
+  const organizationId = selectedOrganizationId || undefined
+
+  // Which organization's access was last read, and which list request last finished: "loading" and "error" are
+  // derived from these instead of set inside the effects (react-hooks/set-state-in-effect).
+  const accessKey = JSON.stringify([organizationId, refreshVersion])
+  const [loadedAccess, setLoadedAccess] = useState<{ key: string; rules: SupplierAccessRules; error: string } | null>(null)
+  const access = loadedAccess?.rules ?? null
+
+  const requestKey = JSON.stringify([
+    page, limit, activeFilters, deletedPage, deletedLimit, deletedFilters, organizationId, refreshVersion,
+  ])
+  const [loaded, setLoaded] = useState<{ key: string; organizationId: string | undefined; error: string } | null>(null)
+  const loading = loaded?.key !== requestKey
+  const error = !loading && loaded ? loaded.error : ""
 
   const handleAuthFailure = useCallback(
     (message: string) => {
-      if (!normalizeAuthFailure(message)) {
-        return false
-      }
+      if (!isAuthFailure(message)) return false
 
-      if (typeof window !== "undefined") {
-        window.localStorage.removeItem("access_token")
-        window.localStorage.removeItem("refresh_token")
-        window.localStorage.removeItem("auth_user")
-      }
-
+      window.localStorage.removeItem("access_token")
+      window.localStorage.removeItem("refresh_token")
+      window.localStorage.removeItem("auth_user")
       router.replace("/sign-in")
       return true
     },
-    [router]
+    [router],
   )
 
-  useEffect(() => {
-    if (typeof window === "undefined") {
-      return
-    }
+  /** The stored token, or null after sending the user to sign in. */
+  const readToken = useCallback(() => {
+    const token = window.localStorage.getItem("access_token")
+    if (!token) handleAuthFailure("Your session expired. Please sign in again.")
+    return token
+  }, [handleAuthFailure])
 
+  const closeEditor = useCallback(() => {
+    editorSessionRef.current += 1
+    setEditorOpen(false)
+    setEditorValues(EMPTY_FORM_VALUES)
+    setEditorError("")
+    setEditorLoading(false)
+    setEditorSubmitting(false)
+    setEditingId(null)
+  }, [])
+
+  useEffect(() => {
     function handleOrganizationChange(event: Event) {
-      const nextOrganizationId =
-        event instanceof CustomEvent
-          ? event.detail?.organizationId
-          : readSelectedOrganizationId()
-
-      setSelectedOrganizationId(nextOrganizationId || "")
+      const next = (event instanceof CustomEvent ? event.detail?.organizationId : readSelectedOrganizationId()) || ""
+      if (next === selectedOrganizationId) return
+      setSelectedOrganizationId(next)
+      // the pages, the filters and anything open belong to the organization just left
+      setPage(1)
+      setActiveFilters(EMPTY_FILTERS)
+      setDeletedPage(1)
+      setDeletedFilters(EMPTY_FILTERS)
+      closeEditor()
+      setDeleteTarget(null)
+      setRecentlyDeleted(null)
+      setPendingTarget(null)
+      setPendingMode(null)
     }
 
-    window.addEventListener(
-      SELECTED_ORGANIZATION_CHANGED_EVENT,
-      handleOrganizationChange
-    )
+    window.addEventListener(SELECTED_ORGANIZATION_CHANGED_EVENT, handleOrganizationChange)
+    return () => window.removeEventListener(SELECTED_ORGANIZATION_CHANGED_EVENT, handleOrganizationChange)
+  }, [closeEditor, selectedOrganizationId])
 
-    return () => {
-      window.removeEventListener(
-        SELECTED_ORGANIZATION_CHANGED_EVENT,
-        handleOrganizationChange
-      )
-    }
-  }, [])
+  const triggerRefresh = useCallback(() => setRefreshVersion((current) => current + 1), [])
 
-  const triggerRefresh = useCallback(() => {
-    setRefreshVersion((current) => current + 1)
-  }, [])
+  // What the user may do here; a global admin skips the menu check.
+  useEffect(() => {
+    const token = readToken()
+    if (!token) return
 
-  const loadSuppliers = useCallback(async () => {
-    setLoadingSuppliers(true)
-    setLoadingDeletedSuppliers(true)
-    setError("")
-    setDeletedError("")
+    let cancelled = false
+    const isAdmin = parseStoredAuthUser(window.localStorage.getItem("auth_user"))?.role === "admin"
+    const request: Promise<SupplierAccessRules> = isAdmin
+      ? Promise.resolve(FULL_ACCESS)
+      : fetchCurrentMenuPermission({ apiUrl, accessToken: token, organizationId, menuName: SUPPLIER_MENU_NAME })
 
-    try {
-      const token = window.localStorage.getItem("access_token")
-
-      if (!token) {
-        handleAuthFailure("Your session expired. Please sign in again.")
-        return
-      }
-
-      const [activeResponse, deletedResponse] = await Promise.all([
-        fetchSuppliers({
-          apiUrl,
-          accessToken: token,
-          page,
-          limit,
-          filters: activeFilters,
-          organizationId: selectedOrganizationId || undefined,
-        }),
-        fetchSuppliers({
-          apiUrl,
-          accessToken: token,
-          page: deletedPage,
-          limit: deletedLimit,
-          filters: deletedFilters,
-          deletedOnly: true,
-          organizationId: selectedOrganizationId || undefined,
-        }),
-      ])
-
-      setSuppliers(activeResponse.items)
-      setMeta(activeResponse.meta)
-      setDeletedSuppliers(deletedResponse.items)
-      setDeletedMeta(deletedResponse.meta)
-    } catch (caughtError) {
-      const message =
-        caughtError instanceof Error
-          ? caughtError.message
-          : "Unable to load supplier data right now."
-
-      if (!handleAuthFailure(message)) {
-        setError(message)
-        setDeletedError(message)
+    request
+      .then((rules) => {
+        if (!cancelled) setLoadedAccess({ key: accessKey, rules, error: "" })
+      })
+      .catch((caught: unknown) => {
+        if (cancelled) return
+        const message = errorMessage(caught, "Unable to load your supplier menu access right now.")
+        if (handleAuthFailure(message)) return
         toast.error(message)
-      }
-    } finally {
-      setLoadingSuppliers(false)
-      setLoadingDeletedSuppliers(false)
-    }
-  }, [
-    activeFilters,
-    apiUrl,
-    deletedFilters,
-    deletedLimit,
-    deletedPage,
-    handleAuthFailure,
-    limit,
-    page,
-    selectedOrganizationId,
-  ])
-
-  useEffect(() => {
-    if (typeof window === "undefined") {
-      return
-    }
-
-    void loadSuppliers()
-  }, [loadSuppliers, refreshVersion])
-
-  useEffect(() => {
-    let active = true
-
-    async function loadAccessRules() {
-      setLoadingAccessRules(true)
-      setAccessError("")
-
-      try {
-        const token = window.localStorage.getItem("access_token")
-        if (!token || !selectedOrganizationId) {
-          if (active) {
-            setAccessRules(EMPTY_ACCESS_RULES)
-          }
-          return
-        }
-
-        const permission = await fetchCurrentMenuPermission({
-          apiUrl,
-          accessToken: token,
-          organizationId: selectedOrganizationId,
-          menuName: SUPPLIER_MENU_NAME,
-        })
-
-        if (active) {
-          setAccessRules({
-            canView: Boolean(permission.canView),
-            canCreate: Boolean(permission.canCreate),
-            canUpdate: Boolean(permission.canUpdate),
-            canDelete: Boolean(permission.canDelete),
-          })
-        }
-      } catch (caughtError) {
-        const message =
-          caughtError instanceof Error
-            ? caughtError.message
-            : "Unable to load supplier permissions right now."
-
-        if (active) {
-          setAccessRules(EMPTY_ACCESS_RULES)
-          setAccessError(message)
-        }
-      } finally {
-        if (active) {
-          setLoadingAccessRules(false)
-        }
-      }
-    }
-
-    void loadAccessRules()
+        setLoadedAccess({ key: accessKey, rules: NO_ACCESS, error: message })
+      })
 
     return () => {
-      active = false
+      cancelled = true
     }
-  }, [apiUrl, selectedOrganizationId])
+  }, [accessKey, apiUrl, handleAuthFailure, organizationId, readToken])
 
-  async function openCreateDialog() {
+  const canLoad = loadedAccess?.key === accessKey && loadedAccess.rules.canView
+  const canSeeDeleted = Boolean(access?.canView)
+
+  // Loads the active and the deleted page together; a newer request cancels the older one's result.
+  useEffect(() => {
+    if (!canLoad) return
+
+    const token = readToken()
+    if (!token) return
+
+    let cancelled = false
+
+    Promise.all([
+      fetchSuppliers({ apiUrl, accessToken: token, page, limit, filters: activeFilters, organizationId }),
+      canSeeDeleted
+        ? fetchSuppliers({
+            apiUrl,
+            accessToken: token,
+            page: deletedPage,
+            limit: deletedLimit,
+            filters: deletedFilters,
+            deletedOnly: true,
+            organizationId,
+          })
+        : null,
+    ])
+      .then(([active, deleted]) => {
+        if (cancelled) return
+        setSuppliers(active.items)
+        setMeta(active.meta)
+        setDeletedSuppliers(deleted?.items ?? [])
+        setDeletedMeta(deleted?.meta ?? null)
+        setLoaded({ key: requestKey, organizationId, error: "" })
+      })
+      .catch((caught: unknown) => {
+        if (cancelled) return
+        const message = errorMessage(caught, "Unable to load suppliers right now.")
+        if (handleAuthFailure(message)) return
+        toast.error(message)
+        setLoaded({ key: requestKey, organizationId, error: message })
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [activeFilters, apiUrl, canLoad, canSeeDeleted, deletedFilters, deletedLimit, deletedPage, handleAuthFailure, limit, organizationId, page, readToken, requestKey])
+
+  function openCreateDialog() {
+    editorSessionRef.current += 1
     setEditorMode("create")
     setEditorError("")
     setEditingId(null)
-    setEditorInitialValues(DEFAULT_FORM_VALUES)
+    setEditorValues(EMPTY_FORM_VALUES)
     setEditorOpen(true)
   }
 
-  async function downloadTemplate() {
-    if (!accessRules?.canCreate || downloadingTemplate) {
-      if (!accessRules?.canCreate) {
-        toast.error("You do not have permission to download the supplier template.")
-      }
-      return
-    }
+  const openEditDialog = useCallback(async (id: string) => {
+    const session = ++editorSessionRef.current
+    const isCurrent = () => editorSessionRef.current === session
 
-    setDownloadingTemplate(true)
+    setEditorMode("edit")
+    setEditingId(id)
+    setEditorValues(EMPTY_FORM_VALUES)
+    setEditorOpen(true)
+    setEditorLoading(true)
+    setEditorError("")
 
     try {
-      const token = window.localStorage.getItem("access_token")
+      const token = readToken()
+      if (!token) return
 
-      if (!token) {
-        handleAuthFailure("Your session expired. Please sign in again.")
-        return
+      const rec = await fetchSupplier({ apiUrl, accessToken: token, id, organizationId })
+      if (!isCurrent()) return
+
+      setEditorValues({
+        name: rec.name ?? "",
+        code: rec.code ?? "",
+        contact: rec.contact ?? "",
+        email: rec.email ?? "",
+        address: rec.address ?? "",
+        remarks: rec.remarks ?? "",
+        isActive: rec.isActive !== false,
+      })
+    } catch (caught) {
+      if (!isCurrent()) return
+      const message = errorMessage(caught, "Unable to load the supplier record right now.")
+      if (!handleAuthFailure(message)) {
+        setEditorError(message)
+        toast.error(message)
+      }
+    } finally {
+      if (isCurrent()) setEditorLoading(false)
+    }
+  }, [apiUrl, handleAuthFailure, organizationId, readToken])
+
+  // The dialog calls this only with values that pass its checks.
+  const submitEditor = useCallback(async (values: SupplierFormValues) => {
+    const session = editorSessionRef.current
+    const isCurrent = () => editorSessionRef.current === session
+
+    setEditorSubmitting(true)
+    setEditorError("")
+
+    try {
+      const token = readToken()
+      if (!token) return
+
+      if (editorMode === "create") {
+        await createSupplier({ apiUrl, accessToken: token, payload: values, organizationId })
+        toast.success("Supplier created successfully.")
+      } else if (editingId != null) {
+        await updateSupplier({ apiUrl, accessToken: token, id: editingId, payload: values, organizationId })
+        toast.success("Supplier updated successfully.")
       }
 
-      const blob = await downloadSupplierUploadTemplate({
-        apiUrl,
-        accessToken: token,
-        organizationId: selectedOrganizationId || undefined,
-      })
+      if (isCurrent()) closeEditor()
+      triggerRefresh()
+    } catch (caught) {
+      const message = errorMessage(caught, "Unable to save the supplier right now.")
+      if (!handleAuthFailure(message)) {
+        if (isCurrent()) setEditorError(message)
+        toast.error(message)
+      }
+    } finally {
+      if (isCurrent()) setEditorSubmitting(false)
+    }
+  }, [apiUrl, closeEditor, editingId, editorMode, handleAuthFailure, organizationId, readToken, triggerRefresh])
+
+  const confirmSoftDelete = useCallback(async () => {
+    if (!deleteTarget || deleteWorking) return
+    setDeleteWorking(true)
+
+    try {
+      const token = readToken()
+      if (!token) return
+
+      await softDeleteSupplier({ apiUrl, accessToken: token, id: deleteTarget.id, organizationId })
+      setRecentlyDeleted(deleteTarget)
+      setDeleteTarget(null)
+      toast.success("Supplier moved to recently deleted.")
+      triggerRefresh()
+    } catch (caught) {
+      const message = errorMessage(caught, "Unable to delete the supplier right now.")
+      if (!handleAuthFailure(message)) toast.error(message)
+    } finally {
+      setDeleteWorking(false)
+    }
+  }, [apiUrl, deleteTarget, deleteWorking, handleAuthFailure, organizationId, readToken, triggerRefresh])
+
+  const openPendingAction = useCallback((supplier: SupplierRecord, mode: DeletedSupplierActionMode) => {
+    setPendingTarget(supplier)
+    setPendingMode(mode)
+  }, [])
+
+  const confirmPendingAction = useCallback(async () => {
+    if (!pendingTarget || !pendingMode || pendingWorking) return
+    setPendingWorking(true)
+
+    try {
+      const token = readToken()
+      if (!token) return
+
+      if (pendingMode === "restore") {
+        await restoreSupplier({ apiUrl, accessToken: token, id: pendingTarget.id, organizationId })
+        toast.success("Supplier restored successfully.")
+      } else {
+        await permanentlyDeleteSupplier({ apiUrl, accessToken: token, id: pendingTarget.id, organizationId })
+        toast.success("Supplier deleted permanently.")
+      }
+
+      if (recentlyDeleted?.id === pendingTarget.id) setRecentlyDeleted(null)
+      setPendingTarget(null)
+      setPendingMode(null)
+      triggerRefresh()
+    } catch (caught) {
+      const message = errorMessage(caught, "Unable to complete the delete action right now.")
+      if (!handleAuthFailure(message)) toast.error(message)
+    } finally {
+      setPendingWorking(false)
+    }
+  }, [apiUrl, handleAuthFailure, organizationId, pendingMode, pendingTarget, pendingWorking, readToken, recentlyDeleted, triggerRefresh])
+
+  const downloadTemplate = useCallback(async () => {
+    const token = readToken()
+    if (!token) return
+
+    setDownloadingTemplate(true)
+    try {
+      const blob = await downloadSupplierUploadTemplate({ apiUrl, accessToken: token, organizationId })
       const url = window.URL.createObjectURL(blob)
       const link = document.createElement("a")
       link.href = url
@@ -530,564 +524,178 @@ export function SupplierWorkspace({ apiUrl }: { apiUrl: string }) {
       link.click()
       link.remove()
       window.URL.revokeObjectURL(url)
-    } catch (caughtError) {
-      const message =
-        caughtError instanceof Error
-          ? caughtError.message
-          : "Unable to download the supplier template right now."
-
-      if (!handleAuthFailure(message)) {
-        toast.error(message)
-      }
+    } catch (caught) {
+      const message = errorMessage(caught, "Unable to download the supplier template right now.")
+      if (!handleAuthFailure(message)) toast.error(message)
     } finally {
       setDownloadingTemplate(false)
     }
-  }
+  }, [apiUrl, handleAuthFailure, organizationId, readToken])
 
-  async function uploadTemplate(file: File | null | undefined) {
-    if (!file || uploadingTemplate) {
-      return
-    }
-
-    if (!accessRules?.canCreate) {
-      toast.error("You do not have permission to upload suppliers.")
-      return
-    }
+  const uploadTemplate = useCallback(async (file: File) => {
+    const token = readToken()
+    if (!token) return
 
     setUploadingTemplate(true)
-
     try {
-      const token = window.localStorage.getItem("access_token")
-
-      if (!token) {
-        handleAuthFailure("Your session expired. Please sign in again.")
-        return
-      }
-
-      const result = await uploadSupplierTemplate({
-        apiUrl,
-        accessToken: token,
-        file,
-        organizationId: selectedOrganizationId || undefined,
-      })
-      toast.success(
-        `Supplier upload completed. ${result.inserted} inserted, ${result.skipped} already existed.`
-      )
+      const result = await uploadSupplierTemplate({ apiUrl, accessToken: token, file, organizationId })
+      toast.success(`Supplier upload completed. ${result.inserted} inserted, ${result.skipped} already existed.`)
       triggerRefresh()
-    } catch (caughtError) {
-      const message =
-        caughtError instanceof Error
-          ? caughtError.message
-          : "Unable to upload the supplier template right now."
-
-      if (!handleAuthFailure(message)) {
-        toast.error(message)
-      }
+    } catch (caught) {
+      const message = errorMessage(caught, "Unable to upload the supplier template right now.")
+      if (!handleAuthFailure(message)) toast.error(message)
     } finally {
       setUploadingTemplate(false)
-      if (uploadInputRef.current) {
-        uploadInputRef.current.value = ""
-      }
     }
-  }
+  }, [apiUrl, handleAuthFailure, organizationId, readToken, triggerRefresh])
 
-  const openEditDialog = useCallback(
-    async (id: string) => {
-      setEditorMode("edit")
-      setEditingId(id)
-      setEditorOpen(true)
-      setEditorLoading(true)
-      setEditorError("")
-
-      try {
-        const token = window.localStorage.getItem("access_token")
-
-        if (!token) {
-          handleAuthFailure("Your session expired. Please sign in again.")
-          return
-        }
-
-        const supplier = await fetchSupplier({
-          apiUrl,
-          accessToken: token,
-          id,
-          organizationId: selectedOrganizationId || undefined,
-        })
-
-        setEditorInitialValues({
-          name: supplier.name ?? "",
-          code: supplier.code ?? "",
-          contact: supplier.contact ?? "",
-          email: supplier.email ?? "",
-          address: supplier.address ?? "",
-          remarks: supplier.remarks ?? "",
-          isActive: supplier.isActive !== false,
-        })
-      } catch (caughtError) {
-        const message =
-          caughtError instanceof Error
-            ? caughtError.message
-            : "Unable to load the selected supplier."
-
-        if (!handleAuthFailure(message)) {
-          setEditorError(message)
-          toast.error(message)
-        }
-      } finally {
-        setEditorLoading(false)
-      }
-    },
-    [apiUrl, handleAuthFailure, selectedOrganizationId]
-  )
-
-  const submitEditor = useCallback(
-    async (values: SupplierFormValues) => {
-      if (!values.name.trim()) {
-        setEditorError("Supplier name is required.")
-        return
-      }
-
-      setEditorSubmitting(true)
-      setEditorError("")
-
-      try {
-        const token = window.localStorage.getItem("access_token")
-
-        if (!token) {
-          handleAuthFailure("Your session expired. Please sign in again.")
-          return
-        }
-
-        if (editorMode === "create") {
-          await createSupplier({
-            apiUrl,
-            accessToken: token,
-            payload: values,
-            organizationId: selectedOrganizationId || undefined,
-          })
-          toast.success("Supplier created successfully.")
-        } else if (editingId != null) {
-          await updateSupplier({
-            apiUrl,
-            accessToken: token,
-            id: editingId,
-            payload: values,
-            organizationId: selectedOrganizationId || undefined,
-          })
-          toast.success("Supplier updated successfully.")
-        }
-
-        setEditorOpen(false)
-        setEditorInitialValues(DEFAULT_FORM_VALUES)
-        setEditingId(null)
-        triggerRefresh()
-      } catch (caughtError) {
-        const message =
-          caughtError instanceof Error
-            ? caughtError.message
-            : "Unable to save the supplier right now."
-
-        if (!handleAuthFailure(message)) {
-          setEditorError(message)
-          toast.error(message)
-        }
-      } finally {
-        setEditorSubmitting(false)
-      }
-    },
-    [
-      apiUrl,
-      editorMode,
-      editingId,
-      handleAuthFailure,
-      selectedOrganizationId,
-      triggerRefresh,
-    ]
-  )
-
-  function requestSoftDelete(supplier: SupplierRecord) {
-    setDeleteTarget(supplier)
-  }
-
-  async function confirmSoftDelete() {
-    if (!deleteTarget || deleteWorking) {
-      return
-    }
-
-    if (!accessRules?.canDelete) {
-      toast.error("You do not have permission to delete suppliers.")
-      return
-    }
-
-    setDeleteWorking(true)
-
-    try {
-      const token = window.localStorage.getItem("access_token")
-
-      if (!token) {
-        handleAuthFailure("Your session expired. Please sign in again.")
-        return
-      }
-
-      await softDeleteSupplier({
-        apiUrl,
-        accessToken: token,
-        id: deleteTarget.id,
-        organizationId: selectedOrganizationId || undefined,
-      })
-
-      setRecentlyDeletedSupplier(deleteTarget)
-      setDeleteTarget(null)
-      toast.success("Supplier moved to recently deleted.")
-      triggerRefresh()
-    } catch (caughtError) {
-      const message =
-        caughtError instanceof Error
-          ? caughtError.message
-          : "Unable to delete the supplier right now."
-
-      if (!handleAuthFailure(message)) {
-        toast.error(message)
-      }
-    } finally {
-      setDeleteWorking(false)
-    }
-  }
-
-  function openPendingActionDialog(
-    supplier: SupplierRecord,
-    action: PendingDeleteMode
-  ) {
-    setPendingActionTarget(supplier)
-    setPendingActionMode(action)
-  }
-
-  async function confirmPendingAction() {
-    if (!pendingActionTarget || !pendingActionMode || pendingActionWorking) {
-      return
-    }
-
-    setPendingActionWorking(true)
-
-    try {
-      const token = window.localStorage.getItem("access_token")
-
-      if (!token) {
-        handleAuthFailure("Your session expired. Please sign in again.")
-        return
-      }
-
-      if (pendingActionMode === "restore") {
-        if (!accessRules?.canUpdate) {
-          toast.error("You do not have permission to restore suppliers.")
-          return
-        }
-
-        await restoreSupplier({
-          apiUrl,
-          accessToken: token,
-          id: pendingActionTarget.id,
-          organizationId: selectedOrganizationId || undefined,
-        })
-        toast.success("Supplier restored successfully.")
-      } else {
-        if (!accessRules?.canDelete) {
-          toast.error(
-            "You do not have permission to permanently delete suppliers."
-          )
-          return
-        }
-
-        await permanentlyDeleteSupplier({
-          apiUrl,
-          accessToken: token,
-          id: pendingActionTarget.id,
-          organizationId: selectedOrganizationId || undefined,
-        })
-        toast.success("Supplier deleted permanently.")
-      }
-
-      if (recentlyDeletedSupplier?.id === pendingActionTarget.id) {
-        setRecentlyDeletedSupplier(null)
-      }
-
-      setPendingActionTarget(null)
-      setPendingActionMode(null)
-      triggerRefresh()
-    } catch (caughtError) {
-      const message =
-        caughtError instanceof Error
-          ? caughtError.message
-          : "Unable to complete the delete action right now."
-
-      if (!handleAuthFailure(message)) {
-        toast.error(message)
-      }
-    } finally {
-      setPendingActionWorking(false)
-    }
-  }
-
-  const deletedTotal = deletedMeta?.total ?? deletedSuppliers.length
   const activeTotal = meta?.total ?? suppliers.length
-  const activeCount = useMemo(
-    () => suppliers.filter((supplier) => supplier.deleted_at == null).length,
-    [suppliers]
+  const deletedTotal = deletedMeta?.total ?? deletedSuppliers.length
+  const activeOnPage = suppliers.filter((supplier) => supplier.isActive !== false).length
+
+  // The state shown instead of the tables, if any.
+  const problem =
+    access && !access.canView
+      ? {
+          title: "Supplier access unavailable",
+          description:
+            loadedAccess?.error || "You do not have permission to view the Supplier Entry menu for the selected organization.",
+          actionLabel: "Retry",
+        }
+      : error
+        ? { title: "Unable to load suppliers", description: error, actionLabel: "Try again" }
+        : null
+
+  // Nothing of this organization has finished loading yet (also while redirecting to sign-in).
+  const starting = !problem && (!access || !loaded || loaded.organizationId !== organizationId)
+
+  const header = (
+    <ModulePageHeader
+      eyebrow="App configuration"
+      title="Supplier Entry"
+      description="Create, review, and maintain supplier records for the selected organization."
+      badges={
+        problem
+          ? []
+          : [
+              { label: `Total ${activeTotal}`, variant: "secondary" },
+              { label: `Active ${activeOnPage}` },
+              ...(canSeeDeleted ? [{ label: `Deleted ${deletedTotal}` }] : []),
+              ...(recentlyDeleted ? [{ label: "Recently deleted", variant: "destructive" as const }] : []),
+            ]
+      }
+      onRefresh={triggerRefresh}
+      actions={
+        !problem && access?.canCreate ? (
+          <AppBulkUploadMenu
+            recordsLabel="suppliers"
+            downloading={downloadingTemplate}
+            uploading={uploadingTemplate}
+            onDownload={() => void downloadTemplate()}
+            onUpload={(file) => void uploadTemplate(file)}
+          />
+        ) : undefined
+      }
+      onCreate={!problem && access?.canCreate ? openCreateDialog : undefined}
+      createLabel="New supplier"
+    />
   )
-
-  if (
-    loadingAccessRules &&
-    loadingSuppliers &&
-    suppliers.length === 0 &&
-    loadingDeletedSuppliers &&
-    deletedSuppliers.length === 0 &&
-    !error &&
-    !deletedError &&
-    !accessError
-  ) {
-    return <WorkspaceSkeleton />
-  }
-
-  if (!loadingAccessRules && accessRules && !accessRules.canView) {
-    return (
-      <div className="space-y-6">
-        <Card className="border-white/60 bg-white/80 shadow-[0_20px_80px_rgba(15,23,42,0.08)] backdrop-blur dark:border-white/10 dark:bg-slate-950/70">
-          <CardContent className="p-6 sm:p-8">
-            <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-              <div>
-                <p className="text-sm font-medium tracking-[0.18em] text-slate-500 uppercase dark:text-slate-400">
-                  App configuration
-                </p>
-                <h1 className="mt-2 text-3xl font-semibold tracking-tight">
-                  Supplier Entry
-                </h1>
-                <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600 dark:text-slate-300">
-                  Manage supplier master data.
-                </p>
-              </div>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={triggerRefresh}
-                className="rounded-xl"
-              >
-                <RefreshCcw className="size-3.5" />
-                Retry
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
-
-        <EmptyState
-          title="Supplier access unavailable"
-          description={
-            accessError ||
-            "You do not have permission to view the Supplier Entry menu for the selected organization."
-          }
-          actionLabel="Retry"
-          onAction={triggerRefresh}
-        />
-      </div>
-    )
-  }
-
-  if (error) {
-    return (
-      <div className="space-y-6">
-        <Card className="border-white/60 bg-white/80 shadow-[0_20px_80px_rgba(15,23,42,0.08)] backdrop-blur dark:border-white/10 dark:bg-slate-950/70">
-          <CardContent className="p-6 sm:p-8">
-            <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-              <div>
-                <p className="text-sm font-medium tracking-[0.18em] text-slate-500 uppercase dark:text-slate-400">
-                  App configuration
-                </p>
-                <h1 className="mt-2 text-3xl font-semibold tracking-tight">
-                  Supplier Entry
-                </h1>
-                <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600 dark:text-slate-300">
-                  Manage supplier master data.
-                </p>
-              </div>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={triggerRefresh}
-                className="rounded-xl"
-              >
-                <RefreshCcw className="size-3.5" />
-                Retry
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
-
-        <EmptyState
-          title="Unable to load suppliers"
-          description={error}
-          actionLabel="Try again"
-          onAction={triggerRefresh}
-        />
-      </div>
-    )
-  }
 
   return (
     <div className="flex h-full min-h-0 flex-col overflow-hidden">
       <ScrollArea className="h-full">
-        <div className="space-y-6 p-4 sm:p-6 lg:p-8">
-          <Card className="overflow-hidden border-white/60 bg-white/85 shadow-[0_20px_80px_rgba(15,23,42,0.08)] backdrop-blur dark:border-white/10 dark:bg-slate-950/75">
-            <CardContent className="p-4 sm:p-8 sm:py-2">
-              <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-                <div className="space-y-1.5">
-                  <p className="text-sm font-medium tracking-[0.18em] text-slate-500 uppercase dark:text-slate-400">
-                    App configuration
-                  </p>
-                  <h1 className="text-2xl font-semibold tracking-tight text-slate-950 sm:text-4xl dark:text-white">
-                    Supplier Entry
-                  </h1>
-                  <p className="max-w-2xl text-sm leading-6 text-slate-600 dark:text-slate-300">
-                    Create, review, and maintain supplier records for the
-                    selected organization.
-                  </p>
+        <div className={PAGE_CLASS}>
+          {starting ? (
+            <PageSkeleton />
+          ) : problem ? (
+            <>
+              {header}
+              <EmptyState
+                title={problem.title}
+                description={problem.description}
+                actionLabel={problem.actionLabel}
+                onAction={triggerRefresh}
+              />
+            </>
+          ) : (
+            <>
+              {header}
 
-                  <div className="flex flex-wrap gap-2 pt-2">
-                    <Badge
-                      variant="secondary"
-                      className="rounded-full px-3 py-1"
-                    >
-                      Total {activeTotal}
-                    </Badge>
-                    <Badge variant="outline" className="rounded-full px-3 py-1">
-                      Active {activeCount}
-                    </Badge>
-                    <Badge variant="outline" className="rounded-full px-3 py-1">
-                      Deleted {deletedTotal}
-                    </Badge>
-                    {recentlyDeletedSupplier ? (
-                      <Badge
-                        variant="destructive"
-                        className="rounded-full px-3 py-1"
-                      >
-                        Recently deleted
-                      </Badge>
-                    ) : null}
-                  </div>
-                </div>
+              {recentlyDeleted ? (
+                <Card className="border-amber-200 bg-amber-50/80 shadow-sm dark:border-amber-500/30 dark:bg-amber-500/10">
+                  <CardContent className="p-4 sm:p-5">
+                    <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+                      <div className="space-y-1">
+                        <p className="text-sm font-semibold text-amber-950 dark:text-amber-50">Recently deleted supplier</p>
+                        <p className="text-sm text-amber-900/80 dark:text-amber-100/85">
+                          {getSupplierLabel(recentlyDeleted)} was soft deleted and can still be restored.
+                        </p>
+                      </div>
+                      {access?.canDelete ? (
+                        <div className="flex flex-wrap gap-2">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            className="rounded-xl border-amber-300 bg-white/70 text-amber-950 hover:bg-white dark:border-amber-400/40 dark:bg-transparent dark:text-amber-50"
+                            onClick={() => openPendingAction(recentlyDeleted, "restore")}
+                          >
+                            <Undo2 className="size-3.5" />
+                            Restore
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="destructive"
+                            className="rounded-xl"
+                            onClick={() => openPendingAction(recentlyDeleted, "permanent")}
+                          >
+                            <Trash2 className="size-3.5" />
+                            Delete permanently
+                          </Button>
+                        </div>
+                      ) : null}
+                    </div>
+                  </CardContent>
+                </Card>
+              ) : null}
 
-                <div className="flex flex-col gap-3 sm:flex-row">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={triggerRefresh}
-                    className="rounded-xl"
-                  >
-                    <RefreshCcw className="size-3.5" />
-                    Refresh
-                  </Button>
-                  {accessRules?.canCreate ? (
-                    <Button
-                      type="button"
-                      onClick={openCreateDialog}
-                      className="rounded-xl"
-                    >
-                      <Plus className="size-3.5" />
-                      New supplier
-                    </Button>
-                  ) : null}
-                </div>
-              </div>
-            </CardContent>
-          </Card>
+              <ActiveSuppliersSection
+                data={suppliers}
+                meta={meta}
+                loading={loading}
+                page={page}
+                limit={limit}
+                filters={activeFilters}
+                access={access ?? NO_ACCESS}
+                onFilterChange={(next) => {
+                  setActiveFilters(next)
+                  setPage(1)
+                }}
+                onPageChange={setPage}
+                onLimitChange={setLimit}
+                onEdit={openEditDialog}
+                onDelete={setDeleteTarget}
+              />
 
-          {recentlyDeletedSupplier ? (
-            <Card className="border-amber-200 bg-amber-50/80 shadow-sm dark:border-amber-500/30 dark:bg-amber-500/10">
-              <CardContent className="p-4 sm:p-5">
-                <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-                  <div className="space-y-1">
-                    <p className="text-sm font-semibold text-amber-950 dark:text-amber-50">
-                      Recently deleted supplier
-                    </p>
-                    <p className="text-sm text-amber-900/80 dark:text-amber-100/85">
-                      {getSupplierLabel(recentlyDeletedSupplier)} was soft
-                      deleted and can still be restored.
-                    </p>
-                  </div>
-                  <div className="flex flex-wrap gap-2">
-                    {accessRules?.canUpdate ? (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        className="rounded-xl border-amber-300 bg-white/70 text-amber-950 hover:bg-white dark:border-amber-400/40 dark:bg-transparent dark:text-amber-50"
-                        onClick={() =>
-                          openPendingActionDialog(
-                            recentlyDeletedSupplier,
-                            "restore"
-                          )
-                        }
-                      >
-                        <Undo2 className="size-3.5" />
-                        Restore
-                      </Button>
-                    ) : null}
-                    {accessRules?.canDelete ? (
-                      <Button
-                        type="button"
-                        variant="destructive"
-                        className="rounded-xl"
-                        onClick={() =>
-                          openPendingActionDialog(
-                            recentlyDeletedSupplier,
-                            "permanent"
-                          )
-                        }
-                      >
-                        <Trash2 className="size-3.5" />
-                        Delete permanently
-                      </Button>
-                    ) : null}
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          ) : null}
-
-          <ActiveSuppliersSection
-            data={suppliers}
-            meta={meta}
-            page={page}
-            limit={limit}
-            loading={loadingSuppliers}
-            filters={activeFilters}
-            onFilterChange={setActiveFilters}
-            onPageChange={setPage}
-            onLimitChange={setLimit}
-            onCreate={openCreateDialog}
-            onDownloadTemplate={downloadTemplate}
-            onUploadTemplate={() => uploadInputRef.current?.click()}
-            onEdit={openEditDialog}
-            onDelete={requestSoftDelete}
-            canCreate={Boolean(accessRules?.canCreate)}
-            canUpdate={Boolean(accessRules?.canUpdate)}
-            canDelete={Boolean(accessRules?.canDelete)}
-            downloadingTemplate={downloadingTemplate}
-            uploadingTemplate={uploadingTemplate}
-          />
-
-          <DeletedSuppliersSection
-            data={deletedSuppliers}
-            meta={deletedMeta}
-            page={deletedPage}
-            limit={deletedLimit}
-            loading={loadingDeletedSuppliers}
-            error={deletedError}
-            filters={deletedFilters}
-            onFilterChange={setDeletedFilters}
-            onPageChange={setDeletedPage}
-            onLimitChange={setDeletedLimit}
-            onOpenAction={openPendingActionDialog}
-            canRestore={Boolean(accessRules?.canUpdate)}
-            canPermanentlyDelete={Boolean(accessRules?.canDelete)}
-          />
+              {canSeeDeleted ? (
+                <DeletedSuppliersSection
+                  data={deletedSuppliers}
+                  meta={deletedMeta}
+                  loading={loading}
+                  page={deletedPage}
+                  limit={deletedLimit}
+                  filters={deletedFilters}
+                  access={access ?? NO_ACCESS}
+                  onFilterChange={(next) => {
+                    setDeletedFilters(next)
+                    setDeletedPage(1)
+                  }}
+                  onPageChange={setDeletedPage}
+                  onLimitChange={setDeletedLimit}
+                  onOpenAction={openPendingAction}
+                />
+              ) : null}
+            </>
+          )}
         </div>
       </ScrollArea>
 
@@ -1097,29 +705,12 @@ export function SupplierWorkspace({ apiUrl }: { apiUrl: string }) {
         submitting={editorSubmitting}
         error={editorError}
         mode={editorMode}
-        initialValues={editorInitialValues}
+        values={editorValues}
+        onValuesChange={setEditorValues}
         onOpenChange={(open) => {
-          setEditorOpen(open)
-
-          if (!open) {
-            setEditorInitialValues(DEFAULT_FORM_VALUES)
-            setEditorError("")
-            setEditorLoading(false)
-            setEditorSubmitting(false)
-            setEditingId(null)
-          }
+          if (!open) closeEditor()
         }}
         onSubmit={submitEditor}
-      />
-
-      <input
-        ref={uploadInputRef}
-        type="file"
-        accept=".csv,text/csv"
-        className="hidden"
-        aria-hidden="true"
-        tabIndex={-1}
-        onChange={(event) => void uploadTemplate(event.target.files?.[0])}
       />
 
       <DeleteConfirmDialog
@@ -1127,22 +718,20 @@ export function SupplierWorkspace({ apiUrl }: { apiUrl: string }) {
         supplier={deleteTarget}
         working={deleteWorking}
         onOpenChange={(open) => {
-          if (!open) {
-            setDeleteTarget(null)
-          }
+          if (!open) setDeleteTarget(null)
         }}
         onConfirm={confirmSoftDelete}
       />
 
-      <RecentlyDeletedDialog
-        open={Boolean(pendingActionTarget && pendingActionMode)}
-        action={pendingActionMode ?? "restore"}
-        supplier={pendingActionTarget}
-        working={pendingActionWorking}
+      <DeletedActionDialog
+        open={Boolean(pendingTarget && pendingMode)}
+        action={pendingMode ?? "restore"}
+        supplier={pendingTarget}
+        working={pendingWorking}
         onOpenChange={(open) => {
           if (!open) {
-            setPendingActionTarget(null)
-            setPendingActionMode(null)
+            setPendingTarget(null)
+            setPendingMode(null)
           }
         }}
         onConfirm={confirmPendingAction}

@@ -1,35 +1,13 @@
 "use client"
 
 import { useMemo } from "react"
+import { MoreHorizontal, Truck } from "lucide-react"
+import type { ColumnDef } from "@tanstack/react-table"
 
-import {
-  ChevronLeft,
-  ChevronRight,
-  ChevronsLeft,
-  ChevronsRight,
-  Download,
-  MoreHorizontal,
-  Plus,
-  Search,
-  Upload,
-} from "lucide-react"
-import {
-  type ColumnDef,
-  getCoreRowModel,
-  useReactTable,
-} from "@tanstack/react-table"
-
-import { AppDataTable } from "@/components/app-data-table"
-import { AppSelect } from "@/components/app-select"
+import { AppDataFilterForm, FILTER_DEBOUNCE_MS } from "@/components/app-data-filter-form"
+import { AppDataSection } from "@/components/app-data-section"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -37,14 +15,24 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { Input } from "@/components/ui/input"
-import { Skeleton } from "@/components/ui/skeleton"
 
-import type { PaginationMeta, SupplierFilterValues, SupplierRecord } from "../supplier.types"
+import {
+  EMPTY_FILTERS,
+  type SupplierAccessRules,
+  type SupplierFilterValues,
+  type SupplierRecord,
+  type PaginationMeta,
+} from "../supplier.types"
 
 const ALL_STATUS_VALUE = "__all_statuses__"
 
-type SupplierTableSectionProps = {
+type RowActionHandlers = {
+  access: SupplierAccessRules
+  onEdit: (id: string) => void
+  onDelete: (supplier: SupplierRecord) => void
+}
+
+type ActiveSuppliersSectionProps = RowActionHandlers & {
   data: SupplierRecord[]
   meta: PaginationMeta | null
   page: number
@@ -52,18 +40,8 @@ type SupplierTableSectionProps = {
   loading: boolean
   filters: SupplierFilterValues
   onFilterChange: (nextValues: SupplierFilterValues) => void
-  onPageChange: (nextPage: number | ((current: number) => number)) => void
+  onPageChange: (nextPage: number) => void
   onLimitChange: (nextPageSize: number) => void
-  onCreate: () => void
-  onEdit: (supplierId: string) => void
-  onDelete: (supplier: SupplierRecord) => void
-  onDownloadTemplate: () => void
-  onUploadTemplate: () => void
-  canCreate: boolean
-  canUpdate: boolean
-  canDelete: boolean
-  downloadingTemplate: boolean
-  uploadingTemplate: boolean
 }
 
 function formatDate(value?: string | null) {
@@ -73,6 +51,10 @@ function formatDate(value?: string | null) {
   return new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeStyle: "short" }).format(parsed)
 }
 
+function getUserLabel(user?: { name?: string | null } | null, fallback?: string | null) {
+  return user?.name?.trim() || fallback?.trim() || ""
+}
+
 function getStatusLabel(supplier: SupplierRecord) {
   if (supplier.deleted_at) return "Deleted"
   return supplier.isActive === false ? "Inactive" : "Active"
@@ -80,10 +62,10 @@ function getStatusLabel(supplier: SupplierRecord) {
 
 function getStatusTone(supplier: SupplierRecord) {
   if (supplier.deleted_at) return "destructive" as const
-  return supplier.isActive === false ? "outline" as const : "secondary" as const
+  return supplier.isActive === false ? ("outline" as const) : ("secondary" as const)
 }
 
-function EmptyState({
+export function EmptyState({
   title,
   description,
   actionLabel,
@@ -92,19 +74,44 @@ function EmptyState({
   title: string
   description: string
   actionLabel: string
-  onAction: () => void
+  /** Leave out for a state without a button. */
+  onAction?: () => void
 }) {
   return (
     <div className="flex min-h-80 flex-col items-center justify-center rounded-3xl border border-dashed border-slate-200 bg-white/75 px-6 py-12 text-center shadow-[0_20px_80px_rgba(15,23,42,0.06)] backdrop-blur dark:border-white/10 dark:bg-slate-950/60">
       <div className="flex size-12 items-center justify-center rounded-2xl bg-slate-900 text-white dark:bg-white dark:text-slate-900">
-        <Plus className="size-5" />
+        <Truck className="size-5" />
       </div>
       <h3 className="mt-4 text-lg font-semibold text-slate-950 dark:text-white">{title}</h3>
       <p className="mt-2 max-w-lg text-sm leading-6 text-slate-600 dark:text-slate-300">{description}</p>
-      <Button type="button" onClick={onAction} className="mt-6 rounded-xl">
-        {actionLabel}
-      </Button>
+      {onAction ? (
+        <Button type="button" onClick={onAction} className="mt-6 rounded-xl">
+          {actionLabel}
+        </Button>
+      ) : null}
     </div>
+  )
+}
+
+function RowActions({ supplier, access, onEdit, onDelete }: RowActionHandlers & { supplier: SupplierRecord }) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button type="button" variant="ghost" size="icon-sm" className="size-7 rounded-full">
+          <MoreHorizontal className="size-3.5" />
+          <span className="sr-only">Open actions</span>
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-44">
+        {access.canUpdate ? <DropdownMenuItem onSelect={() => onEdit(supplier.id)}>Edit supplier</DropdownMenuItem> : null}
+        {access.canUpdate && access.canDelete ? <DropdownMenuSeparator /> : null}
+        {access.canDelete ? (
+          <DropdownMenuItem variant="destructive" onSelect={() => onDelete(supplier)}>
+            Delete supplier
+          </DropdownMenuItem>
+        ) : null}
+      </DropdownMenuContent>
+    </DropdownMenu>
   )
 }
 
@@ -115,32 +122,14 @@ export function ActiveSuppliersSection({
   limit,
   loading,
   filters,
+  access,
   onFilterChange,
   onPageChange,
   onLimitChange,
-  onCreate,
   onEdit,
   onDelete,
-  onDownloadTemplate,
-  onUploadTemplate,
-  canCreate,
-  canUpdate,
-  canDelete,
-  downloadingTemplate,
-  uploadingTemplate,
-}: SupplierTableSectionProps) {
-  const filterCount = useMemo(
-    () =>
-      [
-        filters.name,
-        filters.code,
-        filters.contact,
-        filters.email,
-        filters.address,
-        filters.isActive,
-      ].filter((value) => value.trim()).length,
-    [filters],
-  )
+}: ActiveSuppliersSectionProps) {
+  const filtersActive = Object.values(filters).some((value) => value.trim())
 
   const pageSummary = useMemo(() => {
     if (!meta || meta.total === 0) return "No suppliers found"
@@ -151,16 +140,18 @@ export function ActiveSuppliersSection({
 
   const columns = useMemo<ColumnDef<SupplierRecord>[]>(() => [
     {
-      id: "supplier",
+      id: "name",
       header: "Supplier",
       cell: ({ row }) => (
         <div className="pl-4">
-          <div className="flex items-center gap-3">
-            <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-slate-900 text-[11px] font-semibold text-white dark:bg-white dark:text-slate-900">
+          <div className="flex items-center gap-2">
+            <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-slate-900 text-[11px] font-semibold text-white dark:bg-white dark:text-slate-900">
               {(row.original.name?.trim() || "?").charAt(0).toUpperCase()}
             </span>
             <div className="min-w-0">
-              <p className="truncate text-xs font-semibold text-slate-950 dark:text-slate-50">{row.original.name}</p>
+              <p className="truncate text-xs font-semibold text-slate-950 dark:text-slate-50" title={row.original.name}>
+                {row.original.name}
+              </p>
             </div>
           </div>
         </div>
@@ -169,295 +160,203 @@ export function ActiveSuppliersSection({
     {
       id: "code",
       header: "Code",
-      cell: ({ row }) => <span className="text-xs font-medium text-slate-700 dark:text-slate-200">{row.original.code || "-"}</span>,
+      cell: ({ row }) => (
+        <p className="truncate text-xs text-slate-700 dark:text-slate-200" title={row.original.code ?? undefined}>
+          {row.original.code || "-"}
+        </p>
+      ),
     },
     {
       id: "contact",
       header: "Contact",
-      cell: ({ row }) => <span className="text-xs font-medium text-slate-700 dark:text-slate-200">{row.original.contact || "-"}</span>,
+      cell: ({ row }) => (
+        <p className="truncate text-xs text-slate-700 dark:text-slate-200" title={row.original.contact ?? undefined}>
+          {row.original.contact || "-"}
+        </p>
+      ),
     },
     {
       id: "email",
       header: "Email",
-      cell: ({ row }) => <span className="text-xs font-medium text-slate-700 dark:text-slate-200">{row.original.email || "-"}</span>,
+      cell: ({ row }) => (
+        <p className="truncate text-xs text-slate-700 dark:text-slate-200" title={row.original.email ?? undefined}>
+          {row.original.email || "-"}
+        </p>
+      ),
     },
     {
       id: "status",
       header: "Status",
-      cell: ({ row }) => <Badge variant={getStatusTone(row.original)} className="rounded-full px-3 py-1">{getStatusLabel(row.original)}</Badge>,
+      cell: ({ row }) => (
+        <Badge variant={getStatusTone(row.original)} className="rounded-full px-2 py-0">
+          {getStatusLabel(row.original)}
+        </Badge>
+      ),
     },
     {
       id: "created",
       header: "Created",
-      cell: ({ row }) => <p className="text-xs text-slate-700 dark:text-slate-200">{formatDate(row.original.created_at)}</p>,
+      cell: ({ row }) => {
+        const creator = getUserLabel(row.original.created_by_user, row.original.created_by_id)
+        return (
+          <div>
+            <p className="text-xs text-slate-700 dark:text-slate-200">{formatDate(row.original.created_at)}</p>
+            <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">
+              {creator ? `Created by ${creator}` : "No creator metadata"}
+            </p>
+          </div>
+        )
+      },
     },
     {
       id: "updated",
       header: "Updated",
       cell: ({ row }) => {
-        const supplier = row.original
-        const hasUpdateMetadata = Boolean(supplier.updated_by_id || supplier.updated_by_user)
+        if (!row.original.updated_by_id && !row.original.updated_by_user) {
+          return <p className="text-xs text-slate-500 dark:text-slate-400">Not edited yet</p>
+        }
 
-        return hasUpdateMetadata ? (
-          <p className="text-xs text-slate-700 dark:text-slate-200">{formatDate(supplier.updated_at)}</p>
-        ) : (
-          <p className="text-xs text-slate-500 dark:text-slate-400">Not edited yet</p>
+        const editor = getUserLabel(row.original.updated_by_user, row.original.updated_by_id)
+        return (
+          <div>
+            <p className="text-xs text-slate-700 dark:text-slate-200">{formatDate(row.original.updated_at)}</p>
+            <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">
+              {editor ? `Updated by ${editor}` : "No editor metadata"}
+            </p>
+          </div>
         )
       },
     },
     {
       id: "actions",
       header: () => <span className="pr-4">Actions</span>,
-      cell: ({ row }) => {
-        const hasActions = canUpdate || canDelete
-
-        if (!hasActions) {
-          return <div className="pr-4 text-right text-xs text-slate-400 dark:text-slate-500">No actions</div>
-        }
-
-        return (
+      cell: ({ row }) =>
+        access.canUpdate || access.canDelete ? (
           <div className="pr-4 text-right">
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button type="button" variant="ghost" size="icon-sm" className="rounded-full">
-                  <MoreHorizontal className="size-3.5" />
-                  <span className="sr-only">Open actions</span>
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-44">
-                {canUpdate ? <DropdownMenuItem onSelect={() => onEdit(row.original.id)}>Edit supplier</DropdownMenuItem> : null}
-                {canUpdate && canDelete ? <DropdownMenuSeparator /> : null}
-                {canDelete ? (
-                  <DropdownMenuItem variant="destructive" onSelect={() => onDelete(row.original)}>
-                    Delete supplier
-                  </DropdownMenuItem>
-                ) : null}
-              </DropdownMenuContent>
-            </DropdownMenu>
+            <RowActions supplier={row.original} access={access} onEdit={onEdit} onDelete={onDelete} />
           </div>
-        )
-      },
+        ) : (
+          <div className="pr-4 text-right text-xs text-slate-400 dark:text-slate-500">No actions</div>
+        ),
     },
-  ], [canDelete, canUpdate, onDelete, onEdit])
-
-  const table = useReactTable({
-    data,
-    columns,
-    getCoreRowModel: getCoreRowModel(),
-  })
+  ], [access, onDelete, onEdit])
 
   const clearFilters = () => {
-    onFilterChange({
-      name: "",
-      code: "",
-      contact: "",
-      email: "",
-      address: "",
-      isActive: "",
-    })
+    onFilterChange(EMPTY_FILTERS)
     onPageChange(1)
   }
 
-  return (
-    <Card className="overflow-hidden border-white/60 bg-white/80 shadow-[0_20px_80px_rgba(15,23,42,0.08)] backdrop-blur dark:border-white/10 dark:bg-slate-950/70">
-      <CardHeader className="border-b border-slate-200/70 py-0 dark:border-white/10">
-        <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
-          <div>
-            <CardTitle className="text-base">Suppliers table</CardTitle>
-            <CardDescription>{pageSummary}</CardDescription>
-          </div>
-          <div className="flex items-center gap-2">
-            <Badge variant="outline" className="w-fit rounded-full px-3 py-1">
-              Page {meta?.totalPages ? meta.page : 0} of {meta?.totalPages ?? 0}
-            </Badge>
-            <Badge variant="outline" className="w-fit rounded-full px-2.5 py-0.5 text-[11px]">
-              {filterCount} active filter{filterCount === 1 ? "" : "s"}
-            </Badge>
-            {canCreate ? (
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button type="button" variant="outline" size="icon-sm" className="rounded-full">
-                    <MoreHorizontal className="size-3.5" />
-                    <span className="sr-only">Open supplier bulk actions</span>
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-56">
-                  <DropdownMenuItem onSelect={onDownloadTemplate} disabled={downloadingTemplate}>
-                    <Download className="size-3.5" />
-                    {downloadingTemplate ? "Downloading template..." : "Download template"}
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onSelect={onUploadTemplate} disabled={uploadingTemplate}>
-                    <Upload className="size-3.5" />
-                    {uploadingTemplate ? "Uploading suppliers..." : "Upload suppliers"}
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            ) : null}
-          </div>
-        </div>
-      </CardHeader>
+  const emptyState = (
+    <EmptyState
+      title="No suppliers found"
+      description={
+        filtersActive
+          ? "Try clearing or relaxing the current filters."
+          : access.canCreate
+            ? "Create the first supplier to get started."
+            : "No supplier records are available for the selected organization."
+      }
+      actionLabel="Reset"
+      onAction={filtersActive ? clearFilters : undefined}
+    />
+  )
 
-      <CardContent className="p-3 sm:p-0 sm:px-2">
-        <form
-          onSubmit={(event) => {
-            event.preventDefault()
-            onPageChange(1)
-          }}
-          className="grid gap-3 sm:grid-cols-2 xl:grid-cols-6"
-        >
-          <div className="min-w-0 space-y-1">
-            <label htmlFor="filterSupplierName" className="text-xs font-medium text-slate-700 dark:text-slate-300">Supplier name</label>
-            <Input id="filterSupplierName" value={filters.name} className="h-7 rounded-md px-2 text-xs" onChange={(event) => onFilterChange({ ...filters, name: event.target.value })} placeholder="Input supplier name" />
-          </div>
-          <div className="min-w-0 space-y-1">
-            <label htmlFor="filterSupplierCode" className="text-xs font-medium text-slate-700 dark:text-slate-300">Code</label>
-            <Input id="filterSupplierCode" value={filters.code} className="h-7 rounded-md px-2 text-xs" onChange={(event) => onFilterChange({ ...filters, code: event.target.value })} placeholder="Input code" />
-          </div>
-          <div className="min-w-0 space-y-1">
-            <label htmlFor="filterSupplierContact" className="text-xs font-medium text-slate-700 dark:text-slate-300">Contact</label>
-            <Input id="filterSupplierContact" value={filters.contact} className="h-7 rounded-md px-2 text-xs" onChange={(event) => onFilterChange({ ...filters, contact: event.target.value })} placeholder="Input contact" />
-          </div>
-          <div className="min-w-0 space-y-1">
-            <label htmlFor="filterSupplierEmail" className="text-xs font-medium text-slate-700 dark:text-slate-300">Email</label>
-            <Input id="filterSupplierEmail" value={filters.email} className="h-7 rounded-md px-2 text-xs" onChange={(event) => onFilterChange({ ...filters, email: event.target.value })} placeholder="Input email" />
-          </div>
-          <div className="min-w-0 space-y-1">
-            <label htmlFor="filterSupplierStatus" className="text-xs font-medium text-slate-700 dark:text-slate-300">Status</label>
-            <AppSelect
-              triggerId="filterSupplierStatus"
-              value={filters.isActive || ALL_STATUS_VALUE}
-              onValueChange={(value) => onFilterChange({ ...filters, isActive: value === ALL_STATUS_VALUE ? "" : value })}
-              placeholder="All statuses"
-              options={[
+  return (
+    // No title: the active section has no header bar (R15).
+    <AppDataSection
+      data={data}
+      columns={columns}
+      loading={loading}
+      pageSummary={pageSummary}
+      page={page}
+      totalPages={meta?.totalPages ?? 1}
+      pageSize={limit}
+      pageSizeOptions={[5, 10, 25, 50]}
+      onPageChange={onPageChange}
+      onPageSizeChange={(nextPageSize) => {
+        onLimitChange(nextPageSize)
+        onPageChange(1)
+      }}
+      getRowId={(supplier) => supplier.id}
+      emptyState={emptyState}
+      columnClassNames={{
+        name: "h-8 py-1",
+        code: "h-8 py-1",
+        contact: "h-8 py-1",
+        email: "h-8 py-1",
+        status: "h-8 py-1",
+        created: "h-8 py-1",
+        updated: "h-8 py-1",
+        actions: "h-8 py-1",
+      }}
+      filters={
+        <AppDataFilterForm
+          fields={[
+            {
+              id: "filterSupplierName",
+              label: "Supplier name",
+              kind: "text",
+              value: filters.name,
+              placeholder: "Input supplier name",
+              onValueChange: (name) => onFilterChange({ ...filters, name }),
+            },
+            {
+              id: "filterSupplierCode",
+              label: "Code",
+              kind: "text",
+              value: filters.code,
+              placeholder: "Input code",
+              onValueChange: (code) => onFilterChange({ ...filters, code }),
+            },
+            {
+              id: "filterSupplierStatus",
+              label: "Status",
+              kind: "select",
+              value: filters.isActive || ALL_STATUS_VALUE,
+              placeholder: "All statuses",
+              options: [
                 { value: ALL_STATUS_VALUE, label: "All statuses" },
                 { value: "true", label: "Active" },
                 { value: "false", label: "Inactive" },
-              ]}
-            />
-          </div>
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-end xl:col-span-6">
-            <Button type="submit" className="w-full rounded-xl sm:w-auto">
-              <Search className="size-3.5" />
-              Search
-            </Button>
-            <Button type="button" variant="outline" className="w-full rounded-xl sm:w-auto" onClick={clearFilters}>
-              Reset
-            </Button>
-            {canCreate ? (
-              <Button type="button" onClick={onCreate} className="w-full rounded-xl sm:w-auto">
-                <Plus className="size-3.5" />
-                New supplier
-              </Button>
+              ],
+              onValueChange: (value) => onFilterChange({ ...filters, isActive: value === ALL_STATUS_VALUE ? "" : value }),
+            },
+          ]}
+          debounceMs={FILTER_DEBOUNCE_MS}
+          onReset={clearFilters}
+        />
+      }
+      renderMobileItem={(supplier) => (
+        <article className="rounded-2xl border border-slate-200/70 bg-white/90 p-4 shadow-sm dark:border-white/10 dark:bg-white/3">
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex min-w-0 flex-1 items-center gap-3">
+              <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-slate-900 text-sm font-semibold text-white dark:bg-white dark:text-slate-900">
+                {(supplier.name?.trim() || "?").charAt(0).toUpperCase()}
+              </span>
+              <div className="min-w-0">
+                <p className="truncate text-sm font-semibold text-slate-950 dark:text-slate-50">{supplier.name}</p>
+              </div>
+            </div>
+            {access.canUpdate || access.canDelete ? (
+              <RowActions supplier={supplier} access={access} onEdit={onEdit} onDelete={onDelete} />
             ) : null}
           </div>
-        </form>
-      </CardContent>
 
-      <CardContent className="border-t border-slate-200/70 p-0 dark:border-white/10">
-        <div className="lg:hidden">
-          {loading ? (
-            <div className="space-y-3 p-4">
-              {Array.from({ length: 5 }).map((_, index) => (
-                <Skeleton key={index} className="h-28 rounded-2xl" />
-              ))}
-            </div>
-          ) : data.length > 0 ? (
-            <div className="space-y-3 p-4">
-              {data.map((supplier) => (
-                <article
-                  key={supplier.id}
-                  className="rounded-2xl border border-slate-200/70 bg-white/90 p-4 shadow-sm dark:border-white/10 dark:bg-white/[0.03]"
-                >
-                  <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-semibold text-slate-950 dark:text-slate-50">{supplier.name}</p>
-                    </div>
-
-                    {canUpdate || canDelete ? (
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <Button type="button" variant="ghost" size="icon-sm" className="rounded-full">
-                            <MoreHorizontal className="size-3.5" />
-                            <span className="sr-only">Open actions</span>
-                          </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end" className="w-44">
-                          {canUpdate ? <DropdownMenuItem onSelect={() => onEdit(supplier.id)}>Edit supplier</DropdownMenuItem> : null}
-                          {canUpdate && canDelete ? <DropdownMenuSeparator /> : null}
-                          {canDelete ? <DropdownMenuItem variant="destructive" onSelect={() => onDelete(supplier)}>Delete supplier</DropdownMenuItem> : null}
-                        </DropdownMenuContent>
-                      </DropdownMenu>
-                    ) : null}
-                  </div>
-
-                  <div className="mt-3 flex flex-wrap gap-2">
-                    <Badge variant={getStatusTone(supplier)} className="rounded-full px-3 py-1">{getStatusLabel(supplier)}</Badge>
-                    <Badge variant="outline" className="rounded-full px-3 py-1">{supplier.code || "No code"}</Badge>
-                  </div>
-
-                  <div className="mt-4 space-y-1 text-xs text-slate-500 dark:text-slate-400">
-                    <p>Contact: {supplier.contact || "-"}</p>
-                    <p>Email: {supplier.email || "-"}</p>
-                    <p>Created: {formatDate(supplier.created_at)}</p>
-                  </div>
-                </article>
-              ))}
-            </div>
-          ) : (
-            <div className="p-4">
-              <EmptyState
-                title="No suppliers found"
-                description="Try clearing or relaxing the current filters."
-                actionLabel="Reset"
-                onAction={clearFilters}
-              />
-            </div>
-          )}
-
-          <div className="flex flex-col gap-3 border-t border-slate-200/70 px-4 py-4 dark:border-white/10 sm:flex-row sm:items-center sm:justify-between">
-            <p className="text-xs text-slate-500 dark:text-slate-400">{pageSummary}</p>
-            <div className="flex items-center justify-between gap-2">
-              <Button type="button" variant="outline" size="icon-sm" className="rounded-xl" onClick={() => onPageChange(1)} disabled={loading || page <= 1}>
-                <ChevronsLeft className="size-3.5" />
-              </Button>
-              <Button type="button" variant="outline" size="icon-sm" className="rounded-xl" onClick={() => onPageChange((current) => Math.max(1, current - 1))} disabled={loading || page <= 1}>
-                <ChevronLeft className="size-3.5" />
-              </Button>
-              <Button type="button" variant="outline" size="icon-sm" className="rounded-xl" onClick={() => onPageChange((current) => Math.min(meta?.totalPages ?? 1, current + 1))} disabled={loading || page >= (meta?.totalPages ?? 1)}>
-                <ChevronRight className="size-3.5" />
-              </Button>
-              <Button type="button" variant="outline" size="icon-sm" className="rounded-xl" onClick={() => onPageChange(meta?.totalPages ?? 1)} disabled={loading || page >= (meta?.totalPages ?? 1)}>
-                <ChevronsRight className="size-3.5" />
-              </Button>
-            </div>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <Badge variant={getStatusTone(supplier)} className="rounded-full px-3 py-1">{getStatusLabel(supplier)}</Badge>
+            <Badge variant="outline" className="rounded-full px-3 py-1">{supplier.code || "No code"}</Badge>
           </div>
-        </div>
 
-        <div className="hidden lg:block">
-          <AppDataTable
-            table={table}
-            pageSummary={pageSummary}
-            page={page}
-            totalPages={meta?.totalPages ?? 1}
-            pageSize={limit}
-            isLoading={loading}
-            pageSizeOptions={[5, 10, 25, 50]}
-            onPageChange={(nextPage) => onPageChange(nextPage)}
-            onPageSizeChange={(nextPageSize) => {
-              onLimitChange(nextPageSize)
-              onPageChange(1)
-            }}
-            emptyState={
-              <EmptyState
-                title="No suppliers found"
-                description="Try clearing or relaxing the current filters."
-                actionLabel="Reset"
-                onAction={clearFilters}
-              />
-            }
-          />
-        </div>
-      </CardContent>
-    </Card>
+          <div className="mt-4 space-y-1 text-xs text-slate-500 dark:text-slate-400">
+            <p>Contact: {supplier.contact || "-"}</p>
+            <p>Email: {supplier.email || "-"}</p>
+            <p>Created: {formatDate(supplier.created_at)}</p>
+            <p>
+              {supplier.updated_by_id || supplier.updated_by_user ? "Updated: " + formatDate(supplier.updated_at) : "Not edited yet"}
+            </p>
+          </div>
+        </article>
+      )}
+    />
   )
 }

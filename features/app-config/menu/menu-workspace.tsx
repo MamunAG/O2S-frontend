@@ -1,10 +1,12 @@
 "use client"
 
-import { useCallback, useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
-import { Loader2, Plus, RefreshCcw, Trash2, Undo2 } from "lucide-react"
+import { Loader2, Trash2, Undo2 } from "lucide-react"
 import { toast } from "sonner"
 
+import type { AppComboboxLoadParams, AppComboboxLoadResult, AppComboboxOption } from "@/components/app-combobox"
+import { ModulePageHeader } from "@/components/module-page-header"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -15,117 +17,61 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
-import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { ScrollArea } from "@/components/ui/scroll-area"
-import { Skeleton } from "@/components/ui/skeleton"
+import { fetchModuleEntries } from "@/features/app-config/module-entry/module-entry.service"
+import { fetchCurrentMenuPermission } from "@/features/iam/menu-permissions/menu-permission.service"
+import { parseStoredAuthUser } from "@/lib/auth-session"
+import { readSelectedOrganizationId, SELECTED_ORGANIZATION_CHANGED_EVENT } from "@/lib/organization-selection"
 
-import { DeletedMenusCard } from "./component/deleted-menus-card"
+import { ActiveMenusSection, EmptyState } from "./component/active-menus-section"
 import { MenuFormDialog } from "./component/menu-form-dialog"
-import { MenuTableSection } from "./component/menu-table-section"
+import { DeletedMenusSection, type DeletedMenuActionMode } from "./component/deleted-menus-section"
 import {
   createMenu,
-  deleteMenu,
+  fetchMenu,
   fetchMenus,
   permanentlyDeleteMenu,
   restoreMenu,
+  softDeleteMenu,
   updateMenu,
 } from "./menu.service"
-import type { MenuFilterValues, MenuFormValues, MenuRecord, PaginationMeta } from "./menu.types"
-import { fetchModuleEntries } from "../module-entry/module-entry.service"
-import type { ModuleEntryRecord } from "../module-entry/module-entry.types"
+import {
+  EMPTY_FILTERS,
+  EMPTY_FORM_VALUES,
+  type MenuAccessRules,
+  type MenuFilterValues,
+  type MenuFormValues,
+  type MenuRecord,
+  type PaginationMeta,
+} from "./menu.types"
 
-type MenuEditorMode = "create" | "edit"
+type EditorMode = "create" | "edit"
 
-const DEFAULT_FILTERS: MenuFilterValues = {
-  menuName: "",
-  isActive: "all",
+const MENU_MENU_NAME = "Menu"
+
+const NO_ACCESS: MenuAccessRules = { canView: false, canCreate: false, canUpdate: false, canDelete: false }
+const FULL_ACCESS: MenuAccessRules = { canView: true, canCreate: true, canUpdate: true, canDelete: true }
+
+const CARD_CLASS =
+  "overflow-hidden border-white/60 bg-white/85 shadow-[0_20px_80px_rgba(15,23,42,0.08)] backdrop-blur dark:border-white/10 dark:bg-slate-950/75"
+
+// Inline-size containment: one-line text and the table never widen the page on a phone.
+const PAGE_CLASS = "min-w-0 space-y-4 p-2 [contain:inline-size] sm:p-3 lg:p-4"
+
+/** The name shown in dialogs and the recently-deleted banner. */
+function getMenuLabel(menu: MenuRecord) {
+  return menu.menuName
 }
 
-const DEFAULT_FORM_VALUES: MenuFormValues = {
-  menuName: "",
-  moduleId: "",
-  description: "",
-  displayOrder: 0,
-  isActive: true,
+function isAuthFailure(message: string) {
+  const lower = message.toLowerCase()
+  return lower.includes("session expired") || lower.includes("unauthorized")
 }
 
-type MenuModuleOption = {
-  label: string
-  value: string
-  moduleKey: string
-  isActive: boolean
-}
-
-function normalizeAuthFailure(message: string) {
-  return (
-    message.toLowerCase().includes("session expired") ||
-    message.toLowerCase().includes("unauthorized") ||
-    message.toLowerCase().includes("forbidden")
-  )
-}
-
-function EmptyState({
-  title,
-  description,
-  actionLabel,
-  onAction,
-}: {
-  title: string
-  description: string
-  actionLabel: string
-  onAction: () => void
-}) {
-  return (
-    <div className="flex min-h-80 flex-col items-center justify-center rounded-3xl border border-dashed border-slate-200 bg-white/75 px-6 py-12 text-center shadow-[0_20px_80px_rgba(15,23,42,0.06)] backdrop-blur dark:border-white/10 dark:bg-slate-950/60">
-      <div className="flex size-12 items-center justify-center rounded-2xl bg-slate-900 text-white dark:bg-white dark:text-slate-900">
-        <Plus className="size-5" />
-      </div>
-      <h3 className="mt-4 text-lg font-semibold text-slate-950 dark:text-white">{title}</h3>
-      <p className="mt-2 max-w-lg text-sm leading-6 text-slate-600 dark:text-slate-300">
-        {description}
-      </p>
-      <Button type="button" onClick={onAction} className="mt-6 rounded-xl">
-        {actionLabel}
-      </Button>
-    </div>
-  )
-}
-
-function WorkspaceSkeleton() {
-  return (
-    <div className="flex h-full min-h-0 flex-col overflow-hidden">
-      <ScrollArea className="h-full">
-        <div className="space-y-6 p-4 sm:p-6 lg:p-8">
-          <Card className="border-white/60 bg-white/80 shadow-[0_20px_80px_rgba(15,23,42,0.08)] backdrop-blur dark:border-white/10 dark:bg-slate-950/70">
-            <CardContent className="p-6 sm:p-8">
-              <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
-                <div className="min-w-0 flex-1 space-y-3">
-                  <Skeleton className="h-4 w-28 sm:w-32" />
-                  <Skeleton className="h-10 w-full max-w-64 sm:max-w-72" />
-                  <Skeleton className="h-4 w-full max-w-full sm:max-w-2xl" />
-                </div>
-                <div className="flex flex-col gap-3 sm:flex-row">
-                  <Skeleton className="h-10 w-full rounded-xl sm:w-28" />
-                  <Skeleton className="h-10 w-full rounded-xl sm:w-24" />
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-
-          <div className="grid gap-4 md:grid-cols-3">
-            <Skeleton className="h-28 rounded-3xl" />
-            <Skeleton className="h-28 rounded-3xl" />
-            <Skeleton className="h-28 rounded-3xl" />
-          </div>
-
-          <Skeleton className="h-24 rounded-3xl" />
-          <Skeleton className="h-[28rem] rounded-3xl" />
-        </div>
-      </ScrollArea>
-    </div>
-  )
+function errorMessage(caught: unknown, fallback: string) {
+  return caught instanceof Error ? caught.message : fallback
 }
 
 function DeleteConfirmDialog({
@@ -147,11 +93,11 @@ function DeleteConfirmDialog({
         <AlertDialogHeader>
           <AlertDialogTitle>Delete menu</AlertDialogTitle>
           <AlertDialogDescription>
-            This will move{" "}
+            This will soft delete{" "}
             <span className="font-medium text-slate-900 dark:text-slate-100">
-              {menu?.menuName || "this menu"}
-            </span>{" "}
-            to the deleted state. You can restore it from the deleted menus card before removing it permanently.
+              {menu ? getMenuLabel(menu) : "this menu"}
+            </span>
+            . You can restore it from the deleted list before removing it permanently.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
@@ -166,7 +112,7 @@ function DeleteConfirmDialog({
   )
 }
 
-function RecentlyDeletedDialog({
+function DeletedActionDialog({
   open,
   action,
   menu,
@@ -175,7 +121,7 @@ function RecentlyDeletedDialog({
   onConfirm,
 }: {
   open: boolean
-  action: "restore" | "permanent"
+  action: DeletedMenuActionMode
   menu: MenuRecord | null
   working: boolean
   onOpenChange: (open: boolean) => void
@@ -184,8 +130,8 @@ function RecentlyDeletedDialog({
   const title = action === "restore" ? "Restore menu" : "Delete menu permanently"
   const description =
     action === "restore"
-      ? "Bring this menu back into the active application list."
-      : "This will permanently remove the menu and cannot be undone."
+      ? "Bring this menu back into the active list."
+      : "This will permanently remove the menu record and cannot be undone."
 
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
@@ -195,18 +141,14 @@ function RecentlyDeletedDialog({
           <AlertDialogDescription>
             {description}{" "}
             <span className="font-medium text-slate-900 dark:text-slate-100">
-              {menu?.menuName || "this menu"}
+              {menu ? getMenuLabel(menu) : "this menu"}
             </span>
             .
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel>Cancel</AlertDialogCancel>
-          <AlertDialogAction
-            variant={action === "restore" ? "default" : "destructive"}
-            onClick={onConfirm}
-            disabled={working}
-          >
+          <AlertDialogAction variant={action === "restore" ? "default" : "destructive"} onClick={onConfirm} disabled={working}>
             {working ? <Loader2 className="size-3.5 animate-spin" /> : null}
             {action === "restore" ? "Restore" : "Delete permanently"}
           </AlertDialogAction>
@@ -216,656 +158,532 @@ function RecentlyDeletedDialog({
   )
 }
 
+function PageSkeleton() {
+  return (
+    <>
+      <Card className={CARD_CLASS}>
+        <CardContent className="px-3 py-2 sm:px-4">
+          <div className="space-y-2">
+            <div className="h-6 w-56 rounded-full bg-slate-200 dark:bg-slate-800" />
+            <div className="h-4 w-full max-w-md rounded-full bg-slate-200 dark:bg-slate-800" />
+          </div>
+        </CardContent>
+      </Card>
+      <Card className={CARD_CLASS}>
+        <CardContent className="p-6">
+          <div className="space-y-3">
+            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+              <div className="h-9 rounded-xl bg-slate-200 dark:bg-slate-800" />
+              <div className="h-9 rounded-xl bg-slate-200 dark:bg-slate-800" />
+              <div className="h-9 rounded-xl bg-slate-200 dark:bg-slate-800" />
+              <div className="h-9 rounded-xl bg-slate-200 dark:bg-slate-800" />
+            </div>
+            <div className="h-72 rounded-2xl bg-slate-100 dark:bg-slate-900" />
+          </div>
+        </CardContent>
+      </Card>
+      <Card className={CARD_CLASS}>
+        <CardContent className="px-3 py-2 sm:px-4">
+          <div className="h-5 w-44 rounded-full bg-slate-200 dark:bg-slate-800" />
+        </CardContent>
+      </Card>
+    </>
+  )
+}
+
 export function MenuWorkspace({ apiUrl }: { apiUrl: string }) {
   const router = useRouter()
-  const [loadingMenus, setLoadingMenus] = useState(true)
-  const [loadingDeletedMenus, setLoadingDeletedMenus] = useState(true)
-  const [error, setError] = useState("")
-  const [deletedError, setDeletedError] = useState("")
+
   const [refreshVersion, setRefreshVersion] = useState(0)
+  const [selectedOrganizationId, setSelectedOrganizationId] = useState(() =>
+    typeof window === "undefined" ? "" : readSelectedOrganizationId(),
+  )
 
   const [menus, setMenus] = useState<MenuRecord[]>([])
   const [meta, setMeta] = useState<PaginationMeta | null>(null)
   const [page, setPage] = useState(1)
   const [limit, setLimit] = useState(10)
+  const [activeFilters, setActiveFilters] = useState<MenuFilterValues>(EMPTY_FILTERS)
+
   const [deletedMenus, setDeletedMenus] = useState<MenuRecord[]>([])
   const [deletedMeta, setDeletedMeta] = useState<PaginationMeta | null>(null)
   const [deletedPage, setDeletedPage] = useState(1)
   const [deletedLimit, setDeletedLimit] = useState(5)
-  const [moduleEntries, setModuleEntries] = useState<ModuleEntryRecord[]>([])
-  const [loadingModuleEntries, setLoadingModuleEntries] = useState(true)
-  const [moduleEntriesError, setModuleEntriesError] = useState("")
-
-  const [draftFilters, setDraftFilters] = useState<MenuFilterValues>(DEFAULT_FILTERS)
-  const [activeFilters, setActiveFilters] = useState<MenuFilterValues>(DEFAULT_FILTERS)
-  const [deletedDraftFilters, setDeletedDraftFilters] = useState<MenuFilterValues>(DEFAULT_FILTERS)
-  const [deletedActiveFilters, setDeletedActiveFilters] = useState<MenuFilterValues>(DEFAULT_FILTERS)
+  const [deletedFilters, setDeletedFilters] = useState<MenuFilterValues>(EMPTY_FILTERS)
 
   const [editorOpen, setEditorOpen] = useState(false)
-  const [editorMode, setEditorMode] = useState<MenuEditorMode>("create")
+  const [editorMode, setEditorMode] = useState<EditorMode>("create")
   const [editorLoading, setEditorLoading] = useState(false)
   const [editorSubmitting, setEditorSubmitting] = useState(false)
   const [editorError, setEditorError] = useState("")
-  const [editorInitialValues, setEditorInitialValues] = useState<MenuFormValues>(DEFAULT_FORM_VALUES)
-  const [editingMenu, setEditingMenu] = useState<MenuRecord | null>(null)
+  const [editorValues, setEditorValues] = useState<MenuFormValues>(EMPTY_FORM_VALUES)
+  const [editorModule, setEditorModule] = useState<AppComboboxOption | null>(null)
+  const [editingId, setEditingId] = useState<string | null>(null)
+  // Goes up whenever the dialog opens or closes, so a slow answer for an earlier one is dropped.
+  const editorSessionRef = useRef(0)
 
   const [deleteTarget, setDeleteTarget] = useState<MenuRecord | null>(null)
   const [deleteWorking, setDeleteWorking] = useState(false)
-  const [recentlyDeletedMenu, setRecentlyDeletedMenu] = useState<MenuRecord | null>(null)
-  const [pendingActionTarget, setPendingActionTarget] = useState<MenuRecord | null>(null)
-  const [pendingActionMode, setPendingActionMode] = useState<"restore" | "permanent" | null>(null)
-  const [pendingActionWorking, setPendingActionWorking] = useState(false)
+  const [recentlyDeleted, setRecentlyDeleted] = useState<MenuRecord | null>(null)
+  const [pendingTarget, setPendingTarget] = useState<MenuRecord | null>(null)
+  const [pendingMode, setPendingMode] = useState<DeletedMenuActionMode | null>(null)
+  const [pendingWorking, setPendingWorking] = useState(false)
+
+  const organizationId = selectedOrganizationId || undefined
+
+  // Which organization's access was last read, and which list request last finished: "loading" and "error" are
+  // derived from these instead of set inside the effects (react-hooks/set-state-in-effect).
+  const accessKey = JSON.stringify([organizationId, refreshVersion])
+  const [loadedAccess, setLoadedAccess] = useState<{ key: string; rules: MenuAccessRules; error: string } | null>(null)
+  const access = loadedAccess?.rules ?? null
+
+  const requestKey = JSON.stringify([
+    page, limit, activeFilters, deletedPage, deletedLimit, deletedFilters, organizationId, refreshVersion,
+  ])
+  const [loaded, setLoaded] = useState<{ key: string; organizationId: string | undefined; error: string } | null>(null)
+  const loading = loaded?.key !== requestKey
+  const error = !loading && loaded ? loaded.error : ""
 
   const handleAuthFailure = useCallback(
     (message: string) => {
-      if (!normalizeAuthFailure(message)) {
-        return false
-      }
+      if (!isAuthFailure(message)) return false
 
-      if (typeof window !== "undefined") {
-        window.localStorage.removeItem("access_token")
-        window.localStorage.removeItem("refresh_token")
-        window.localStorage.removeItem("auth_user")
-      }
-
+      window.localStorage.removeItem("access_token")
+      window.localStorage.removeItem("refresh_token")
+      window.localStorage.removeItem("auth_user")
       router.replace("/sign-in")
       return true
     },
     [router],
   )
 
-  const activeCount = useMemo(() => menus.filter((menu) => menu.isActive).length, [menus])
-  const inactiveCount = useMemo(() => menus.filter((menu) => !menu.isActive).length, [menus])
-  const activeTotal = meta?.total ?? menus.length
-  const deletedTotal = deletedMeta?.total ?? deletedMenus.length
+  /** The stored token, or null after sending the user to sign in. */
+  const readToken = useCallback(() => {
+    const token = window.localStorage.getItem("access_token")
+    if (!token) handleAuthFailure("Your session expired. Please sign in again.")
+    return token
+  }, [handleAuthFailure])
+
+  const closeEditor = useCallback(() => {
+    editorSessionRef.current += 1
+    setEditorOpen(false)
+    setEditorValues(EMPTY_FORM_VALUES)
+    setEditorModule(null)
+    setEditorError("")
+    setEditorLoading(false)
+    setEditorSubmitting(false)
+    setEditingId(null)
+  }, [])
 
   useEffect(() => {
-    if (typeof window === "undefined") {
-      return
+    function handleOrganizationChange(event: Event) {
+      const next = (event instanceof CustomEvent ? event.detail?.organizationId : readSelectedOrganizationId()) || ""
+      if (next === selectedOrganizationId) return
+      setSelectedOrganizationId(next)
+      // the pages, the filters and anything open belong to the organization just left
+      setPage(1)
+      setActiveFilters(EMPTY_FILTERS)
+      setDeletedPage(1)
+      setDeletedFilters(EMPTY_FILTERS)
+      closeEditor()
+      setDeleteTarget(null)
+      setRecentlyDeleted(null)
+      setPendingTarget(null)
+      setPendingMode(null)
     }
 
-    let active = true
+    window.addEventListener(SELECTED_ORGANIZATION_CHANGED_EVENT, handleOrganizationChange)
+    return () => window.removeEventListener(SELECTED_ORGANIZATION_CHANGED_EVENT, handleOrganizationChange)
+  }, [closeEditor, selectedOrganizationId])
 
-    async function loadMenus() {
-      setLoadingMenus(true)
-      setError("")
+  const triggerRefresh = useCallback(() => setRefreshVersion((current) => current + 1), [])
 
-      try {
-        const accessToken = window.localStorage.getItem("access_token")
-
-        if (!accessToken) {
-          window.localStorage.removeItem("access_token")
-          window.localStorage.removeItem("refresh_token")
-          window.localStorage.removeItem("auth_user")
-          router.replace("/sign-in")
-          return
-        }
-
-        const response = await fetchMenus({
-          apiUrl,
-          accessToken,
-          filters: activeFilters,
-          page,
-          limit,
-        })
-
-        if (!active) {
-          return
-        }
-
-        setMenus(response.items)
-        setMeta(response.meta)
-      } catch (caughtError) {
-        if (!active) {
-          return
-        }
-
-        const message =
-          caughtError instanceof Error ? caughtError.message : "Unable to load menu entries right now."
-
-        if (!handleAuthFailure(message)) {
-          setError(message)
-          toast.error(message)
-        }
-      } finally {
-        if (active) {
-          setLoadingMenus(false)
-        }
-      }
-    }
-
-    void loadMenus()
-
-    return () => {
-      active = false
-    }
-  }, [activeFilters, apiUrl, handleAuthFailure, limit, page, refreshVersion, router])
-
+  // What the user may do here; a global admin skips the menu check.
   useEffect(() => {
-    if (typeof window === "undefined") {
-      return
-    }
+    const token = readToken()
+    if (!token) return
 
-    let active = true
+    let cancelled = false
+    const isAdmin = parseStoredAuthUser(window.localStorage.getItem("auth_user"))?.role === "admin"
+    const request: Promise<MenuAccessRules> = isAdmin
+      ? Promise.resolve(FULL_ACCESS)
+      : fetchCurrentMenuPermission({ apiUrl, accessToken: token, organizationId, menuName: MENU_MENU_NAME })
 
-    async function loadDeletedMenus() {
-      setLoadingDeletedMenus(true)
-      setDeletedError("")
-
-      try {
-        const accessToken = window.localStorage.getItem("access_token")
-
-        if (!accessToken) {
-          window.localStorage.removeItem("access_token")
-          window.localStorage.removeItem("refresh_token")
-          window.localStorage.removeItem("auth_user")
-          router.replace("/sign-in")
-          return
-        }
-
-        const response = await fetchMenus({
-          apiUrl,
-          accessToken,
-          filters: deletedActiveFilters,
-          page: deletedPage,
-          limit: deletedLimit,
-          deletedOnly: true,
-        })
-
-        if (!active) {
-          return
-        }
-
-        setDeletedMenus(response.items)
-        setDeletedMeta(response.meta)
-      } catch (caughtError) {
-        if (!active) {
-          return
-        }
-
-        const message =
-          caughtError instanceof Error
-            ? caughtError.message
-            : "Unable to load deleted menus right now."
-
-        if (!handleAuthFailure(message)) {
-          setDeletedError(message)
-          toast.error(message)
-        }
-      } finally {
-        if (active) {
-          setLoadingDeletedMenus(false)
-        }
-      }
-    }
-
-    void loadDeletedMenus()
+    request
+      .then((rules) => {
+        if (!cancelled) setLoadedAccess({ key: accessKey, rules, error: "" })
+      })
+      .catch((caught: unknown) => {
+        if (cancelled) return
+        const message = errorMessage(caught, "Unable to load your menu access right now.")
+        if (handleAuthFailure(message)) return
+        toast.error(message)
+        setLoadedAccess({ key: accessKey, rules: NO_ACCESS, error: message })
+      })
 
     return () => {
-      active = false
+      cancelled = true
     }
-  }, [apiUrl, deletedActiveFilters, deletedLimit, deletedPage, handleAuthFailure, refreshVersion, router])
+  }, [accessKey, apiUrl, handleAuthFailure, organizationId, readToken])
 
+  const canLoad = loadedAccess?.key === accessKey && loadedAccess.rules.canView
+  const canSeeDeleted = Boolean(access?.canView)
+
+  // Loads the active and the deleted page together; a newer request cancels the older one's result.
   useEffect(() => {
-    if (typeof window === "undefined") {
-      return
-    }
+    if (!canLoad) return
 
-    let active = true
+    const token = readToken()
+    if (!token) return
 
-    async function loadModuleEntries() {
-      setLoadingModuleEntries(true)
-      setModuleEntriesError("")
+    let cancelled = false
 
-      try {
-        const accessToken = window.localStorage.getItem("access_token")
-
-        if (!accessToken) {
-          window.localStorage.removeItem("access_token")
-          window.localStorage.removeItem("refresh_token")
-          window.localStorage.removeItem("auth_user")
-          router.replace("/sign-in")
-          return
-        }
-
-        const response = await fetchModuleEntries({
-          apiUrl,
-          accessToken,
-          page: 1,
-          limit: 100,
-        })
-
-        if (!active) {
-          return
-        }
-
-        setModuleEntries(response.items)
-      } catch (caughtError) {
-        if (!active) {
-          return
-        }
-
-        const message =
-          caughtError instanceof Error
-            ? caughtError.message
-            : "Unable to load module options right now."
-
-        if (!handleAuthFailure(message)) {
-          setModuleEntriesError(message)
-          toast.error(message)
-        }
-      } finally {
-        if (active) {
-          setLoadingModuleEntries(false)
-        }
-      }
-    }
-
-    void loadModuleEntries()
+    Promise.all([
+      fetchMenus({ apiUrl, accessToken: token, page, limit, filters: activeFilters, organizationId }),
+      canSeeDeleted
+        ? fetchMenus({
+            apiUrl,
+            accessToken: token,
+            page: deletedPage,
+            limit: deletedLimit,
+            filters: deletedFilters,
+            deletedOnly: true,
+            organizationId,
+          })
+        : null,
+    ])
+      .then(([active, deleted]) => {
+        if (cancelled) return
+        setMenus(active.items)
+        setMeta(active.meta)
+        setDeletedMenus(deleted?.items ?? [])
+        setDeletedMeta(deleted?.meta ?? null)
+        setLoaded({ key: requestKey, organizationId, error: "" })
+      })
+      .catch((caught: unknown) => {
+        if (cancelled) return
+        const message = errorMessage(caught, "Unable to load menus right now.")
+        if (handleAuthFailure(message)) return
+        toast.error(message)
+        setLoaded({ key: requestKey, organizationId, error: message })
+      })
 
     return () => {
-      active = false
+      cancelled = true
     }
-  }, [apiUrl, handleAuthFailure, router])
-
-  function triggerRefresh() {
-    setRefreshVersion((current) => current + 1)
-  }
-
-  function resetFilters() {
-    setDraftFilters(DEFAULT_FILTERS)
-    setActiveFilters(DEFAULT_FILTERS)
-    setPage(1)
-  }
-
-  function resetDeletedFilters() {
-    setDeletedDraftFilters(DEFAULT_FILTERS)
-    setDeletedActiveFilters(DEFAULT_FILTERS)
-    setDeletedPage(1)
-  }
+  }, [activeFilters, apiUrl, canLoad, canSeeDeleted, deletedFilters, deletedLimit, deletedPage, handleAuthFailure, limit, organizationId, page, readToken, requestKey])
 
   function openCreateDialog() {
+    editorSessionRef.current += 1
     setEditorMode("create")
-    setEditingMenu(null)
     setEditorError("")
-    setEditorInitialValues(DEFAULT_FORM_VALUES)
-    setEditorLoading(false)
-    setEditorSubmitting(false)
+    setEditingId(null)
+    setEditorValues(EMPTY_FORM_VALUES)
+    setEditorModule(null)
     setEditorOpen(true)
   }
 
-  function openEditDialog(menu: MenuRecord) {
+  const openEditDialog = useCallback(async (id: string) => {
+    const session = ++editorSessionRef.current
+    const isCurrent = () => editorSessionRef.current === session
+
     setEditorMode("edit")
-    setEditingMenu(menu)
-    setEditorError("")
-    if (menu.moduleEntry) {
-      setModuleEntries((currentModuleEntries) => {
-        if (currentModuleEntries.some((entry) => entry.id === menu.moduleEntry?.id)) {
-          return currentModuleEntries
-        }
-
-        return [menu.moduleEntry as ModuleEntryRecord, ...currentModuleEntries]
-      })
-    }
-    setEditorInitialValues({
-      menuName: menu.menuName,
-      moduleId: menu.moduleId,
-      description: menu.description || "",
-      displayOrder: menu.displayOrder,
-      isActive: menu.isActive,
-    })
-    setEditorLoading(false)
-    setEditorSubmitting(false)
+    setEditingId(id)
+    setEditorValues(EMPTY_FORM_VALUES)
+    setEditorModule(null)
     setEditorOpen(true)
-  }
-
-  function openPendingActionDialog(menu: MenuRecord, mode: "restore" | "permanent") {
-    setPendingActionTarget(menu)
-    setPendingActionMode(mode)
-  }
-
-  async function submitEditor(values: MenuFormValues) {
-    if (editorSubmitting || editorLoading) {
-      return
-    }
-
-    setEditorSubmitting(true)
+    setEditorLoading(true)
     setEditorError("")
 
     try {
-      const accessToken = window.localStorage.getItem("access_token")
+      const token = readToken()
+      if (!token) return
 
-      if (!accessToken) {
-        throw new Error("Your session expired. Please sign in again.")
-      }
+      const rec = await fetchMenu({ apiUrl, accessToken: token, id, organizationId })
+      if (!isCurrent()) return
 
-      if (editorMode === "create") {
-        await createMenu({
-          apiUrl,
-          accessToken,
-          payload: values,
-        })
-        toast.success("Menu created successfully.")
-      } else if (editingMenu) {
-        await updateMenu({
-          apiUrl,
-          accessToken,
-          id: editingMenu.id,
-          payload: values,
-        })
-        toast.success("Menu updated successfully.")
-      }
-
-      setEditorOpen(false)
-      setEditorInitialValues(DEFAULT_FORM_VALUES)
-      setEditingMenu(null)
-      triggerRefresh()
-    } catch (caughtError) {
-      const message =
-        caughtError instanceof Error ? caughtError.message : "Unable to save the menu right now."
-
+      setEditorValues({
+        menuName: rec.menuName ?? "",
+        moduleId: rec.moduleId ?? "",
+        displayOrder: String(rec.displayOrder ?? 0),
+        isActive: rec.isActive !== false,
+      })
+      const moduleName = rec.moduleName ?? rec.moduleEntry?.moduleName
+      setEditorModule(rec.moduleId && moduleName ? { value: rec.moduleId, label: moduleName } : null)
+    } catch (caught) {
+      if (!isCurrent()) return
+      const message = errorMessage(caught, "Unable to load the menu record right now.")
       if (!handleAuthFailure(message)) {
         setEditorError(message)
         toast.error(message)
       }
     } finally {
-      setEditorSubmitting(false)
+      if (isCurrent()) setEditorLoading(false)
     }
-  }
+  }, [apiUrl, handleAuthFailure, organizationId, readToken])
 
-  async function confirmDelete() {
-    if (!deleteTarget || deleteWorking) {
-      return
+  const loadModuleOptions = useCallback(
+    async ({ query, page: lookupPage, limit: lookupLimit }: AppComboboxLoadParams): Promise<AppComboboxLoadResult<AppComboboxOption>> => {
+      const token = readToken()
+      if (!token) return { items: [], hasNextPage: false }
+
+      const response = await fetchModuleEntries({
+        apiUrl,
+        accessToken: token,
+        page: lookupPage,
+        limit: lookupLimit,
+        filters: { moduleName: query },
+        organizationId,
+      })
+
+      return {
+        items: response.items.map((entry) => ({ value: entry.id, label: entry.moduleName })),
+        hasNextPage: response.meta.hasNextPage,
+      }
+    },
+    [apiUrl, organizationId, readToken],
+  )
+
+  // The dialog calls this only with values that pass its checks.
+  const submitEditor = useCallback(async (values: MenuFormValues) => {
+    const session = editorSessionRef.current
+    const isCurrent = () => editorSessionRef.current === session
+
+    setEditorSubmitting(true)
+    setEditorError("")
+
+    try {
+      const token = readToken()
+      if (!token) return
+
+      if (editorMode === "create") {
+        await createMenu({ apiUrl, accessToken: token, payload: values, organizationId })
+        toast.success("Menu created successfully.")
+      } else if (editingId != null) {
+        await updateMenu({ apiUrl, accessToken: token, id: editingId, payload: values, organizationId })
+        toast.success("Menu updated successfully.")
+      }
+
+      if (isCurrent()) closeEditor()
+      triggerRefresh()
+    } catch (caught) {
+      const message = errorMessage(caught, "Unable to save the menu right now.")
+      if (!handleAuthFailure(message)) {
+        if (isCurrent()) setEditorError(message)
+        toast.error(message)
+      }
+    } finally {
+      if (isCurrent()) setEditorSubmitting(false)
     }
+  }, [apiUrl, closeEditor, editingId, editorMode, handleAuthFailure, organizationId, readToken, triggerRefresh])
 
+  const confirmSoftDelete = useCallback(async () => {
+    if (!deleteTarget || deleteWorking) return
     setDeleteWorking(true)
 
     try {
-      const accessToken = window.localStorage.getItem("access_token")
+      const token = readToken()
+      if (!token) return
 
-      if (!accessToken) {
-        throw new Error("Your session expired. Please sign in again.")
-      }
-
-      await deleteMenu({
-        apiUrl,
-        accessToken,
-        id: deleteTarget.id,
-      })
-
-      setRecentlyDeletedMenu(deleteTarget)
+      await softDeleteMenu({ apiUrl, accessToken: token, id: deleteTarget.id, organizationId })
+      setRecentlyDeleted(deleteTarget)
       setDeleteTarget(null)
       toast.success("Menu moved to recently deleted.")
       triggerRefresh()
-    } catch (caughtError) {
-      const message =
-        caughtError instanceof Error ? caughtError.message : "Unable to delete the menu right now."
-
-      if (!handleAuthFailure(message)) {
-        toast.error(message)
-      }
+    } catch (caught) {
+      const message = errorMessage(caught, "Unable to delete the menu right now.")
+      if (!handleAuthFailure(message)) toast.error(message)
     } finally {
       setDeleteWorking(false)
     }
-  }
+  }, [apiUrl, deleteTarget, deleteWorking, handleAuthFailure, organizationId, readToken, triggerRefresh])
 
-  async function confirmPendingAction() {
-    if (!pendingActionTarget || !pendingActionMode || pendingActionWorking) {
-      return
-    }
+  const openPendingAction = useCallback((menu: MenuRecord, mode: DeletedMenuActionMode) => {
+    setPendingTarget(menu)
+    setPendingMode(mode)
+  }, [])
 
-    setPendingActionWorking(true)
+  const confirmPendingAction = useCallback(async () => {
+    if (!pendingTarget || !pendingMode || pendingWorking) return
+    setPendingWorking(true)
 
     try {
-      const accessToken = window.localStorage.getItem("access_token")
+      const token = readToken()
+      if (!token) return
 
-      if (!accessToken) {
-        throw new Error("Your session expired. Please sign in again.")
-      }
-
-      if (pendingActionMode === "restore") {
-        await restoreMenu({
-          apiUrl,
-          accessToken,
-          id: pendingActionTarget.id,
-        })
+      if (pendingMode === "restore") {
+        await restoreMenu({ apiUrl, accessToken: token, id: pendingTarget.id, organizationId })
         toast.success("Menu restored successfully.")
       } else {
-        await permanentlyDeleteMenu({
-          apiUrl,
-          accessToken,
-          id: pendingActionTarget.id,
-        })
+        await permanentlyDeleteMenu({ apiUrl, accessToken: token, id: pendingTarget.id, organizationId })
         toast.success("Menu deleted permanently.")
       }
 
-      if (recentlyDeletedMenu?.id === pendingActionTarget.id) {
-        setRecentlyDeletedMenu(null)
-      }
-
-      setPendingActionTarget(null)
-      setPendingActionMode(null)
+      if (recentlyDeleted?.id === pendingTarget.id) setRecentlyDeleted(null)
+      setPendingTarget(null)
+      setPendingMode(null)
       triggerRefresh()
-    } catch (caughtError) {
-      const message =
-        caughtError instanceof Error ? caughtError.message : "Unable to complete the menu action right now."
-
-      if (!handleAuthFailure(message)) {
-        toast.error(message)
-      }
+    } catch (caught) {
+      const message = errorMessage(caught, "Unable to complete the delete action right now.")
+      if (!handleAuthFailure(message)) toast.error(message)
     } finally {
-      setPendingActionWorking(false)
+      setPendingWorking(false)
     }
-  }
+  }, [apiUrl, handleAuthFailure, organizationId, pendingMode, pendingTarget, pendingWorking, readToken, recentlyDeleted, triggerRefresh])
 
-  const loadingInitial =
-    loadingMenus &&
-    menus.length === 0 &&
-    loadingDeletedMenus &&
-    deletedMenus.length === 0 &&
-    loadingModuleEntries &&
-    moduleEntries.length === 0 &&
-    !error &&
-    !deletedError &&
-    !moduleEntriesError
+  const activeTotal = meta?.total ?? menus.length
+  const deletedTotal = deletedMeta?.total ?? deletedMenus.length
+  const activeOnPage = menus.filter((menu) => menu.isActive !== false).length
 
-  const moduleOptions: MenuModuleOption[] = useMemo(
-    () =>
-      moduleEntries.map((moduleEntry) => ({
-        label: moduleEntry.moduleName,
-        value: moduleEntry.id,
-        moduleKey: moduleEntry.moduleKey,
-        isActive: moduleEntry.isActive,
-      })),
-    [moduleEntries],
+  // The state shown instead of the tables, if any.
+  const problem =
+    access && !access.canView
+      ? {
+          title: "Menu access unavailable",
+          description:
+            loadedAccess?.error || "You do not have permission to view the menus for the selected organization.",
+          actionLabel: "Retry",
+        }
+      : error
+        ? { title: "Unable to load menus", description: error, actionLabel: "Try again" }
+        : null
+
+  // Nothing of this organization has finished loading yet (also while redirecting to sign-in).
+  const starting = !problem && (!access || !loaded || loaded.organizationId !== organizationId)
+
+  const header = (
+    <ModulePageHeader
+      eyebrow="App config master data"
+      title="Menus"
+      description="Create, review, and maintain application menu entries."
+      badges={
+        problem
+          ? []
+          : [
+              { label: `Total ${activeTotal}`, variant: "secondary" },
+              { label: `Active ${activeOnPage}` },
+              { label: `Inactive ${menus.length - activeOnPage}` },
+              ...(canSeeDeleted ? [{ label: `Deleted ${deletedTotal}` }] : []),
+              ...(recentlyDeleted ? [{ label: "Recently deleted", variant: "destructive" as const }] : []),
+            ]
+      }
+      onRefresh={triggerRefresh}
+      onCreate={!problem && access?.canCreate ? openCreateDialog : undefined}
+      createLabel="New menu"
+    />
   )
-
-  if (loadingInitial) {
-    return <WorkspaceSkeleton />
-  }
-
-  if (error) {
-    return (
-      <div className="space-y-6">
-        <Card className="border-white/60 bg-white/80 shadow-[0_20px_80px_rgba(15,23,42,0.08)] backdrop-blur dark:border-white/10 dark:bg-slate-950/70">
-          <CardContent className="p-6 sm:p-8">
-            <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-              <div>
-                <p className="text-sm font-medium uppercase tracking-[0.18em] text-slate-500 dark:text-slate-400">
-                  App Config
-                </p>
-                <h1 className="mt-2 text-3xl font-semibold tracking-tight">Menus</h1>
-                <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600 dark:text-slate-300">
-                  Manage application menu entries.
-                </p>
-              </div>
-              <Button type="button" variant="outline" onClick={triggerRefresh} className="rounded-xl">
-                <RefreshCcw className="size-3.5" />
-                Retry
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
-
-        <EmptyState
-          title="Unable to load menus"
-          description={error}
-          actionLabel="Try again"
-          onAction={triggerRefresh}
-        />
-      </div>
-    )
-  }
 
   return (
     <div className="flex h-full min-h-0 flex-col overflow-hidden">
       <ScrollArea className="h-full">
-        <div className="space-y-6 p-4 sm:p-6 lg:p-8">
-          <Card className="overflow-hidden border-white/60 bg-white/85 shadow-[0_20px_80px_rgba(15,23,42,0.08)] backdrop-blur dark:border-white/10 dark:bg-slate-950/75">
-            <CardContent className="p-4 sm:p-8 sm:py-2">
-              <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-                <div className="space-y-1.5">
-                  <p className="text-sm font-medium uppercase tracking-[0.18em] text-slate-500 dark:text-slate-400">
-                    App config master data
-                  </p>
-                  <h1 className="text-2xl font-semibold tracking-tight text-slate-950 dark:text-white sm:text-4xl">
-                    Menus
-                  </h1>
-                  <p className="max-w-2xl text-sm leading-6 text-slate-600 dark:text-slate-300">
-                    Create, review, and maintain application menu entries.
-                  </p>
+        <div className={PAGE_CLASS}>
+          {starting ? (
+            <PageSkeleton />
+          ) : problem ? (
+            <>
+              {header}
+              <EmptyState
+                title={problem.title}
+                description={problem.description}
+                actionLabel={problem.actionLabel}
+                onAction={triggerRefresh}
+              />
+            </>
+          ) : (
+            <>
+              {header}
 
-                  <div className="flex flex-wrap gap-2 pt-2">
-                    <Badge variant="secondary" className="rounded-full px-3 py-1">
-                      Total {activeTotal}
-                    </Badge>
-                    <Badge variant="outline" className="rounded-full px-3 py-1">
-                      Active {activeCount}
-                    </Badge>
-                    <Badge variant="outline" className="rounded-full px-3 py-1">
-                      Inactive {inactiveCount}
-                    </Badge>
-                    <Badge variant="outline" className="rounded-full px-3 py-1">
-                      Deleted {deletedTotal}
-                    </Badge>
-                    {recentlyDeletedMenu ? (
-                      <Badge variant="destructive" className="rounded-full px-3 py-1">
-                        Recently deleted
-                      </Badge>
-                    ) : null}
-                  </div>
-                </div>
+              {recentlyDeleted ? (
+                <Card className="border-amber-200 bg-amber-50/80 shadow-sm dark:border-amber-500/30 dark:bg-amber-500/10">
+                  <CardContent className="p-4 sm:p-5">
+                    <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+                      <div className="space-y-1">
+                        <p className="text-sm font-semibold text-amber-950 dark:text-amber-50">Recently deleted menu</p>
+                        <p className="text-sm text-amber-900/80 dark:text-amber-100/85">
+                          {getMenuLabel(recentlyDeleted)} was soft deleted and can still be restored.
+                        </p>
+                      </div>
+                      {access?.canDelete ? (
+                        <div className="flex flex-wrap gap-2">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            className="rounded-xl border-amber-300 bg-white/70 text-amber-950 hover:bg-white dark:border-amber-400/40 dark:bg-transparent dark:text-amber-50"
+                            onClick={() => openPendingAction(recentlyDeleted, "restore")}
+                          >
+                            <Undo2 className="size-3.5" />
+                            Restore
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="destructive"
+                            className="rounded-xl"
+                            onClick={() => openPendingAction(recentlyDeleted, "permanent")}
+                          >
+                            <Trash2 className="size-3.5" />
+                            Delete permanently
+                          </Button>
+                        </div>
+                      ) : null}
+                    </div>
+                  </CardContent>
+                </Card>
+              ) : null}
 
-                <div className="flex flex-col gap-3 sm:flex-row">
-                  <Button type="button" variant="outline" onClick={triggerRefresh} className="rounded-xl">
-                    <RefreshCcw className="size-3.5" />
-                    Refresh
-                  </Button>
-                  <Button type="button" onClick={openCreateDialog} className="rounded-xl">
-                    <Plus className="size-3.5" />
-                    New menu
-                  </Button>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
+              <ActiveMenusSection
+                data={menus}
+                meta={meta}
+                loading={loading}
+                page={page}
+                limit={limit}
+                filters={activeFilters}
+                access={access ?? NO_ACCESS}
+                onFilterChange={(next) => {
+                  setActiveFilters(next)
+                  setPage(1)
+                }}
+                onPageChange={setPage}
+                onLimitChange={setLimit}
+                onEdit={openEditDialog}
+                onDelete={setDeleteTarget}
+              />
 
-          {recentlyDeletedMenu ? (
-            <Card className="border-amber-200 bg-amber-50/80 shadow-sm dark:border-amber-500/30 dark:bg-amber-500/10">
-              <CardContent className="p-4 sm:p-5">
-                <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-                  <div className="space-y-1">
-                    <p className="text-sm font-semibold text-amber-950 dark:text-amber-50">
-                      Recently deleted menu
-                    </p>
-                    <p className="text-sm text-amber-900/80 dark:text-amber-100/85">
-                      {recentlyDeletedMenu.menuName} was soft deleted and can still be restored.
-                    </p>
-                  </div>
-                  <div className="flex flex-wrap gap-2">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      className="rounded-xl border-amber-300 bg-white/70 text-amber-950 hover:bg-white dark:border-amber-400/40 dark:bg-transparent dark:text-amber-50"
-                      onClick={() => openPendingActionDialog(recentlyDeletedMenu, "restore")}
-                    >
-                      <Undo2 className="size-3.5" />
-                      Restore
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="destructive"
-                      className="rounded-xl"
-                      onClick={() => openPendingActionDialog(recentlyDeletedMenu, "permanent")}
-                    >
-                      <Trash2 className="size-3.5" />
-                      Delete permanently
-                    </Button>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          ) : null}
-
-          <MenuTableSection
-            menus={menus}
-            meta={meta}
-            page={page}
-            limit={limit}
-            loadingMenus={loadingMenus}
-            draftFilters={draftFilters}
-            activeFilters={activeFilters}
-            onDraftFiltersChange={setDraftFilters}
-            onActiveFiltersChange={setActiveFilters}
-            onPageChange={setPage}
-            onLimitChange={setLimit}
-            onCreateMenu={openCreateDialog}
-            onEditMenu={openEditDialog}
-            onDeleteMenu={setDeleteTarget}
-            onResetFilters={resetFilters}
-          />
-
-          <DeletedMenusCard
-            deletedMenus={deletedMenus}
-            deletedMeta={deletedMeta}
-            deletedPage={deletedPage}
-            deletedLimit={deletedLimit}
-            loadingDeletedMenus={loadingDeletedMenus}
-            deletedError={deletedError}
-            deletedDraftFilters={deletedDraftFilters}
-            deletedActiveFilters={deletedActiveFilters}
-            onDeletedDraftFiltersChange={setDeletedDraftFilters}
-            onDeletedActiveFiltersChange={setDeletedActiveFilters}
-            onDeletedPageChange={setDeletedPage}
-            onDeletedLimitChange={setDeletedLimit}
-            onOpenAction={openPendingActionDialog}
-            onRetry={() => {
-              resetDeletedFilters()
-              triggerRefresh()
-            }}
-          />
+              {canSeeDeleted ? (
+                <DeletedMenusSection
+                  data={deletedMenus}
+                  meta={deletedMeta}
+                  loading={loading}
+                  page={deletedPage}
+                  limit={deletedLimit}
+                  filters={deletedFilters}
+                  access={access ?? NO_ACCESS}
+                  onFilterChange={(next) => {
+                    setDeletedFilters(next)
+                    setDeletedPage(1)
+                  }}
+                  onPageChange={setDeletedPage}
+                  onLimitChange={setDeletedLimit}
+                  onOpenAction={openPendingAction}
+                />
+              ) : null}
+            </>
+          )}
         </div>
       </ScrollArea>
 
       <MenuFormDialog
         open={editorOpen}
-        mode={editorMode}
         loading={editorLoading}
         submitting={editorSubmitting}
         error={editorError}
-        initialValues={editorInitialValues}
-        moduleOptions={moduleOptions}
-        moduleLoading={loadingModuleEntries}
-        moduleError={moduleEntriesError}
+        mode={editorMode}
+        values={editorValues}
+        onValuesChange={setEditorValues}
+        moduleOption={editorModule}
+        onModuleOptionChange={setEditorModule}
+        loadModuleOptions={loadModuleOptions}
         onOpenChange={(open) => {
-          setEditorOpen(open)
-          if (!open) {
-            setEditorInitialValues(DEFAULT_FORM_VALUES)
-            setEditorError("")
-            setEditorLoading(false)
-            setEditorSubmitting(false)
-            setEditingMenu(null)
-          }
+          if (!open) closeEditor()
         }}
         onSubmit={submitEditor}
       />
@@ -875,22 +693,20 @@ export function MenuWorkspace({ apiUrl }: { apiUrl: string }) {
         menu={deleteTarget}
         working={deleteWorking}
         onOpenChange={(open) => {
-          if (!open) {
-            setDeleteTarget(null)
-          }
+          if (!open) setDeleteTarget(null)
         }}
-        onConfirm={confirmDelete}
+        onConfirm={confirmSoftDelete}
       />
 
-      <RecentlyDeletedDialog
-        open={Boolean(pendingActionTarget && pendingActionMode)}
-        action={pendingActionMode ?? "restore"}
-        menu={pendingActionTarget}
-        working={pendingActionWorking}
+      <DeletedActionDialog
+        open={Boolean(pendingTarget && pendingMode)}
+        action={pendingMode ?? "restore"}
+        menu={pendingTarget}
+        working={pendingWorking}
         onOpenChange={(open) => {
           if (!open) {
-            setPendingActionTarget(null)
-            setPendingActionMode(null)
+            setPendingTarget(null)
+            setPendingMode(null)
           }
         }}
         onConfirm={confirmPendingAction}

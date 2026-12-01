@@ -10,10 +10,32 @@ function buildApiUrl(apiUrl: string, path: string) {
   return new URL(path, apiUrl)
 }
 
-async function readJsonResponse<T>(
-  response: Response,
-  fallbackMessage = "Unable to complete the menu request right now.",
-) {
+function buildRequestHeaders({
+  accessToken,
+  organizationId,
+  contentType,
+}: {
+  accessToken: string
+  organizationId?: string
+  contentType?: string
+}) {
+  const headers: Record<string, string> = {
+    Authorization: `Bearer ${accessToken}`,
+    Accept: "application/json",
+  }
+
+  if (contentType) {
+    headers["Content-Type"] = contentType
+  }
+
+  if (organizationId) {
+    headers["x-organization-id"] = organizationId
+  }
+
+  return headers
+}
+
+async function readJsonResponse<T>(response: Response) {
   let payload: ApiResponse<T> | null = null
 
   try {
@@ -22,31 +44,53 @@ async function readJsonResponse<T>(
     payload = null
   }
 
-  if (response.status === 401 || response.status === 403) {
+  if (response.status === 401) {
     throw new Error("Your session expired. Please sign in again.")
   }
 
+  if (response.status === 403) {
+    throw new Error(payload?.message || "You do not have permission to complete this menu action.")
+  }
+
   if (!response.ok || !payload?.success) {
-    throw new Error(payload?.message || fallbackMessage)
+    throw new Error(payload?.message || "Unable to complete the menu request right now.")
   }
 
   return payload
 }
 
+function appendFilterParams(url: URL, filters: Partial<MenuFilterValues>) {
+  for (const [key, value] of Object.entries(filters)) {
+    const trimmedValue = value?.trim()
+    if (trimmedValue) url.searchParams.set(key, trimmedValue)
+  }
+}
+
+function buildMenuPayload(values: MenuFormValues) {
+  return {
+    menuName: values.menuName.trim(),
+    moduleId: values.moduleId,
+    displayOrder: Number(values.displayOrder) || 0,
+    isActive: values.isActive,
+  }
+}
+
 export async function fetchMenus({
   apiUrl,
   accessToken,
-  filters,
-  page = 1,
-  limit = 20,
+  page,
+  limit,
+  filters = {},
   deletedOnly = false,
+  organizationId,
 }: {
   apiUrl: string
   accessToken: string
+  page: number
+  limit: number
   filters?: Partial<MenuFilterValues>
-  page?: number
-  limit?: number
   deletedOnly?: boolean
+  organizationId?: string
 }): Promise<PaginatedResponse<MenuRecord>> {
   const url = buildApiUrl(apiUrl, "/api/v1/menu")
   url.searchParams.set("page", String(page))
@@ -54,62 +98,77 @@ export async function fetchMenus({
   if (deletedOnly) {
     url.searchParams.set("deletedOnly", "true")
   }
-
-  if (filters?.menuName?.trim()) {
-    url.searchParams.set("menuName", filters.menuName.trim())
-  }
-
-  if (filters?.isActive && filters.isActive !== "all") {
-    url.searchParams.set("isActive", filters.isActive === "active" ? "true" : "false")
-  }
+  appendFilterParams(url, filters)
 
   const response = await fetch(url, {
     method: "GET",
-    headers: {
-      Authorization: `Bearer ${accessToken}`,
-      Accept: "application/json",
-    },
+    headers: buildRequestHeaders({ accessToken, organizationId }),
     cache: "no-store",
   })
 
-  const responseData = await readJsonResponse<PaginatedResponse<MenuRecord>>(
-    response,
-    "Unable to load menu entries right now.",
-  )
+  const payload = await readJsonResponse<PaginatedResponse<MenuRecord>>(response)
 
-  if (!responseData.data) {
-    throw new Error("The menu list was returned without data.")
+  if (!payload.data?.items || !payload.data?.meta) {
+    throw new Error("The menu list was returned without pagination data.")
   }
 
-  return responseData.data
+  return payload.data
+}
+
+export async function fetchMenu({
+  apiUrl,
+  accessToken,
+  id,
+  organizationId,
+}: {
+  apiUrl: string
+  accessToken: string
+  id: string
+  organizationId?: string
+}): Promise<MenuRecord> {
+  const response = await fetch(buildApiUrl(apiUrl, `/api/v1/menu/${id}`), {
+    method: "GET",
+    headers: buildRequestHeaders({ accessToken, organizationId }),
+    cache: "no-store",
+  })
+
+  const payload = await readJsonResponse<MenuRecord>(response)
+
+  if (!payload.data) {
+    throw new Error("The menu record was returned without data.")
+  }
+
+  return payload.data
 }
 
 export async function createMenu({
   apiUrl,
   accessToken,
   payload,
+  organizationId,
 }: {
   apiUrl: string
   accessToken: string
   payload: MenuFormValues
-}): Promise<MenuRecord> {
+  organizationId?: string
+}) {
   const response = await fetch(buildApiUrl(apiUrl, "/api/v1/menu"), {
     method: "POST",
-    headers: {
-      Authorization: `Bearer ${accessToken}`,
-      "Content-Type": "application/json",
-      Accept: "application/json",
-    },
-    body: JSON.stringify(normalizePayload(payload)),
+    headers: buildRequestHeaders({
+      accessToken,
+      organizationId,
+      contentType: "application/json",
+    }),
+    body: JSON.stringify(buildMenuPayload(payload)),
   })
 
-  const responseData = await readJsonResponse<MenuRecord>(response, "Unable to save the menu entry right now.")
+  const payloadData = await readJsonResponse<MenuRecord>(response)
 
-  if (!responseData.data) {
-    throw new Error("The menu entry was saved, but the created record was not returned.")
+  if (!payloadData.data) {
+    throw new Error("The menu was saved, but the created record was not returned.")
   }
 
-  return responseData.data
+  return payloadData.data
 }
 
 export async function updateMenu({
@@ -117,97 +176,86 @@ export async function updateMenu({
   accessToken,
   id,
   payload,
+  organizationId,
 }: {
   apiUrl: string
   accessToken: string
   id: string
   payload: MenuFormValues
-}): Promise<MenuRecord> {
+  organizationId?: string
+}) {
   const response = await fetch(buildApiUrl(apiUrl, `/api/v1/menu/${id}`), {
     method: "PATCH",
-    headers: {
-      Authorization: `Bearer ${accessToken}`,
-      "Content-Type": "application/json",
-      Accept: "application/json",
-    },
-    body: JSON.stringify(normalizePayload(payload)),
+    headers: buildRequestHeaders({
+      accessToken,
+      organizationId,
+      contentType: "application/json",
+    }),
+    body: JSON.stringify(buildMenuPayload(payload)),
   })
 
-  const responseData = await readJsonResponse<MenuRecord>(response, "Unable to update the menu entry right now.")
+  const payloadData = await readJsonResponse<MenuRecord>(response)
 
-  if (!responseData.data) {
-    throw new Error("The menu entry was updated, but the updated record was not returned.")
+  if (!payloadData.data) {
+    throw new Error("The menu was updated, but the updated record was not returned.")
   }
 
-  return responseData.data
+  return payloadData.data
 }
 
-export async function deleteMenu({
+export async function softDeleteMenu({
   apiUrl,
   accessToken,
   id,
+  organizationId,
 }: {
   apiUrl: string
   accessToken: string
   id: string
-}): Promise<void> {
+  organizationId?: string
+}) {
   const response = await fetch(buildApiUrl(apiUrl, `/api/v1/menu/${id}`), {
     method: "DELETE",
-    headers: {
-      Authorization: `Bearer ${accessToken}`,
-      Accept: "application/json",
-    },
+    headers: buildRequestHeaders({ accessToken, organizationId }),
   })
 
-  await readJsonResponse(response, "Unable to delete the menu entry right now.")
+  await readJsonResponse(response)
 }
 
 export async function restoreMenu({
   apiUrl,
   accessToken,
   id,
+  organizationId,
 }: {
   apiUrl: string
   accessToken: string
   id: string
-}): Promise<void> {
+  organizationId?: string
+}) {
   const response = await fetch(buildApiUrl(apiUrl, `/api/v1/menu/${id}/restore`), {
     method: "POST",
-    headers: {
-      Authorization: `Bearer ${accessToken}`,
-      Accept: "application/json",
-    },
+    headers: buildRequestHeaders({ accessToken, organizationId }),
   })
 
-  await readJsonResponse(response, "Unable to restore the menu entry right now.")
+  await readJsonResponse(response)
 }
 
 export async function permanentlyDeleteMenu({
   apiUrl,
   accessToken,
   id,
+  organizationId,
 }: {
   apiUrl: string
   accessToken: string
   id: string
-}): Promise<void> {
+  organizationId?: string
+}) {
   const response = await fetch(buildApiUrl(apiUrl, `/api/v1/menu/${id}/permanent`), {
     method: "DELETE",
-    headers: {
-      Authorization: `Bearer ${accessToken}`,
-      Accept: "application/json",
-    },
+    headers: buildRequestHeaders({ accessToken, organizationId }),
   })
 
-  await readJsonResponse(response, "Unable to delete the menu entry right now.")
-}
-
-function normalizePayload(payload: MenuFormValues) {
-  return {
-    menuName: payload.menuName.trim(),
-    moduleId: payload.moduleId,
-    description: payload.description.trim() || undefined,
-    displayOrder: Number(payload.displayOrder) || 0,
-    isActive: payload.isActive,
-  }
+  await readJsonResponse(response)
 }

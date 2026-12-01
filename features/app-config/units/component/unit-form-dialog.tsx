@@ -1,11 +1,7 @@
 "use client"
 
-import { useEffect, useMemo } from "react"
-
-import { zodResolver } from "@hookform/resolvers/zod"
+import { useState, type FormEvent, type ReactNode } from "react"
 import { Loader2 } from "lucide-react"
-import { Controller, useForm, type FieldErrors } from "react-hook-form"
-import { z } from "zod"
 
 import { Button } from "@/components/ui/button"
 import {
@@ -20,284 +16,220 @@ import { Input } from "@/components/ui/input"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Switch } from "@/components/ui/switch"
-import { useIsMobile } from "@/hooks/use-mobile"
 
 import type { UnitFormValues } from "../unit.types"
 
-type UnitEditorMode = "create" | "edit"
-
-type UnitFormDialogProps = {
-  open: boolean
-  mode: UnitEditorMode
+type UnitFormProps = {
   loading: boolean
   submitting: boolean
   error: string
-  initialValues: UnitFormValues
+  mode: "create" | "edit"
+  values: UnitFormValues
+  onValuesChange: (values: UnitFormValues) => void
   onOpenChange: (open: boolean) => void
-  onSubmit: (values: UnitFormValues) => void | Promise<void>
+  onSubmit: (values: UnitFormValues) => void
 }
 
-type UnitFieldName = keyof UnitFormValues
+type UnitFormDialogProps = UnitFormProps & { open: boolean }
 
-type ValidationSummaryEntry = {
-  field: UnitFieldName
-  label: string
-  message: string
+type TextFieldName = "name"
+
+type ValidationError = { field: TextFieldName; label: string; message: string }
+
+// The backend UnitValidator's required fields and lengths, in the form's order.
+const TEXT_FIELDS: Array<{ name: TextFieldName; label: string; required?: boolean; maxLength: number }> = [
+  { name: "name", label: "Unit name", required: true, maxLength: 50 },
+]
+
+function fieldId(name: keyof UnitFormValues) {
+  return `unit-field-${name}`
 }
 
-const MOBILE_MAX_SUMMARY_ERRORS = 3
-const UNIT_FIELD_ORDER: UnitFieldName[] = ["name", "isActive"]
+/** One problem per field at most, in the form's order. */
+function validateUnit(values: UnitFormValues) {
+  const errors: ValidationError[] = []
 
-const unitFormSchema = z.object({
-  name: z.string().trim().min(1, "Unit name is required."),
-  isActive: z.boolean(),
-})
+  for (const { name, label, required, maxLength } of TEXT_FIELDS) {
+    const value = values[name].trim()
 
-function getErrorMessage(error: unknown) {
-  if (typeof error === "string") {
-    return error
-  }
-
-  if (error && typeof error === "object" && "message" in error) {
-    const message = (error as { message?: unknown }).message
-
-    if (typeof message === "string") {
-      return message
+    if (required && !value) {
+      errors.push({ field: name, label, message: `${label} is required.` })
+    } else if (value.length > maxLength) {
+      errors.push({ field: name, label, message: `${label} must be ${maxLength} characters or fewer.` })
     }
   }
 
-  return ""
+  return errors
 }
 
-function buildValidationSummary(errors: FieldErrors<UnitFormValues>) {
-  const entries: ValidationSummaryEntry[] = []
-
-  for (const field of UNIT_FIELD_ORDER) {
-    const message = getErrorMessage(errors[field]?.message)
-
-    if (!message) {
-      continue
-    }
-
-    entries.push({
-      field,
-      label:
-        field === "name"
-          ? "Unit name"
-          : "Active",
-      message,
-    })
-  }
-
-  return entries
-}
-
-function getFirstInvalidField(errors: FieldErrors<UnitFormValues>) {
-  for (const field of UNIT_FIELD_ORDER) {
-    if (errors[field]) {
-      return field
-    }
-  }
-
-  return null
+function FieldLabel({
+  children,
+  htmlFor,
+  required = false,
+}: {
+  children: ReactNode
+  htmlFor: string
+  required?: boolean
+}) {
+  return (
+    <label htmlFor={htmlFor} className="text-sm font-medium">
+      {children}
+      {required ? <span className="text-destructive"> *</span> : null}
+    </label>
+  )
 }
 
 function FieldErrorMessage({ message }: { message?: string }) {
-  if (!message) {
-    return null
-  }
+  if (!message) return null
 
   return <p className="text-[11px] leading-5 text-red-600 dark:text-red-300">{message}</p>
 }
 
-export function UnitFormDialog({
-  open,
-  mode,
+/** Rendered only while the dialog is open, so each opening starts without validation messages. */
+function UnitForm({
   loading,
   submitting,
   error,
-  initialValues,
+  mode,
+  values: draft,
+  onValuesChange,
   onOpenChange,
   onSubmit,
-}: UnitFormDialogProps) {
-  const isMobile = useIsMobile()
+}: UnitFormProps) {
+  // Problems show once a save was tried, and then follow what is typed.
+  const [saveTried, setSaveTried] = useState(false)
+
+  const disabled = loading || submitting
   const title = mode === "create" ? "Create unit" : "Edit unit"
   const description =
     mode === "create"
       ? "Add a unit master record."
       : "Update the selected unit master record."
 
-  const {
-    control,
-    clearErrors,
-    handleSubmit,
-    formState: { errors },
-    reset,
-    setFocus,
-  } = useForm<UnitFormValues>({
-    resolver: zodResolver(unitFormSchema),
-    defaultValues: initialValues,
-    mode: "onSubmit",
-    reValidateMode: "onChange",
-    shouldFocusError: true,
-  })
+  const errors = saveTried && !loading ? validateUnit(draft) : []
+  const errorOf = (name: TextFieldName) => errors.find((entry) => entry.field === name)?.message
 
-  useEffect(() => {
-    if (!open) {
-      reset(initialValues)
-      clearErrors()
-      return
-    }
-
-    reset(initialValues)
-    clearErrors()
-  }, [clearErrors, initialValues, open, reset])
-
-  const validationSummary = useMemo(() => buildValidationSummary(errors), [errors])
-  const visibleValidationSummary = isMobile
-    ? validationSummary.slice(0, MOBILE_MAX_SUMMARY_ERRORS)
-    : validationSummary
-  const hiddenValidationCount = validationSummary.length - visibleValidationSummary.length
-
-  async function handleValidSubmit(values: UnitFormValues) {
-    await onSubmit(values)
+  function update<K extends keyof UnitFormValues>(key: K, value: UnitFormValues[K]) {
+    onValuesChange({ ...draft, [key]: value })
   }
 
-  function handleInvalidSubmit(formErrors: FieldErrors<UnitFormValues>) {
-    const firstInvalidField = getFirstInvalidField(formErrors)
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (disabled) return
 
-    if (!firstInvalidField) {
+    const [firstError] = validateUnit(draft)
+    if (!firstError) {
+      onSubmit(draft)
       return
     }
 
-    setFocus(firstInvalidField)
-
-    window.requestAnimationFrame(() => {
-      document.getElementById(`unit-field-${firstInvalidField}`)?.scrollIntoView({
-        behavior: "smooth",
-        block: "center",
-      })
-    })
+    setSaveTried(true)
+    const input = document.getElementById(fieldId(firstError.field))
+    input?.focus({ preventScroll: true })
+    input?.scrollIntoView({ behavior: "smooth", block: "center" })
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="overflow-hidden p-0 sm:max-w-xl">
-        <form
-          className="flex max-h-[95dvh] sm:max-h-[calc(100vh-2rem)] flex-col"
-          onSubmit={handleSubmit(handleValidSubmit, handleInvalidSubmit)}
-        >
-          <div className="border-b border-slate-200/70 px-6 pb-4 pt-6 dark:border-white/10">
-            <DialogHeader>
-              <DialogTitle>{title}</DialogTitle>
-              <DialogDescription>{description}</DialogDescription>
-            </DialogHeader>
+    <form className="flex max-h-[95dvh] flex-col sm:max-h-[calc(100vh-2rem)]" noValidate onSubmit={handleSubmit}>
+      <div className="border-b border-slate-200/70 py-1 pl-6 pr-10 dark:border-white/10">
+        <DialogHeader className="gap-0.5">
+          <DialogTitle>{title}</DialogTitle>
+          <DialogDescription>{description}</DialogDescription>
+        </DialogHeader>
 
-            {!loading && error ? (
-              <div className="mt-4 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs leading-5 text-red-800 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-200">
-                {error}
-              </div>
-            ) : null}
-
-            {!loading && validationSummary.length > 0 ? (
-              <div className="mt-3 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs leading-5 text-red-800 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-200">
-                <p className="font-medium">Please fix the following:</p>
-                <ul className="mt-1 space-y-1">
-                  {visibleValidationSummary.map((entry) => (
-                    <li key={entry.field} className="flex gap-2">
-                      <span className="shrink-0 font-medium">{entry.label}:</span>
-                      <span className="min-w-0 flex-1">{entry.message}</span>
-                    </li>
-                  ))}
-                  {hiddenValidationCount > 0 ? <li className="font-medium">+{hiddenValidationCount} more</li> : null}
-                </ul>
-              </div>
-            ) : null}
+        {!loading && error ? (
+          <div className="mt-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs leading-5 text-red-800 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-200">
+            {error}
           </div>
+        ) : null}
 
-          <ScrollArea className="min-h-0 flex-1">
-            <div className="space-y-4 px-6 py-5">
-              {loading ? (
-                <div className="space-y-4 py-2">
-                  <Skeleton className="h-11 w-full rounded-xl" />
-                  <Skeleton className="h-11 w-full rounded-xl" />
-                  <Skeleton className="h-28 w-full rounded-2xl" />
-                </div>
-              ) : (
-                <>
-                  <Controller
-                    name="name"
-                    control={control}
-                    render={({ field }) => (
-                      <div id="unit-field-name" className="space-y-2">
-                        <label htmlFor={field.name} className="text-sm font-medium">
-                          Unit name <span className="text-destructive">*</span>
-                        </label>
-                        <Input
-                          {...field}
-                          id={field.name}
-                          ref={field.ref}
-                          value={field.value}
-                          onChange={field.onChange}
-                          onBlur={field.onBlur}
-                          placeholder="Input unit name"
-                          required
-                          aria-invalid={Boolean(errors.name)}
-                        />
-                        <FieldErrorMessage message={getErrorMessage(errors.name?.message)} />
-                      </div>
-                    )}
-                  />
+        {errors.length > 0 ? (
+          <div className="mt-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs leading-5 text-red-800 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-200">
+            <p className="font-medium">Please fix the following:</p>
+            <ul className="mt-1 space-y-1">
+              {errors.map((entry) => (
+                <li key={entry.field} className="flex gap-2">
+                  <span className="shrink-0 font-medium">{entry.label}:</span>
+                  <span className="min-w-0 flex-1">{entry.message}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
+      </div>
 
-                  <Controller
-                    name="isActive"
-                    control={control}
-                    render={({ field }) => (
-                      <div
-                        id="unit-field-isActive"
-                        className="rounded-xl border border-slate-200 bg-slate-50/80 p-4 dark:border-white/10 dark:bg-white/[0.03]"
-                      >
-                        <div className="flex items-center justify-between gap-4">
-                          <div className="space-y-1">
-                            <label htmlFor={field.name} className="text-sm font-medium">
-                              Active
-                            </label>
-                            <p className="text-xs text-slate-500 dark:text-slate-400">
-                              Active units can be used in merchandising records.
-                            </p>
-                          </div>
-                          <Switch
-                            id={field.name}
-                            checked={Boolean(field.value)}
-                            onCheckedChange={field.onChange}
-                            onBlur={field.onBlur}
-                          />
-                        </div>
-                      </div>
-                    )}
-                  />
-                </>
-              )}
+      <ScrollArea className="min-h-0 flex-1">
+        <div className="space-y-4 px-6 py-5">
+          {loading ? (
+            <div className="space-y-4 py-2">
+              <Skeleton className="h-11 w-full rounded-xl" />
+              <Skeleton className="h-28 w-full rounded-2xl" />
             </div>
-          </ScrollArea>
+          ) : (
+            <>
+              <div className="space-y-2">
+                <FieldLabel htmlFor={fieldId("name")} required>Unit name</FieldLabel>
+                <Input
+                  id={fieldId("name")}
+                  value={draft.name}
+                  onChange={(event) => update("name", event.target.value)}
+                  placeholder="Input unit name"
+                  disabled={disabled}
+                  aria-invalid={Boolean(errorOf("name"))}
+                />
+                <FieldErrorMessage message={errorOf("name")} />
+              </div>
 
-          <div className="border-t border-slate-200/70 px-6 py-4 dark:border-white/10">
-            <DialogFooter>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => onOpenChange(false)}
-                className="rounded-xl"
-              >
-                Cancel
-              </Button>
-              <Button type="submit" disabled={loading || submitting} className="rounded-xl">
-                {submitting ? <Loader2 className="size-3.5 animate-spin" /> : null}
-                {mode === "create" ? "Save unit" : "Save changes"}
-              </Button>
-            </DialogFooter>
-          </div>
-        </form>
+              <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-4 dark:border-white/10 dark:bg-white/3">
+                <div className="flex items-center justify-between gap-4">
+                  <div className="space-y-1">
+                    <FieldLabel htmlFor={fieldId("isActive")}>Active</FieldLabel>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                      Active units can be used in merchandising records.
+                    </p>
+                  </div>
+                  <Switch
+                    id={fieldId("isActive")}
+                    checked={draft.isActive}
+                    onCheckedChange={(checked) => update("isActive", checked)}
+                    disabled={disabled}
+                  />
+                </div>
+              </div>
+            </>
+          )}
+        </div>
+      </ScrollArea>
+
+      <div className="border-t border-slate-200/70 px-6 py-2 dark:border-white/10">
+        <DialogFooter>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => onOpenChange(false)}
+            className="h-9 min-w-24 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed"
+          >
+            Cancel
+          </Button>
+          <Button
+            type="submit"
+            disabled={disabled}
+            className="h-9 min-w-28 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed"
+          >
+            {submitting ? <Loader2 className="size-4 animate-spin sm:size-3.5" /> : null}
+            {mode === "create" ? "Save unit" : "Save changes"}
+          </Button>
+        </DialogFooter>
+      </div>
+    </form>
+  )
+}
+
+export function UnitFormDialog({ open, ...form }: UnitFormDialogProps) {
+  return (
+    <Dialog open={open} onOpenChange={form.onOpenChange}>
+      <DialogContent className="overflow-hidden p-0 sm:max-w-xl">
+        <UnitForm {...form} />
       </DialogContent>
     </Dialog>
   )

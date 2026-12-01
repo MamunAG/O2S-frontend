@@ -41,12 +41,31 @@ export type UnitRecord = {
   deleted_at?: string | null
 }
 
+/** Only properties of the backend's UnitParams. */
 export type UnitFilterValues = {
   name: string
-  isActive: "all" | "active" | "inactive"
+  isActive: string
 }
 
 export type UnitFormValues = {
   name: string
   isActive: boolean
+}
+
+/** What the user may do on the Unit menu. */
+export type UnitAccessRules = {
+  canView: boolean
+  canCreate: boolean
+  canUpdate: boolean
+  canDelete: boolean
+}
+
+export const EMPTY_FILTERS: UnitFilterValues = {
+  name: "",
+  isActive: "",
+}
+
+export const EMPTY_FORM_VALUES: UnitFormValues = {
+  name: "",
+  isActive: true,
 }

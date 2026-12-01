@@ -1,33 +1,13 @@
 "use client"
 
 import { useMemo } from "react"
+import { MoreHorizontal, Trash2 } from "lucide-react"
+import type { ColumnDef } from "@tanstack/react-table"
 
-import {
-  ChevronLeft,
-  ChevronRight,
-  ChevronsLeft,
-  ChevronsRight,
-  MoreHorizontal,
-  Search,
-  Trash2,
-} from "lucide-react"
-import {
-  type ColumnDef,
-  getCoreRowModel,
-  useReactTable,
-} from "@tanstack/react-table"
-
-import { AppDataTable } from "@/components/app-data-table"
-import { AppSelect } from "@/components/app-select"
+import { AppDataFilterForm, FILTER_DEBOUNCE_MS } from "@/components/app-data-filter-form"
+import { AppDataSection } from "@/components/app-data-section"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -35,14 +15,18 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { Input } from "@/components/ui/input"
-import { Skeleton } from "@/components/ui/skeleton"
 
-import type { PaginationMeta, SupplierFilterValues, SupplierRecord } from "../supplier.types"
+import {
+  EMPTY_FILTERS,
+  type SupplierAccessRules,
+  type SupplierFilterValues,
+  type SupplierRecord,
+  type PaginationMeta,
+} from "../supplier.types"
 
-const ALL_STATUS_VALUE = "__all_deleted_statuses__"
+const ALL_STATUS_VALUE = "__all_statuses__"
 
-type DeletedSupplierActionMode = "restore" | "permanent"
+export type DeletedSupplierActionMode = "restore" | "permanent"
 
 type DeletedSuppliersSectionProps = {
   data: SupplierRecord[]
@@ -50,14 +34,12 @@ type DeletedSuppliersSectionProps = {
   page: number
   limit: number
   loading: boolean
-  error: string
   filters: SupplierFilterValues
+  access: SupplierAccessRules
   onFilterChange: (nextValues: SupplierFilterValues) => void
   onPageChange: (nextPage: number) => void
   onLimitChange: (nextPageSize: number) => void
   onOpenAction: (supplier: SupplierRecord, mode: DeletedSupplierActionMode) => void
-  canRestore: boolean
-  canPermanentlyDelete: boolean
 }
 
 function formatDate(value?: string | null) {
@@ -67,13 +49,9 @@ function formatDate(value?: string | null) {
   return new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeStyle: "short" }).format(parsed)
 }
 
-function getStatusLabel(supplier: SupplierRecord) {
-  return supplier.deleted_at ? "Deleted" : supplier.isActive === false ? "Inactive" : "Active"
-}
-
-function getStatusTone(supplier: SupplierRecord) {
-  if (supplier.deleted_at) return "destructive" as const
-  return supplier.isActive === false ? "outline" as const : "secondary" as const
+function getDeletedByLabel(supplier: SupplierRecord) {
+  const user = supplier.deleted_by_user?.name?.trim() || supplier.deleted_by_id?.trim() || ""
+  return user ? `Deleted by ${user}` : "Deleted item"
 }
 
 function EmptyState({ title, description }: { title: string; description: string }) {
@@ -88,35 +66,50 @@ function EmptyState({ title, description }: { title: string; description: string
   )
 }
 
+function RowActions({
+  supplier,
+  onOpenAction,
+}: {
+  supplier: SupplierRecord
+  onOpenAction: (supplier: SupplierRecord, mode: DeletedSupplierActionMode) => void
+}) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button type="button" variant="ghost" size="icon-sm" className="rounded-full">
+          <MoreHorizontal className="size-3.5" />
+          <span className="sr-only">Open deleted item actions</span>
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-44">
+        <DropdownMenuItem onSelect={() => onOpenAction(supplier, "restore")}>Restore supplier</DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem variant="destructive" onSelect={() => onOpenAction(supplier, "permanent")}>
+          Delete permanently
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}
+
 export function DeletedSuppliersSection({
   data,
   meta,
   page,
   limit,
   loading,
-  error,
   filters,
+  access,
   onFilterChange,
   onPageChange,
   onLimitChange,
   onOpenAction,
-  canRestore,
-  canPermanentlyDelete,
 }: DeletedSuppliersSectionProps) {
-  const deletedFilterCount = useMemo(
-    () =>
-      [
-        filters.name,
-        filters.code,
-        filters.contact,
-        filters.email,
-        filters.address,
-        filters.isActive,
-      ].filter((value) => value.trim()).length,
-    [filters],
-  )
+  const filtersActive = Object.values(filters).some((value) => value.trim())
+  // The API asks for Delete on the Supplier menu for both restore and permanent delete.
+  const canAct = access.canDelete
 
-  const deletedPageSummary = useMemo(() => {
+  const pageSummary = useMemo(() => {
     if (!meta || meta.total === 0) return "No deleted suppliers found"
     const start = (meta.page - 1) * meta.limit + 1
     const end = Math.min(meta.page * meta.limit, meta.total)
@@ -129,266 +122,166 @@ export function DeletedSuppliersSection({
       header: "Supplier",
       cell: ({ row }) => (
         <div className="pl-4">
-          <p className="truncate text-xs font-semibold text-slate-950 dark:text-slate-50">{row.original.name}</p>
+          <p className="truncate text-xs font-semibold text-slate-950 dark:text-slate-50" title={row.original.name}>
+            {row.original.name}
+          </p>
         </div>
       ),
     },
     {
       id: "code",
       header: "Code",
-      cell: ({ row }) => <span className="text-xs font-medium text-slate-700 dark:text-slate-200">{row.original.code || "-"}</span>,
+      cell: ({ row }) => (
+        <p className="truncate text-xs text-slate-700 dark:text-slate-200" title={row.original.code ?? undefined}>
+          {row.original.code || "-"}
+        </p>
+      ),
     },
     {
       id: "contact",
       header: "Contact",
-      cell: ({ row }) => <span className="text-xs font-medium text-slate-700 dark:text-slate-200">{row.original.contact || "-"}</span>,
+      cell: ({ row }) => (
+        <p className="truncate text-xs text-slate-700 dark:text-slate-200" title={row.original.contact ?? undefined}>
+          {row.original.contact || "-"}
+        </p>
+      ),
     },
     {
       id: "status",
       header: "Status",
-      cell: ({ row }) => <Badge variant={getStatusTone(row.original)} className="rounded-full px-3 py-1">{getStatusLabel(row.original)}</Badge>,
+      cell: () => <Badge variant="destructive" className="rounded-full px-2 py-0">Deleted</Badge>,
     },
     {
       id: "deleted",
       header: "Deleted",
-      cell: ({ row }) => <p className="text-xs text-slate-700 dark:text-slate-200">{formatDate(row.original.deleted_at)}</p>,
+      cell: ({ row }) => (
+        <div>
+          <p className="text-xs text-slate-700 dark:text-slate-200">{formatDate(row.original.deleted_at)}</p>
+          <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">{getDeletedByLabel(row.original)}</p>
+        </div>
+      ),
     },
     {
       id: "actions",
       header: () => <span className="pr-4">Actions</span>,
-      cell: ({ row }) => {
-        const hasActions = canRestore || canPermanentlyDelete
-
-        if (!hasActions) {
-          return <div className="pr-4 text-right text-xs text-slate-400 dark:text-slate-500">No actions</div>
-        }
-
-        return (
+      cell: ({ row }) =>
+        canAct ? (
           <div className="pr-4 text-right">
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button type="button" variant="ghost" size="icon-sm" className="rounded-full">
-                  <MoreHorizontal className="size-3.5" />
-                  <span className="sr-only">Open deleted item actions</span>
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-48">
-                {canRestore ? <DropdownMenuItem onSelect={() => onOpenAction(row.original, "restore")}>Restore supplier</DropdownMenuItem> : null}
-                {canRestore && canPermanentlyDelete ? <DropdownMenuSeparator /> : null}
-                {canPermanentlyDelete ? (
-                  <DropdownMenuItem variant="destructive" onSelect={() => onOpenAction(row.original, "permanent")}>
-                    Delete permanently
-                  </DropdownMenuItem>
-                ) : null}
-              </DropdownMenuContent>
-            </DropdownMenu>
+            <RowActions supplier={row.original} onOpenAction={onOpenAction} />
           </div>
-        )
-      },
+        ) : (
+          <div className="pr-4 text-right text-xs text-slate-400 dark:text-slate-500">No actions</div>
+        ),
     },
-  ], [canPermanentlyDelete, canRestore, onOpenAction])
-
-  const table = useReactTable({
-    data,
-    columns,
-    getCoreRowModel: getCoreRowModel(),
-  })
+  ], [canAct, onOpenAction])
 
   const clearFilters = () => {
-    onFilterChange({
-      name: "",
-      code: "",
-      contact: "",
-      email: "",
-      address: "",
-      isActive: "",
-    })
+    onFilterChange(EMPTY_FILTERS)
     onPageChange(1)
   }
 
-  return (
-    <Card className="overflow-hidden border-white/60 bg-white/80 shadow-[0_20px_80px_rgba(15,23,42,0.08)] backdrop-blur dark:border-white/10 dark:bg-slate-950/70">
-      <CardHeader className="border-b border-slate-200/70 py-0 dark:border-white/10">
-        <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
-          <div>
-            <CardTitle className="text-base">Deleted suppliers</CardTitle>
-            <CardDescription>{deletedPageSummary}</CardDescription>
-          </div>
-          <div className="flex items-center gap-2">
-            <Badge variant="outline" className="w-fit rounded-full px-3 py-1">
-              {meta?.total ?? data.length} deleted
-            </Badge>
-            <Badge variant="outline" className="w-fit rounded-full px-2.5 py-0.5 text-[11px]">
-              {deletedFilterCount} active filter{deletedFilterCount === 1 ? "" : "s"}
-            </Badge>
-          </div>
-        </div>
-      </CardHeader>
+  const emptyState = (
+    <EmptyState
+      title="No deleted suppliers found"
+      description={
+        filtersActive
+          ? "Try clearing or relaxing the current filters."
+          : "Soft deleted suppliers will appear here when users remove them."
+      }
+    />
+  )
 
-      <CardContent className="p-3 sm:p-0 sm:px-2">
-        <form
-          onSubmit={(event) => {
-            event.preventDefault()
-            onPageChange(1)
-          }}
-          className="grid gap-3 sm:grid-cols-2 xl:grid-cols-6"
-        >
-          <div className="min-w-0 space-y-1">
-            <label htmlFor="deletedSupplierName" className="text-xs font-medium text-slate-700 dark:text-slate-300">Supplier name</label>
-            <Input id="deletedSupplierName" value={filters.name} className="h-7 rounded-md px-2 text-xs" onChange={(event) => onFilterChange({ ...filters, name: event.target.value })} placeholder="Input supplier name" />
-          </div>
-          <div className="min-w-0 space-y-1">
-            <label htmlFor="deletedSupplierCode" className="text-xs font-medium text-slate-700 dark:text-slate-300">Code</label>
-            <Input id="deletedSupplierCode" value={filters.code} className="h-7 rounded-md px-2 text-xs" onChange={(event) => onFilterChange({ ...filters, code: event.target.value })} placeholder="Input code" />
-          </div>
-          <div className="min-w-0 space-y-1">
-            <label htmlFor="deletedSupplierContact" className="text-xs font-medium text-slate-700 dark:text-slate-300">Contact</label>
-            <Input id="deletedSupplierContact" value={filters.contact} className="h-7 rounded-md px-2 text-xs" onChange={(event) => onFilterChange({ ...filters, contact: event.target.value })} placeholder="Input contact" />
-          </div>
-          <div className="min-w-0 space-y-1">
-            <label htmlFor="deletedSupplierEmail" className="text-xs font-medium text-slate-700 dark:text-slate-300">Email</label>
-            <Input id="deletedSupplierEmail" value={filters.email} className="h-7 rounded-md px-2 text-xs" onChange={(event) => onFilterChange({ ...filters, email: event.target.value })} placeholder="Input email" />
-          </div>
-          <div className="min-w-0 space-y-1">
-            <label htmlFor="deletedSupplierStatus" className="text-xs font-medium text-slate-700 dark:text-slate-300">Status</label>
-            <AppSelect
-              triggerId="deletedSupplierStatus"
-              value={filters.isActive || ALL_STATUS_VALUE}
-              onValueChange={(value) => onFilterChange({ ...filters, isActive: value === ALL_STATUS_VALUE ? "" : value })}
-              placeholder="All statuses"
-              options={[
+  return (
+    <AppDataSection
+      title="Deleted suppliers"
+      collapsible
+      defaultCollapsed
+      data={data}
+      columns={columns}
+      loading={loading}
+      pageSummary={pageSummary}
+      page={page}
+      totalPages={meta?.totalPages ?? 1}
+      pageSize={limit}
+      pageSizeOptions={[5, 10, 25, 50]}
+      onPageChange={onPageChange}
+      onPageSizeChange={(nextPageSize) => {
+        onLimitChange(nextPageSize)
+        onPageChange(1)
+      }}
+      getRowId={(supplier) => supplier.id}
+      emptyState={emptyState}
+      mobileSkeletonClassName="h-28 rounded-2xl"
+      columnClassNames={{
+        supplier: "h-8 py-1",
+        code: "h-8 py-1",
+        contact: "h-8 py-1",
+        status: "h-8 py-1",
+        deleted: "h-8 py-1",
+        actions: "h-8 py-1",
+      }}
+      headerBadges={
+        <Badge variant="outline" className="w-fit rounded-full px-2.5 py-0.5 text-[11px]">
+          {meta?.total ?? data.length} deleted
+        </Badge>
+      }
+      filters={
+        <AppDataFilterForm
+          fields={[
+            {
+              id: "deletedSupplierName",
+              label: "Supplier name",
+              kind: "text",
+              value: filters.name,
+              placeholder: "Input supplier name",
+              onValueChange: (name) => onFilterChange({ ...filters, name }),
+            },
+            {
+              id: "deletedSupplierCode",
+              label: "Code",
+              kind: "text",
+              value: filters.code,
+              placeholder: "Input code",
+              onValueChange: (code) => onFilterChange({ ...filters, code }),
+            },
+            {
+              id: "deletedSupplierStatus",
+              label: "Status",
+              kind: "select",
+              value: filters.isActive || ALL_STATUS_VALUE,
+              placeholder: "All statuses",
+              options: [
                 { value: ALL_STATUS_VALUE, label: "All statuses" },
                 { value: "true", label: "Active" },
                 { value: "false", label: "Inactive" },
-              ]}
-            />
-          </div>
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-end">
-            <Button type="submit" className="w-full rounded-xl sm:w-auto">
-              <Search className="size-3.5" />
-              Search
-            </Button>
-            <Button type="button" variant="outline" className="w-full rounded-xl sm:w-auto" onClick={clearFilters}>
-              Reset
-            </Button>
-          </div>
-        </form>
-      </CardContent>
-
-      <CardContent className="border-t border-slate-200/70 p-0 dark:border-white/10">
-        {error ? (
-          <div className="p-4">
-            <EmptyState title="Unable to load deleted suppliers" description={error} />
-          </div>
-        ) : null}
-
-        {!error ? (
-          <>
-            <div className="lg:hidden">
-              {loading ? (
-                <div className="space-y-3 p-4">
-                  {Array.from({ length: 5 }).map((_, index) => (
-                    <Skeleton key={index} className="h-28 rounded-2xl" />
-                  ))}
-                </div>
-              ) : data.length > 0 ? (
-                <div className="space-y-3 p-4">
-                  {data.map((supplier) => (
-                    <article
-                      key={supplier.id}
-                      className="rounded-2xl border border-slate-200/70 bg-white/90 p-4 shadow-sm dark:border-white/10 dark:bg-white/[0.03]"
-                    >
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="min-w-0 flex-1">
-                          <p className="truncate text-sm font-semibold text-slate-950 dark:text-slate-50">{supplier.name}</p>
-                        </div>
-
-                        {canRestore || canPermanentlyDelete ? (
-                          <DropdownMenu>
-                            <DropdownMenuTrigger asChild>
-                              <Button type="button" variant="ghost" size="icon-sm" className="rounded-full">
-                                <MoreHorizontal className="size-3.5" />
-                                <span className="sr-only">Open deleted item actions</span>
-                              </Button>
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end" className="w-44">
-                              {canRestore ? <DropdownMenuItem onSelect={() => onOpenAction(supplier, "restore")}>Restore supplier</DropdownMenuItem> : null}
-                              {canRestore && canPermanentlyDelete ? <DropdownMenuSeparator /> : null}
-                              {canPermanentlyDelete ? (
-                                <DropdownMenuItem variant="destructive" onSelect={() => onOpenAction(supplier, "permanent")}>
-                                  Delete permanently
-                                </DropdownMenuItem>
-                              ) : null}
-                            </DropdownMenuContent>
-                          </DropdownMenu>
-                        ) : null}
-                      </div>
-
-                      <div className="mt-3 flex flex-wrap gap-2">
-                        <Badge variant="destructive" className="rounded-full px-3 py-1">Deleted</Badge>
-                        <Badge variant="outline" className="rounded-full px-3 py-1">{supplier.code || "No code"}</Badge>
-                      </div>
-
-                      <div className="mt-4 space-y-1 text-xs text-slate-500 dark:text-slate-400">
-                        <p>Email: {supplier.email || "-"}</p>
-                        <p>Deleted: {formatDate(supplier.deleted_at)}</p>
-                      </div>
-                    </article>
-                  ))}
-                </div>
-              ) : (
-                <div className="p-4">
-                  <EmptyState
-                    title="No deleted suppliers found"
-                    description="Try clearing or relaxing the current filters."
-                  />
-                </div>
-              )}
-
-              <div className="flex flex-col gap-3 border-t border-slate-200/70 px-4 py-4 dark:border-white/10 sm:flex-row sm:items-center sm:justify-between">
-                <p className="text-xs text-slate-500 dark:text-slate-400">{deletedPageSummary}</p>
-                <div className="flex items-center justify-between gap-2">
-                  <Button type="button" variant="outline" size="icon-sm" className="rounded-xl" onClick={() => onPageChange(1)} disabled={loading || page <= 1}>
-                    <ChevronsLeft className="size-3.5" />
-                  </Button>
-                  <Button type="button" variant="outline" size="icon-sm" className="rounded-xl" onClick={() => onPageChange(Math.max(1, page - 1))} disabled={loading || page <= 1}>
-                    <ChevronLeft className="size-3.5" />
-                  </Button>
-                  <Button type="button" variant="outline" size="icon-sm" className="rounded-xl" onClick={() => onPageChange(Math.min(meta?.totalPages ?? 1, page + 1))} disabled={loading || page >= (meta?.totalPages ?? 1)}>
-                    <ChevronRight className="size-3.5" />
-                  </Button>
-                  <Button type="button" variant="outline" size="icon-sm" className="rounded-xl" onClick={() => onPageChange(meta?.totalPages ?? 1)} disabled={loading || page >= (meta?.totalPages ?? 1)}>
-                    <ChevronsRight className="size-3.5" />
-                  </Button>
-                </div>
-              </div>
+              ],
+              onValueChange: (value) => onFilterChange({ ...filters, isActive: value === ALL_STATUS_VALUE ? "" : value }),
+            },
+          ]}
+          debounceMs={FILTER_DEBOUNCE_MS}
+          onReset={clearFilters}
+        />
+      }
+      renderMobileItem={(supplier) => (
+        <article className="rounded-2xl border border-slate-200/70 bg-white/90 p-4 shadow-sm dark:border-white/10 dark:bg-white/3">
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-sm font-semibold text-slate-950 dark:text-slate-50">{supplier.name}</p>
             </div>
+            {canAct ? <RowActions supplier={supplier} onOpenAction={onOpenAction} /> : null}
+          </div>
 
-            <div className="hidden lg:block">
-              <AppDataTable
-                table={table}
-                pageSummary={deletedPageSummary}
-                page={page}
-                totalPages={meta?.totalPages ?? 1}
-                pageSize={limit}
-                isLoading={loading}
-                pageSizeOptions={[5, 10, 25, 50]}
-                onPageChange={(nextPage) => onPageChange(nextPage)}
-                onPageSizeChange={(nextPageSize) => {
-                  onLimitChange(nextPageSize)
-                  onPageChange(1)
-                }}
-                emptyState={
-                  <EmptyState
-                    title="No deleted suppliers found"
-                    description="Try clearing or relaxing the current filters."
-                  />
-                }
-              />
-            </div>
-          </>
-        ) : null}
-      </CardContent>
-    </Card>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <Badge variant="destructive" className="rounded-full px-3 py-1">Deleted</Badge>
+            <Badge variant="outline" className="rounded-full px-3 py-1">{supplier.code || "No code"}</Badge>
+          </div>
+
+          <div className="mt-4 space-y-1 text-xs text-slate-500 dark:text-slate-400">
+            <p>Deleted: {formatDate(supplier.deleted_at)}</p>
+            <p>{getDeletedByLabel(supplier)}</p>
+          </div>
+        </article>
+      )}
+    />
   )
 }

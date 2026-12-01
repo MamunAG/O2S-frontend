@@ -1,177 +1,307 @@
 "use client"
 
-import { useEffect, useMemo } from "react"
-import { zodResolver } from "@hookform/resolvers/zod"
+import { useState, type FormEvent, type ReactNode } from "react"
 import { Loader2 } from "lucide-react"
-import { Controller, useForm, type FieldErrors } from "react-hook-form"
-import { z } from "zod"
 
 import { Button } from "@/components/ui/button"
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Switch } from "@/components/ui/switch"
-import { useIsMobile } from "@/hooks/use-mobile"
 
 import type { CurrencyFormValues } from "../currency.types"
 
-type CurrencyEditorMode = "create" | "edit"
-type CurrencyFieldName = keyof CurrencyFormValues
-
-type CurrencyFormDialogProps = {
-  open: boolean
-  mode: CurrencyEditorMode
+type CurrencyFormProps = {
   loading: boolean
   submitting: boolean
   error: string
-  initialValues: CurrencyFormValues
+  mode: "create" | "edit"
+  values: CurrencyFormValues
+  onValuesChange: (values: CurrencyFormValues) => void
   onOpenChange: (open: boolean) => void
-  onSubmit: (values: CurrencyFormValues) => void | Promise<void>
+  onSubmit: (values: CurrencyFormValues) => void
 }
 
-const CURRENCY_FIELD_ORDER: CurrencyFieldName[] = ["currencyName", "currencyCode", "rate", "symbol", "isDefault", "isActive"]
-const currencyFormSchema = z.object({
-  currencyName: z.string().trim().min(1, "Currency name is required."),
-  currencyCode: z.string().trim().min(1, "Currency code is required.").transform((value) => value.toUpperCase()),
-  rate: z.string().trim().min(1, "Exchange rate is required.").refine((value) => Number.isFinite(Number(value)) && Number(value) > 0, "Exchange rate must be greater than 0."),
-  symbol: z.string().trim().min(1, "Currency symbol is required."),
-  isDefault: z.boolean(),
-  isActive: z.boolean(),
-})
+type CurrencyFormDialogProps = CurrencyFormProps & { open: boolean }
 
-function getErrorMessage(error: unknown) {
-  if (typeof error === "string") return error
-  if (error && typeof error === "object" && "message" in error) {
-    const message = (error as { message?: unknown }).message
-    if (typeof message === "string") return message
+type TextFieldName = "currencyName" | "currencyCode" | "symbol"
+
+type FieldName = TextFieldName | "rate"
+
+type ValidationError = { field: FieldName; label: string; message: string }
+
+// The backend CurrencyValidator's required fields and lengths, in the form's order.
+const TEXT_FIELDS: Array<{ name: TextFieldName; label: string; required?: boolean; maxLength: number }> = [
+  { name: "currencyName", label: "Currency name", required: true, maxLength: 100 },
+  { name: "currencyCode", label: "Currency code", required: true, maxLength: 10 },
+  { name: "symbol", label: "Symbol", required: true, maxLength: 10 },
+]
+
+function fieldId(name: keyof CurrencyFormValues) {
+  return `currency-field-${name}`
+}
+
+/** One problem per field at most, in the form's order. */
+function validateCurrency(values: CurrencyFormValues) {
+  const errors: ValidationError[] = []
+
+  for (const { name, label, required, maxLength } of TEXT_FIELDS) {
+    const value = values[name].trim()
+
+    if (required && !value) {
+      errors.push({ field: name, label, message: `${label} is required.` })
+    } else if (value.length > maxLength) {
+      errors.push({ field: name, label, message: `${label} must be ${maxLength} characters or fewer.` })
+    }
   }
-  return ""
+
+  const rate = values.rate.trim()
+  if (!rate) {
+    errors.push({ field: "rate", label: "Exchange rate", message: "Exchange rate is required." })
+  } else if (!Number.isFinite(Number(rate)) || Number(rate) <= 0) {
+    errors.push({ field: "rate", label: "Exchange rate", message: "Exchange rate must be greater than 0." })
+  }
+
+  return errors
 }
 
-function getFieldLabel(field: CurrencyFieldName) {
-  if (field === "currencyName") return "Currency name"
-  if (field === "currencyCode") return "Currency code"
-  if (field === "rate") return "Exchange rate"
-  if (field === "symbol") return "Symbol"
-  if (field === "isDefault") return "Default"
-  return "Active"
-}
-
-function buildValidationSummary(errors: FieldErrors<CurrencyFormValues>) {
-  return CURRENCY_FIELD_ORDER.flatMap((field) => {
-    const message = getErrorMessage(errors[field]?.message)
-    if (!message) return []
-    return [{ field, label: getFieldLabel(field), message }]
-  })
+function FieldLabel({
+  children,
+  htmlFor,
+  required = false,
+}: {
+  children: ReactNode
+  htmlFor: string
+  required?: boolean
+}) {
+  return (
+    <label htmlFor={htmlFor} className="text-sm font-medium">
+      {children}
+      {required ? <span className="text-destructive"> *</span> : null}
+    </label>
+  )
 }
 
 function FieldErrorMessage({ message }: { message?: string }) {
   if (!message) return null
+
   return <p className="text-[11px] leading-5 text-red-600 dark:text-red-300">{message}</p>
 }
 
-export function CurrencyFormDialog({ open, mode, loading, submitting, error, initialValues, onOpenChange, onSubmit }: CurrencyFormDialogProps) {
-  const isMobile = useIsMobile()
-  const { control, clearErrors, handleSubmit, formState: { errors }, reset, setFocus } = useForm<CurrencyFormValues>({
-    resolver: zodResolver(currencyFormSchema),
-    defaultValues: initialValues,
-    mode: "onSubmit",
-    reValidateMode: "onChange",
-    shouldFocusError: true,
-  })
+/** Rendered only while the dialog is open, so each opening starts without validation messages. */
+function CurrencyForm({
+  loading,
+  submitting,
+  error,
+  mode,
+  values: draft,
+  onValuesChange,
+  onOpenChange,
+  onSubmit,
+}: CurrencyFormProps) {
+  // Problems show once a save was tried, and then follow what is typed.
+  const [saveTried, setSaveTried] = useState(false)
 
-  useEffect(() => {
-    reset(initialValues)
-    clearErrors()
-  }, [clearErrors, initialValues, open, reset])
+  const disabled = loading || submitting
+  const title = mode === "create" ? "Create currency" : "Edit currency"
+  const description =
+    mode === "create"
+      ? "Add a currency master record."
+      : "Update the selected currency master record."
 
-  const validationSummary = useMemo(() => buildValidationSummary(errors), [errors])
-  const visibleValidationSummary = isMobile ? validationSummary.slice(0, 3) : validationSummary
-  const hiddenValidationCount = validationSummary.length - visibleValidationSummary.length
+  const errors = saveTried && !loading ? validateCurrency(draft) : []
+  const errorOf = (name: FieldName) => errors.find((entry) => entry.field === name)?.message
 
-  function handleInvalidSubmit(formErrors: FieldErrors<CurrencyFormValues>) {
-    const firstInvalidField = CURRENCY_FIELD_ORDER.find((field) => formErrors[field])
-    if (!firstInvalidField) return
-    setFocus(firstInvalidField)
-    window.requestAnimationFrame(() => {
-      document.getElementById(`currency-field-${firstInvalidField}`)?.scrollIntoView({ behavior: "smooth", block: "center" })
-    })
+  function update<K extends keyof CurrencyFormValues>(key: K, value: CurrencyFormValues[K]) {
+    onValuesChange({ ...draft, [key]: value })
+  }
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (disabled) return
+
+    const [firstError] = validateCurrency(draft)
+    if (!firstError) {
+      onSubmit(draft)
+      return
+    }
+
+    setSaveTried(true)
+    const input = document.getElementById(fieldId(firstError.field))
+    input?.focus({ preventScroll: true })
+    input?.scrollIntoView({ behavior: "smooth", block: "center" })
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-xl overflow-hidden p-0">
-        <form className="flex max-h-[95dvh] sm:max-h-[calc(100vh-2rem)] flex-col" onSubmit={handleSubmit(onSubmit, handleInvalidSubmit)}>
-          <div className="border-b border-slate-200/70 px-6 pb-4 pt-6 dark:border-white/10">
-            <DialogHeader>
-              <DialogTitle>{mode === "create" ? "Create currency" : "Edit currency"}</DialogTitle>
-              <DialogDescription>{mode === "create" ? "Add an application currency reference record." : "Update the selected application currency reference record."}</DialogDescription>
-            </DialogHeader>
-            {!loading && error ? <div className="mt-4 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs leading-5 text-red-800 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-200">{error}</div> : null}
-            {!loading && validationSummary.length > 0 ? (
-              <div className="mt-3 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs leading-5 text-red-800 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-200">
-                <p className="font-medium">Please fix the following:</p>
-                <ul className="mt-1 space-y-1">
-                  {visibleValidationSummary.map((entry) => <li key={entry.field} className="flex gap-2"><span className="shrink-0 font-medium">{entry.label}:</span><span>{entry.message}</span></li>)}
-                  {hiddenValidationCount > 0 ? <li className="font-medium">+{hiddenValidationCount} more</li> : null}
-                </ul>
-              </div>
-            ) : null}
-          </div>
+    <form className="flex max-h-[95dvh] flex-col sm:max-h-[calc(100vh-2rem)]" noValidate onSubmit={handleSubmit}>
+      <div className="border-b border-slate-200/70 py-1 pl-6 pr-10 dark:border-white/10">
+        <DialogHeader className="gap-0.5">
+          <DialogTitle>{title}</DialogTitle>
+          <DialogDescription>{description}</DialogDescription>
+        </DialogHeader>
 
-          <ScrollArea className="min-h-0 flex-1">
-            <div className="space-y-4 px-6 py-5">
-              {loading ? (
-                <div className="space-y-3 py-2">
-                  <Skeleton className="h-7 w-full rounded-md" />
-                  <Skeleton className="h-7 w-full rounded-md" />
-                  <Skeleton className="h-7 w-full rounded-md" />
-                  <Skeleton className="h-7 w-28 rounded-md" />
-                </div>
-              ) : (
-                <>
-                  {(["currencyName", "currencyCode", "rate", "symbol"] as const).map((fieldName) => (
-                    <Controller
-                      key={fieldName}
-                      name={fieldName}
-                      control={control}
-                      render={({ field }) => (
-                        <div id={`currency-field-${fieldName}`} className="space-y-1.5">
-                          <label htmlFor={field.name} className="text-xs font-medium text-slate-700 dark:text-slate-300">{getFieldLabel(fieldName)} <span className="text-red-500">*</span></label>
-                          <Input {...field} id={field.name} ref={field.ref} required type={fieldName === "rate" ? "number" : "text"} step={fieldName === "rate" ? "0.0001" : undefined} placeholder={`Input ${getFieldLabel(fieldName).toLowerCase()}`} aria-invalid={Boolean(errors[fieldName])} />
-                          <FieldErrorMessage message={getErrorMessage(errors[fieldName]?.message)} />
-                        </div>
-                      )}
-                    />
-                  ))}
-                  {(["isDefault", "isActive"] as const).map((fieldName) => (
-                    <Controller
-                      key={fieldName}
-                      name={fieldName}
-                      control={control}
-                      render={({ field }) => (
-                        <div id={`currency-field-${fieldName}`} className="flex items-center justify-between rounded-xl border border-slate-200/50 bg-slate-50/70 px-3 py-3 dark:border-white/5 dark:bg-white/[0.03]">
-                          <div>
-                            <p className="text-xs font-medium text-slate-700 dark:text-slate-200">{getFieldLabel(fieldName)}</p>
-                            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{fieldName === "isDefault" ? "Mark as the default currency." : "Active currencies are available across app configuration flows."}</p>
-                          </div>
-                          <Switch checked={Boolean(field.value)} onCheckedChange={field.onChange} onBlur={field.onBlur} />
-                        </div>
-                      )}
-                    />
-                  ))}
-                </>
-              )}
-            </div>
-          </ScrollArea>
-          <div className="border-t border-slate-200/70 px-6 py-4 dark:border-white/10">
-            <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => onOpenChange(false)} className="rounded-xl">Cancel</Button>
-              <Button type="submit" disabled={loading || submitting} className="rounded-xl">{submitting ? <Loader2 className="size-3.5 animate-spin" /> : null}{mode === "create" ? "Save currency" : "Save changes"}</Button>
-            </DialogFooter>
+        {!loading && error ? (
+          <div className="mt-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs leading-5 text-red-800 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-200">
+            {error}
           </div>
-        </form>
+        ) : null}
+
+        {errors.length > 0 ? (
+          <div className="mt-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs leading-5 text-red-800 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-200">
+            <p className="font-medium">Please fix the following:</p>
+            <ul className="mt-1 space-y-1">
+              {errors.map((entry) => (
+                <li key={entry.field} className="flex gap-2">
+                  <span className="shrink-0 font-medium">{entry.label}:</span>
+                  <span className="min-w-0 flex-1">{entry.message}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
+      </div>
+
+      <ScrollArea className="min-h-0 flex-1">
+        <div className="space-y-4 px-6 py-5">
+          {loading ? (
+            <div className="space-y-4 py-2">
+              <Skeleton className="h-11 w-full rounded-xl" />
+              <Skeleton className="h-11 w-full rounded-xl" />
+              <Skeleton className="h-28 w-full rounded-2xl" />
+            </div>
+          ) : (
+            <>
+              <div className="space-y-2">
+                <FieldLabel htmlFor={fieldId("currencyName")} required>Currency name</FieldLabel>
+                <Input
+                  id={fieldId("currencyName")}
+                  value={draft.currencyName}
+                  onChange={(event) => update("currencyName", event.target.value)}
+                  placeholder="Input currency name"
+                  disabled={disabled}
+                  aria-invalid={Boolean(errorOf("currencyName"))}
+                />
+                <FieldErrorMessage message={errorOf("currencyName")} />
+              </div>
+
+              <div className="space-y-2">
+                <FieldLabel htmlFor={fieldId("currencyCode")} required>Currency code</FieldLabel>
+                <Input
+                  id={fieldId("currencyCode")}
+                  value={draft.currencyCode}
+                  onChange={(event) => update("currencyCode", event.target.value)}
+                  placeholder="Input currency code"
+                  disabled={disabled}
+                  aria-invalid={Boolean(errorOf("currencyCode"))}
+                />
+                <FieldErrorMessage message={errorOf("currencyCode")} />
+              </div>
+
+              <div className="space-y-2">
+                <FieldLabel htmlFor={fieldId("rate")} required>Exchange rate</FieldLabel>
+                <Input
+                  id={fieldId("rate")}
+                  type="number"
+                  inputMode="decimal"
+                  min={0}
+                  step="any"
+                  value={draft.rate}
+                  onChange={(event) => update("rate", event.target.value)}
+                  placeholder="Input exchange rate"
+                  disabled={disabled}
+                  aria-invalid={Boolean(errorOf("rate"))}
+                />
+                <FieldErrorMessage message={errorOf("rate")} />
+              </div>
+
+              <div className="space-y-2">
+                <FieldLabel htmlFor={fieldId("symbol")} required>Symbol</FieldLabel>
+                <Input
+                  id={fieldId("symbol")}
+                  value={draft.symbol}
+                  onChange={(event) => update("symbol", event.target.value)}
+                  placeholder="Input symbol"
+                  disabled={disabled}
+                  aria-invalid={Boolean(errorOf("symbol"))}
+                />
+                <FieldErrorMessage message={errorOf("symbol")} />
+              </div>
+
+              <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-4 dark:border-white/10 dark:bg-white/3">
+                <div className="flex items-center justify-between gap-4">
+                  <div className="space-y-1">
+                    <FieldLabel htmlFor={fieldId("isDefault")}>Default</FieldLabel>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                      Mark as the default currency.
+                    </p>
+                  </div>
+                  <Switch
+                    id={fieldId("isDefault")}
+                    checked={draft.isDefault}
+                    onCheckedChange={(checked) => update("isDefault", checked)}
+                    disabled={disabled}
+                  />
+                </div>
+              </div>
+
+              <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-4 dark:border-white/10 dark:bg-white/3">
+                <div className="flex items-center justify-between gap-4">
+                  <div className="space-y-1">
+                    <FieldLabel htmlFor={fieldId("isActive")}>Active</FieldLabel>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                      Active currencies are available across app configuration flows.
+                    </p>
+                  </div>
+                  <Switch
+                    id={fieldId("isActive")}
+                    checked={draft.isActive}
+                    onCheckedChange={(checked) => update("isActive", checked)}
+                    disabled={disabled}
+                  />
+                </div>
+              </div>
+            </>
+          )}
+        </div>
+      </ScrollArea>
+
+      <div className="border-t border-slate-200/70 px-6 py-2 dark:border-white/10">
+        <DialogFooter>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => onOpenChange(false)}
+            className="h-9 min-w-24 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed"
+          >
+            Cancel
+          </Button>
+          <Button
+            type="submit"
+            disabled={disabled}
+            className="h-9 min-w-28 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed"
+          >
+            {submitting ? <Loader2 className="size-4 animate-spin sm:size-3.5" /> : null}
+            {mode === "create" ? "Save currency" : "Save changes"}
+          </Button>
+        </DialogFooter>
+      </div>
+    </form>
+  )
+}
+
+export function CurrencyFormDialog({ open, ...form }: CurrencyFormDialogProps) {
+  return (
+    <Dialog open={open} onOpenChange={form.onOpenChange}>
+      <DialogContent className="overflow-hidden p-0 sm:max-w-xl">
+        <CurrencyForm {...form} />
       </DialogContent>
     </Dialog>
   )

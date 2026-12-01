@@ -1,20 +1,11 @@
 "use client"
 
-import { useCallback, useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
-import {
-  Loader2,
-  MoreHorizontal,
-  Plus,
-  RefreshCcw,
-  Search,
-  Trash2,
-  Undo2,
-} from "lucide-react"
+import { Loader2, Trash2, Undo2 } from "lucide-react"
 import { toast } from "sonner"
 
-import { AppDataTable } from "@/components/app-data-table"
-import { AppSelect } from "@/components/app-select"
+import { ModulePageHeader } from "@/components/module-page-header"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -25,38 +16,16 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
-import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
-import { Input } from "@/components/ui/input"
+import { Card, CardContent } from "@/components/ui/card"
 import { ScrollArea } from "@/components/ui/scroll-area"
-import { Skeleton } from "@/components/ui/skeleton"
-import {
-  type ColumnDef,
-  getCoreRowModel,
-  useReactTable,
-} from "@tanstack/react-table"
-
 import { fetchCurrentMenuPermission } from "@/features/iam/menu-permissions/menu-permission.service"
-import {
-  readSelectedOrganizationId,
-  SELECTED_ORGANIZATION_CHANGED_EVENT,
-} from "@/lib/organization-selection"
+import { parseStoredAuthUser } from "@/lib/auth-session"
+import { readSelectedOrganizationId, SELECTED_ORGANIZATION_CHANGED_EVENT } from "@/lib/organization-selection"
 
+import { ActiveMaterialGroupsSection, EmptyState } from "./component/active-material-groups-section"
 import { MaterialGroupFormDialog } from "./component/material-group-form-dialog"
+import { DeletedMaterialGroupsSection, type DeletedMaterialGroupActionMode } from "./component/deleted-material-groups-section"
 import {
   createMaterialGroup,
   fetchMaterialGroup,
@@ -66,35 +35,52 @@ import {
   softDeleteMaterialGroup,
   updateMaterialGroup,
 } from "./material-group.service"
-import type {
-  MaterialGroupFilterValues,
-  MaterialGroupFormValues,
-  MaterialGroupRecord,
-  PaginationMeta,
+import {
+  EMPTY_FILTERS,
+  EMPTY_FORM_VALUES,
+  type MaterialGroupAccessRules,
+  type MaterialGroupFilterValues,
+  type MaterialGroupFormValues,
+  type MaterialGroupRecord,
+  type PaginationMeta,
 } from "./material-group.types"
 
-type MaterialGroupEditorMode = "create" | "edit"
-type PendingDeleteMode = "restore" | "permanent"
-type MaterialGroupAccessRules = {
-  canView: boolean
-  canCreate: boolean
-  canUpdate: boolean
-  canDelete: boolean
+type EditorMode = "create" | "edit"
+
+const MATERIAL_GROUP_MENU_NAME = "Material Group Entry"
+
+const NO_ACCESS: MaterialGroupAccessRules = { canView: false, canCreate: false, canUpdate: false, canDelete: false }
+const FULL_ACCESS: MaterialGroupAccessRules = { canView: true, canCreate: true, canUpdate: true, canDelete: true }
+
+const CARD_CLASS =
+  "overflow-hidden border-white/60 bg-white/85 shadow-[0_20px_80px_rgba(15,23,42,0.08)] backdrop-blur dark:border-white/10 dark:bg-slate-950/75"
+
+// Inline-size containment: one-line text and the table never widen the page on a phone.
+const PAGE_CLASS = "min-w-0 space-y-4 p-2 [contain:inline-size] sm:p-3 lg:p-4"
+
+/** The name shown in dialogs and the recently-deleted banner. */
+function getMaterialGroupLabel(materialGroup: MaterialGroupRecord) {
+  return materialGroup.name
 }
 
-function getMaterialGroupLabel(group: MaterialGroupRecord) {
-  return group.name
+function isAuthFailure(message: string) {
+  const lower = message.toLowerCase()
+  return lower.includes("session expired") || lower.includes("unauthorized")
+}
+
+function errorMessage(caught: unknown, fallback: string) {
+  return caught instanceof Error ? caught.message : fallback
 }
 
 function DeleteConfirmDialog({
   open,
-  group,
+  materialGroup,
   working,
   onOpenChange,
   onConfirm,
 }: {
   open: boolean
-  group: MaterialGroupRecord | null
+  materialGroup: MaterialGroupRecord | null
   working: boolean
   onOpenChange: (open: boolean) => void
   onConfirm: () => void
@@ -107,19 +93,14 @@ function DeleteConfirmDialog({
           <AlertDialogDescription>
             This will soft delete{" "}
             <span className="font-medium text-slate-900 dark:text-slate-100">
-              {group ? getMaterialGroupLabel(group) : "this material group"}
+              {materialGroup ? getMaterialGroupLabel(materialGroup) : "this material group"}
             </span>
-            . You can restore it from the recently deleted card before removing
-            it permanently.
+            . You can restore it from the deleted list before removing it permanently.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel>Cancel</AlertDialogCancel>
-          <AlertDialogAction
-            variant="destructive"
-            onClick={onConfirm}
-            disabled={working}
-          >
+          <AlertDialogAction variant="destructive" onClick={onConfirm} disabled={working}>
             {working ? <Loader2 className="size-3.5 animate-spin" /> : null}
             Delete
           </AlertDialogAction>
@@ -129,28 +110,25 @@ function DeleteConfirmDialog({
   )
 }
 
-function RecentlyDeletedDialog({
+function DeletedActionDialog({
   open,
   action,
-  group,
+  materialGroup,
   working,
   onOpenChange,
   onConfirm,
 }: {
   open: boolean
-  action: PendingDeleteMode
-  group: MaterialGroupRecord | null
+  action: DeletedMaterialGroupActionMode
+  materialGroup: MaterialGroupRecord | null
   working: boolean
   onOpenChange: (open: boolean) => void
   onConfirm: () => void
 }) {
-  const title =
-    action === "restore"
-      ? "Restore material group"
-      : "Delete material group permanently"
+  const title = action === "restore" ? "Restore material group" : "Delete material group permanently"
   const description =
     action === "restore"
-      ? "Bring this material group back into the active configuration list."
+      ? "Bring this material group back into the active list."
       : "This will permanently remove the material group record and cannot be undone."
 
   return (
@@ -161,18 +139,14 @@ function RecentlyDeletedDialog({
           <AlertDialogDescription>
             {description}{" "}
             <span className="font-medium text-slate-900 dark:text-slate-100">
-              {group ? getMaterialGroupLabel(group) : "this material group"}
+              {materialGroup ? getMaterialGroupLabel(materialGroup) : "this material group"}
             </span>
             .
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel>Cancel</AlertDialogCancel>
-          <AlertDialogAction
-            variant={action === "restore" ? "default" : "destructive"}
-            onClick={onConfirm}
-            disabled={working}
-          >
+          <AlertDialogAction variant={action === "restore" ? "default" : "destructive"} onClick={onConfirm} disabled={working}>
             {working ? <Loader2 className="size-3.5 animate-spin" /> : null}
             {action === "restore" ? "Restore" : "Delete permanently"}
           </AlertDialogAction>
@@ -182,103 +156,94 @@ function RecentlyDeletedDialog({
   )
 }
 
-const MATERIAL_GROUP_MENU_NAME = "Material Group Entry"
-const ALL_STATUS_VALUE = "__all_statuses__"
-const EMPTY_ACCESS_RULES: MaterialGroupAccessRules = {
-  canView: false,
-  canCreate: false,
-  canUpdate: false,
-  canDelete: false,
-}
-const DEFAULT_FILTERS: MaterialGroupFilterValues = {
-  name: "",
-  description: "",
-  isActive: "",
-}
-const DEFAULT_FORM_VALUES: MaterialGroupFormValues = {
-  name: "",
-  description: "",
-  isActive: true,
-}
-
-function formatDate(value?: string | null) {
-  if (!value) return "Not available"
-  const parsed = new Date(value)
-  if (Number.isNaN(parsed.getTime())) return value
-  return new Intl.DateTimeFormat("en-US", {
-    dateStyle: "medium",
-    timeStyle: "short",
-  }).format(parsed)
-}
-
-function normalizeAuthFailure(message: string) {
+function PageSkeleton() {
   return (
-    message.toLowerCase().includes("session expired") ||
-    message.toLowerCase().includes("unauthorized") ||
-    message.toLowerCase().includes("forbidden")
+    <>
+      <Card className={CARD_CLASS}>
+        <CardContent className="px-3 py-2 sm:px-4">
+          <div className="space-y-2">
+            <div className="h-6 w-56 rounded-full bg-slate-200 dark:bg-slate-800" />
+            <div className="h-4 w-full max-w-md rounded-full bg-slate-200 dark:bg-slate-800" />
+          </div>
+        </CardContent>
+      </Card>
+      <Card className={CARD_CLASS}>
+        <CardContent className="p-6">
+          <div className="space-y-3">
+            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+              <div className="h-9 rounded-xl bg-slate-200 dark:bg-slate-800" />
+              <div className="h-9 rounded-xl bg-slate-200 dark:bg-slate-800" />
+              <div className="h-9 rounded-xl bg-slate-200 dark:bg-slate-800" />
+              <div className="h-9 rounded-xl bg-slate-200 dark:bg-slate-800" />
+            </div>
+            <div className="h-72 rounded-2xl bg-slate-100 dark:bg-slate-900" />
+          </div>
+        </CardContent>
+      </Card>
+      <Card className={CARD_CLASS}>
+        <CardContent className="px-3 py-2 sm:px-4">
+          <div className="h-5 w-44 rounded-full bg-slate-200 dark:bg-slate-800" />
+        </CardContent>
+      </Card>
+    </>
   )
-}
-
-function getStatusLabel(group: MaterialGroupRecord) {
-  if (group.deleted_at) return "Deleted"
-  return group.isActive === false ? "Inactive" : "Active"
-}
-
-function getStatusTone(group: MaterialGroupRecord) {
-  if (group.deleted_at) return "destructive" as const
-  return group.isActive === false ? "outline" as const : "secondary" as const
 }
 
 export function MaterialGroupWorkspace({ apiUrl }: { apiUrl: string }) {
   const router = useRouter()
-  const [loading, setLoading] = useState(true)
-  const [loadingDeletedGroups, setLoadingDeletedGroups] = useState(true)
-  const [error, setError] = useState("")
-  const [deletedError, setDeletedError] = useState("")
-  const [groups, setGroups] = useState<MaterialGroupRecord[]>([])
+
+  const [refreshVersion, setRefreshVersion] = useState(0)
+  const [selectedOrganizationId, setSelectedOrganizationId] = useState(() =>
+    typeof window === "undefined" ? "" : readSelectedOrganizationId(),
+  )
+
+  const [materialGroups, setMaterialGroups] = useState<MaterialGroupRecord[]>([])
   const [meta, setMeta] = useState<PaginationMeta | null>(null)
   const [page, setPage] = useState(1)
   const [limit, setLimit] = useState(10)
-  const [deletedGroups, setDeletedGroups] = useState<MaterialGroupRecord[]>([])
+  const [activeFilters, setActiveFilters] = useState<MaterialGroupFilterValues>(EMPTY_FILTERS)
+
+  const [deletedMaterialGroups, setDeletedMaterialGroups] = useState<MaterialGroupRecord[]>([])
   const [deletedMeta, setDeletedMeta] = useState<PaginationMeta | null>(null)
   const [deletedPage, setDeletedPage] = useState(1)
   const [deletedLimit, setDeletedLimit] = useState(5)
-  const [filters, setFilters] =
-    useState<MaterialGroupFilterValues>(DEFAULT_FILTERS)
-  const [deletedFilters, setDeletedFilters] =
-    useState<MaterialGroupFilterValues>(DEFAULT_FILTERS)
-  const [refreshVersion, setRefreshVersion] = useState(0)
-  const [selectedOrganizationId, setSelectedOrganizationId] = useState(() =>
-    typeof window === "undefined" ? "" : readSelectedOrganizationId()
-  )
-  const [accessRules, setAccessRules] =
-    useState<MaterialGroupAccessRules | null>(null)
-  const [loadingAccessRules, setLoadingAccessRules] = useState(true)
+  const [deletedFilters, setDeletedFilters] = useState<MaterialGroupFilterValues>(EMPTY_FILTERS)
 
   const [editorOpen, setEditorOpen] = useState(false)
-  const [editorMode, setEditorMode] =
-    useState<MaterialGroupEditorMode>("create")
+  const [editorMode, setEditorMode] = useState<EditorMode>("create")
   const [editorLoading, setEditorLoading] = useState(false)
   const [editorSubmitting, setEditorSubmitting] = useState(false)
   const [editorError, setEditorError] = useState("")
-  const [editorInitialValues, setEditorInitialValues] =
-    useState<MaterialGroupFormValues>(DEFAULT_FORM_VALUES)
+  const [editorValues, setEditorValues] = useState<MaterialGroupFormValues>(EMPTY_FORM_VALUES)
   const [editingId, setEditingId] = useState<string | null>(null)
-  const [deleteTarget, setDeleteTarget] = useState<MaterialGroupRecord | null>(
-    null
-  )
+  // Goes up whenever the dialog opens or closes, so a slow answer for an earlier one is dropped.
+  const editorSessionRef = useRef(0)
+
+  const [deleteTarget, setDeleteTarget] = useState<MaterialGroupRecord | null>(null)
   const [deleteWorking, setDeleteWorking] = useState(false)
-  const [recentlyDeletedGroup, setRecentlyDeletedGroup] =
-    useState<MaterialGroupRecord | null>(null)
-  const [pendingActionTarget, setPendingActionTarget] =
-    useState<MaterialGroupRecord | null>(null)
-  const [pendingActionMode, setPendingActionMode] =
-    useState<PendingDeleteMode | null>(null)
-  const [pendingActionWorking, setPendingActionWorking] = useState(false)
+  const [recentlyDeleted, setRecentlyDeleted] = useState<MaterialGroupRecord | null>(null)
+  const [pendingTarget, setPendingTarget] = useState<MaterialGroupRecord | null>(null)
+  const [pendingMode, setPendingMode] = useState<DeletedMaterialGroupActionMode | null>(null)
+  const [pendingWorking, setPendingWorking] = useState(false)
+
+  const organizationId = selectedOrganizationId || undefined
+
+  // Which organization's access was last read, and which list request last finished: "loading" and "error" are
+  // derived from these instead of set inside the effects (react-hooks/set-state-in-effect).
+  const accessKey = JSON.stringify([organizationId, refreshVersion])
+  const [loadedAccess, setLoadedAccess] = useState<{ key: string; rules: MaterialGroupAccessRules; error: string } | null>(null)
+  const access = loadedAccess?.rules ?? null
+
+  const requestKey = JSON.stringify([
+    page, limit, activeFilters, deletedPage, deletedLimit, deletedFilters, organizationId, refreshVersion,
+  ])
+  const [loaded, setLoaded] = useState<{ key: string; organizationId: string | undefined; error: string } | null>(null)
+  const loading = loaded?.key !== requestKey
+  const error = !loading && loaded ? loaded.error : ""
 
   const handleAuthFailure = useCallback(
     (message: string) => {
-      if (!normalizeAuthFailure(message)) return false
+      if (!isAuthFailure(message)) return false
 
       window.localStorage.removeItem("access_token")
       window.localStorage.removeItem("refresh_token")
@@ -286,1042 +251,391 @@ export function MaterialGroupWorkspace({ apiUrl }: { apiUrl: string }) {
       router.replace("/sign-in")
       return true
     },
-    [router]
+    [router],
   )
 
-  useEffect(() => {
-    if (typeof window === "undefined") return
+  /** The stored token, or null after sending the user to sign in. */
+  const readToken = useCallback(() => {
+    const token = window.localStorage.getItem("access_token")
+    if (!token) handleAuthFailure("Your session expired. Please sign in again.")
+    return token
+  }, [handleAuthFailure])
 
+  const closeEditor = useCallback(() => {
+    editorSessionRef.current += 1
+    setEditorOpen(false)
+    setEditorValues(EMPTY_FORM_VALUES)
+    setEditorError("")
+    setEditorLoading(false)
+    setEditorSubmitting(false)
+    setEditingId(null)
+  }, [])
+
+  useEffect(() => {
     function handleOrganizationChange(event: Event) {
-      const nextOrganizationId =
-        event instanceof CustomEvent
-          ? event.detail?.organizationId
-          : readSelectedOrganizationId()
-
-      setSelectedOrganizationId(nextOrganizationId || "")
+      const next = (event instanceof CustomEvent ? event.detail?.organizationId : readSelectedOrganizationId()) || ""
+      if (next === selectedOrganizationId) return
+      setSelectedOrganizationId(next)
+      // the pages, the filters and anything open belong to the organization just left
+      setPage(1)
+      setActiveFilters(EMPTY_FILTERS)
+      setDeletedPage(1)
+      setDeletedFilters(EMPTY_FILTERS)
+      closeEditor()
+      setDeleteTarget(null)
+      setRecentlyDeleted(null)
+      setPendingTarget(null)
+      setPendingMode(null)
     }
 
-    window.addEventListener(
-      SELECTED_ORGANIZATION_CHANGED_EVENT,
-      handleOrganizationChange
-    )
+    window.addEventListener(SELECTED_ORGANIZATION_CHANGED_EVENT, handleOrganizationChange)
+    return () => window.removeEventListener(SELECTED_ORGANIZATION_CHANGED_EVENT, handleOrganizationChange)
+  }, [closeEditor, selectedOrganizationId])
 
-    return () => {
-      window.removeEventListener(
-        SELECTED_ORGANIZATION_CHANGED_EVENT,
-        handleOrganizationChange
-      )
-    }
-  }, [])
+  const triggerRefresh = useCallback(() => setRefreshVersion((current) => current + 1), [])
 
-  const triggerRefresh = useCallback(() => {
-    setRefreshVersion((current) => current + 1)
-  }, [])
-
+  // What the user may do here; a global admin skips the menu check.
   useEffect(() => {
-    let active = true
+    const token = readToken()
+    if (!token) return
 
-    async function loadAccessRules() {
-      setLoadingAccessRules(true)
+    let cancelled = false
+    const isAdmin = parseStoredAuthUser(window.localStorage.getItem("auth_user"))?.role === "admin"
+    const request: Promise<MaterialGroupAccessRules> = isAdmin
+      ? Promise.resolve(FULL_ACCESS)
+      : fetchCurrentMenuPermission({ apiUrl, accessToken: token, organizationId, menuName: MATERIAL_GROUP_MENU_NAME })
 
-      try {
-        const token = window.localStorage.getItem("access_token")
-        if (!token || !selectedOrganizationId) {
-          if (active) setAccessRules(EMPTY_ACCESS_RULES)
-          return
-        }
-
-        const permission = await fetchCurrentMenuPermission({
-          apiUrl,
-          accessToken: token,
-          organizationId: selectedOrganizationId,
-          menuName: MATERIAL_GROUP_MENU_NAME,
-        })
-
-        if (active) {
-          setAccessRules({
-            canView: Boolean(permission.canView),
-            canCreate: Boolean(permission.canCreate),
-            canUpdate: Boolean(permission.canUpdate),
-            canDelete: Boolean(permission.canDelete),
-          })
-        }
-      } catch {
-        if (active) setAccessRules(EMPTY_ACCESS_RULES)
-      } finally {
-        if (active) setLoadingAccessRules(false)
-      }
-    }
-
-    void loadAccessRules()
-
-    return () => {
-      active = false
-    }
-  }, [apiUrl, selectedOrganizationId])
-
-  const loadGroups = useCallback(async () => {
-    setLoading(true)
-    setLoadingDeletedGroups(true)
-    setError("")
-    setDeletedError("")
-
-    try {
-      const token = window.localStorage.getItem("access_token")
-
-      if (!token) {
-        handleAuthFailure("Your session expired. Please sign in again.")
-        return
-      }
-
-      const [activeResponse, deletedResponse] = await Promise.all([
-        fetchMaterialGroups({
-          apiUrl,
-          accessToken: token,
-          page,
-          limit,
-          filters,
-          organizationId: selectedOrganizationId || undefined,
-        }),
-        fetchMaterialGroups({
-          apiUrl,
-          accessToken: token,
-          page: deletedPage,
-          limit: deletedLimit,
-          filters: deletedFilters,
-          deletedOnly: true,
-          organizationId: selectedOrganizationId || undefined,
-        }),
-      ])
-
-      setGroups(activeResponse.items)
-      setMeta(activeResponse.meta)
-      setDeletedGroups(deletedResponse.items)
-      setDeletedMeta(deletedResponse.meta)
-    } catch (caughtError) {
-      const message =
-        caughtError instanceof Error
-          ? caughtError.message
-          : "Unable to load material groups right now."
-
-      if (!handleAuthFailure(message)) {
-        setError(message)
-        setDeletedError(message)
+    request
+      .then((rules) => {
+        if (!cancelled) setLoadedAccess({ key: accessKey, rules, error: "" })
+      })
+      .catch((caught: unknown) => {
+        if (cancelled) return
+        const message = errorMessage(caught, "Unable to load your material group menu access right now.")
+        if (handleAuthFailure(message)) return
         toast.error(message)
-      }
-    } finally {
-      setLoading(false)
-      setLoadingDeletedGroups(false)
-    }
-  }, [
-    apiUrl,
-    deletedFilters,
-    deletedLimit,
-    deletedPage,
-    filters,
-    handleAuthFailure,
-    limit,
-    page,
-    selectedOrganizationId,
-  ])
+        setLoadedAccess({ key: accessKey, rules: NO_ACCESS, error: message })
+      })
 
+    return () => {
+      cancelled = true
+    }
+  }, [accessKey, apiUrl, handleAuthFailure, organizationId, readToken])
+
+  const canLoad = loadedAccess?.key === accessKey && loadedAccess.rules.canView
+  const canSeeDeleted = Boolean(access?.canView)
+
+  // Loads the active and the deleted page together; a newer request cancels the older one's result.
   useEffect(() => {
-    if (typeof window === "undefined") return
-    void loadGroups()
-  }, [loadGroups, refreshVersion])
+    if (!canLoad) return
+
+    const token = readToken()
+    if (!token) return
+
+    let cancelled = false
+
+    Promise.all([
+      fetchMaterialGroups({ apiUrl, accessToken: token, page, limit, filters: activeFilters, organizationId }),
+      canSeeDeleted
+        ? fetchMaterialGroups({
+            apiUrl,
+            accessToken: token,
+            page: deletedPage,
+            limit: deletedLimit,
+            filters: deletedFilters,
+            deletedOnly: true,
+            organizationId,
+          })
+        : null,
+    ])
+      .then(([active, deleted]) => {
+        if (cancelled) return
+        setMaterialGroups(active.items)
+        setMeta(active.meta)
+        setDeletedMaterialGroups(deleted?.items ?? [])
+        setDeletedMeta(deleted?.meta ?? null)
+        setLoaded({ key: requestKey, organizationId, error: "" })
+      })
+      .catch((caught: unknown) => {
+        if (cancelled) return
+        const message = errorMessage(caught, "Unable to load material groups right now.")
+        if (handleAuthFailure(message)) return
+        toast.error(message)
+        setLoaded({ key: requestKey, organizationId, error: message })
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [activeFilters, apiUrl, canLoad, canSeeDeleted, deletedFilters, deletedLimit, deletedPage, handleAuthFailure, limit, organizationId, page, readToken, requestKey])
 
   function openCreateDialog() {
+    editorSessionRef.current += 1
     setEditorMode("create")
-    setEditingId(null)
     setEditorError("")
-    setEditorInitialValues(DEFAULT_FORM_VALUES)
+    setEditingId(null)
+    setEditorValues(EMPTY_FORM_VALUES)
     setEditorOpen(true)
   }
 
-  const openEditDialog = useCallback(
-    async (id: string) => {
-      setEditorMode("edit")
-      setEditingId(id)
-      setEditorOpen(true)
-      setEditorLoading(true)
-      setEditorError("")
+  const openEditDialog = useCallback(async (id: string) => {
+    const session = ++editorSessionRef.current
+    const isCurrent = () => editorSessionRef.current === session
 
-      try {
-        const token = window.localStorage.getItem("access_token")
-        if (!token) {
-          handleAuthFailure("Your session expired. Please sign in again.")
-          return
-        }
+    setEditorMode("edit")
+    setEditingId(id)
+    setEditorValues(EMPTY_FORM_VALUES)
+    setEditorOpen(true)
+    setEditorLoading(true)
+    setEditorError("")
 
-        const group = await fetchMaterialGroup({
-          apiUrl,
-          accessToken: token,
-          id,
-          organizationId: selectedOrganizationId || undefined,
-        })
+    try {
+      const token = readToken()
+      if (!token) return
 
-        setEditorInitialValues({
-          name: group.name ?? "",
-          description: group.description ?? "",
-          isActive: group.isActive !== false,
-        })
-      } catch (caughtError) {
-        const message =
-          caughtError instanceof Error
-            ? caughtError.message
-            : "Unable to load the selected material group."
+      const rec = await fetchMaterialGroup({ apiUrl, accessToken: token, id, organizationId })
+      if (!isCurrent()) return
 
-        if (!handleAuthFailure(message)) {
-          setEditorError(message)
-          toast.error(message)
-        }
-      } finally {
-        setEditorLoading(false)
+      setEditorValues({
+        name: rec.name ?? "",
+        description: rec.description ?? "",
+        isActive: rec.isActive !== false,
+      })
+    } catch (caught) {
+      if (!isCurrent()) return
+      const message = errorMessage(caught, "Unable to load the material group record right now.")
+      if (!handleAuthFailure(message)) {
+        setEditorError(message)
+        toast.error(message)
       }
-    },
-    [apiUrl, handleAuthFailure, selectedOrganizationId]
-  )
+    } finally {
+      if (isCurrent()) setEditorLoading(false)
+    }
+  }, [apiUrl, handleAuthFailure, organizationId, readToken])
 
-  const submitEditor = useCallback(
-    async (values: MaterialGroupFormValues) => {
-      if (!values.name.trim()) {
-        setEditorError("Material group name is required.")
-        return
+  // The dialog calls this only with values that pass its checks.
+  const submitEditor = useCallback(async (values: MaterialGroupFormValues) => {
+    const session = editorSessionRef.current
+    const isCurrent = () => editorSessionRef.current === session
+
+    setEditorSubmitting(true)
+    setEditorError("")
+
+    try {
+      const token = readToken()
+      if (!token) return
+
+      if (editorMode === "create") {
+        await createMaterialGroup({ apiUrl, accessToken: token, payload: values, organizationId })
+        toast.success("Material group created successfully.")
+      } else if (editingId != null) {
+        await updateMaterialGroup({ apiUrl, accessToken: token, id: editingId, payload: values, organizationId })
+        toast.success("Material group updated successfully.")
       }
 
-      setEditorSubmitting(true)
-      setEditorError("")
-
-      try {
-        const token = window.localStorage.getItem("access_token")
-        if (!token) {
-          handleAuthFailure("Your session expired. Please sign in again.")
-          return
-        }
-
-        if (editorMode === "create") {
-          await createMaterialGroup({
-            apiUrl,
-            accessToken: token,
-            payload: values,
-            organizationId: selectedOrganizationId || undefined,
-          })
-          toast.success("Material group created successfully.")
-        } else if (editingId) {
-          await updateMaterialGroup({
-            apiUrl,
-            accessToken: token,
-            id: editingId,
-            payload: values,
-            organizationId: selectedOrganizationId || undefined,
-          })
-          toast.success("Material group updated successfully.")
-        }
-
-        setEditorOpen(false)
-        setEditorInitialValues(DEFAULT_FORM_VALUES)
-        setEditingId(null)
-        triggerRefresh()
-      } catch (caughtError) {
-        const message =
-          caughtError instanceof Error
-            ? caughtError.message
-            : "Unable to save the material group right now."
-
-        if (!handleAuthFailure(message)) {
-          setEditorError(message)
-          toast.error(message)
-        }
-      } finally {
-        setEditorSubmitting(false)
+      if (isCurrent()) closeEditor()
+      triggerRefresh()
+    } catch (caught) {
+      const message = errorMessage(caught, "Unable to save the material group right now.")
+      if (!handleAuthFailure(message)) {
+        if (isCurrent()) setEditorError(message)
+        toast.error(message)
       }
-    },
-    [
-      apiUrl,
-      editorMode,
-      editingId,
-      handleAuthFailure,
-      selectedOrganizationId,
-      triggerRefresh,
-    ]
-  )
-
-  const requestSoftDelete = useCallback((group: MaterialGroupRecord) => {
-    setDeleteTarget(group)
-  }, [])
+    } finally {
+      if (isCurrent()) setEditorSubmitting(false)
+    }
+  }, [apiUrl, closeEditor, editingId, editorMode, handleAuthFailure, organizationId, readToken, triggerRefresh])
 
   const confirmSoftDelete = useCallback(async () => {
     if (!deleteTarget || deleteWorking) return
-
-    if (!accessRules?.canDelete) {
-      toast.error("You do not have permission to delete material groups.")
-      return
-    }
-
     setDeleteWorking(true)
 
     try {
-      const token = window.localStorage.getItem("access_token")
-      if (!token) {
-        handleAuthFailure("Your session expired. Please sign in again.")
-        return
-      }
+      const token = readToken()
+      if (!token) return
 
-      await softDeleteMaterialGroup({
-        apiUrl,
-        accessToken: token,
-        id: deleteTarget.id,
-        organizationId: selectedOrganizationId || undefined,
-      })
-      setRecentlyDeletedGroup(deleteTarget)
+      await softDeleteMaterialGroup({ apiUrl, accessToken: token, id: deleteTarget.id, organizationId })
+      setRecentlyDeleted(deleteTarget)
       setDeleteTarget(null)
       toast.success("Material group moved to recently deleted.")
       triggerRefresh()
-    } catch (caughtError) {
-      const message =
-        caughtError instanceof Error
-          ? caughtError.message
-          : "Unable to delete the material group right now."
-
+    } catch (caught) {
+      const message = errorMessage(caught, "Unable to delete the material group right now.")
       if (!handleAuthFailure(message)) toast.error(message)
     } finally {
       setDeleteWorking(false)
     }
-  }, [
-    accessRules?.canDelete,
-    apiUrl,
-    deleteTarget,
-    deleteWorking,
-    handleAuthFailure,
-    selectedOrganizationId,
-    triggerRefresh,
-  ])
+  }, [apiUrl, deleteTarget, deleteWorking, handleAuthFailure, organizationId, readToken, triggerRefresh])
 
-  function openPendingActionDialog(
-    group: MaterialGroupRecord,
-    action: PendingDeleteMode
-  ) {
-    setPendingActionTarget(group)
-    setPendingActionMode(action)
-  }
+  const openPendingAction = useCallback((materialGroup: MaterialGroupRecord, mode: DeletedMaterialGroupActionMode) => {
+    setPendingTarget(materialGroup)
+    setPendingMode(mode)
+  }, [])
 
   const confirmPendingAction = useCallback(async () => {
-    if (!pendingActionTarget || !pendingActionMode || pendingActionWorking) {
-      return
-    }
-
-    setPendingActionWorking(true)
+    if (!pendingTarget || !pendingMode || pendingWorking) return
+    setPendingWorking(true)
 
     try {
-      const token = window.localStorage.getItem("access_token")
-      if (!token) {
-        handleAuthFailure("Your session expired. Please sign in again.")
-        return
-      }
+      const token = readToken()
+      if (!token) return
 
-      if (pendingActionMode === "restore") {
-        if (!accessRules?.canUpdate) {
-          toast.error("You do not have permission to restore material groups.")
-          return
-        }
-
-        await restoreMaterialGroup({
-          apiUrl,
-          accessToken: token,
-          id: pendingActionTarget.id,
-          organizationId: selectedOrganizationId || undefined,
-        })
+      if (pendingMode === "restore") {
+        await restoreMaterialGroup({ apiUrl, accessToken: token, id: pendingTarget.id, organizationId })
         toast.success("Material group restored successfully.")
       } else {
-        if (!accessRules?.canDelete) {
-          toast.error(
-            "You do not have permission to permanently delete material groups."
-          )
-          return
-        }
-
-        await permanentlyDeleteMaterialGroup({
-          apiUrl,
-          accessToken: token,
-          id: pendingActionTarget.id,
-          organizationId: selectedOrganizationId || undefined,
-        })
+        await permanentlyDeleteMaterialGroup({ apiUrl, accessToken: token, id: pendingTarget.id, organizationId })
         toast.success("Material group deleted permanently.")
       }
 
-      if (recentlyDeletedGroup?.id === pendingActionTarget.id) {
-        setRecentlyDeletedGroup(null)
-      }
-
-      setPendingActionTarget(null)
-      setPendingActionMode(null)
+      if (recentlyDeleted?.id === pendingTarget.id) setRecentlyDeleted(null)
+      setPendingTarget(null)
+      setPendingMode(null)
       triggerRefresh()
-    } catch (caughtError) {
-      const message =
-        caughtError instanceof Error
-          ? caughtError.message
-          : "Unable to complete the delete action right now."
-
+    } catch (caught) {
+      const message = errorMessage(caught, "Unable to complete the delete action right now.")
       if (!handleAuthFailure(message)) toast.error(message)
     } finally {
-      setPendingActionWorking(false)
+      setPendingWorking(false)
     }
-  }, [
-    accessRules?.canDelete,
-    accessRules?.canUpdate,
-    apiUrl,
-    handleAuthFailure,
-    pendingActionMode,
-    pendingActionTarget,
-    pendingActionWorking,
-    recentlyDeletedGroup?.id,
-    selectedOrganizationId,
-    triggerRefresh,
-  ])
+  }, [apiUrl, handleAuthFailure, organizationId, pendingMode, pendingTarget, pendingWorking, readToken, recentlyDeleted, triggerRefresh])
 
-  const pageSummary = useMemo(() => {
-    if (!meta || meta.total === 0) return "No material groups found"
-    const start = (meta.page - 1) * meta.limit + 1
-    const end = Math.min(meta.page * meta.limit, meta.total)
-    return `Showing ${start}-${end} of ${meta.total}`
-  }, [meta])
+  const activeTotal = meta?.total ?? materialGroups.length
+  const deletedTotal = deletedMeta?.total ?? deletedMaterialGroups.length
+  const activeOnPage = materialGroups.filter((materialGroup) => materialGroup.isActive !== false).length
 
-  const deletedPageSummary = useMemo(() => {
-    if (!deletedMeta || deletedMeta.total === 0) {
-      return "No deleted material groups found"
-    }
-    const start = (deletedMeta.page - 1) * deletedMeta.limit + 1
-    const end = Math.min(deletedMeta.page * deletedMeta.limit, deletedMeta.total)
-    return `Showing ${start}-${end} of ${deletedMeta.total}`
-  }, [deletedMeta])
+  // The state shown instead of the tables, if any.
+  const problem =
+    access && !access.canView
+      ? {
+          title: "Material group access unavailable",
+          description:
+            loadedAccess?.error || "You do not have permission to view the Material Group Entry menu for the selected organization.",
+          actionLabel: "Retry",
+        }
+      : error
+        ? { title: "Unable to load material groups", description: error, actionLabel: "Try again" }
+        : null
 
-  const columns = useMemo<ColumnDef<MaterialGroupRecord>[]>(
-    () => [
-      {
-        id: "name",
-        header: "Group",
-        cell: ({ row }) => (
-          <div className="pl-4">
-            <p className="truncate text-xs font-semibold text-slate-950 dark:text-slate-50">
-              {row.original.name}
-            </p>
-          </div>
-        ),
-      },
-      {
-        id: "description",
-        header: "Description",
-        cell: ({ row }) => (
-          <span className="line-clamp-2 max-w-72 text-xs font-medium text-slate-700 dark:text-slate-200">
-            {row.original.description || "-"}
-          </span>
-        ),
-      },
-      {
-        id: "status",
-        header: "Status",
-        cell: ({ row }) => (
-          <Badge
-            variant={getStatusTone(row.original)}
-            className="rounded-full px-3 py-1"
-          >
-            {getStatusLabel(row.original)}
-          </Badge>
-        ),
-      },
-      {
-        id: "created",
-        header: "Created",
-        cell: ({ row }) => (
-          <p className="text-xs text-slate-700 dark:text-slate-200">
-            {formatDate(row.original.created_at)}
-          </p>
-        ),
-      },
-      {
-        id: "actions",
-        header: () => <span className="pr-4">Actions</span>,
-        cell: ({ row }) => {
-          const hasActions = accessRules?.canUpdate || accessRules?.canDelete
+  // Nothing of this organization has finished loading yet (also while redirecting to sign-in).
+  const starting = !problem && (!access || !loaded || loaded.organizationId !== organizationId)
 
-          if (!hasActions) {
-            return (
-              <div className="pr-4 text-right text-xs text-slate-400 dark:text-slate-500">
-                No actions
-              </div>
-            )
-          }
-
-          return (
-            <div className="pr-4 text-right">
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-sm"
-                    className="rounded-full"
-                  >
-                    <MoreHorizontal className="size-3.5" />
-                    <span className="sr-only">Open actions</span>
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-48">
-                  {accessRules?.canUpdate ? (
-                    <DropdownMenuItem
-                      onSelect={() => openEditDialog(row.original.id)}
-                    >
-                      Edit material group
-                    </DropdownMenuItem>
-                  ) : null}
-                  {accessRules?.canUpdate && accessRules?.canDelete ? (
-                    <DropdownMenuSeparator />
-                  ) : null}
-                  {accessRules?.canDelete ? (
-                    <DropdownMenuItem
-                      variant="destructive"
-                      onSelect={() => requestSoftDelete(row.original)}
-                    >
-                      Delete material group
-                    </DropdownMenuItem>
-                  ) : null}
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </div>
-          )
-        },
-      },
-    ],
-    [accessRules, openEditDialog, requestSoftDelete]
+  const header = (
+    <ModulePageHeader
+      eyebrow="App configuration"
+      title="Material Group Entry"
+      description="Create and maintain material group records for the selected organization."
+      badges={
+        problem
+          ? []
+          : [
+              { label: `Total ${activeTotal}`, variant: "secondary" },
+              { label: `Active ${activeOnPage}` },
+              ...(canSeeDeleted ? [{ label: `Deleted ${deletedTotal}` }] : []),
+              ...(recentlyDeleted ? [{ label: "Recently deleted", variant: "destructive" as const }] : []),
+            ]
+      }
+      onRefresh={triggerRefresh}
+      onCreate={!problem && access?.canCreate ? openCreateDialog : undefined}
+      createLabel="New group"
+    />
   )
-
-  const table = useReactTable({
-    data: groups,
-    columns,
-    getCoreRowModel: getCoreRowModel(),
-  })
-
-  const deletedColumns = useMemo<ColumnDef<MaterialGroupRecord>[]>(
-    () => [
-      {
-        id: "name",
-        header: "Group",
-        cell: ({ row }) => (
-          <div className="pl-4">
-            <p className="truncate text-xs font-semibold text-slate-950 dark:text-slate-50">
-              {row.original.name}
-            </p>
-          </div>
-        ),
-      },
-      {
-        id: "description",
-        header: "Description",
-        cell: ({ row }) => (
-          <span className="line-clamp-2 max-w-72 text-xs font-medium text-slate-700 dark:text-slate-200">
-            {row.original.description || "-"}
-          </span>
-        ),
-      },
-      {
-        id: "status",
-        header: "Status",
-        cell: ({ row }) => (
-          <Badge
-            variant={getStatusTone(row.original)}
-            className="rounded-full px-3 py-1"
-          >
-            {getStatusLabel(row.original)}
-          </Badge>
-        ),
-      },
-      {
-        id: "deleted",
-        header: "Deleted",
-        cell: ({ row }) => (
-          <p className="text-xs text-slate-700 dark:text-slate-200">
-            {formatDate(row.original.deleted_at)}
-          </p>
-        ),
-      },
-      {
-        id: "actions",
-        header: () => <span className="pr-4">Actions</span>,
-        cell: ({ row }) => {
-          const hasActions = accessRules?.canUpdate || accessRules?.canDelete
-
-          if (!hasActions) {
-            return (
-              <div className="pr-4 text-right text-xs text-slate-400 dark:text-slate-500">
-                No actions
-              </div>
-            )
-          }
-
-          return (
-            <div className="pr-4 text-right">
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-sm"
-                    className="rounded-full"
-                  >
-                    <MoreHorizontal className="size-3.5" />
-                    <span className="sr-only">Open deleted item actions</span>
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-48">
-                  {accessRules?.canUpdate ? (
-                    <DropdownMenuItem
-                      onSelect={() =>
-                        openPendingActionDialog(row.original, "restore")
-                      }
-                    >
-                      Restore material group
-                    </DropdownMenuItem>
-                  ) : null}
-                  {accessRules?.canUpdate && accessRules?.canDelete ? (
-                    <DropdownMenuSeparator />
-                  ) : null}
-                  {accessRules?.canDelete ? (
-                    <DropdownMenuItem
-                      variant="destructive"
-                      onSelect={() =>
-                        openPendingActionDialog(row.original, "permanent")
-                      }
-                    >
-                      Delete permanently
-                    </DropdownMenuItem>
-                  ) : null}
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </div>
-          )
-        },
-      },
-    ],
-    [accessRules]
-  )
-
-  const deletedTable = useReactTable({
-    data: deletedGroups,
-    columns: deletedColumns,
-    getCoreRowModel: getCoreRowModel(),
-  })
-
-  const activeTotal = meta?.total ?? groups.length
-  const deletedTotal = deletedMeta?.total ?? deletedGroups.length
-  const activeCount = useMemo(
-    () => groups.filter((group) => group.deleted_at == null).length,
-    [groups]
-  )
-
-  function clearFilters() {
-    setFilters(DEFAULT_FILTERS)
-    setPage(1)
-  }
-
-  if (loadingAccessRules && loading && loadingDeletedGroups) {
-    return (
-      <div className="space-y-4 p-4 sm:p-6 lg:p-8">
-        <Skeleton className="h-32 rounded-2xl" />
-        <Skeleton className="h-96 rounded-2xl" />
-      </div>
-    )
-  }
-
-  if (!loadingAccessRules && accessRules && !accessRules.canView) {
-    return (
-      <div className="space-y-6 p-4 sm:p-6 lg:p-8">
-        <Card>
-          <CardContent className="p-6">
-            <h1 className="text-2xl font-semibold">Material Group Entry</h1>
-            <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
-              You do not have permission to view this menu for the selected
-              organization.
-            </p>
-          </CardContent>
-        </Card>
-      </div>
-    )
-  }
 
   return (
     <div className="flex h-full min-h-0 flex-col overflow-hidden">
       <ScrollArea className="h-full">
-        <div className="space-y-6 p-4 sm:p-6 lg:p-8">
-          <Card className="overflow-hidden border-white/60 bg-white/85 shadow-[0_20px_80px_rgba(15,23,42,0.08)] backdrop-blur dark:border-white/10 dark:bg-slate-950/75">
-            <CardContent className="p-4 sm:p-8 sm:py-5">
-              <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-                <div className="space-y-1.5">
-                  <p className="text-sm font-medium tracking-[0.18em] text-slate-500 uppercase dark:text-slate-400">
-                    App configuration
-                  </p>
-                  <h1 className="text-2xl font-semibold tracking-tight text-slate-950 sm:text-4xl dark:text-white">
-                    Material Group Entry
-                  </h1>
-                  <p className="max-w-2xl text-sm leading-6 text-slate-600 dark:text-slate-300">
-                    Create and maintain material group records for the selected
-                    organization.
-                  </p>
+        <div className={PAGE_CLASS}>
+          {starting ? (
+            <PageSkeleton />
+          ) : problem ? (
+            <>
+              {header}
+              <EmptyState
+                title={problem.title}
+                description={problem.description}
+                actionLabel={problem.actionLabel}
+                onAction={triggerRefresh}
+              />
+            </>
+          ) : (
+            <>
+              {header}
 
-                  <div className="flex flex-wrap gap-2 pt-2">
-                    <Badge
-                      variant="secondary"
-                      className="rounded-full px-3 py-1"
-                    >
-                      Total {activeTotal}
-                    </Badge>
-                    <Badge variant="outline" className="rounded-full px-3 py-1">
-                      Active {activeCount}
-                    </Badge>
-                    <Badge variant="outline" className="rounded-full px-3 py-1">
-                      Deleted {deletedTotal}
-                    </Badge>
-                    {recentlyDeletedGroup ? (
-                      <Badge
-                        variant="destructive"
-                        className="rounded-full px-3 py-1"
-                      >
-                        Recently deleted
-                      </Badge>
-                    ) : null}
-                  </div>
-                </div>
+              {recentlyDeleted ? (
+                <Card className="border-amber-200 bg-amber-50/80 shadow-sm dark:border-amber-500/30 dark:bg-amber-500/10">
+                  <CardContent className="p-4 sm:p-5">
+                    <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+                      <div className="space-y-1">
+                        <p className="text-sm font-semibold text-amber-950 dark:text-amber-50">Recently deleted material group</p>
+                        <p className="text-sm text-amber-900/80 dark:text-amber-100/85">
+                          {getMaterialGroupLabel(recentlyDeleted)} was soft deleted and can still be restored.
+                        </p>
+                      </div>
+                      {access?.canDelete ? (
+                        <div className="flex flex-wrap gap-2">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            className="rounded-xl border-amber-300 bg-white/70 text-amber-950 hover:bg-white dark:border-amber-400/40 dark:bg-transparent dark:text-amber-50"
+                            onClick={() => openPendingAction(recentlyDeleted, "restore")}
+                          >
+                            <Undo2 className="size-3.5" />
+                            Restore
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="destructive"
+                            className="rounded-xl"
+                            onClick={() => openPendingAction(recentlyDeleted, "permanent")}
+                          >
+                            <Trash2 className="size-3.5" />
+                            Delete permanently
+                          </Button>
+                        </div>
+                      ) : null}
+                    </div>
+                  </CardContent>
+                </Card>
+              ) : null}
 
-                <div className="flex flex-col gap-3 sm:flex-row">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={triggerRefresh}
-                    className="rounded-xl"
-                  >
-                    <RefreshCcw className="size-3.5" />
-                    Refresh
-                  </Button>
-                  {accessRules?.canCreate ? (
-                    <Button
-                      type="button"
-                      onClick={openCreateDialog}
-                      className="rounded-xl"
-                    >
-                      <Plus className="size-3.5" />
-                      New group
-                    </Button>
-                  ) : null}
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-
-          {recentlyDeletedGroup ? (
-            <Card className="border-amber-200 bg-amber-50/80 shadow-sm dark:border-amber-500/30 dark:bg-amber-500/10">
-              <CardContent className="p-4 sm:p-5">
-                <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-                  <div className="space-y-1">
-                    <p className="text-sm font-semibold text-amber-950 dark:text-amber-50">
-                      Recently deleted material group
-                    </p>
-                    <p className="text-sm text-amber-900/80 dark:text-amber-100/85">
-                      {getMaterialGroupLabel(recentlyDeletedGroup)} was soft
-                      deleted and can still be restored.
-                    </p>
-                  </div>
-                  <div className="flex flex-wrap gap-2">
-                    {accessRules?.canUpdate ? (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        className="rounded-xl border-amber-300 bg-white/70 text-amber-950 hover:bg-white dark:border-amber-400/40 dark:bg-transparent dark:text-amber-50"
-                        onClick={() =>
-                          openPendingActionDialog(
-                            recentlyDeletedGroup,
-                            "restore"
-                          )
-                        }
-                      >
-                        <Undo2 className="size-3.5" />
-                        Restore
-                      </Button>
-                    ) : null}
-                    {accessRules?.canDelete ? (
-                      <Button
-                        type="button"
-                        variant="destructive"
-                        className="rounded-xl"
-                        onClick={() =>
-                          openPendingActionDialog(
-                            recentlyDeletedGroup,
-                            "permanent"
-                          )
-                        }
-                      >
-                        <Trash2 className="size-3.5" />
-                        Delete permanently
-                      </Button>
-                    ) : null}
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          ) : null}
-
-          <Card className="overflow-hidden border-white/60 bg-white/80 shadow-[0_20px_80px_rgba(15,23,42,0.08)] backdrop-blur dark:border-white/10 dark:bg-slate-950/70">
-            <CardHeader className="border-b border-slate-200/70 py-3 dark:border-white/10">
-              <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
-                <div>
-                  <CardTitle className="text-base">
-                    Material groups table
-                  </CardTitle>
-                  <CardDescription>{pageSummary}</CardDescription>
-                </div>
-                <Badge variant="outline" className="w-fit rounded-full px-3 py-1">
-                  Page {meta?.totalPages ? meta.page : 0} of{" "}
-                  {meta?.totalPages ?? 0}
-                </Badge>
-              </div>
-            </CardHeader>
-
-            <CardContent className="p-3 sm:px-2">
-              <form
-                onSubmit={(event) => {
-                  event.preventDefault()
+              <ActiveMaterialGroupsSection
+                data={materialGroups}
+                meta={meta}
+                loading={loading}
+                page={page}
+                limit={limit}
+                filters={activeFilters}
+                access={access ?? NO_ACCESS}
+                onFilterChange={(next) => {
+                  setActiveFilters(next)
                   setPage(1)
                 }}
-                className="grid gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_minmax(0,0.9fr)_auto]"
-              >
-                <div className="min-w-0 space-y-1">
-                  <label className="text-xs font-medium text-slate-700 dark:text-slate-300">
-                    Group name
-                  </label>
-                  <Input
-                    value={filters.name}
-                    className="h-7 rounded-md px-2 text-xs"
-                    onChange={(event) =>
-                      setFilters({ ...filters, name: event.target.value })
-                    }
-                    placeholder="Input group name"
-                  />
-                </div>
-                <div className="min-w-0 space-y-1">
-                  <label className="text-xs font-medium text-slate-700 dark:text-slate-300">
-                    Description
-                  </label>
-                  <Input
-                    value={filters.description}
-                    className="h-7 rounded-md px-2 text-xs"
-                    onChange={(event) =>
-                      setFilters({
-                        ...filters,
-                        description: event.target.value,
-                      })
-                    }
-                    placeholder="Input description"
-                  />
-                </div>
-                <div className="min-w-0 space-y-1">
-                  <label className="text-xs font-medium text-slate-700 dark:text-slate-300">
-                    Status
-                  </label>
-                  <AppSelect
-                    value={filters.isActive || ALL_STATUS_VALUE}
-                    onValueChange={(value) =>
-                      setFilters({
-                        ...filters,
-                        isActive:
-                          value === ALL_STATUS_VALUE ? "" : value,
-                      })
-                    }
-                    placeholder="All statuses"
-                    options={[
-                      { value: ALL_STATUS_VALUE, label: "All statuses" },
-                      { value: "true", label: "Active" },
-                      { value: "false", label: "Inactive" },
-                    ]}
-                  />
-                </div>
-                <div className="flex flex-col gap-2 sm:col-span-2 sm:flex-row sm:items-end sm:justify-end xl:col-span-1">
-                  <Button type="submit" className="w-full rounded-xl sm:w-auto">
-                    <Search className="size-3.5" />
-                    Search
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className="w-full rounded-xl sm:w-auto"
-                    onClick={clearFilters}
-                  >
-                    Reset
-                  </Button>
-                </div>
-              </form>
-            </CardContent>
+                onPageChange={setPage}
+                onLimitChange={setLimit}
+                onEdit={openEditDialog}
+                onDelete={setDeleteTarget}
+              />
 
-            <CardContent className="border-t border-slate-200/70 p-0 dark:border-white/10">
-              {error ? (
-                <div className="p-6 text-sm text-red-700 dark:text-red-300">
-                  {error}
-                </div>
-              ) : (
-                <AppDataTable
-                  table={table}
-                  pageSummary={pageSummary}
-                  page={page}
-                  totalPages={meta?.totalPages ?? 1}
-                  pageSize={limit}
-                  isLoading={loading}
-                  pageSizeOptions={[5, 10, 25, 50]}
-                  onPageChange={setPage}
-                  onPageSizeChange={(nextPageSize) => {
-                    setLimit(nextPageSize)
-                    setPage(1)
-                  }}
-                  emptyState={
-                    <div className="flex min-h-72 flex-col items-center justify-center px-6 py-12 text-center">
-                      <p className="text-sm font-semibold">
-                        No material groups found
-                      </p>
-                      <p className="mt-1 text-xs text-slate-500">
-                        Try clearing or relaxing the current filters.
-                      </p>
-                    </div>
-                  }
-                />
-              )}
-            </CardContent>
-          </Card>
-
-          <Card className="overflow-hidden border-white/60 bg-white/80 shadow-[0_20px_80px_rgba(15,23,42,0.08)] backdrop-blur dark:border-white/10 dark:bg-slate-950/70">
-            <CardHeader className="border-b border-slate-200/70 py-3 dark:border-white/10">
-              <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
-                <div>
-                  <CardTitle className="text-base">
-                    Deleted material groups
-                  </CardTitle>
-                  <CardDescription>{deletedPageSummary}</CardDescription>
-                </div>
-                <Badge variant="outline" className="w-fit rounded-full px-3 py-1">
-                  {deletedTotal} deleted
-                </Badge>
-              </div>
-            </CardHeader>
-
-            <CardContent className="p-3 sm:px-2">
-              <form
-                onSubmit={(event) => {
-                  event.preventDefault()
-                  setDeletedPage(1)
-                }}
-                className="grid gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_minmax(0,0.9fr)_auto]"
-              >
-                <div className="min-w-0 space-y-1">
-                  <label className="text-xs font-medium text-slate-700 dark:text-slate-300">
-                    Group name
-                  </label>
-                  <Input
-                    value={deletedFilters.name}
-                    className="h-7 rounded-md px-2 text-xs"
-                    onChange={(event) =>
-                      setDeletedFilters({
-                        ...deletedFilters,
-                        name: event.target.value,
-                      })
-                    }
-                    placeholder="Input group name"
-                  />
-                </div>
-                <div className="min-w-0 space-y-1">
-                  <label className="text-xs font-medium text-slate-700 dark:text-slate-300">
-                    Description
-                  </label>
-                  <Input
-                    value={deletedFilters.description}
-                    className="h-7 rounded-md px-2 text-xs"
-                    onChange={(event) =>
-                      setDeletedFilters({
-                        ...deletedFilters,
-                        description: event.target.value,
-                      })
-                    }
-                    placeholder="Input description"
-                  />
-                </div>
-                <div className="min-w-0 space-y-1">
-                  <label className="text-xs font-medium text-slate-700 dark:text-slate-300">
-                    Status
-                  </label>
-                  <AppSelect
-                    value={deletedFilters.isActive || ALL_STATUS_VALUE}
-                    onValueChange={(value) =>
-                      setDeletedFilters({
-                        ...deletedFilters,
-                        isActive:
-                          value === ALL_STATUS_VALUE ? "" : value,
-                      })
-                    }
-                    placeholder="All statuses"
-                    options={[
-                      { value: ALL_STATUS_VALUE, label: "All statuses" },
-                      { value: "true", label: "Active" },
-                      { value: "false", label: "Inactive" },
-                    ]}
-                  />
-                </div>
-                <div className="flex flex-col gap-2 sm:col-span-2 sm:flex-row sm:items-end sm:justify-end xl:col-span-1">
-                  <Button type="submit" className="w-full rounded-xl sm:w-auto">
-                    <Search className="size-3.5" />
-                    Search
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className="w-full rounded-xl sm:w-auto"
-                    onClick={() => {
-                      setDeletedFilters(DEFAULT_FILTERS)
-                      setDeletedPage(1)
-                    }}
-                  >
-                    Reset
-                  </Button>
-                </div>
-              </form>
-            </CardContent>
-
-            <CardContent className="border-t border-slate-200/70 p-0 dark:border-white/10">
-              {deletedError ? (
-                <div className="p-6 text-sm text-red-700 dark:text-red-300">
-                  {deletedError}
-                </div>
-              ) : (
-                <AppDataTable
-                  table={deletedTable}
-                  pageSummary={deletedPageSummary}
+              {canSeeDeleted ? (
+                <DeletedMaterialGroupsSection
+                  data={deletedMaterialGroups}
+                  meta={deletedMeta}
+                  loading={loading}
                   page={deletedPage}
-                  totalPages={deletedMeta?.totalPages ?? 1}
-                  pageSize={deletedLimit}
-                  isLoading={loadingDeletedGroups}
-                  pageSizeOptions={[5, 10, 25, 50]}
-                  onPageChange={setDeletedPage}
-                  onPageSizeChange={(nextPageSize) => {
-                    setDeletedLimit(nextPageSize)
+                  limit={deletedLimit}
+                  filters={deletedFilters}
+                  access={access ?? NO_ACCESS}
+                  onFilterChange={(next) => {
+                    setDeletedFilters(next)
                     setDeletedPage(1)
                   }}
-                  emptyState={
-                    <div className="flex min-h-72 flex-col items-center justify-center px-6 py-12 text-center">
-                      <p className="text-sm font-semibold">
-                        No deleted material groups found
-                      </p>
-                      <p className="mt-1 text-xs text-slate-500">
-                        Try clearing or relaxing the current filters.
-                      </p>
-                    </div>
-                  }
+                  onPageChange={setDeletedPage}
+                  onLimitChange={setDeletedLimit}
+                  onOpenAction={openPendingAction}
                 />
-              )}
-            </CardContent>
-          </Card>
+              ) : null}
+            </>
+          )}
         </div>
       </ScrollArea>
 
@@ -1331,42 +645,33 @@ export function MaterialGroupWorkspace({ apiUrl }: { apiUrl: string }) {
         submitting={editorSubmitting}
         error={editorError}
         mode={editorMode}
-        initialValues={editorInitialValues}
+        values={editorValues}
+        onValuesChange={setEditorValues}
         onOpenChange={(open) => {
-          setEditorOpen(open)
-
-          if (!open) {
-            setEditorInitialValues(DEFAULT_FORM_VALUES)
-            setEditorError("")
-            setEditorLoading(false)
-            setEditorSubmitting(false)
-            setEditingId(null)
-          }
+          if (!open) closeEditor()
         }}
         onSubmit={submitEditor}
       />
 
       <DeleteConfirmDialog
         open={Boolean(deleteTarget)}
-        group={deleteTarget}
+        materialGroup={deleteTarget}
         working={deleteWorking}
         onOpenChange={(open) => {
-          if (!open) {
-            setDeleteTarget(null)
-          }
+          if (!open) setDeleteTarget(null)
         }}
         onConfirm={confirmSoftDelete}
       />
 
-      <RecentlyDeletedDialog
-        open={Boolean(pendingActionTarget && pendingActionMode)}
-        action={pendingActionMode ?? "restore"}
-        group={pendingActionTarget}
-        working={pendingActionWorking}
+      <DeletedActionDialog
+        open={Boolean(pendingTarget && pendingMode)}
+        action={pendingMode ?? "restore"}
+        materialGroup={pendingTarget}
+        working={pendingWorking}
         onOpenChange={(open) => {
           if (!open) {
-            setPendingActionTarget(null)
-            setPendingActionMode(null)
+            setPendingTarget(null)
+            setPendingMode(null)
           }
         }}
         onConfirm={confirmPendingAction}

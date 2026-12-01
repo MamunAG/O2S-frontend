@@ -1,9 +1,9 @@
 import type {
   ApiResponse,
-  PaginatedResponse,
   SupplierFilterValues,
   SupplierFormValues,
   SupplierRecord,
+  PaginatedResponse,
 } from "./supplier.types"
 
 function buildApiUrl(apiUrl: string, path: string) {
@@ -24,8 +24,13 @@ function buildRequestHeaders({
     Accept: "application/json",
   }
 
-  if (contentType) headers["Content-Type"] = contentType
-  if (organizationId) headers["x-organization-id"] = organizationId
+  if (contentType) {
+    headers["Content-Type"] = contentType
+  }
+
+  if (organizationId) {
+    headers["x-organization-id"] = organizationId
+  }
 
   return headers
 }
@@ -44,47 +49,38 @@ async function readJsonResponse<T>(response: Response) {
   }
 
   if (response.status === 403) {
-    throw new Error(
-      payload?.message ||
-        "You do not have permission to complete this supplier action."
-    )
+    throw new Error(payload?.message || "You do not have permission to complete this supplier action.")
   }
 
   if (!response.ok || !payload?.success) {
-    throw new Error(
-      payload?.message || "Unable to complete the supplier request right now."
-    )
+    throw new Error(payload?.message || "Unable to complete the supplier request right now.")
   }
 
   return payload
 }
 
 function appendFilterParams(url: URL, filters: Partial<SupplierFilterValues>) {
-  if (filters.name?.trim()) url.searchParams.set("name", filters.name.trim())
-  if (filters.code?.trim()) url.searchParams.set("code", filters.code.trim())
-  if (filters.contact?.trim())
-    url.searchParams.set("contact", filters.contact.trim())
-  if (filters.email?.trim()) url.searchParams.set("email", filters.email.trim())
-  if (filters.address?.trim())
-    url.searchParams.set("address", filters.address.trim())
-  if (filters.isActive?.trim())
-    url.searchParams.set("isActive", filters.isActive.trim())
+  for (const [key, value] of Object.entries(filters)) {
+    const trimmedValue = value?.trim()
+    if (trimmedValue) url.searchParams.set(key, trimmedValue)
+  }
 }
 
+// null, not undefined: a field left out of the payload keeps its stored value, so it could never be cleared.
 function optionalString(value: string) {
   const trimmedValue = value.trim()
-  return trimmedValue || undefined
+  return trimmedValue || null
 }
 
-function buildSupplierPayload(payload: SupplierFormValues) {
+function buildSupplierPayload(values: SupplierFormValues) {
   return {
-    name: payload.name.trim(),
-    code: optionalString(payload.code),
-    contact: optionalString(payload.contact),
-    email: optionalString(payload.email),
-    address: optionalString(payload.address),
-    remarks: optionalString(payload.remarks),
-    isActive: payload.isActive,
+    name: values.name.trim(),
+    code: optionalString(values.code),
+    contact: optionalString(values.contact),
+    email: optionalString(values.email),
+    address: optionalString(values.address),
+    remarks: optionalString(values.remarks),
+    isActive: values.isActive,
   }
 }
 
@@ -108,8 +104,9 @@ export async function fetchSuppliers({
   const url = buildApiUrl(apiUrl, "/api/v1/supplier")
   url.searchParams.set("page", String(page))
   url.searchParams.set("limit", String(limit))
-
-  if (deletedOnly) url.searchParams.set("deletedOnly", "true")
+  if (deletedOnly) {
+    url.searchParams.set("deletedOnly", "true")
+  }
   appendFilterParams(url, filters)
 
   const response = await fetch(url, {
@@ -118,8 +115,7 @@ export async function fetchSuppliers({
     cache: "no-store",
   })
 
-  const payload =
-    await readJsonResponse<PaginatedResponse<SupplierRecord>>(response)
+  const payload = await readJsonResponse<PaginatedResponse<SupplierRecord>>(response)
 
   if (!payload.data?.items || !payload.data?.meta) {
     throw new Error("The supplier list was returned without pagination data.")
@@ -178,9 +174,7 @@ export async function createSupplier({
   const payloadData = await readJsonResponse<SupplierRecord>(response)
 
   if (!payloadData.data) {
-    throw new Error(
-      "The supplier was saved, but the created record was not returned."
-    )
+    throw new Error("The supplier was saved, but the created record was not returned.")
   }
 
   return payloadData.data
@@ -275,9 +269,7 @@ export async function updateSupplier({
   const payloadData = await readJsonResponse<SupplierRecord>(response)
 
   if (!payloadData.data) {
-    throw new Error(
-      "The supplier was updated, but the updated record was not returned."
-    )
+    throw new Error("The supplier was updated, but the updated record was not returned.")
   }
 
   return payloadData.data
@@ -313,13 +305,10 @@ export async function restoreSupplier({
   id: string
   organizationId?: string
 }) {
-  const response = await fetch(
-    buildApiUrl(apiUrl, `/api/v1/supplier/${id}/restore`),
-    {
-      method: "POST",
-      headers: buildRequestHeaders({ accessToken, organizationId }),
-    }
-  )
+  const response = await fetch(buildApiUrl(apiUrl, `/api/v1/supplier/${id}/restore`), {
+    method: "POST",
+    headers: buildRequestHeaders({ accessToken, organizationId }),
+  })
 
   await readJsonResponse(response)
 }
@@ -335,13 +324,10 @@ export async function permanentlyDeleteSupplier({
   id: string
   organizationId?: string
 }) {
-  const response = await fetch(
-    buildApiUrl(apiUrl, `/api/v1/supplier/${id}/permanent`),
-    {
-      method: "DELETE",
-      headers: buildRequestHeaders({ accessToken, organizationId }),
-    }
-  )
+  const response = await fetch(buildApiUrl(apiUrl, `/api/v1/supplier/${id}/permanent`), {
+    method: "DELETE",
+    headers: buildRequestHeaders({ accessToken, organizationId }),
+  })
 
   await readJsonResponse(response)
 }

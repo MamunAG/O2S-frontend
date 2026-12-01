@@ -1,10 +1,7 @@
 "use client"
 
-import { useEffect, useMemo } from "react"
-import { zodResolver } from "@hookform/resolvers/zod"
+import { useState, type FormEvent, type ReactNode } from "react"
 import { Loader2 } from "lucide-react"
-import { Controller, useForm, type FieldErrors, type SubmitHandler } from "react-hook-form"
-import { z } from "zod"
 
 import { Button } from "@/components/ui/button"
 import {
@@ -19,316 +16,248 @@ import { Input } from "@/components/ui/input"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Switch } from "@/components/ui/switch"
-import { Textarea } from "@/components/ui/textarea"
 
 import type { ModuleEntryFormValues } from "../module-entry.types"
 
-type ModuleEntryEditorMode = "create" | "edit"
-
-type ModuleEntryFormDialogProps = {
-  open: boolean
-  mode: ModuleEntryEditorMode
+type ModuleEntryFormProps = {
   loading: boolean
   submitting: boolean
   error: string
-  initialValues: ModuleEntryFormValues
+  mode: "create" | "edit"
+  values: ModuleEntryFormValues
+  onValuesChange: (values: ModuleEntryFormValues) => void
   onOpenChange: (open: boolean) => void
-  onSubmit: (values: ModuleEntryFormValues) => void | Promise<void>
+  onSubmit: (values: ModuleEntryFormValues) => void
 }
 
-type ModuleEntryFieldName = keyof ModuleEntryFormValues
+type ModuleEntryFormDialogProps = ModuleEntryFormProps & { open: boolean }
 
-const MODULE_ENTRY_FIELD_ORDER: ModuleEntryFieldName[] = [
-  "moduleName",
-  "moduleKey",
-  "description",
-  "displayOrder",
-  "isActive",
+type TextFieldName = "moduleName"
+
+type FieldName = TextFieldName | "displayOrder"
+
+type ValidationError = { field: FieldName; label: string; message: string }
+
+// The backend ModuleValidator's required fields and lengths, in the form's order.
+const TEXT_FIELDS: Array<{ name: TextFieldName; label: string; required?: boolean; maxLength: number }> = [
+  { name: "moduleName", label: "Module name", required: true, maxLength: 100 },
 ]
 
-const moduleEntryFormSchema = z.object({
-  moduleName: z.string().trim().min(1, "Module name is required."),
-  moduleKey: z.string().trim().min(1, "Module key is required."),
-  description: z.string().transform((value) => value.trim()),
-  displayOrder: z.coerce.number().int().min(0, "Display order must be zero or greater."),
-  isActive: z.boolean(),
-})
+// The API's serial no is a 32-bit integer.
+const MAX_DISPLAY_ORDER = 2147483647
 
-function getErrorMessage(error: unknown) {
-  if (typeof error === "string") {
-    return error
-  }
+function fieldId(name: keyof ModuleEntryFormValues) {
+  return `module-entry-field-${name}`
+}
 
-  if (error && typeof error === "object" && "message" in error) {
-    const message = (error as { message?: unknown }).message
-    if (typeof message === "string") {
-      return message
+/** One problem per field at most, in the form's order. */
+function validateModuleEntry(values: ModuleEntryFormValues) {
+  const errors: ValidationError[] = []
+
+  for (const { name, label, required, maxLength } of TEXT_FIELDS) {
+    const value = values[name].trim()
+
+    if (required && !value) {
+      errors.push({ field: name, label, message: `${label} is required.` })
+    } else if (value.length > maxLength) {
+      errors.push({ field: name, label, message: `${label} must be ${maxLength} characters or fewer.` })
     }
   }
 
-  return ""
+  const displayOrder = values.displayOrder.trim()
+  if (displayOrder && (!/^[0-9]+$/.test(displayOrder) || Number(displayOrder) > MAX_DISPLAY_ORDER)) {
+    errors.push({ field: "displayOrder", label: "Display order", message: "Display order must be a whole number, 0 or more." })
+  }
+
+  return errors
 }
 
-function buildValidationSummary(errors: FieldErrors<ModuleEntryFormValues>) {
-  return MODULE_ENTRY_FIELD_ORDER.flatMap((field) => {
-    const message = getErrorMessage(errors[field]?.message)
-
-    if (!message) {
-      return []
-    }
-
-    const label =
-      field === "moduleName"
-        ? "Module name"
-        : field === "moduleKey"
-          ? "Module key"
-          : field === "description"
-            ? "Description"
-            : field === "displayOrder"
-              ? "Display order"
-              : "Active"
-
-    return [{ field, label, message }]
-  })
-}
-
-function getFirstInvalidField(errors: FieldErrors<ModuleEntryFormValues>) {
-  return MODULE_ENTRY_FIELD_ORDER.find((field) => errors[field]) ?? null
+function FieldLabel({
+  children,
+  htmlFor,
+  required = false,
+}: {
+  children: ReactNode
+  htmlFor: string
+  required?: boolean
+}) {
+  return (
+    <label htmlFor={htmlFor} className="text-sm font-medium">
+      {children}
+      {required ? <span className="text-destructive"> *</span> : null}
+    </label>
+  )
 }
 
 function FieldErrorMessage({ message }: { message?: string }) {
-  if (!message) {
-    return null
-  }
+  if (!message) return null
 
   return <p className="text-[11px] leading-5 text-red-600 dark:text-red-300">{message}</p>
 }
 
-export function ModuleEntryFormDialog({
-  open,
-  mode,
+/** Rendered only while the dialog is open, so each opening starts without validation messages. */
+function ModuleEntryForm({
   loading,
   submitting,
   error,
-  initialValues,
+  mode,
+  values: draft,
+  onValuesChange,
   onOpenChange,
   onSubmit,
-}: ModuleEntryFormDialogProps) {
+}: ModuleEntryFormProps) {
+  // Problems show once a save was tried, and then follow what is typed.
+  const [saveTried, setSaveTried] = useState(false)
+
+  const disabled = loading || submitting
   const title = mode === "create" ? "Create module entry" : "Edit module entry"
   const description =
     mode === "create"
-      ? "Add a new application module entry."
-      : "Update the selected application module entry."
+      ? "Add a module entry master record."
+      : "Update the selected module entry master record."
 
-  const {
-    control,
-    clearErrors,
-    handleSubmit,
-    formState: { errors },
-    reset,
-    setFocus,
-  } = useForm<ModuleEntryFormValues>({
-    resolver: zodResolver(moduleEntryFormSchema) as never,
-    defaultValues: initialValues,
-    mode: "onSubmit",
-    reValidateMode: "onChange",
-    shouldFocusError: true,
-  })
+  const errors = saveTried && !loading ? validateModuleEntry(draft) : []
+  const errorOf = (name: FieldName) => errors.find((entry) => entry.field === name)?.message
 
-  useEffect(() => {
-    reset(initialValues)
-    clearErrors()
-  }, [clearErrors, initialValues, open, reset])
-
-  const validationSummary = useMemo(() => buildValidationSummary(errors), [errors])
-
-  const handleValidSubmit: SubmitHandler<ModuleEntryFormValues> = async (values) => {
-    await onSubmit(values)
+  function update<K extends keyof ModuleEntryFormValues>(key: K, value: ModuleEntryFormValues[K]) {
+    onValuesChange({ ...draft, [key]: value })
   }
 
-  function handleInvalidSubmit(formErrors: FieldErrors<ModuleEntryFormValues>) {
-    const firstInvalidField = getFirstInvalidField(formErrors)
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (disabled) return
 
-    if (!firstInvalidField) {
+    const [firstError] = validateModuleEntry(draft)
+    if (!firstError) {
+      onSubmit(draft)
       return
     }
 
-    setFocus(firstInvalidField)
-    window.requestAnimationFrame(() => {
-      document.getElementById(`module-entry-field-${firstInvalidField}`)?.scrollIntoView({
-        behavior: "smooth",
-        block: "center",
-      })
-    })
+    setSaveTried(true)
+    const input = document.getElementById(fieldId(firstError.field))
+    input?.focus({ preventScroll: true })
+    input?.scrollIntoView({ behavior: "smooth", block: "center" })
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="overflow-hidden p-0 sm:max-w-xl">
-        <form
-          className="flex max-h-[95dvh] sm:max-h-[calc(100vh-2rem)] flex-col"
-          onSubmit={handleSubmit(handleValidSubmit, handleInvalidSubmit)}
-        >
-          <div className="border-b border-slate-200/70 px-6 pb-4 pt-6 dark:border-white/10">
-            <DialogHeader>
-              <DialogTitle>{title}</DialogTitle>
-              <DialogDescription>{description}</DialogDescription>
-            </DialogHeader>
+    <form className="flex max-h-[95dvh] flex-col sm:max-h-[calc(100vh-2rem)]" noValidate onSubmit={handleSubmit}>
+      <div className="border-b border-slate-200/70 py-1 pl-6 pr-10 dark:border-white/10">
+        <DialogHeader className="gap-0.5">
+          <DialogTitle>{title}</DialogTitle>
+          <DialogDescription>{description}</DialogDescription>
+        </DialogHeader>
 
-            {!loading && error ? (
-              <div className="mt-4 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs leading-5 text-red-800 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-200">
-                {error}
-              </div>
-            ) : null}
-
-            {!loading && validationSummary.length > 0 ? (
-              <div className="mt-3 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs leading-5 text-red-800 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-200">
-                <p className="font-medium">Please fix the following:</p>
-                <ul className="mt-1 space-y-1">
-                  {validationSummary.map((entry) => (
-                    <li key={entry.field} className="flex gap-2">
-                      <span className="shrink-0 font-medium">{entry.label}:</span>
-                      <span className="min-w-0 flex-1">{entry.message}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ) : null}
+        {!loading && error ? (
+          <div className="mt-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs leading-5 text-red-800 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-200">
+            {error}
           </div>
+        ) : null}
 
-          <ScrollArea className="min-h-0 flex-1">
-            <div className="space-y-4 px-6 py-5">
-              {loading ? (
-                <div className="space-y-3 py-2">
-                  <Skeleton className="h-7 w-full rounded-md" />
-                  <Skeleton className="h-7 w-full rounded-md" />
-                  <Skeleton className="h-24 w-full rounded-md" />
-                  <Skeleton className="h-7 w-28 rounded-md" />
-                </div>
-              ) : (
-                <>
-                  <Controller
-                    name="moduleName"
-                    control={control}
-                    render={({ field }) => (
-                      <div id="module-entry-field-moduleName" className="space-y-1.5">
-                        <label htmlFor={field.name} className="text-xs font-medium text-slate-700 dark:text-slate-300">
-                          Module name <span className="text-red-500">*</span>
-                        </label>
-                        <Input
-                          {...field}
-                          id={field.name}
-                          required
-                          placeholder="Merchandising"
-                          aria-invalid={Boolean(errors.moduleName)}
-                        />
-                        <FieldErrorMessage message={getErrorMessage(errors.moduleName?.message)} />
-                      </div>
-                    )}
-                  />
+        {errors.length > 0 ? (
+          <div className="mt-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs leading-5 text-red-800 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-200">
+            <p className="font-medium">Please fix the following:</p>
+            <ul className="mt-1 space-y-1">
+              {errors.map((entry) => (
+                <li key={entry.field} className="flex gap-2">
+                  <span className="shrink-0 font-medium">{entry.label}:</span>
+                  <span className="min-w-0 flex-1">{entry.message}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
+      </div>
 
-                  <Controller
-                    name="moduleKey"
-                    control={control}
-                    render={({ field }) => (
-                      <div id="module-entry-field-moduleKey" className="space-y-1.5">
-                        <label htmlFor={field.name} className="text-xs font-medium text-slate-700 dark:text-slate-300">
-                          Module key <span className="text-red-500">*</span>
-                        </label>
-                        <Input
-                          {...field}
-                          id={field.name}
-                          required
-                          placeholder="merchandising"
-                          aria-invalid={Boolean(errors.moduleKey)}
-                        />
-                        <FieldErrorMessage message={getErrorMessage(errors.moduleKey?.message)} />
-                      </div>
-                    )}
-                  />
-
-                  <Controller
-                    name="description"
-                    control={control}
-                    render={({ field }) => (
-                      <div id="module-entry-field-description" className="space-y-1.5">
-                        <label htmlFor={field.name} className="text-xs font-medium text-slate-700 dark:text-slate-300">
-                          Description
-                        </label>
-                        <Textarea
-                          {...field}
-                          id={field.name}
-                          placeholder="Optional short description"
-                          className="min-h-24"
-                          aria-invalid={Boolean(errors.description)}
-                        />
-                        <FieldErrorMessage message={getErrorMessage(errors.description?.message)} />
-                      </div>
-                    )}
-                  />
-
-                  <Controller
-                    name="displayOrder"
-                    control={control}
-                    render={({ field }) => (
-                      <div id="module-entry-field-displayOrder" className="space-y-1.5">
-                        <label htmlFor={field.name} className="text-xs font-medium text-slate-700 dark:text-slate-300">
-                          Display order
-                        </label>
-                        <Input
-                          {...field}
-                          id={field.name}
-                          type="number"
-                          min={0}
-                          placeholder="0"
-                          aria-invalid={Boolean(errors.displayOrder)}
-                        />
-                        <FieldErrorMessage message={getErrorMessage(errors.displayOrder?.message)} />
-                      </div>
-                    )}
-                  />
-
-                  <Controller
-                    name="isActive"
-                    control={control}
-                    render={({ field }) => (
-                      <div
-                        id="module-entry-field-isActive"
-                        className="flex items-center justify-between rounded-xl border border-slate-200/50 bg-slate-50/70 px-3 py-3 dark:border-white/5 dark:bg-white/[0.03]"
-                      >
-                        <div>
-                          <p className="text-xs font-medium text-slate-700 dark:text-slate-200">
-                            Active
-                          </p>
-                          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                            Active modules are available for application setup.
-                          </p>
-                        </div>
-                        <Switch
-                          checked={Boolean(field.value)}
-                          onCheckedChange={field.onChange}
-                          onBlur={field.onBlur}
-                        />
-                      </div>
-                    )}
-                  />
-                </>
-              )}
+      <ScrollArea className="min-h-0 flex-1">
+        <div className="space-y-4 px-6 py-5">
+          {loading ? (
+            <div className="space-y-4 py-2">
+              <Skeleton className="h-11 w-full rounded-xl" />
+              <Skeleton className="h-11 w-full rounded-xl" />
+              <Skeleton className="h-28 w-full rounded-2xl" />
             </div>
-          </ScrollArea>
+          ) : (
+            <>
+              <div className="space-y-2">
+                <FieldLabel htmlFor={fieldId("moduleName")} required>Module name</FieldLabel>
+                <Input
+                  id={fieldId("moduleName")}
+                  value={draft.moduleName}
+                  onChange={(event) => update("moduleName", event.target.value)}
+                  placeholder="Merchandising"
+                  disabled={disabled}
+                  aria-invalid={Boolean(errorOf("moduleName"))}
+                />
+                <FieldErrorMessage message={errorOf("moduleName")} />
+              </div>
 
-          <div className="border-t border-slate-200/70 px-6 py-4 dark:border-white/10">
-            <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => onOpenChange(false)} className="rounded-xl">
-                Cancel
-              </Button>
-              <Button type="submit" disabled={loading || submitting} className="rounded-xl">
-                {submitting ? <Loader2 className="size-3.5 animate-spin" /> : null}
-                {mode === "create" ? "Save module" : "Save changes"}
-              </Button>
-            </DialogFooter>
-          </div>
-        </form>
+              <div className="space-y-2">
+                <FieldLabel htmlFor={fieldId("displayOrder")}>Display order</FieldLabel>
+                <Input
+                  id={fieldId("displayOrder")}
+                  type="number"
+                  inputMode="numeric"
+                  min={0}
+                  step={1}
+                  value={draft.displayOrder}
+                  onChange={(event) => update("displayOrder", event.target.value)}
+                  placeholder="0"
+                  disabled={disabled}
+                  aria-invalid={Boolean(errorOf("displayOrder"))}
+                />
+                <FieldErrorMessage message={errorOf("displayOrder")} />
+              </div>
+
+              <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-4 dark:border-white/10 dark:bg-white/3">
+                <div className="flex items-center justify-between gap-4">
+                  <div className="space-y-1">
+                    <FieldLabel htmlFor={fieldId("isActive")}>Active</FieldLabel>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                      Active modules are available for application setup.
+                    </p>
+                  </div>
+                  <Switch
+                    id={fieldId("isActive")}
+                    checked={draft.isActive}
+                    onCheckedChange={(checked) => update("isActive", checked)}
+                    disabled={disabled}
+                  />
+                </div>
+              </div>
+            </>
+          )}
+        </div>
+      </ScrollArea>
+
+      <div className="border-t border-slate-200/70 px-6 py-2 dark:border-white/10">
+        <DialogFooter>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => onOpenChange(false)}
+            className="h-9 min-w-24 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed"
+          >
+            Cancel
+          </Button>
+          <Button
+            type="submit"
+            disabled={disabled}
+            className="h-9 min-w-28 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed"
+          >
+            {submitting ? <Loader2 className="size-4 animate-spin sm:size-3.5" /> : null}
+            {mode === "create" ? "Save module" : "Save changes"}
+          </Button>
+        </DialogFooter>
+      </div>
+    </form>
+  )
+}
+
+export function ModuleEntryFormDialog({ open, ...form }: ModuleEntryFormDialogProps) {
+  return (
+    <Dialog open={open} onOpenChange={form.onOpenChange}>
+      <DialogContent className="overflow-hidden p-0 sm:max-w-xl">
+        <ModuleEntryForm {...form} />
       </DialogContent>
     </Dialog>
   )

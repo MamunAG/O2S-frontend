@@ -36,7 +36,6 @@ export type SupplierRecord = {
   remarks?: string | null
   organizationId?: string | null
   isActive?: boolean
-
   created_by_id?: string | null
   updated_by_id?: string | null
   deleted_by_id?: string | null
@@ -48,12 +47,10 @@ export type SupplierRecord = {
   deleted_at?: string | null
 }
 
+/** Only properties of the backend's SupplierParams. */
 export type SupplierFilterValues = {
   name: string
   code: string
-  contact: string
-  email: string
-  address: string
   isActive: string
 }
 
@@ -65,4 +62,28 @@ export type SupplierFormValues = {
   address: string
   remarks: string
   isActive: boolean
+}
+
+/** What the user may do on the Supplier menu. */
+export type SupplierAccessRules = {
+  canView: boolean
+  canCreate: boolean
+  canUpdate: boolean
+  canDelete: boolean
+}
+
+export const EMPTY_FILTERS: SupplierFilterValues = {
+  name: "",
+  code: "",
+  isActive: "",
+}
+
+export const EMPTY_FORM_VALUES: SupplierFormValues = {
+  name: "",
+  code: "",
+  contact: "",
+  email: "",
+  address: "",
+  remarks: "",
+  isActive: true,
 }

@@ -6,7 +6,6 @@ import type { ColumnDef } from "@tanstack/react-table"
 
 import { AppDataFilterForm, FILTER_DEBOUNCE_MS } from "@/components/app-data-filter-form"
 import { AppDataSection } from "@/components/app-data-section"
-import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
@@ -169,7 +168,6 @@ export function ActiveExchangeRateSection({
   const [editing, setEditing] = useState<{ key: string; to: string; draft: string } | null>(null)
   const [savingCell, setSavingCell] = useState<string | null>(null)
 
-  const filterCount = useMemo(() => Object.values(filters).filter((value) => value.trim()).length, [filters])
   const selected = useMemo(() => new Set(selectedKeys), [selectedKeys])
   const selectedRows = useMemo(() => data.filter((row) => selected.has(matrixRowKey(row))), [data, selected])
   const allOnPage = data.length > 0 && selectedRows.length === data.length
@@ -288,9 +286,8 @@ export function ActiveExchangeRateSection({
   )
 
   return (
+    // No title: the active section has no header bar (R15).
     <AppDataSection
-      title="Saved rates"
-      description="1 row currency × rate = the column currency"
       data={data}
       columns={columns}
       loading={loading}
@@ -319,35 +316,6 @@ export function ActiveExchangeRateSection({
         actions: "h-8 w-12 py-1",
         ...Object.fromEntries(currencies.map((to) => [`to-${to}`, "h-8 w-24 py-1"])),
       }}
-      headerBadges={
-        <>
-          <Badge variant="outline" className="w-fit rounded-full px-2.5 py-0.5 text-[11px]">
-            Page {meta?.totalPages ? meta.page : 0} of {meta?.totalPages ?? 0}
-          </Badge>
-          <Badge variant="outline" className="w-fit rounded-full px-2.5 py-0.5 text-[11px]">
-            {filterCount} active filter{filterCount === 1 ? "" : "s"}
-          </Badge>
-          <Badge variant="outline" className="w-fit rounded-full border-amber-300 bg-amber-50 px-2.5 py-0.5 text-[11px] text-amber-900 dark:border-amber-400/40 dark:bg-amber-500/10 dark:text-amber-100">
-            Highlighted = edited by hand
-          </Badge>
-        </>
-      }
-      headerActions={
-        selectedRows.length > 0 ? (
-          <div className="flex items-center gap-2">
-            <Badge variant="secondary" className="rounded-full px-3 py-1">
-              {selectedRows.length} selected
-            </Badge>
-            <Button type="button" variant="outline" size="sm" className="rounded-xl" onClick={() => onSelectedKeysChange([])}>
-              Clear
-            </Button>
-            <Button type="button" variant="destructive" size="sm" className="rounded-xl" onClick={() => onDelete(selectedRows)}>
-              <Trash2 className="size-3.5" />
-              Delete
-            </Button>
-          </div>
-        ) : null
-      }
       filters={
         <AppDataFilterForm
           fields={[

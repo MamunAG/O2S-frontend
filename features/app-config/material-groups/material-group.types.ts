@@ -43,9 +43,9 @@ export type MaterialGroupRecord = {
   deleted_at?: string | null
 }
 
+/** Only properties of the backend's MaterialGroupParams. */
 export type MaterialGroupFilterValues = {
   name: string
-  description: string
   isActive: string
 }
 
@@ -53,4 +53,23 @@ export type MaterialGroupFormValues = {
   name: string
   description: string
   isActive: boolean
+}
+
+/** What the user may do on the Material group menu. */
+export type MaterialGroupAccessRules = {
+  canView: boolean
+  canCreate: boolean
+  canUpdate: boolean
+  canDelete: boolean
+}
+
+export const EMPTY_FILTERS: MaterialGroupFilterValues = {
+  name: "",
+  isActive: "",
+}
+
+export const EMPTY_FORM_VALUES: MaterialGroupFormValues = {
+  name: "",
+  description: "",
+  isActive: true,
 }

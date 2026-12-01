@@ -24,8 +24,13 @@ function buildRequestHeaders({
     Accept: "application/json",
   }
 
-  if (contentType) headers["Content-Type"] = contentType
-  if (organizationId) headers["x-organization-id"] = organizationId
+  if (contentType) {
+    headers["Content-Type"] = contentType
+  }
+
+  if (organizationId) {
+    headers["x-organization-id"] = organizationId
+  }
 
   return headers
 }
@@ -55,10 +60,16 @@ async function readJsonResponse<T>(response: Response) {
 }
 
 function appendFilterParams(url: URL, filters: Partial<CountryFilterValues>) {
-  const name = filters.name?.trim() ?? ""
+  for (const [key, value] of Object.entries(filters)) {
+    const trimmedValue = value?.trim()
+    if (trimmedValue) url.searchParams.set(key, trimmedValue)
+  }
+}
 
-  if (name) {
-    url.searchParams.set("name", name)
+function buildCountryPayload(values: CountryFormValues) {
+  return {
+    name: values.name.trim(),
+    isActive: values.isActive,
   }
 }
 
@@ -82,7 +93,9 @@ export async function fetchCountries({
   const url = buildApiUrl(apiUrl, "/api/v1/country")
   url.searchParams.set("page", String(page))
   url.searchParams.set("limit", String(limit))
-  if (deletedOnly) url.searchParams.set("deletedOnly", "true")
+  if (deletedOnly) {
+    url.searchParams.set("deletedOnly", "true")
+  }
   appendFilterParams(url, filters)
 
   const response = await fetch(url, {
@@ -139,11 +152,12 @@ export async function createCountry({
 }) {
   const response = await fetch(buildApiUrl(apiUrl, "/api/v1/country"), {
     method: "POST",
-    headers: buildRequestHeaders({ accessToken, organizationId, contentType: "application/json" }),
-    body: JSON.stringify({
-      name: payload.name.trim(),
-      isActive: payload.isActive,
+    headers: buildRequestHeaders({
+      accessToken,
+      organizationId,
+      contentType: "application/json",
     }),
+    body: JSON.stringify(buildCountryPayload(payload)),
   })
 
   const payloadData = await readJsonResponse<CountryRecord>(response)
@@ -153,64 +167,6 @@ export async function createCountry({
   }
 
   return payloadData.data
-}
-
-export async function downloadCountryUploadTemplate({
-  apiUrl,
-  accessToken,
-  organizationId,
-}: {
-  apiUrl: string
-  accessToken: string
-  organizationId?: string
-}) {
-  const response = await fetch(buildApiUrl(apiUrl, "/api/v1/country/template/upload"), {
-    method: "GET",
-    headers: buildRequestHeaders({ accessToken, organizationId }),
-  })
-
-  if (response.status === 401) {
-    throw new Error("Your session expired. Please sign in again.")
-  }
-
-  if (response.status === 403) {
-    throw new Error("You do not have permission to download the country template.")
-  }
-
-  if (!response.ok) {
-    throw new Error("Unable to download the country upload template right now.")
-  }
-
-  return response.blob()
-}
-
-export async function uploadCountryTemplate({
-  apiUrl,
-  accessToken,
-  file,
-  organizationId,
-}: {
-  apiUrl: string
-  accessToken: string
-  file: File
-  organizationId?: string
-}): Promise<{ inserted: number; skipped: number }> {
-  const formData = new FormData()
-  formData.append("file", file)
-
-  const response = await fetch(buildApiUrl(apiUrl, "/api/v1/country/upload"), {
-    method: "POST",
-    headers: buildRequestHeaders({ accessToken, organizationId }),
-    body: formData,
-  })
-
-  const payload = await readJsonResponse<{ inserted: number; skipped: number }>(response)
-
-  if (!payload.data) {
-    throw new Error("The country upload completed without a summary.")
-  }
-
-  return payload.data
 }
 
 export async function updateCountry({
@@ -228,11 +184,12 @@ export async function updateCountry({
 }) {
   const response = await fetch(buildApiUrl(apiUrl, `/api/v1/country/${id}`), {
     method: "PATCH",
-    headers: buildRequestHeaders({ accessToken, organizationId, contentType: "application/json" }),
-    body: JSON.stringify({
-      name: payload.name.trim(),
-      isActive: payload.isActive,
+    headers: buildRequestHeaders({
+      accessToken,
+      organizationId,
+      contentType: "application/json",
     }),
+    body: JSON.stringify(buildCountryPayload(payload)),
   })
 
   const payloadData = await readJsonResponse<CountryRecord>(response)

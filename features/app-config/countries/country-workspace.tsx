@@ -1,119 +1,101 @@
 "use client"
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
-import { Flag, Loader2, Plus, RefreshCcw, Trash2, Undo2 } from "lucide-react"
+import { Loader2, Trash2, Undo2 } from "lucide-react"
 import { toast } from "sonner"
 
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
-import { Badge } from "@/components/ui/badge"
+import { ModulePageHeader } from "@/components/module-page-header"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { ScrollArea } from "@/components/ui/scroll-area"
-import { Skeleton } from "@/components/ui/skeleton"
 import { fetchCurrentMenuPermission } from "@/features/iam/menu-permissions/menu-permission.service"
 import { parseStoredAuthUser } from "@/lib/auth-session"
 import { readSelectedOrganizationId, SELECTED_ORGANIZATION_CHANGED_EVENT } from "@/lib/organization-selection"
 
+import { ActiveCountriesSection, EmptyState } from "./component/active-countries-section"
 import { CountryFormDialog } from "./component/country-form-dialog"
-import { CountryTableSection } from "./component/country-table-section"
-import { DeletedCountriesCard } from "./component/deleted-countries-card"
+import { DeletedCountriesSection, type DeletedCountryActionMode } from "./component/deleted-countries-section"
 import {
   createCountry,
-  downloadCountryUploadTemplate,
-  fetchCountries,
   fetchCountry,
+  fetchCountries,
   permanentlyDeleteCountry,
   restoreCountry,
   softDeleteCountry,
   updateCountry,
-  uploadCountryTemplate,
 } from "./country.service"
-import type { CountryFilterValues, CountryFormValues, CountryRecord, PaginationMeta } from "./country.types"
+import {
+  EMPTY_FILTERS,
+  EMPTY_FORM_VALUES,
+  type CountryAccessRules,
+  type CountryFilterValues,
+  type CountryFormValues,
+  type CountryRecord,
+  type PaginationMeta,
+} from "./country.types"
 
-type CountryEditorMode = "create" | "edit"
-type PendingDeleteMode = "restore" | "permanent"
-type CountryAccessRules = {
-  canView: boolean
-  canCreate: boolean
-  canUpdate: boolean
-  canDelete: boolean
-}
+type EditorMode = "create" | "edit"
 
 const COUNTRY_MENU_NAME = "Country Setup"
-const EMPTY_ACCESS_RULES: CountryAccessRules = {
-  canView: false,
-  canCreate: false,
-  canUpdate: false,
-  canDelete: false,
-}
 
-const DEFAULT_FILTERS: CountryFilterValues = { name: "" }
-const DEFAULT_FORM_VALUES: CountryFormValues = { name: "", isActive: true }
+const NO_ACCESS: CountryAccessRules = { canView: false, canCreate: false, canUpdate: false, canDelete: false }
+const FULL_ACCESS: CountryAccessRules = { canView: true, canCreate: true, canUpdate: true, canDelete: true }
 
+const CARD_CLASS =
+  "overflow-hidden border-white/60 bg-white/85 shadow-[0_20px_80px_rgba(15,23,42,0.08)] backdrop-blur dark:border-white/10 dark:bg-slate-950/75"
+
+// Inline-size containment: one-line text and the table never widen the page on a phone.
+const PAGE_CLASS = "min-w-0 space-y-4 p-2 [contain:inline-size] sm:p-3 lg:p-4"
+
+/** The name shown in dialogs and the recently-deleted banner. */
 function getCountryLabel(country: CountryRecord) {
   return country.name
 }
 
-function normalizeAuthFailure(message: string) {
-  return message.toLowerCase().includes("session expired") || message.toLowerCase().includes("unauthorized")
+function isAuthFailure(message: string) {
+  const lower = message.toLowerCase()
+  return lower.includes("session expired") || lower.includes("unauthorized")
 }
 
-function EmptyState({ title, description, actionLabel, onAction }: { title: string; description: string; actionLabel: string; onAction: () => void }) {
-  return (
-    <div className="flex min-h-80 flex-col items-center justify-center rounded-3xl border border-dashed border-slate-200 bg-white/75 px-6 py-12 text-center shadow-[0_20px_80px_rgba(15,23,42,0.06)] backdrop-blur dark:border-white/10 dark:bg-slate-950/60">
-      <div className="flex size-12 items-center justify-center rounded-2xl bg-slate-900 text-white dark:bg-white dark:text-slate-900">
-        <Flag className="size-5" />
-      </div>
-      <h3 className="mt-4 text-lg font-semibold text-slate-950 dark:text-white">{title}</h3>
-      <p className="mt-2 max-w-lg text-sm leading-6 text-slate-600 dark:text-slate-300">{description}</p>
-      <Button type="button" onClick={onAction} className="mt-6 rounded-xl">{actionLabel}</Button>
-    </div>
-  )
+function errorMessage(caught: unknown, fallback: string) {
+  return caught instanceof Error ? caught.message : fallback
 }
 
-function WorkspaceSkeleton() {
-  return (
-    <div className="flex h-full min-h-0 flex-col overflow-hidden">
-      <ScrollArea className="h-full">
-        <div className="space-y-6 p-4 sm:p-6 lg:p-8">
-          <Card className="border-white/60 bg-white/80 shadow-[0_20px_80px_rgba(15,23,42,0.08)] backdrop-blur dark:border-white/10 dark:bg-slate-950/70">
-            <CardContent className="p-6 sm:p-8">
-              <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
-                <div className="min-w-0 flex-1 space-y-3">
-                  <Skeleton className="h-4 w-28 sm:w-32" />
-                  <Skeleton className="h-10 w-full max-w-64 sm:max-w-72" />
-                  <Skeleton className="h-4 w-full max-w-full sm:max-w-2xl" />
-                </div>
-                <div className="flex flex-col gap-3 sm:flex-row">
-                  <Skeleton className="h-10 w-full rounded-xl sm:w-28" />
-                  <Skeleton className="h-10 w-full rounded-xl sm:w-24" />
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-          <div className="grid gap-4 md:grid-cols-3">
-            <Skeleton className="h-28 rounded-3xl" />
-            <Skeleton className="h-28 rounded-3xl" />
-            <Skeleton className="h-28 rounded-3xl" />
-          </div>
-          <Skeleton className="h-64 rounded-3xl" />
-          <Skeleton className="h-[32rem] rounded-3xl" />
-        </div>
-      </ScrollArea>
-    </div>
-  )
-}
-
-function DeleteConfirmDialog({ open, country, working, onOpenChange, onConfirm }: { open: boolean; country: CountryRecord | null; working: boolean; onOpenChange: (open: boolean) => void; onConfirm: () => void }) {
+function DeleteConfirmDialog({
+  open,
+  country,
+  working,
+  onOpenChange,
+  onConfirm,
+}: {
+  open: boolean
+  country: CountryRecord | null
+  working: boolean
+  onOpenChange: (open: boolean) => void
+  onConfirm: () => void
+}) {
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>Delete country</AlertDialogTitle>
           <AlertDialogDescription>
-            This will soft delete <span className="font-medium text-slate-900 dark:text-slate-100">{country ? getCountryLabel(country) : "this country"}</span>.
-            You can restore it from the recently deleted card before removing it permanently.
+            This will soft delete{" "}
+            <span className="font-medium text-slate-900 dark:text-slate-100">
+              {country ? getCountryLabel(country) : "this country"}
+            </span>
+            . You can restore it from the deleted list before removing it permanently.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
@@ -128,9 +110,26 @@ function DeleteConfirmDialog({ open, country, working, onOpenChange, onConfirm }
   )
 }
 
-function RecentlyDeletedDialog({ open, action, country, working, onOpenChange, onConfirm }: { open: boolean; action: PendingDeleteMode; country: CountryRecord | null; working: boolean; onOpenChange: (open: boolean) => void; onConfirm: () => void }) {
+function DeletedActionDialog({
+  open,
+  action,
+  country,
+  working,
+  onOpenChange,
+  onConfirm,
+}: {
+  open: boolean
+  action: DeletedCountryActionMode
+  country: CountryRecord | null
+  working: boolean
+  onOpenChange: (open: boolean) => void
+  onConfirm: () => void
+}) {
   const title = action === "restore" ? "Restore country" : "Delete country permanently"
-  const description = action === "restore" ? "Bring this country back into the active app configuration list." : "This will permanently remove the country record and cannot be undone."
+  const description =
+    action === "restore"
+      ? "Bring this country back into the active list."
+      : "This will permanently remove the country record and cannot be undone."
 
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
@@ -138,7 +137,11 @@ function RecentlyDeletedDialog({ open, action, country, working, onOpenChange, o
         <AlertDialogHeader>
           <AlertDialogTitle>{title}</AlertDialogTitle>
           <AlertDialogDescription>
-            {description} <span className="font-medium text-slate-900 dark:text-slate-100">{country ? getCountryLabel(country) : "this country"}</span>.
+            {description}{" "}
+            <span className="font-medium text-slate-900 dark:text-slate-100">
+              {country ? getCountryLabel(country) : "this country"}
+            </span>
+            .
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
@@ -153,629 +156,526 @@ function RecentlyDeletedDialog({ open, action, country, working, onOpenChange, o
   )
 }
 
+function PageSkeleton() {
+  return (
+    <>
+      <Card className={CARD_CLASS}>
+        <CardContent className="px-3 py-2 sm:px-4">
+          <div className="space-y-2">
+            <div className="h-6 w-56 rounded-full bg-slate-200 dark:bg-slate-800" />
+            <div className="h-4 w-full max-w-md rounded-full bg-slate-200 dark:bg-slate-800" />
+          </div>
+        </CardContent>
+      </Card>
+      <Card className={CARD_CLASS}>
+        <CardContent className="p-6">
+          <div className="space-y-3">
+            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+              <div className="h-9 rounded-xl bg-slate-200 dark:bg-slate-800" />
+              <div className="h-9 rounded-xl bg-slate-200 dark:bg-slate-800" />
+              <div className="h-9 rounded-xl bg-slate-200 dark:bg-slate-800" />
+              <div className="h-9 rounded-xl bg-slate-200 dark:bg-slate-800" />
+            </div>
+            <div className="h-72 rounded-2xl bg-slate-100 dark:bg-slate-900" />
+          </div>
+        </CardContent>
+      </Card>
+      <Card className={CARD_CLASS}>
+        <CardContent className="px-3 py-2 sm:px-4">
+          <div className="h-5 w-44 rounded-full bg-slate-200 dark:bg-slate-800" />
+        </CardContent>
+      </Card>
+    </>
+  )
+}
+
 export function CountryWorkspace({ apiUrl }: { apiUrl: string }) {
   const router = useRouter()
-  const uploadInputRef = useRef<HTMLInputElement | null>(null)
-  const [loadingCountries, setLoadingCountries] = useState(true)
-  const [loadingDeletedCountries, setLoadingDeletedCountries] = useState(true)
-  const [error, setError] = useState("")
-  const [deletedError, setDeletedError] = useState("")
+
   const [refreshVersion, setRefreshVersion] = useState(0)
-  const [selectedOrganizationId, setSelectedOrganizationId] = useState(() => {
-    if (typeof window === "undefined") return ""
-    return readSelectedOrganizationId()
-  })
-  const [accessRules, setAccessRules] = useState<CountryAccessRules | null>(null)
-  const [loadingAccessRules, setLoadingAccessRules] = useState(true)
-  const [accessError, setAccessError] = useState("")
+  const [selectedOrganizationId, setSelectedOrganizationId] = useState(() =>
+    typeof window === "undefined" ? "" : readSelectedOrganizationId(),
+  )
 
   const [countries, setCountries] = useState<CountryRecord[]>([])
   const [meta, setMeta] = useState<PaginationMeta | null>(null)
   const [page, setPage] = useState(1)
   const [limit, setLimit] = useState(10)
+  const [activeFilters, setActiveFilters] = useState<CountryFilterValues>(EMPTY_FILTERS)
+
   const [deletedCountries, setDeletedCountries] = useState<CountryRecord[]>([])
   const [deletedMeta, setDeletedMeta] = useState<PaginationMeta | null>(null)
   const [deletedPage, setDeletedPage] = useState(1)
   const [deletedLimit, setDeletedLimit] = useState(5)
-
-  const [draftFilters, setDraftFilters] = useState<CountryFilterValues>(DEFAULT_FILTERS)
-  const [activeFilters, setActiveFilters] = useState<CountryFilterValues>(DEFAULT_FILTERS)
-  const [deletedDraftFilters, setDeletedDraftFilters] = useState<CountryFilterValues>(DEFAULT_FILTERS)
-  const [deletedActiveFilters, setDeletedActiveFilters] = useState<CountryFilterValues>(DEFAULT_FILTERS)
+  const [deletedFilters, setDeletedFilters] = useState<CountryFilterValues>(EMPTY_FILTERS)
 
   const [editorOpen, setEditorOpen] = useState(false)
-  const [editorMode, setEditorMode] = useState<CountryEditorMode>("create")
+  const [editorMode, setEditorMode] = useState<EditorMode>("create")
   const [editorLoading, setEditorLoading] = useState(false)
   const [editorSubmitting, setEditorSubmitting] = useState(false)
   const [editorError, setEditorError] = useState("")
-  const [editorInitialValues, setEditorInitialValues] = useState<CountryFormValues>(DEFAULT_FORM_VALUES)
+  const [editorValues, setEditorValues] = useState<CountryFormValues>(EMPTY_FORM_VALUES)
   const [editingId, setEditingId] = useState<string | null>(null)
-  const [uploadingTemplate, setUploadingTemplate] = useState(false)
-  const [downloadingTemplate, setDownloadingTemplate] = useState(false)
+  // Goes up whenever the dialog opens or closes, so a slow answer for an earlier one is dropped.
+  const editorSessionRef = useRef(0)
 
   const [deleteTarget, setDeleteTarget] = useState<CountryRecord | null>(null)
   const [deleteWorking, setDeleteWorking] = useState(false)
-  const [recentlyDeletedCountry, setRecentlyDeletedCountry] = useState<CountryRecord | null>(null)
-  const [pendingActionTarget, setPendingActionTarget] = useState<CountryRecord | null>(null)
-  const [pendingActionMode, setPendingActionMode] = useState<PendingDeleteMode | null>(null)
-  const [pendingActionWorking, setPendingActionWorking] = useState(false)
+  const [recentlyDeleted, setRecentlyDeleted] = useState<CountryRecord | null>(null)
+  const [pendingTarget, setPendingTarget] = useState<CountryRecord | null>(null)
+  const [pendingMode, setPendingMode] = useState<DeletedCountryActionMode | null>(null)
+  const [pendingWorking, setPendingWorking] = useState(false)
 
-  const handleAuthFailure = useCallback((message: string) => {
-    if (!normalizeAuthFailure(message)) return false
-    if (typeof window !== "undefined") {
+  const organizationId = selectedOrganizationId || undefined
+
+  // Which organization's access was last read, and which list request last finished: "loading" and "error" are
+  // derived from these instead of set inside the effects (react-hooks/set-state-in-effect).
+  const accessKey = JSON.stringify([organizationId, refreshVersion])
+  const [loadedAccess, setLoadedAccess] = useState<{ key: string; rules: CountryAccessRules; error: string } | null>(null)
+  const access = loadedAccess?.rules ?? null
+
+  const requestKey = JSON.stringify([
+    page, limit, activeFilters, deletedPage, deletedLimit, deletedFilters, organizationId, refreshVersion,
+  ])
+  const [loaded, setLoaded] = useState<{ key: string; organizationId: string | undefined; error: string } | null>(null)
+  const loading = loaded?.key !== requestKey
+  const error = !loading && loaded ? loaded.error : ""
+
+  const handleAuthFailure = useCallback(
+    (message: string) => {
+      if (!isAuthFailure(message)) return false
+
       window.localStorage.removeItem("access_token")
       window.localStorage.removeItem("refresh_token")
       window.localStorage.removeItem("auth_user")
-    }
-    router.replace("/sign-in")
-    return true
-  }, [router])
+      router.replace("/sign-in")
+      return true
+    },
+    [router],
+  )
 
-  useEffect(() => {
-    if (typeof window === "undefined") return
-    function handleOrganizationChange(event: Event) {
-      const nextOrganizationId = event instanceof CustomEvent ? event.detail?.organizationId : readSelectedOrganizationId()
-      setSelectedOrganizationId(nextOrganizationId || "")
-    }
-    window.addEventListener(SELECTED_ORGANIZATION_CHANGED_EVENT, handleOrganizationChange)
-    return () => window.removeEventListener(SELECTED_ORGANIZATION_CHANGED_EVENT, handleOrganizationChange)
+  /** The stored token, or null after sending the user to sign in. */
+  const readToken = useCallback(() => {
+    const token = window.localStorage.getItem("access_token")
+    if (!token) handleAuthFailure("Your session expired. Please sign in again.")
+    return token
+  }, [handleAuthFailure])
+
+  const closeEditor = useCallback(() => {
+    editorSessionRef.current += 1
+    setEditorOpen(false)
+    setEditorValues(EMPTY_FORM_VALUES)
+    setEditorError("")
+    setEditorLoading(false)
+    setEditorSubmitting(false)
+    setEditingId(null)
   }, [])
 
   useEffect(() => {
-    if (typeof window === "undefined") return
-    let active = true
-    async function loadAccessRules() {
-      setLoadingAccessRules(true)
-      setAccessError("")
-      try {
-        const token = window.localStorage.getItem("access_token")
-        if (!token) {
-          handleAuthFailure("Your session expired. Please sign in again.")
-          return
-        }
-        const storedUser = parseStoredAuthUser(window.localStorage.getItem("auth_user"))
-        if (storedUser?.role === "admin") {
-          if (active) setAccessRules({ canView: true, canCreate: true, canUpdate: true, canDelete: true })
-          return
-        }
-        const permission = await fetchCurrentMenuPermission({
-          apiUrl,
-          accessToken: token,
-          organizationId: selectedOrganizationId || undefined,
-          menuName: COUNTRY_MENU_NAME,
-        })
-        if (!active) return
-        setAccessRules({
-          canView: permission.canView,
-          canCreate: permission.canCreate,
-          canUpdate: permission.canUpdate,
-          canDelete: permission.canDelete,
-        })
-      } catch (caughtError) {
-        if (!active) return
-        const message = caughtError instanceof Error ? caughtError.message : "Unable to load your country menu access right now."
-        if (handleAuthFailure(message)) return
-        setAccessRules(EMPTY_ACCESS_RULES)
-        setAccessError(message)
-      } finally {
-        if (active) setLoadingAccessRules(false)
-      }
+    function handleOrganizationChange(event: Event) {
+      const next = (event instanceof CustomEvent ? event.detail?.organizationId : readSelectedOrganizationId()) || ""
+      if (next === selectedOrganizationId) return
+      setSelectedOrganizationId(next)
+      // the pages, the filters and anything open belong to the organization just left
+      setPage(1)
+      setActiveFilters(EMPTY_FILTERS)
+      setDeletedPage(1)
+      setDeletedFilters(EMPTY_FILTERS)
+      closeEditor()
+      setDeleteTarget(null)
+      setRecentlyDeleted(null)
+      setPendingTarget(null)
+      setPendingMode(null)
     }
-    void loadAccessRules()
-    return () => {
-      active = false
-    }
-  }, [apiUrl, handleAuthFailure, refreshVersion, selectedOrganizationId])
 
-  const openEditDialog = useCallback(async (countryId: string) => {
-    if (!accessRules?.canUpdate) {
-      toast.error("You do not have permission to update countries.")
-      return
-    }
-    setEditorMode("edit")
-    setEditingId(countryId)
-    setEditorError("")
-    setEditorSubmitting(false)
-    setEditorLoading(true)
-    setEditorInitialValues(DEFAULT_FORM_VALUES)
-    setEditorOpen(true)
-    try {
-      const token = window.localStorage.getItem("access_token")
-      if (!token) {
-        handleAuthFailure("Your session expired. Please sign in again.")
-        return
-      }
-      const record = await fetchCountry({ apiUrl, accessToken: token, id: countryId, organizationId: selectedOrganizationId || undefined })
-      setEditorInitialValues({ name: record.name ?? "", isActive: record.isActive !== false })
-    } catch (caughtError) {
-      const message = caughtError instanceof Error ? caughtError.message : "Unable to load the country record right now."
-      if (!handleAuthFailure(message)) {
-        setEditorError(message)
+    window.addEventListener(SELECTED_ORGANIZATION_CHANGED_EVENT, handleOrganizationChange)
+    return () => window.removeEventListener(SELECTED_ORGANIZATION_CHANGED_EVENT, handleOrganizationChange)
+  }, [closeEditor, selectedOrganizationId])
+
+  const triggerRefresh = useCallback(() => setRefreshVersion((current) => current + 1), [])
+
+  // What the user may do here; a global admin skips the menu check.
+  useEffect(() => {
+    const token = readToken()
+    if (!token) return
+
+    let cancelled = false
+    const isAdmin = parseStoredAuthUser(window.localStorage.getItem("auth_user"))?.role === "admin"
+    const request: Promise<CountryAccessRules> = isAdmin
+      ? Promise.resolve(FULL_ACCESS)
+      : fetchCurrentMenuPermission({ apiUrl, accessToken: token, organizationId, menuName: COUNTRY_MENU_NAME })
+
+    request
+      .then((rules) => {
+        if (!cancelled) setLoadedAccess({ key: accessKey, rules, error: "" })
+      })
+      .catch((caught: unknown) => {
+        if (cancelled) return
+        const message = errorMessage(caught, "Unable to load your country menu access right now.")
+        if (handleAuthFailure(message)) return
         toast.error(message)
-      }
-    } finally {
-      setEditorLoading(false)
-    }
-  }, [accessRules?.canUpdate, apiUrl, handleAuthFailure, selectedOrganizationId])
+        setLoadedAccess({ key: accessKey, rules: NO_ACCESS, error: message })
+      })
 
-  const openPendingActionDialog = useCallback((country: CountryRecord, mode: PendingDeleteMode) => {
-    if (mode === "restore" && !accessRules?.canUpdate) {
-      toast.error("You do not have permission to restore countries.")
-      return
-    }
-    if (mode === "permanent" && !accessRules?.canDelete) {
-      toast.error("You do not have permission to permanently delete countries.")
-      return
-    }
-    setPendingActionTarget(country)
-    setPendingActionMode(mode)
-  }, [accessRules?.canDelete, accessRules?.canUpdate])
-
-  useEffect(() => {
-    if (typeof window === "undefined") return
-    let active = true
-    async function loadCountries() {
-      if (loadingAccessRules) return
-      if (!accessRules?.canView) {
-        setCountries([])
-        setMeta(null)
-        setLoadingCountries(false)
-        return
-      }
-      setLoadingCountries(true)
-      setError("")
-      try {
-        const token = window.localStorage.getItem("access_token")
-        if (!token) {
-          handleAuthFailure("Your session expired. Please sign in again.")
-          return
-        }
-        const response = await fetchCountries({ apiUrl, accessToken: token, page, limit, filters: activeFilters, organizationId: selectedOrganizationId || undefined })
-        if (!active) return
-        setCountries(response.items)
-        setMeta(response.meta)
-      } catch (caughtError) {
-        if (!active) return
-        const message = caughtError instanceof Error ? caughtError.message : "Unable to load countries right now."
-        if (handleAuthFailure(message)) return
-        setError(message)
-      } finally {
-        if (active) setLoadingCountries(false)
-      }
-    }
-    void loadCountries()
     return () => {
-      active = false
+      cancelled = true
     }
-  }, [accessRules?.canView, activeFilters, apiUrl, handleAuthFailure, limit, loadingAccessRules, page, refreshVersion, selectedOrganizationId])
+  }, [accessKey, apiUrl, handleAuthFailure, organizationId, readToken])
 
+  const canLoad = loadedAccess?.key === accessKey && loadedAccess.rules.canView
+  // The deleted list is only for users who may delete.
+  const canSeeDeleted = Boolean(access?.canDelete)
+
+  // Loads the active and the deleted page together; a newer request cancels the older one's result.
   useEffect(() => {
-    if (typeof window === "undefined") return
-    let active = true
-    async function loadDeletedCountries() {
-      if (loadingAccessRules) return
-      if (!accessRules?.canView || !accessRules.canDelete) {
-        setDeletedCountries([])
-        setDeletedMeta(null)
-        setLoadingDeletedCountries(false)
-        return
-      }
-      setLoadingDeletedCountries(true)
-      setDeletedError("")
-      try {
-        const token = window.localStorage.getItem("access_token")
-        if (!token) {
-          handleAuthFailure("Your session expired. Please sign in again.")
-          return
-        }
-        const response = await fetchCountries({
-          apiUrl,
-          accessToken: token,
-          page: deletedPage,
-          limit: deletedLimit,
-          filters: deletedActiveFilters,
-          deletedOnly: true,
-          organizationId: selectedOrganizationId || undefined,
-        })
-        if (!active) return
-        setDeletedCountries(response.items)
-        setDeletedMeta(response.meta)
-      } catch (caughtError) {
-        if (!active) return
-        const message = caughtError instanceof Error ? caughtError.message : "Unable to load deleted countries right now."
+    if (!canLoad) return
+
+    const token = readToken()
+    if (!token) return
+
+    let cancelled = false
+
+    Promise.all([
+      fetchCountries({ apiUrl, accessToken: token, page, limit, filters: activeFilters, organizationId }),
+      canSeeDeleted
+        ? fetchCountries({
+            apiUrl,
+            accessToken: token,
+            page: deletedPage,
+            limit: deletedLimit,
+            filters: deletedFilters,
+            deletedOnly: true,
+            organizationId,
+          })
+        : null,
+    ])
+      .then(([active, deleted]) => {
+        if (cancelled) return
+        setCountries(active.items)
+        setMeta(active.meta)
+        setDeletedCountries(deleted?.items ?? [])
+        setDeletedMeta(deleted?.meta ?? null)
+        setLoaded({ key: requestKey, organizationId, error: "" })
+      })
+      .catch((caught: unknown) => {
+        if (cancelled) return
+        const message = errorMessage(caught, "Unable to load countries right now.")
         if (handleAuthFailure(message)) return
-        setDeletedError(message)
-      } finally {
-        if (active) setLoadingDeletedCountries(false)
-      }
-    }
-    void loadDeletedCountries()
+        toast.error(message)
+        setLoaded({ key: requestKey, organizationId, error: message })
+      })
+
     return () => {
-      active = false
+      cancelled = true
     }
-  }, [accessRules?.canDelete, accessRules?.canView, apiUrl, deletedActiveFilters, deletedLimit, deletedPage, handleAuthFailure, loadingAccessRules, refreshVersion, selectedOrganizationId])
-
-  const activeCount = useMemo(() => countries.filter((country) => country.isActive !== false && !country.deleted_at).length, [countries])
-
-  function triggerRefresh() {
-    setRefreshVersion((current) => current + 1)
-  }
-
-  function resetActiveFilters() {
-    setDraftFilters(DEFAULT_FILTERS)
-    setActiveFilters(DEFAULT_FILTERS)
-    setPage(1)
-  }
+  }, [activeFilters, apiUrl, canLoad, canSeeDeleted, deletedFilters, deletedLimit, deletedPage, handleAuthFailure, limit, organizationId, page, readToken, requestKey])
 
   function openCreateDialog() {
-    if (!accessRules?.canCreate) {
-      toast.error("You do not have permission to create countries.")
-      return
-    }
+    editorSessionRef.current += 1
     setEditorMode("create")
-    setEditingId(null)
     setEditorError("")
-    setEditorInitialValues(DEFAULT_FORM_VALUES)
-    setEditorLoading(false)
-    setEditorSubmitting(false)
+    setEditingId(null)
+    setEditorValues(EMPTY_FORM_VALUES)
     setEditorOpen(true)
   }
 
-  async function downloadTemplate() {
-    if (!accessRules?.canCreate || downloadingTemplate) {
-      if (!accessRules?.canCreate) {
-        toast.error("You do not have permission to download the country template.")
-      }
-      return
-    }
+  const openEditDialog = useCallback(async (id: string) => {
+    const session = ++editorSessionRef.current
+    const isCurrent = () => editorSessionRef.current === session
 
-    setDownloadingTemplate(true)
-
-    try {
-      const token = window.localStorage.getItem("access_token")
-      if (!token) {
-        handleAuthFailure("Your session expired. Please sign in again.")
-        return
-      }
-
-      const blob = await downloadCountryUploadTemplate({
-        apiUrl,
-        accessToken: token,
-        organizationId: selectedOrganizationId || undefined,
-      })
-      const url = window.URL.createObjectURL(blob)
-      const link = document.createElement("a")
-      link.href = url
-      link.download = "country-upload-template.csv"
-      document.body.appendChild(link)
-      link.click()
-      link.remove()
-      window.URL.revokeObjectURL(url)
-    } catch (caughtError) {
-      const message = caughtError instanceof Error ? caughtError.message : "Unable to download the country template right now."
-      if (!handleAuthFailure(message)) toast.error(message)
-    } finally {
-      setDownloadingTemplate(false)
-    }
-  }
-
-  async function uploadTemplate(file: File | null | undefined) {
-    if (!file || uploadingTemplate) return
-
-    if (!accessRules?.canCreate) {
-      toast.error("You do not have permission to upload countries.")
-      return
-    }
-
-    setUploadingTemplate(true)
-
-    try {
-      const token = window.localStorage.getItem("access_token")
-      if (!token) {
-        handleAuthFailure("Your session expired. Please sign in again.")
-        return
-      }
-
-      const result = await uploadCountryTemplate({
-        apiUrl,
-        accessToken: token,
-        file,
-        organizationId: selectedOrganizationId || undefined,
-      })
-      toast.success(`Country upload completed. ${result.inserted} inserted, ${result.skipped} already existed.`)
-      triggerRefresh()
-    } catch (caughtError) {
-      const message = caughtError instanceof Error ? caughtError.message : "Unable to upload the country template right now."
-      if (!handleAuthFailure(message)) toast.error(message)
-    } finally {
-      setUploadingTemplate(false)
-      if (uploadInputRef.current) {
-        uploadInputRef.current.value = ""
-      }
-    }
-  }
-
-  function requestSoftDelete(country: CountryRecord) {
-    if (!accessRules?.canDelete) {
-      toast.error("You do not have permission to delete countries.")
-      return
-    }
-    setDeleteTarget(country)
-  }
-
-  async function submitEditor(values: CountryFormValues) {
-    if (editorSubmitting || editorLoading) return
-    if (editorMode === "create" && !accessRules?.canCreate) {
-      toast.error("You do not have permission to create countries.")
-      return
-    }
-    if (editorMode === "edit" && !accessRules?.canUpdate) {
-      toast.error("You do not have permission to update countries.")
-      return
-    }
-    setEditorSubmitting(true)
+    setEditorMode("edit")
+    setEditingId(id)
+    setEditorValues(EMPTY_FORM_VALUES)
+    setEditorOpen(true)
+    setEditorLoading(true)
     setEditorError("")
+
     try {
-      const token = window.localStorage.getItem("access_token")
-      if (!token) {
-        handleAuthFailure("Your session expired. Please sign in again.")
-        return
-      }
-      if (editorMode === "create") {
-        await createCountry({ apiUrl, accessToken: token, payload: values, organizationId: selectedOrganizationId || undefined })
-        toast.success("Country created successfully.")
-      } else if (editingId !== null) {
-        await updateCountry({ apiUrl, accessToken: token, id: editingId, payload: values, organizationId: selectedOrganizationId || undefined })
-        toast.success("Country updated successfully.")
-      }
-      setEditorOpen(false)
-      setEditorInitialValues(DEFAULT_FORM_VALUES)
-      setEditingId(null)
-      triggerRefresh()
-    } catch (caughtError) {
-      const message = caughtError instanceof Error ? caughtError.message : "Unable to save the country right now."
+      const token = readToken()
+      if (!token) return
+
+      const rec = await fetchCountry({ apiUrl, accessToken: token, id, organizationId })
+      if (!isCurrent()) return
+
+      setEditorValues({
+        name: rec.name ?? "",
+        isActive: rec.isActive !== false,
+      })
+    } catch (caught) {
+      if (!isCurrent()) return
+      const message = errorMessage(caught, "Unable to load the country record right now.")
       if (!handleAuthFailure(message)) {
         setEditorError(message)
         toast.error(message)
       }
     } finally {
-      setEditorSubmitting(false)
+      if (isCurrent()) setEditorLoading(false)
     }
-  }
+  }, [apiUrl, handleAuthFailure, organizationId, readToken])
 
-  async function confirmSoftDelete() {
-    if (!deleteTarget || deleteWorking) return
-    if (!accessRules?.canDelete) {
-      toast.error("You do not have permission to delete countries.")
-      return
-    }
-    setDeleteWorking(true)
+  // The dialog calls this only with values that pass its checks.
+  const submitEditor = useCallback(async (values: CountryFormValues) => {
+    const session = editorSessionRef.current
+    const isCurrent = () => editorSessionRef.current === session
+
+    setEditorSubmitting(true)
+    setEditorError("")
+
     try {
-      const token = window.localStorage.getItem("access_token")
-      if (!token) {
-        handleAuthFailure("Your session expired. Please sign in again.")
-        return
+      const token = readToken()
+      if (!token) return
+
+      if (editorMode === "create") {
+        await createCountry({ apiUrl, accessToken: token, payload: values, organizationId })
+        toast.success("Country created successfully.")
+      } else if (editingId != null) {
+        await updateCountry({ apiUrl, accessToken: token, id: editingId, payload: values, organizationId })
+        toast.success("Country updated successfully.")
       }
-      await softDeleteCountry({ apiUrl, accessToken: token, id: deleteTarget.id, organizationId: selectedOrganizationId || undefined })
-      setRecentlyDeletedCountry(deleteTarget)
+
+      if (isCurrent()) closeEditor()
+      triggerRefresh()
+    } catch (caught) {
+      const message = errorMessage(caught, "Unable to save the country right now.")
+      if (!handleAuthFailure(message)) {
+        if (isCurrent()) setEditorError(message)
+        toast.error(message)
+      }
+    } finally {
+      if (isCurrent()) setEditorSubmitting(false)
+    }
+  }, [apiUrl, closeEditor, editingId, editorMode, handleAuthFailure, organizationId, readToken, triggerRefresh])
+
+  const confirmSoftDelete = useCallback(async () => {
+    if (!deleteTarget || deleteWorking) return
+    setDeleteWorking(true)
+
+    try {
+      const token = readToken()
+      if (!token) return
+
+      await softDeleteCountry({ apiUrl, accessToken: token, id: deleteTarget.id, organizationId })
+      setRecentlyDeleted(deleteTarget)
       setDeleteTarget(null)
       toast.success("Country moved to recently deleted.")
       triggerRefresh()
-    } catch (caughtError) {
-      const message = caughtError instanceof Error ? caughtError.message : "Unable to delete the country right now."
+    } catch (caught) {
+      const message = errorMessage(caught, "Unable to delete the country right now.")
       if (!handleAuthFailure(message)) toast.error(message)
     } finally {
       setDeleteWorking(false)
     }
-  }
+  }, [apiUrl, deleteTarget, deleteWorking, handleAuthFailure, organizationId, readToken, triggerRefresh])
 
-  async function confirmPendingAction() {
-    if (!pendingActionTarget || !pendingActionMode || pendingActionWorking) return
-    setPendingActionWorking(true)
+  const openPendingAction = useCallback((country: CountryRecord, mode: DeletedCountryActionMode) => {
+    setPendingTarget(country)
+    setPendingMode(mode)
+  }, [])
+
+  const confirmPendingAction = useCallback(async () => {
+    if (!pendingTarget || !pendingMode || pendingWorking) return
+    setPendingWorking(true)
+
     try {
-      const token = window.localStorage.getItem("access_token")
-      if (!token) {
-        handleAuthFailure("Your session expired. Please sign in again.")
-        return
-      }
-      if (pendingActionMode === "restore") {
-        if (!accessRules?.canUpdate) {
-          toast.error("You do not have permission to restore countries.")
-          return
-        }
-        await restoreCountry({ apiUrl, accessToken: token, id: pendingActionTarget.id, organizationId: selectedOrganizationId || undefined })
+      const token = readToken()
+      if (!token) return
+
+      if (pendingMode === "restore") {
+        await restoreCountry({ apiUrl, accessToken: token, id: pendingTarget.id, organizationId })
         toast.success("Country restored successfully.")
       } else {
-        if (!accessRules?.canDelete) {
-          toast.error("You do not have permission to permanently delete countries.")
-          return
-        }
-        await permanentlyDeleteCountry({ apiUrl, accessToken: token, id: pendingActionTarget.id, organizationId: selectedOrganizationId || undefined })
+        await permanentlyDeleteCountry({ apiUrl, accessToken: token, id: pendingTarget.id, organizationId })
         toast.success("Country deleted permanently.")
       }
-      if (recentlyDeletedCountry?.id === pendingActionTarget.id) setRecentlyDeletedCountry(null)
-      setPendingActionTarget(null)
-      setPendingActionMode(null)
+
+      if (recentlyDeleted?.id === pendingTarget.id) setRecentlyDeleted(null)
+      setPendingTarget(null)
+      setPendingMode(null)
       triggerRefresh()
-    } catch (caughtError) {
-      const message = caughtError instanceof Error ? caughtError.message : "Unable to complete the delete action right now."
+    } catch (caught) {
+      const message = errorMessage(caught, "Unable to complete the delete action right now.")
       if (!handleAuthFailure(message)) toast.error(message)
     } finally {
-      setPendingActionWorking(false)
+      setPendingWorking(false)
     }
-  }
+  }, [apiUrl, handleAuthFailure, organizationId, pendingMode, pendingTarget, pendingWorking, readToken, recentlyDeleted, triggerRefresh])
 
-  const deletedTotal = deletedMeta?.total ?? deletedCountries.length
   const activeTotal = meta?.total ?? countries.length
+  const deletedTotal = deletedMeta?.total ?? deletedCountries.length
+  const activeOnPage = countries.filter((country) => country.isActive !== false).length
 
-  if ((loadingAccessRules || loadingCountries) && countries.length === 0 && (loadingAccessRules || loadingDeletedCountries) && deletedCountries.length === 0 && !error && !deletedError && !accessError) {
-    return <WorkspaceSkeleton />
-  }
+  // The state shown instead of the tables, if any.
+  const problem =
+    access && !access.canView
+      ? {
+          title: "Country access unavailable",
+          description:
+            loadedAccess?.error || "You do not have permission to view the Country Setup menu for the selected organization.",
+          actionLabel: "Retry",
+        }
+      : error
+        ? { title: "Unable to load countries", description: error, actionLabel: "Try again" }
+        : null
 
-  if (!loadingAccessRules && accessRules && !accessRules.canView) {
-    return (
-      <div className="space-y-6">
-        <Card className="border-white/60 bg-white/80 shadow-[0_20px_80px_rgba(15,23,42,0.08)] backdrop-blur dark:border-white/10 dark:bg-slate-950/70">
-          <CardContent className="p-6 sm:p-8">
-            <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-              <div>
-                <p className="text-sm font-medium uppercase tracking-[0.18em] text-slate-500 dark:text-slate-400">App Config</p>
-                <h1 className="mt-2 text-3xl font-semibold tracking-tight">Countries</h1>
-                <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600 dark:text-slate-300">Manage country reference data.</p>
-              </div>
-              <Button type="button" variant="outline" onClick={triggerRefresh} className="rounded-xl"><RefreshCcw className="size-3.5" />Retry</Button>
-            </div>
-          </CardContent>
-        </Card>
-        <EmptyState title="Country access unavailable" description={accessError || "You do not have permission to view the Countries menu for the selected organization."} actionLabel="Retry" onAction={triggerRefresh} />
-      </div>
-    )
-  }
+  // Nothing of this organization has finished loading yet (also while redirecting to sign-in).
+  const starting = !problem && (!access || !loaded || loaded.organizationId !== organizationId)
 
-  if (error) {
-    return (
-      <div className="space-y-6">
-        <Card className="border-white/60 bg-white/80 shadow-[0_20px_80px_rgba(15,23,42,0.08)] backdrop-blur dark:border-white/10 dark:bg-slate-950/70">
-          <CardContent className="p-6 sm:p-8">
-            <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-              <div>
-                <p className="text-sm font-medium uppercase tracking-[0.18em] text-slate-500 dark:text-slate-400">App Config</p>
-                <h1 className="mt-2 text-3xl font-semibold tracking-tight">Countries</h1>
-                <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600 dark:text-slate-300">Manage country reference data.</p>
-              </div>
-              <Button type="button" variant="outline" onClick={triggerRefresh} className="rounded-xl"><RefreshCcw className="size-3.5" />Retry</Button>
-            </div>
-          </CardContent>
-        </Card>
-        <EmptyState title="Unable to load countries" description={error} actionLabel="Try again" onAction={triggerRefresh} />
-      </div>
-    )
-  }
+  const header = (
+    <ModulePageHeader
+      eyebrow="App configuration reference data"
+      title="Countries"
+      description="Create, review, and maintain country records for the selected organization."
+      badges={
+        problem
+          ? []
+          : [
+              { label: `Total ${activeTotal}`, variant: "secondary" },
+              { label: `Active ${activeOnPage}` },
+              ...(canSeeDeleted ? [{ label: `Deleted ${deletedTotal}` }] : []),
+              ...(recentlyDeleted ? [{ label: "Recently deleted", variant: "destructive" as const }] : []),
+            ]
+      }
+      onRefresh={triggerRefresh}
+      onCreate={!problem && access?.canCreate ? openCreateDialog : undefined}
+      createLabel="New country"
+    />
+  )
 
   return (
     <div className="flex h-full min-h-0 flex-col overflow-hidden">
       <ScrollArea className="h-full">
-        <div className="space-y-6 p-4 sm:p-6 lg:p-8">
-          <Card className="overflow-hidden border-white/60 bg-white/85 shadow-[0_20px_80px_rgba(15,23,42,0.08)] backdrop-blur dark:border-white/10 dark:bg-slate-950/75">
-            <CardContent className="p-4 sm:p-8 sm:py-2">
-              <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-                <div className="space-y-1.5">
-                  <p className="text-sm font-medium uppercase tracking-[0.18em] text-slate-500 dark:text-slate-400">App configuration reference data</p>
-                  <h1 className="text-2xl font-semibold tracking-tight text-slate-950 dark:text-white sm:text-4xl">Countries</h1>
-                  <p className="max-w-2xl text-sm leading-6 text-slate-600 dark:text-slate-300">Create, review, and maintain country records for the selected organization.</p>
-                  <div className="flex flex-wrap gap-2 pt-2">
-                    <Badge variant="secondary" className="rounded-full px-3 py-1">Total {activeTotal}</Badge>
-                    <Badge variant="outline" className="rounded-full px-3 py-1">Active {activeCount}</Badge>
-                    <Badge variant="outline" className="rounded-full px-3 py-1">Deleted {deletedTotal}</Badge>
-                    {recentlyDeletedCountry ? <Badge variant="destructive" className="rounded-full px-3 py-1">Recently deleted</Badge> : null}
-                  </div>
-                </div>
-                <div className="flex flex-col gap-3 sm:flex-row">
-                  <Button type="button" variant="outline" onClick={triggerRefresh} className="rounded-xl"><RefreshCcw className="size-3.5" />Refresh</Button>
-                  {accessRules?.canCreate ? (
-                    <>
-                      <Button type="button" onClick={openCreateDialog} className="rounded-xl"><Plus className="size-3.5" />New country</Button>
-                    </>
-                  ) : null}
-                </div>
-              </div>
-            </CardContent>
-          </Card>
+        <div className={PAGE_CLASS}>
+          {starting ? (
+            <PageSkeleton />
+          ) : problem ? (
+            <>
+              {header}
+              <EmptyState
+                title={problem.title}
+                description={problem.description}
+                actionLabel={problem.actionLabel}
+                onAction={triggerRefresh}
+              />
+            </>
+          ) : (
+            <>
+              {header}
 
-          {recentlyDeletedCountry ? (
-            <Card className="border-amber-200 bg-amber-50/80 shadow-sm dark:border-amber-500/30 dark:bg-amber-500/10">
-              <CardContent className="p-4 sm:p-5">
-                <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-                  <div className="space-y-1">
-                    <p className="text-sm font-semibold text-amber-950 dark:text-amber-50">Recently deleted country</p>
-                    <p className="text-sm text-amber-900/80 dark:text-amber-100/85">{getCountryLabel(recentlyDeletedCountry)} was soft deleted and can still be restored.</p>
-                  </div>
-                  <div className="flex flex-wrap gap-2">
-                    {accessRules?.canUpdate ? <Button type="button" variant="outline" className="rounded-xl border-amber-300 bg-white/70 text-amber-950 hover:bg-white dark:border-amber-400/40 dark:bg-transparent dark:text-amber-50" onClick={() => openPendingActionDialog(recentlyDeletedCountry, "restore")}><Undo2 className="size-3.5" />Restore</Button> : null}
-                    {accessRules?.canDelete ? <Button type="button" variant="destructive" className="rounded-xl" onClick={() => openPendingActionDialog(recentlyDeletedCountry, "permanent")}><Trash2 className="size-3.5" />Delete permanently</Button> : null}
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          ) : null}
+              {recentlyDeleted ? (
+                <Card className="border-amber-200 bg-amber-50/80 shadow-sm dark:border-amber-500/30 dark:bg-amber-500/10">
+                  <CardContent className="p-4 sm:p-5">
+                    <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+                      <div className="space-y-1">
+                        <p className="text-sm font-semibold text-amber-950 dark:text-amber-50">Recently deleted country</p>
+                        <p className="text-sm text-amber-900/80 dark:text-amber-100/85">
+                          {getCountryLabel(recentlyDeleted)} was soft deleted and can still be restored.
+                        </p>
+                      </div>
+                      {access?.canDelete ? (
+                        <div className="flex flex-wrap gap-2">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            className="rounded-xl border-amber-300 bg-white/70 text-amber-950 hover:bg-white dark:border-amber-400/40 dark:bg-transparent dark:text-amber-50"
+                            onClick={() => openPendingAction(recentlyDeleted, "restore")}
+                          >
+                            <Undo2 className="size-3.5" />
+                            Restore
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="destructive"
+                            className="rounded-xl"
+                            onClick={() => openPendingAction(recentlyDeleted, "permanent")}
+                          >
+                            <Trash2 className="size-3.5" />
+                            Delete permanently
+                          </Button>
+                        </div>
+                      ) : null}
+                    </div>
+                  </CardContent>
+                </Card>
+              ) : null}
 
-          <CountryTableSection
-            countries={countries}
-            meta={meta}
-            page={page}
-            limit={limit}
-            loadingCountries={loadingCountries}
-            draftFilters={draftFilters}
-            activeFilters={activeFilters}
-            onDraftFiltersChange={setDraftFilters}
-            onActiveFiltersChange={setActiveFilters}
-            onPageChange={setPage}
-            onLimitChange={setLimit}
-            onCreateCountry={openCreateDialog}
-            onEditCountry={openEditDialog}
-            onDeleteCountry={requestSoftDelete}
-            onResetFilters={resetActiveFilters}
-            onDownloadTemplate={downloadTemplate}
-            onUploadTemplate={() => uploadInputRef.current?.click()}
-            canCreateCountry={Boolean(accessRules?.canCreate)}
-            canUpdateCountry={Boolean(accessRules?.canUpdate)}
-            canDeleteCountry={Boolean(accessRules?.canDelete)}
-            downloadingTemplate={downloadingTemplate}
-            uploadingTemplate={uploadingTemplate}
-          />
+              <ActiveCountriesSection
+                data={countries}
+                meta={meta}
+                loading={loading}
+                page={page}
+                limit={limit}
+                filters={activeFilters}
+                access={access ?? NO_ACCESS}
+                onFilterChange={(next) => {
+                  setActiveFilters(next)
+                  setPage(1)
+                }}
+                onPageChange={setPage}
+                onLimitChange={setLimit}
+                onEdit={openEditDialog}
+                onDelete={setDeleteTarget}
+              />
 
-          <input
-            ref={uploadInputRef}
-            type="file"
-            accept=".csv,text/csv,application/vnd.ms-excel"
-            className="hidden"
-            onChange={(event) => void uploadTemplate(event.target.files?.[0])}
-          />
-
-          {accessRules?.canDelete ? (
-            <DeletedCountriesCard
-              deletedCountries={deletedCountries}
-              deletedMeta={deletedMeta}
-              deletedPage={deletedPage}
-              deletedLimit={deletedLimit}
-              loadingDeletedCountries={loadingDeletedCountries}
-              deletedError={deletedError}
-              deletedDraftFilters={deletedDraftFilters}
-              deletedActiveFilters={deletedActiveFilters}
-              onDeletedDraftFiltersChange={setDeletedDraftFilters}
-              onDeletedActiveFiltersChange={setDeletedActiveFilters}
-              onDeletedPageChange={setDeletedPage}
-              onDeletedLimitChange={setDeletedLimit}
-              onOpenAction={openPendingActionDialog}
-              canRestoreCountry={Boolean(accessRules?.canUpdate)}
-              canPermanentlyDeleteCountry={Boolean(accessRules?.canDelete)}
-            />
-          ) : null}
+              {canSeeDeleted ? (
+                <DeletedCountriesSection
+                  data={deletedCountries}
+                  meta={deletedMeta}
+                  loading={loading}
+                  page={deletedPage}
+                  limit={deletedLimit}
+                  filters={deletedFilters}
+                  access={access ?? NO_ACCESS}
+                  onFilterChange={(next) => {
+                    setDeletedFilters(next)
+                    setDeletedPage(1)
+                  }}
+                  onPageChange={setDeletedPage}
+                  onLimitChange={setDeletedLimit}
+                  onOpenAction={openPendingAction}
+                />
+              ) : null}
+            </>
+          )}
         </div>
       </ScrollArea>
 
       <CountryFormDialog
         open={editorOpen}
-        mode={editorMode}
         loading={editorLoading}
         submitting={editorSubmitting}
         error={editorError}
-        initialValues={editorInitialValues}
+        mode={editorMode}
+        values={editorValues}
+        onValuesChange={setEditorValues}
         onOpenChange={(open) => {
-          setEditorOpen(open)
-          if (!open) {
-            setEditorInitialValues(DEFAULT_FORM_VALUES)
-            setEditorError("")
-            setEditorLoading(false)
-            setEditorSubmitting(false)
-            setEditingId(null)
-          }
+          if (!open) closeEditor()
         }}
         onSubmit={submitEditor}
       />
 
-      <DeleteConfirmDialog open={Boolean(deleteTarget)} country={deleteTarget} working={deleteWorking} onOpenChange={(open) => { if (!open) setDeleteTarget(null) }} onConfirm={confirmSoftDelete} />
-      <RecentlyDeletedDialog open={Boolean(pendingActionTarget && pendingActionMode)} action={pendingActionMode ?? "restore"} country={pendingActionTarget} working={pendingActionWorking} onOpenChange={(open) => { if (!open) { setPendingActionTarget(null); setPendingActionMode(null) } }} onConfirm={confirmPendingAction} />
+      <DeleteConfirmDialog
+        open={Boolean(deleteTarget)}
+        country={deleteTarget}
+        working={deleteWorking}
+        onOpenChange={(open) => {
+          if (!open) setDeleteTarget(null)
+        }}
+        onConfirm={confirmSoftDelete}
+      />
+
+      <DeletedActionDialog
+        open={Boolean(pendingTarget && pendingMode)}
+        action={pendingMode ?? "restore"}
+        country={pendingTarget}
+        working={pendingWorking}
+        onOpenChange={(open) => {
+          if (!open) {
+            setPendingTarget(null)
+            setPendingMode(null)
+          }
+        }}
+        onConfirm={confirmPendingAction}
+      />
     </div>
   )
 }

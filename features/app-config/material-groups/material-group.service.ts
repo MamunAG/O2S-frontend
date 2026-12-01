@@ -24,8 +24,13 @@ function buildRequestHeaders({
     Accept: "application/json",
   }
 
-  if (contentType) headers["Content-Type"] = contentType
-  if (organizationId) headers["x-organization-id"] = organizationId
+  if (contentType) {
+    headers["Content-Type"] = contentType
+  }
+
+  if (organizationId) {
+    headers["x-organization-id"] = organizationId
+  }
 
   return headers
 }
@@ -44,40 +49,34 @@ async function readJsonResponse<T>(response: Response) {
   }
 
   if (response.status === 403) {
-    throw new Error(
-      payload?.message ||
-        "You do not have permission to complete this material group action."
-    )
+    throw new Error(payload?.message || "You do not have permission to complete this material group action.")
   }
 
   if (!response.ok || !payload?.success) {
-    throw new Error(
-      payload?.message ||
-        "Unable to complete the material group request right now."
-    )
+    throw new Error(payload?.message || "Unable to complete the material group request right now.")
   }
 
   return payload
 }
 
-function appendFilterParams(
-  url: URL,
-  filters: Partial<MaterialGroupFilterValues>
-) {
-  if (filters.name?.trim()) url.searchParams.set("name", filters.name.trim())
-  if (filters.description?.trim()) {
-    url.searchParams.set("description", filters.description.trim())
-  }
-  if (filters.isActive?.trim()) {
-    url.searchParams.set("isActive", filters.isActive.trim())
+function appendFilterParams(url: URL, filters: Partial<MaterialGroupFilterValues>) {
+  for (const [key, value] of Object.entries(filters)) {
+    const trimmedValue = value?.trim()
+    if (trimmedValue) url.searchParams.set(key, trimmedValue)
   }
 }
 
-function buildMaterialGroupPayload(payload: MaterialGroupFormValues) {
+// null, not undefined: a field left out of the payload keeps its stored value, so it could never be cleared.
+function optionalString(value: string) {
+  const trimmedValue = value.trim()
+  return trimmedValue || null
+}
+
+function buildMaterialGroupPayload(values: MaterialGroupFormValues) {
   return {
-    name: payload.name.trim(),
-    description: payload.description.trim() || undefined,
-    isActive: payload.isActive,
+    name: values.name.trim(),
+    description: optionalString(values.description),
+    isActive: values.isActive,
   }
 }
 
@@ -101,7 +100,9 @@ export async function fetchMaterialGroups({
   const url = buildApiUrl(apiUrl, "/api/v1/material-group")
   url.searchParams.set("page", String(page))
   url.searchParams.set("limit", String(limit))
-  if (deletedOnly) url.searchParams.set("deletedOnly", "true")
+  if (deletedOnly) {
+    url.searchParams.set("deletedOnly", "true")
+  }
   appendFilterParams(url, filters)
 
   const response = await fetch(url, {
@@ -110,13 +111,10 @@ export async function fetchMaterialGroups({
     cache: "no-store",
   })
 
-  const payload =
-    await readJsonResponse<PaginatedResponse<MaterialGroupRecord>>(response)
+  const payload = await readJsonResponse<PaginatedResponse<MaterialGroupRecord>>(response)
 
   if (!payload.data?.items || !payload.data?.meta) {
-    throw new Error(
-      "The material group list was returned without pagination data."
-    )
+    throw new Error("The material group list was returned without pagination data.")
   }
 
   return payload.data
@@ -133,16 +131,14 @@ export async function fetchMaterialGroup({
   id: string
   organizationId?: string
 }): Promise<MaterialGroupRecord> {
-  const response = await fetch(
-    buildApiUrl(apiUrl, `/api/v1/material-group/${id}`),
-    {
-      method: "GET",
-      headers: buildRequestHeaders({ accessToken, organizationId }),
-      cache: "no-store",
-    }
-  )
+  const response = await fetch(buildApiUrl(apiUrl, `/api/v1/material-group/${id}`), {
+    method: "GET",
+    headers: buildRequestHeaders({ accessToken, organizationId }),
+    cache: "no-store",
+  })
 
   const payload = await readJsonResponse<MaterialGroupRecord>(response)
+
   if (!payload.data) {
     throw new Error("The material group record was returned without data.")
   }
@@ -172,10 +168,9 @@ export async function createMaterialGroup({
   })
 
   const payloadData = await readJsonResponse<MaterialGroupRecord>(response)
+
   if (!payloadData.data) {
-    throw new Error(
-      "The material group was saved, but the created record was not returned."
-    )
+    throw new Error("The material group was saved, but the created record was not returned.")
   }
 
   return payloadData.data
@@ -194,24 +189,20 @@ export async function updateMaterialGroup({
   payload: MaterialGroupFormValues
   organizationId?: string
 }) {
-  const response = await fetch(
-    buildApiUrl(apiUrl, `/api/v1/material-group/${id}`),
-    {
-      method: "PATCH",
-      headers: buildRequestHeaders({
-        accessToken,
-        organizationId,
-        contentType: "application/json",
-      }),
-      body: JSON.stringify(buildMaterialGroupPayload(payload)),
-    }
-  )
+  const response = await fetch(buildApiUrl(apiUrl, `/api/v1/material-group/${id}`), {
+    method: "PATCH",
+    headers: buildRequestHeaders({
+      accessToken,
+      organizationId,
+      contentType: "application/json",
+    }),
+    body: JSON.stringify(buildMaterialGroupPayload(payload)),
+  })
 
   const payloadData = await readJsonResponse<MaterialGroupRecord>(response)
+
   if (!payloadData.data) {
-    throw new Error(
-      "The material group was updated, but the updated record was not returned."
-    )
+    throw new Error("The material group was updated, but the updated record was not returned.")
   }
 
   return payloadData.data
@@ -228,13 +219,10 @@ export async function softDeleteMaterialGroup({
   id: string
   organizationId?: string
 }) {
-  const response = await fetch(
-    buildApiUrl(apiUrl, `/api/v1/material-group/${id}`),
-    {
-      method: "DELETE",
-      headers: buildRequestHeaders({ accessToken, organizationId }),
-    }
-  )
+  const response = await fetch(buildApiUrl(apiUrl, `/api/v1/material-group/${id}`), {
+    method: "DELETE",
+    headers: buildRequestHeaders({ accessToken, organizationId }),
+  })
 
   await readJsonResponse(response)
 }
@@ -250,13 +238,10 @@ export async function restoreMaterialGroup({
   id: string
   organizationId?: string
 }) {
-  const response = await fetch(
-    buildApiUrl(apiUrl, `/api/v1/material-group/${id}/restore`),
-    {
-      method: "POST",
-      headers: buildRequestHeaders({ accessToken, organizationId }),
-    }
-  )
+  const response = await fetch(buildApiUrl(apiUrl, `/api/v1/material-group/${id}/restore`), {
+    method: "POST",
+    headers: buildRequestHeaders({ accessToken, organizationId }),
+  })
 
   await readJsonResponse(response)
 }
@@ -272,13 +257,10 @@ export async function permanentlyDeleteMaterialGroup({
   id: string
   organizationId?: string
 }) {
-  const response = await fetch(
-    buildApiUrl(apiUrl, `/api/v1/material-group/${id}/permanent`),
-    {
-      method: "DELETE",
-      headers: buildRequestHeaders({ accessToken, organizationId }),
-    }
-  )
+  const response = await fetch(buildApiUrl(apiUrl, `/api/v1/material-group/${id}/permanent`), {
+    method: "DELETE",
+    headers: buildRequestHeaders({ accessToken, organizationId }),
+  })
 
   await readJsonResponse(response)
 }

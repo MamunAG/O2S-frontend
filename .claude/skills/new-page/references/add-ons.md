@@ -83,7 +83,7 @@ setEditorUnit(rec.unit ? { value: String(rec.unit.id), label: rec.unit.name } : 
 
 Pass `unit={editorUnit}`, `onUnitChange={setEditorUnit}` and `loadUnitOptions={loadUnitOptions}` to the dialog.
 The selected option lives in the workspace next to `editorValues`, like the values themselves — no effect
-to sync it (Materials syncs it in a `useEffect`; don't copy that).
+to sync it (live example: `features/app-config/materials/material-workspace.tsx`).
 
 ### Form dialog
 

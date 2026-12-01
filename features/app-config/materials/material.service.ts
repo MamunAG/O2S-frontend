@@ -39,8 +39,13 @@ function buildRequestHeaders({
     Accept: "application/json",
   }
 
-  if (contentType) headers["Content-Type"] = contentType
-  if (organizationId) headers["x-organization-id"] = organizationId
+  if (contentType) {
+    headers["Content-Type"] = contentType
+  }
+
+  if (organizationId) {
+    headers["x-organization-id"] = organizationId
+  }
 
   return headers
 }
@@ -59,16 +64,11 @@ async function readJsonResponse<T>(response: Response) {
   }
 
   if (response.status === 403) {
-    throw new Error(
-      payload?.message ||
-        "You do not have permission to complete this material action."
-    )
+    throw new Error(payload?.message || "You do not have permission to complete this material action.")
   }
 
   if (!response.ok || !payload?.success) {
-    throw new Error(
-      payload?.message || "Unable to complete the material request right now."
-    )
+    throw new Error(payload?.message || "Unable to complete the material request right now.")
   }
 
   return payload
@@ -165,41 +165,27 @@ function buildMaterialUploadErrorMessage(
 }
 
 function appendFilterParams(url: URL, filters: Partial<MaterialFilterValues>) {
-  if (filters.name?.trim()) url.searchParams.set("name", filters.name.trim())
-  if (filters.code?.trim()) url.searchParams.set("code", filters.code.trim())
-  if (filters.description?.trim()) {
-    url.searchParams.set("description", filters.description.trim())
-  }
-  if (filters.materialGroupId?.trim()) {
-    url.searchParams.set("materialGroupId", filters.materialGroupId.trim())
-  }
-  if (filters.isActive?.trim()) {
-    url.searchParams.set("isActive", filters.isActive.trim())
+  for (const [key, value] of Object.entries(filters)) {
+    const trimmedValue = value?.trim()
+    if (trimmedValue) url.searchParams.set(key, trimmedValue)
   }
 }
 
+// null, not undefined: a field left out of the payload keeps its stored value, so it could never be cleared.
 function optionalString(value: string) {
   const trimmedValue = value.trim()
-  return trimmedValue || undefined
+  return trimmedValue || null
 }
 
-function optionalNumber(value: string) {
-  const trimmedValue = value.trim()
-  if (!trimmedValue) return undefined
-
-  const numericValue = Number.parseInt(trimmedValue, 10)
-  return Number.isNaN(numericValue) ? undefined : numericValue
-}
-
-function buildMaterialPayload(payload: MaterialFormValues) {
+function buildMaterialPayload(values: MaterialFormValues) {
   return {
-    name: payload.name.trim(),
-    code: optionalString(payload.code),
-    description: optionalString(payload.description),
-    unitId: (payload.unitId ? String(payload.unitId) : null),
-    materialGroupId: optionalString(payload.materialGroupId),
-    imageId: (payload.imageId ? String(payload.imageId) : null),
-    isActive: payload.isActive,
+    name: values.name.trim(),
+    code: optionalString(values.code),
+    description: optionalString(values.description),
+    unitId: values.unitId || null,
+    materialGroupId: values.materialGroupId || null,
+    imageId: values.imageId || null,
+    isActive: values.isActive,
   }
 }
 
@@ -223,7 +209,9 @@ export async function fetchMaterials({
   const url = buildApiUrl(apiUrl, "/api/v1/material")
   url.searchParams.set("page", String(page))
   url.searchParams.set("limit", String(limit))
-  if (deletedOnly) url.searchParams.set("deletedOnly", "true")
+  if (deletedOnly) {
+    url.searchParams.set("deletedOnly", "true")
+  }
   appendFilterParams(url, filters)
 
   const response = await fetch(url, {
@@ -232,8 +220,7 @@ export async function fetchMaterials({
     cache: "no-store",
   })
 
-  const payload =
-    await readJsonResponse<PaginatedResponse<MaterialRecord>>(response)
+  const payload = await readJsonResponse<PaginatedResponse<MaterialRecord>>(response)
 
   if (!payload.data?.items || !payload.data?.meta) {
     throw new Error("The material list was returned without pagination data.")
@@ -260,6 +247,7 @@ export async function fetchMaterial({
   })
 
   const payload = await readJsonResponse<MaterialRecord>(response)
+
   if (!payload.data) {
     throw new Error("The material record was returned without data.")
   }
@@ -289,10 +277,9 @@ export async function createMaterial({
   })
 
   const payloadData = await readJsonResponse<MaterialRecord>(response)
+
   if (!payloadData.data) {
-    throw new Error(
-      "The material was saved, but the created record was not returned."
-    )
+    throw new Error("The material was saved, but the created record was not returned.")
   }
 
   return payloadData.data
@@ -322,10 +309,9 @@ export async function updateMaterial({
   })
 
   const payloadData = await readJsonResponse<MaterialRecord>(response)
+
   if (!payloadData.data) {
-    throw new Error(
-      "The material was updated, but the updated record was not returned."
-    )
+    throw new Error("The material was updated, but the updated record was not returned.")
   }
 
   return payloadData.data
@@ -334,21 +320,20 @@ export async function updateMaterial({
 export async function uploadMaterialImageFile({
   apiUrl,
   accessToken,
+  organizationId,
   file,
 }: {
   apiUrl: string
   accessToken: string
+  organizationId?: string
   file: File
 }): Promise<BackendFileRecord> {
   const formData = new FormData()
   formData.append("file", file)
 
-  const response = await fetch(`${apiUrl}/api/v1/files/upload`, {
+  const response = await fetch(buildApiUrl(apiUrl, "/api/v1/files/upload"), {
     method: "POST",
-    headers: {
-      Authorization: `Bearer ${accessToken}`,
-      Accept: "application/json",
-    },
+    headers: buildRequestHeaders({ accessToken, organizationId }),
     body: formData,
   })
 
@@ -360,8 +345,12 @@ export async function uploadMaterialImageFile({
     payload = null
   }
 
-  if (response.status === 401 || response.status === 403) {
+  if (response.status === 401) {
     throw new Error("Your session expired. Please sign in again.")
+  }
+
+  if (response.status === 403) {
+    throw new Error(payload?.message || "You do not have permission to upload images.")
   }
 
   if (response.status === 413) {
@@ -501,13 +490,10 @@ export async function restoreMaterial({
   id: string
   organizationId?: string
 }) {
-  const response = await fetch(
-    buildApiUrl(apiUrl, `/api/v1/material/${id}/restore`),
-    {
-      method: "POST",
-      headers: buildRequestHeaders({ accessToken, organizationId }),
-    }
-  )
+  const response = await fetch(buildApiUrl(apiUrl, `/api/v1/material/${id}/restore`), {
+    method: "POST",
+    headers: buildRequestHeaders({ accessToken, organizationId }),
+  })
 
   await readJsonResponse(response)
 }
@@ -523,13 +509,10 @@ export async function permanentlyDeleteMaterial({
   id: string
   organizationId?: string
 }) {
-  const response = await fetch(
-    buildApiUrl(apiUrl, `/api/v1/material/${id}/permanent`),
-    {
-      method: "DELETE",
-      headers: buildRequestHeaders({ accessToken, organizationId }),
-    }
-  )
+  const response = await fetch(buildApiUrl(apiUrl, `/api/v1/material/${id}/permanent`), {
+    method: "DELETE",
+    headers: buildRequestHeaders({ accessToken, organizationId }),
+  })
 
   await readJsonResponse(response)
 }

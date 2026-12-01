@@ -41,6 +41,7 @@ export type CountryRecord = {
   deleted_at?: string | null
 }
 
+/** Only properties of the backend's CountryParams. */
 export type CountryFilterValues = {
   name: string
 }
@@ -48,4 +49,21 @@ export type CountryFilterValues = {
 export type CountryFormValues = {
   name: string
   isActive: boolean
+}
+
+/** What the user may do on the Country menu. */
+export type CountryAccessRules = {
+  canView: boolean
+  canCreate: boolean
+  canUpdate: boolean
+  canDelete: boolean
+}
+
+export const EMPTY_FILTERS: CountryFilterValues = {
+  name: "",
+}
+
+export const EMPTY_FORM_VALUES: CountryFormValues = {
+  name: "",
+  isActive: true,
 }

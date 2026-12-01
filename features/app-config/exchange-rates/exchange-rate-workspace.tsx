@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
-import { Loader2, Plus, RotateCw } from "lucide-react"
+import { Loader2, Plus, RotateCw, Trash2 } from "lucide-react"
 import { toast } from "sonner"
 
 import { ModulePageHeader } from "@/components/module-page-header"
@@ -16,6 +16,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { ScrollArea } from "@/components/ui/scroll-area"
@@ -27,6 +28,7 @@ import { createExchangeRate, deleteExchangeRates, fetchExchangeRateMatrix, rerun
 import {
   EMPTY_FILTERS,
   emptyFormValues,
+  matrixRowKey,
   type ExchangeRateCell,
   type ExchangeRateFilterValues,
   type ExchangeRateFormValues,
@@ -74,18 +76,16 @@ function WorkspaceSkeleton() {
       <ScrollArea className="h-full">
         <div className="space-y-4 p-2 sm:p-3 lg:p-4">
           <Card className={CARD_CLASS}>
-            <CardContent className="p-6 sm:p-8">
-              <div className="space-y-3">
-                <div className="h-4 w-48 rounded-full bg-slate-200 dark:bg-slate-800" />
-                <div className="h-10 w-72 rounded-full bg-slate-200 dark:bg-slate-800" />
-                <div className="h-4 w-full max-w-2xl rounded-full bg-slate-200 dark:bg-slate-800" />
+            <CardContent className="px-3 py-2 sm:px-4">
+              <div className="space-y-2">
+                <div className="h-6 w-56 rounded-full bg-slate-200 dark:bg-slate-800" />
+                <div className="h-4 w-full max-w-md rounded-full bg-slate-200 dark:bg-slate-800" />
               </div>
             </CardContent>
           </Card>
           <Card className={CARD_CLASS}>
             <CardContent className="p-6">
               <div className="space-y-3">
-                <div className="h-5 w-40 rounded-full bg-slate-200 dark:bg-slate-800" />
                 <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
                   <div className="h-9 rounded-xl bg-slate-200 dark:bg-slate-800" />
                   <div className="h-9 rounded-xl bg-slate-200 dark:bg-slate-800" />
@@ -333,27 +333,52 @@ export function ExchangeRateWorkspace({ apiUrl }: { apiUrl: string }) {
     return <WorkspaceSkeleton />
   }
 
-  const rerunButton = (
-    <Button
-      type="button"
-      variant="outline"
-      className="rounded-xl"
-      onClick={() => {
-        setRerunError("")
-        setRerunOpen(true)
-      }}
-      disabled={rerunWorking}
-    >
-      {rerunWorking ? <Loader2 className="size-3.5 animate-spin" /> : <RotateCw className="size-3.5" />}
-      Rerun latest
-    </Button>
+  const selectedRows = rows.filter((row) => selectedKeys.includes(matrixRowKey(row)))
+
+  const headerActions = (
+    <>
+      {selectedRows.length > 0 ? (
+        <div className="flex items-center gap-2">
+          <Badge variant="secondary" className="rounded-full px-2 py-0.5 text-[10px]">
+            {selectedRows.length} selected
+          </Badge>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="rounded-xl"
+            onClick={() => setSelection({ key: requestKey, keys: [] })}
+          >
+            Clear
+          </Button>
+          <Button type="button" variant="destructive" size="sm" className="rounded-xl" onClick={() => setDeleteTargets(selectedRows)}>
+            <Trash2 className="size-3.5" />
+            Delete
+          </Button>
+        </div>
+      ) : null}
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        className="rounded-xl"
+        onClick={() => {
+          setRerunError("")
+          setRerunOpen(true)
+        }}
+        disabled={rerunWorking}
+      >
+        {rerunWorking ? <Loader2 className="size-3.5 animate-spin" /> : <RotateCw className="size-3.5" />}
+        Rerun latest
+      </Button>
+    </>
   )
 
   const header = (
     <ModulePageHeader
       eyebrow="App configuration · Data"
       title="Exchange Rates"
-      description="Daily rates between every two currencies, shared by every organization."
+      description="1 row currency × rate = the column currency. Highlighted = edited by hand. Shared by every organization."
       badges={
         error
           ? []
@@ -366,7 +391,7 @@ export function ExchangeRateWorkspace({ apiUrl }: { apiUrl: string }) {
       onRefresh={triggerRefresh}
       onCreate={error ? undefined : openCreateDialog}
       createLabel="New rate"
-      actions={error ? undefined : rerunButton}
+      actions={error ? undefined : headerActions}
     />
   )
 

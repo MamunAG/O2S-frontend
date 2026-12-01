@@ -26,6 +26,13 @@ export type PaginatedResponse<T> = {
   meta: PaginationMeta
 }
 
+export type CurrencyExchangeRateRecord = {
+  id: string
+  currency_date: string
+  currency_code: string
+  rate_in_bdt: number | string
+}
+
 export type CurrencyRecord = {
   id: string
   currencyName: string
@@ -45,17 +52,10 @@ export type CurrencyRecord = {
   deleted_at?: string | null
 }
 
-export type CurrencyExchangeRateRecord = {
-  id: string
-  currency_date: string
-  currency_code: string
-  rate_in_bdt: number | string
-}
-
+/** Only properties of the backend's CurrencyParams. */
 export type CurrencyFilterValues = {
   currencyName: string
   currencyCode: string
-  symbol: string
 }
 
 export type CurrencyFormValues = {
@@ -65,4 +65,26 @@ export type CurrencyFormValues = {
   symbol: string
   isDefault: boolean
   isActive: boolean
+}
+
+/** What the user may do on the Currency menu. */
+export type CurrencyAccessRules = {
+  canView: boolean
+  canCreate: boolean
+  canUpdate: boolean
+  canDelete: boolean
+}
+
+export const EMPTY_FILTERS: CurrencyFilterValues = {
+  currencyName: "",
+  currencyCode: "",
+}
+
+export const EMPTY_FORM_VALUES: CurrencyFormValues = {
+  currencyName: "",
+  currencyCode: "",
+  rate: "",
+  symbol: "",
+  isDefault: false,
+  isActive: true,
 }
