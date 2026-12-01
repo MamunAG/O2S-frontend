@@ -20,7 +20,7 @@ type AppBulkUploadMenuProps = {
   onUpload: (file: File) => void
 }
 
-/** "Download template" / "Upload <records>" for the page header's `actions` (between Refresh and New). */
+/** "Download template" / "Upload <records>" for the page header's `leadingActions` (before Refresh). */
 export function AppBulkUploadMenu({ recordsLabel, downloading, uploading, onDownload, onUpload }: AppBulkUploadMenuProps) {
   const inputRef = useRef<HTMLInputElement | null>(null)
 

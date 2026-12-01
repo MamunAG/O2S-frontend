@@ -1578,7 +1578,8 @@ export function __Thing__Workspace({ apiUrl }: { apiUrl: string }) {
 
   // Shared header: eyebrow, title, description, badges, and the Refresh / New buttons
   // (AppRefreshButton / AppAddNewButton inside ModulePageHeader). A dropdown or bulk action for the table goes in
-  // `actions` (R15), never in the active section.
+  // `actions` (R15), a template download / upload dropdown in `leadingActions` (before Refresh, R4): never in the
+  // active section.
   const header = (
     <ModulePageHeader
       eyebrow="__EYEBROW__"

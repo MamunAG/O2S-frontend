@@ -690,7 +690,7 @@ export function MaterialWorkspace({ apiUrl }: { apiUrl: string }) {
             ]
       }
       onRefresh={triggerRefresh}
-      actions={
+      leadingActions={
         !problem && access?.canCreate ? (
           <AppBulkUploadMenu
             recordsLabel="materials"

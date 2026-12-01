@@ -585,7 +585,7 @@ export function SupplierWorkspace({ apiUrl }: { apiUrl: string }) {
             ]
       }
       onRefresh={triggerRefresh}
-      actions={
+      leadingActions={
         !problem && access?.canCreate ? (
           <AppBulkUploadMenu
             recordsLabel="suppliers"

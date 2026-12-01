@@ -17,6 +17,9 @@ export type ModulePageHeaderProps = {
   onRefresh?: () => void
   onCreate?: () => void
   createLabel?: string
+  /** Shown before Refresh. */
+  leadingActions?: ReactNode
+  /** Shown between Refresh and New. */
   actions?: ReactNode
 }
 
@@ -28,6 +31,7 @@ export function ModulePageHeader({
   onRefresh,
   onCreate,
   createLabel,
+  leadingActions,
   actions,
 }: ModulePageHeaderProps) {
   return (
@@ -63,6 +67,7 @@ export function ModulePageHeader({
             </p>
           </div>
           <div className="flex shrink-0 flex-wrap gap-2">
+            {leadingActions}
             {onRefresh ? (
               <AppRefreshButton
                 triggerRefresh={onRefresh}

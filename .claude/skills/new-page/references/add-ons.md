@@ -368,10 +368,10 @@ loader's own pattern, R2).
   U2's message, not the server's text);
 - clear the input's value after reading the file, so the same file can be picked again.
 
-### C.5 The dropdown goes in the page header
+### C.5 The dropdown goes in the page header, before Refresh
 
-R15: built in the workspace and passed as `ModulePageHeader`'s `actions` (between Refresh and New), never in the
-table section. Shown to everyone who can open the page (Read), since U1 lets them download and verify.
+R4: built in the workspace and passed as `ModulePageHeader`'s `leadingActions` (shown before Refresh), never as
+`actions` and never in the table section. Shown to everyone who can open the page (Read), since U1 lets them download and verify.
 
 ```tsx
 const templateMenu = (
@@ -400,7 +400,7 @@ const templateMenu = (
 const header = (
   <ModulePageHeader
     /* …eyebrow, title, description, badges, onRefresh, onCreate, createLabel… */
-    actions={error ? undefined : templateMenu}
+    leadingActions={error ? undefined : templateMenu}
   />
 )
 ```

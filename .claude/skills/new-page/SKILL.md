@@ -160,8 +160,8 @@ already meet them; a page built another way is brought to them in the same chang
 with Backspace / Delete. Ref, `onKeyDown`, `onFocus` and `data-*` go to its Button, so in a keyboard grid widen the
 handler types to `HTMLElement` and call `select()` only on real inputs.
 
-A control the shared components lack (e.g. the bulk-actions dropdown) goes in `ModulePageHeader`'s `actions`
-(R15); `AppDataSection`'s `headerActions` only on a section that keeps its header (the deleted one). No hand-written `<Card>` table sections, filter `<form>`s,
+A control the shared components lack goes in `ModulePageHeader`'s `actions` (R15), the template download / upload
+dropdown in its `leadingActions`, before Refresh (R4); `AppDataSection`'s `headerActions` only on a section that keeps its header (the deleted one). No hand-written `<Card>` table sections, filter `<form>`s,
 Search / Reset / New / Refresh `<Button>`s or mobile pagers. Live examples: Factory and Designation sections.
 
 **R1a — Filters apply on their own; no Search button; New only in the header** (active *and* deleted sections).
@@ -186,8 +186,9 @@ doesn't bind is silently ignored. Status filter values are `"true"` / `"false"`,
 
 **R4 — No Excel upload / template download unless the user asks for it and the backend has those routes.**
 It stays available as an on-demand feature: add-on C in `references/add-ons.md` has the full code. Under plain
-`crudRules` the routes always error. When the user asks for it, the template download / upload dropdown goes in the **page header**
-(`ModulePageHeader`'s `actions`, between Refresh and New), never in the table section (R15).
+`crudRules` the routes always error. When the user asks for it, the template download / upload dropdown goes in the **page header,
+before Refresh** (`ModulePageHeader`'s `leadingActions`; the order is template dropdown, Refresh, `actions`, New): never in
+`actions`, never in the table section (R15). Reference: `features/app-config/suppliers/supplier-workspace.tsx` (2026-12-01).
 When it is added, it follows add-on C's rules **U1–U6** on every page: template download and step 1 (**verify**,
 saves nothing) need only **Read** on the page; a failed verify opens the **upload report dialog** (missing records
 with row numbers + cell errors) whose **quick add** buttons show only where the user has Create / Update on **that
@@ -254,8 +255,8 @@ backend's rule that every outbound HTTP call is a Refit client).
 
 **R13 — Compact page header and table cards.** The spacing lives in the shared components, so every page gets
 it by using them as they are (R1).
-- **Page header** (`ModulePageHeader`): title, eyebrow and badges share one line, with Refresh / actions / New on
-  the right. The description is one line, cut off with `truncate` (the full text shows on hover), so keep it to
+- **Page header** (`ModulePageHeader`): title, eyebrow and badges share one line, with
+  `leadingActions` (the template dropdown, R4) / Refresh / `actions` / New on the right. The description is one line, cut off with `truncate` (the full text shows on hover), so keep it to
   one short sentence such as "Create, review, and maintain <label> records." Pass no second description line,
   extra wrapper `<Card>` or padding classes.
 - **Table card** (`AppDataSection`): the card has no padding of its own (`gap-0 py-0`). Its header bar is
@@ -289,8 +290,9 @@ when open, `aria-expanded`); clicking anywhere on the header or the chevron open
   `collapsible`): without a title it renders no header bar, so the card starts with the filter row.
 - The page header's badges are Total / Active / Deleted (+ "Recently deleted"). The old table badges "Page X of Y" and
   "N active filters" are **not** moved there: they are dropped (the pager and the filter row already show both).
-- Any dropdown or button that sat in the table header (a bulk-actions menu, "N selected" + Clear / Delete, Rerun,
-  Export, …) goes into `ModulePageHeader`'s `actions` (shown between Refresh and New). Its state (e.g. the selected
+- Any dropdown or button that sat in the table header ("N selected" + Clear / Delete, Rerun, Export, …) goes into
+  `ModulePageHeader`'s `actions` (shown between Refresh and New); a template download / upload menu goes into its
+  `leadingActions` (shown before Refresh, R4). Its state (e.g. the selected
   rows) moves up to the workspace, or the section gets it as a prop.
 - The deleted section keeps its header (title, "N deleted", chevron): R14 needs it to collapse.
 - Row menus (the `…` per row) stay in the row.
@@ -361,7 +363,7 @@ Known state of the reference pages (update this list when you fix one):
 | Embellishments (`features/merchandising/embellishments/`) | None. Brought to R1–R17 on 2026-12-01 (Remarks filter and the raw row id removed, at the user's request; `isActive` is a boolean, not code-crafter's "Y" / "N"). Deleted section only for users who may delete, as before. |
 | GMT Cost Scopes (`features/merchandising/gmt-cost-scopes/`) | R10: the unused `component/gmt-cost-scope-entry-dialog.tsx` (nothing imports it) still has a lint warning and an effect that sets state. The rest brought to R1–R17 on 2026-12-01 (Status filter and the raw row id removed, at the user's request). The form has every API field since 2026-12-01 (description, sort order, the role flags GMT Costing / Budget pick by); the table still shows name, status and audit only. |
 | Countries, Units, Currencies (`features/app-config/countries/`, `units/`, `currencies/`) | None. Brought to R1–R17 on 2026-12-01 (Currency's Symbol filter, the bulk uploads and the raw row ids removed, at the user's request). Deleted section only for users who may delete, as before. `fetchCurrencies` still accepts (and ignores) a `symbol` filter: Order Placement passes one. |
-| Suppliers, Materials (`features/app-config/suppliers/`, `materials/`) | R4: the bulk upload menu is kept at the user's request, in the page header's `actions` (`components/app-bulk-upload-menu.tsx`). The API has no upload routes yet, so it always answers with an error, and U1–U6 are not met. The rest brought to R1–R17 on 2026-12-01 (Supplier's Contact and Email and Material's Description filters removed, at the user's request). Known gap: existing material images have no URL (Pitfalls, Images). |
+| Suppliers, Materials (`features/app-config/suppliers/`, `materials/`) | R4: the bulk upload menu is kept at the user's request, in the page header before Refresh (`components/app-bulk-upload-menu.tsx` in `leadingActions`). The API has no upload routes yet, so it always answers with an error, and U1–U6 are not met. The rest brought to R1–R17 on 2026-12-01 (Supplier's Contact and Email and Material's Description filters removed, at the user's request). Known gap: existing material images have no URL (Pitfalls, Images). |
 | Material Groups (`features/app-config/material-groups/`) | None. Brought to R1–R17 on 2026-12-01 (Description filter removed, at the user's request). |
 | Modules, Menus (`features/app-config/module-entry/`, `menu/`) | R5: the sidebar items have no `permissionMenuName` on purpose (the user's decision, 2026-12-01): only global admins see them, as both tables are shared by every organization. The rest brought to R1–R17 on 2026-12-01 (Module's Module key filter, and the fields O2S does not store — Module key and Description, Menu's Description — removed, at the user's request). |
 | Other CRUD pages | not yet audited (R17, new on 2026-11-27, comes from the shared `AppDataFilterForm`, so every page whose filters go through it already meets it. R15 is new on 2026-11-27: every other page still has the active section's header bar). R16 (new on 2026-11-27): the entry / edit form dialogs have the 95% mobile cap, the big editors (Job, Employee, TNA, Order Placement, GMT costing / budget / booking, GMT Cost Scope, TNA Task, Attendance pull) are centered 95% dialogs on mobile since 2026-11-27; their header / footer bars are still the older `px-6 pb-4 pt-6` / `px-6 py-4` and their footer buttons the default size on mobile too (2026-11-28 R16: compact bars, full-size buttons on mobile only — done on Factory, Buyers, Styles, Colors, Sizes, Embellishments, GMT Cost Scopes and the App Config pages, and per its row GMT Costing). The GMT Budget fabric-cost dialog and the TNA formula dialog are still full-screen on mobile. |
