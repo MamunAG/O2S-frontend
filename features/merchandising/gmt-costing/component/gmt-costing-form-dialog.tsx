@@ -23,6 +23,7 @@ import {
 import { toast } from "sonner"
 
 import type { AppComboboxLoadParams } from "@/components/app-combobox"
+import { AppListPageLink } from "@/components/app-list-page-link"
 import { AppConfirmDialog } from "@/components/app-confirm-dialog"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -527,7 +528,10 @@ export function GmtCostingFormDialog({
                             />
                           </div>
                           <div className={FIELD_CLASS}>
-                            <FieldLabel required>Buyer</FieldLabel>
+                            <div className="flex items-center gap-1">
+                              <FieldLabel required>Buyer</FieldLabel>
+                              <AppListPageLink href="/merchandising/masters/buyers" label="buyer" className="size-3.5 [&>svg]:size-3" />
+                            </div>
                             <LookupCombobox
                               value={costing.buyerId}
                               label={costing.buyerName}
@@ -543,7 +547,10 @@ export function GmtCostingFormDialog({
                             />
                           </div>
                           <div className={FIELD_CLASS}>
-                            <FieldLabel required>Style</FieldLabel>
+                            <div className="flex items-center gap-1">
+                              <FieldLabel required>Style</FieldLabel>
+                              <AppListPageLink href="/merchandising/masters/styles" label="style" className="size-3.5 [&>svg]:size-3" />
+                            </div>
                             <LookupCombobox
                               key={`style-${costing.buyerId}`}
                               value={costing.styleId}

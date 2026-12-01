@@ -10,6 +10,7 @@ import { Boxes, Calculator, Database, FileText, History, Info, Layers, Loader2, 
 import { toast } from "sonner"
 
 import { AppCombobox, type AppComboboxLoadParams } from "@/components/app-combobox"
+import { AppListPageLink } from "@/components/app-list-page-link"
 import { AppConfirmDialog } from "@/components/app-confirm-dialog"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -486,7 +487,10 @@ export function GmtBookingFormDialog({
                         "Master Info",
                         <div className="grid max-w-full min-w-0 gap-4 md:grid-cols-2 xl:grid-cols-4">
                           <div className={FIELD_CLASS}>
-                            <FieldLabel required>Buyer</FieldLabel>
+                            <div className="flex items-center gap-1">
+                              <FieldLabel required>Buyer</FieldLabel>
+                              <AppListPageLink href="/merchandising/masters/buyers" label="buyer" className="size-3.5 [&>svg]:size-3" />
+                            </div>
                             <LookupCombobox
                               value={booking.buyerId}
                               label={booking.buyer}
@@ -498,7 +502,10 @@ export function GmtBookingFormDialog({
                             />
                           </div>
                           <div className={cn(FIELD_CLASS, "xl:col-span-2")}>
-                            <FieldLabel required>PO · Style (with a GMT budget)</FieldLabel>
+                            <div className="flex items-center gap-1">
+                              <FieldLabel required>PO · Style (with a GMT budget)</FieldLabel>
+                              <AppListPageLink href="/merchandising/production/costing-budget/gmt-budget" label="GMT budget" className="size-3.5 [&>svg]:size-3" />
+                            </div>
                             <AppCombobox
                               key={`po-${booking.buyerId}-${poStyles.length}`}
                               items={poStyleOptions}

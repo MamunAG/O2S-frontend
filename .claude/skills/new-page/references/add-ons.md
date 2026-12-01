@@ -90,6 +90,7 @@ to sync it (live example: `features/app-config/materials/material-workspace.tsx`
 ```tsx
 import { useState } from "react"
 import { AppCombobox, type AppComboboxLoadParams, type AppComboboxLoadResult, type AppComboboxOption } from "@/components/app-combobox"
+import { AppListPageLink } from "@/components/app-list-page-link"
 
 // props
 unit: AppComboboxOption | null
@@ -99,9 +100,12 @@ loadUnitOptions: (params: AppComboboxLoadParams) => Promise<AppComboboxLoadResul
 // state (only whether the list is open)
 const [unitOpen, setUnitOpen] = useState(false)
 
-// field
+// field (the icon after the label opens the unit list in a new tab: rule R18)
 <div className="space-y-2">
-  <FieldLabel>Unit</FieldLabel>
+  <div className="flex items-center gap-1">
+    <FieldLabel>Unit</FieldLabel>
+    <AppListPageLink href="/app-config/data/units" label="unit" />
+  </div>
   <AppCombobox
     open={unitOpen}
     onOpenChange={setUnitOpen}
@@ -177,7 +181,7 @@ Material (lookups, so missing records and quick add) — `features/app-config/ma
 
 ### C.0 The rules (U1–U15)
 
-All of them, on every page with an upload, new or existing; the summary reports each one like R1–R17. The backend's half
+All of them, on every page with an upload, new or existing; the summary reports each one like R1–R18. The backend's half
 is rules **T1–T9** of `production-feature`'s "Template upload".
 
 **U1 — Everyone with access to the page downloads, uploads and verifies; only an organization admin saves.** (The user's rule,

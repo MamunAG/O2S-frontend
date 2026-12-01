@@ -9,6 +9,7 @@ import {
   type AppComboboxLoadResult,
   type AppComboboxOption,
 } from "@/components/app-combobox"
+import { AppListPageLink } from "@/components/app-list-page-link"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -231,7 +232,10 @@ function MaterialForm({
 
               <div className="grid gap-4 md:grid-cols-2">
                 <div className="space-y-2">
-                  <FieldLabel htmlFor={fieldId("unitId")}>Unit</FieldLabel>
+                  <div className="flex items-center gap-1">
+                    <FieldLabel htmlFor={fieldId("unitId")}>Unit</FieldLabel>
+                    <AppListPageLink href="/app-config/data/units" label="unit" />
+                  </div>
                   <AppCombobox
                     open={unitOpen}
                     onOpenChange={setUnitOpen}
@@ -255,7 +259,10 @@ function MaterialForm({
                 </div>
 
                 <div className="space-y-2">
-                  <FieldLabel htmlFor={fieldId("materialGroupId")}>Material group</FieldLabel>
+                  <div className="flex items-center gap-1">
+                    <FieldLabel htmlFor={fieldId("materialGroupId")}>Material group</FieldLabel>
+                    <AppListPageLink href="/app-config/data/material-groups" label="material group" />
+                  </div>
                   <AppCombobox
                     open={materialGroupOpen}
                     onOpenChange={setMaterialGroupOpen}

@@ -9,6 +9,7 @@ import {
   type AppComboboxLoadResult,
   type AppComboboxOption,
 } from "@/components/app-combobox"
+import { AppListPageLink } from "@/components/app-list-page-link"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -254,7 +255,10 @@ function BuyerForm({
               </div>
 
               <div className="space-y-2">
-                <FieldLabel htmlFor={fieldId("countryId")}>Country</FieldLabel>
+                <div className="flex items-center gap-1">
+                  <FieldLabel htmlFor={fieldId("countryId")}>Country</FieldLabel>
+                  <AppListPageLink href="/app-config/data/countries" label="country" />
+                </div>
                 <AppCombobox
                   open={countryOpen}
                   onOpenChange={setCountryOpen}

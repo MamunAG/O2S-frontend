@@ -15,6 +15,7 @@ import {
 } from "lucide-react"
 
 import { AppCombobox, type AppComboboxLoadParams, type AppComboboxOption } from "@/components/app-combobox"
+import { AppListPageLink } from "@/components/app-list-page-link"
 import { AppSelect } from "@/components/app-select"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -536,7 +537,10 @@ function StyleForm({
                           <Input className={STYLE_DIALOG_INPUT_CLASS} value={values.styleName} onChange={(event) => update("styleName", event.target.value)} placeholder="Input style name" />
                         </div>
                         <div className={STYLE_DIALOG_FIELD_CLASS}>
-                          <FieldLabel required>Buyer</FieldLabel>
+                          <div className="flex items-center gap-1">
+                            <FieldLabel required>Buyer</FieldLabel>
+                            <AppListPageLink href="/merchandising/masters/buyers" label="buyer" className="size-3.5 [&>svg]:size-3" />
+                          </div>
                           <AppCombobox
                             open={buyerOpen}
                             onOpenChange={setBuyerOpen}
@@ -556,7 +560,10 @@ function StyleForm({
                           />
                         </div>
                         <div className={STYLE_DIALOG_FIELD_CLASS}>
-                          <FieldLabel required>Currency</FieldLabel>
+                          <div className="flex items-center gap-1">
+                            <FieldLabel required>Currency</FieldLabel>
+                            <AppListPageLink href="/app-config/data/currencies" label="currency" className="size-3.5 [&>svg]:size-3" />
+                          </div>
                           <AppCombobox
                             open={currencyOpen}
                             onOpenChange={setCurrencyOpen}

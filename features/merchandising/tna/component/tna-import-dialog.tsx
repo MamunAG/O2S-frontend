@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type
 import { Download, Loader2 } from "lucide-react"
 
 import { AppCombobox, type AppComboboxLoadParams, type AppComboboxLoadResult, type AppComboboxOption } from "@/components/app-combobox"
+import { AppListPageLink } from "@/components/app-list-page-link"
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
@@ -340,7 +341,10 @@ export function TnaImportDialog({
           <div className="grid min-h-0 gap-4">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
               <div className="grid w-full gap-1.5 sm:max-w-72">
-                <label className="text-sm font-medium leading-none">Buyer</label>
+                <div className="flex items-center gap-1">
+                  <label className="text-sm font-medium leading-none">Buyer</label>
+                  <AppListPageLink href="/merchandising/masters/buyers" label="buyer" />
+                </div>
                 <AppCombobox
                   value={importBuyer}
                   onValueChange={(buyer) => {
@@ -362,7 +366,10 @@ export function TnaImportDialog({
               </div>
 
               <div className="grid w-full gap-1.5 sm:max-w-72">
-                <label className="text-sm font-medium leading-none">Job</label>
+                <div className="flex items-center gap-1">
+                  <label className="text-sm font-medium leading-none">Job</label>
+                  <AppListPageLink href="/merchandising/production/orders/purchase-order" label="job" />
+                </div>
                 <AppCombobox
                   key={importBuyerId || "import-buyer-empty"}
                   value={importJob}

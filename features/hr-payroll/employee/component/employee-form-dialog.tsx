@@ -9,6 +9,7 @@ import {
   type AppComboboxLoadResult,
   type AppComboboxOption,
 } from "@/components/app-combobox"
+import { AppListPageLink } from "@/components/app-list-page-link"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -214,9 +215,12 @@ export function EmployeeFormDialog({
 
               <div className="grid gap-4 md:grid-cols-2">
                 <div className="space-y-2">
-                  <label htmlFor="employee-factory-combobox" className="text-sm font-medium">
-                    Factory <span className="text-destructive">*</span>
-                  </label>
+                  <div className="flex items-center gap-1">
+                    <label htmlFor="employee-factory-combobox" className="text-sm font-medium">
+                      Factory <span className="text-destructive">*</span>
+                    </label>
+                    <AppListPageLink href="/app-config/core/factory" label="factory" />
+                  </div>
                   <AppCombobox
                     open={factoryComboboxOpen}
                     onOpenChange={setFactoryComboboxOpen}
@@ -275,9 +279,12 @@ export function EmployeeFormDialog({
 
               <div className="grid gap-4 md:grid-cols-2">
                 <div className="space-y-2">
-                  <label htmlFor="employee-designation-combobox" className="text-sm font-medium">
-                    Designation
-                  </label>
+                  <div className="flex items-center gap-1">
+                    <label htmlFor="employee-designation-combobox" className="text-sm font-medium">
+                      Designation
+                    </label>
+                    <AppListPageLink href="/hr-payroll/core/designation" label="designation" />
+                  </div>
                   <AppCombobox
                     open={designationComboboxOpen}
                     onOpenChange={setDesignationComboboxOpen}
@@ -309,9 +316,12 @@ export function EmployeeFormDialog({
                 </div>
 
                 <div className="space-y-2">
-                  <label htmlFor="employee-department-combobox" className="text-sm font-medium">
-                    Department
-                  </label>
+                  <div className="flex items-center gap-1">
+                    <label htmlFor="employee-department-combobox" className="text-sm font-medium">
+                      Department
+                    </label>
+                    <AppListPageLink href="/hr-payroll/core/department" label="department" />
+                  </div>
                   <AppCombobox
                     open={departmentComboboxOpen}
                     onOpenChange={setDepartmentComboboxOpen}
