@@ -1,13 +1,12 @@
-import {
-  SUPPLIER_UPLOAD_MENU_NAME,
-  type ApiResponse,
-  type SupplierFilterValues,
-  type SupplierFormValues,
-  type SupplierRecord,
-  type SupplierUploadReport,
-  type SupplierUploadSaved,
-  type SupplierUploadVerified,
-  type PaginatedResponse,
+import type {
+  ApiResponse,
+  SupplierFilterValues,
+  SupplierFormValues,
+  SupplierRecord,
+  SupplierUploadReport,
+  SupplierUploadSaved,
+  SupplierUploadVerified,
+  PaginatedResponse,
 } from "./supplier.types"
 
 /** The uploaded file has problems (400): nothing was saved. */
@@ -20,7 +19,7 @@ export class SupplierUploadReportError extends Error {
   }
 }
 
-/** The file is valid, but the user has no Create on the upload menu (403 on save). */
+/** The file is valid, but only an organization admin can save it (403 on save). */
 export class SupplierUploadForbiddenError extends Error {}
 
 function buildApiUrl(apiUrl: string, path: string) {
@@ -254,10 +253,9 @@ async function sendSupplierUpload<T>(path: string, { apiUrl, accessToken, file, 
       throw new SupplierUploadReportError(failure?.message || "The file has problems.", data)
     }
 
-    // The API's permission filter names the menu it refused.
-    const menu = typeof data === "object" && data !== null && "menu" in data ? data.menu : undefined
-    if (response.status === 403 && menu === SUPPLIER_UPLOAD_MENU_NAME) {
-      throw new SupplierUploadForbiddenError("You do not have permission to save a supplier upload.")
+    // The API's OrganizationAdminFilter says so; any other 403 is an ordinary error.
+    if (response.status === 403 && typeof data === "object" && data !== null && "organizationAdminRequired" in data) {
+      throw new SupplierUploadForbiddenError(failure?.message || "Only an organization admin can save an uploaded file.")
     }
   }
 
@@ -275,7 +273,7 @@ export function verifySupplierUpload(args: SupplierUploadArgs) {
   return sendSupplierUpload<SupplierUploadVerified>("/api/v1/supplier/upload/verify", args)
 }
 
-/** Step 2: the API checks the file again, then saves every row or none. */
+/** Step 2 (organization admins only): the API checks the file again, then saves every row or none. */
 export function saveSupplierUpload(args: SupplierUploadArgs) {
   return sendSupplierUpload<SupplierUploadSaved>("/api/v1/supplier/upload", args)
 }

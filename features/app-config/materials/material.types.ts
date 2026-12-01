@@ -92,6 +92,76 @@ export type MaterialAccessRules = {
   canDelete: boolean
 }
 
+/** A problem in the uploaded file; `row` is the file's row number (header = 1). */
+export type MaterialUploadError = {
+  row: number
+  column: string
+  value?: string | null
+  message: string
+}
+
+/** A record the file names: not in the organization ("missing"), or there but inactive (`existingId`). */
+export type MaterialUploadMissingItem = {
+  value: string
+  reason: "missing" | "inactive"
+  rows: number[]
+  existingId?: string | null
+}
+
+/** `canCreate` / `canUpdate`: what the user may do on that record's own menu. */
+export type MaterialUploadMissingGroup = {
+  kind: "unit" | "materialGroup"
+  label: string
+  menuName: string
+  canCreate: boolean
+  canUpdate: boolean
+  items: MaterialUploadMissingItem[]
+}
+
+export type MaterialUploadReport = {
+  rowCount: number
+  missing: MaterialUploadMissingGroup[]
+  errors: MaterialUploadError[]
+}
+
+export type MaterialUploadRow = {
+  row: number
+  name: string
+  code?: string | null
+  description?: string | null
+  unit?: string | null
+  materialGroup?: string | null
+  isActive: boolean
+}
+
+export type MaterialUploadVerified = {
+  valid: true
+  rowCount: number
+  rows: MaterialUploadRow[]
+}
+
+export type MaterialUploadSaved = {
+  inserted: number
+  updated: number
+  skipped: number
+}
+
+/** Adding (or activating) one missing record from the report. */
+export type MaterialUploadQuickAdd = { status: "saving" } | { status: "saved" } | { status: "failed"; message: string }
+
+/** The key of a missing record in the report's `quickAdds`. */
+export function quickAddKey(kind: string, value: string) {
+  return `${kind}:${value}`
+}
+
+/** The upload dialog: step 1 (verify), its answer, then step 2 (save). */
+export type MaterialUploadState =
+  | { phase: "verifying"; file: File }
+  | { phase: "failed"; file: File; message: string }
+  | { phase: "report"; file: File; report: MaterialUploadReport; quickAdds: Record<string, MaterialUploadQuickAdd> }
+  | { phase: "verified"; file: File; verified: MaterialUploadVerified; forbidden?: boolean }
+  | { phase: "saving"; file: File; verified: MaterialUploadVerified }
+
 export const EMPTY_FILTERS: MaterialFilterValues = {
   name: "",
   code: "",

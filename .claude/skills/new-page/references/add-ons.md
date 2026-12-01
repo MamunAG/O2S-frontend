@@ -172,59 +172,51 @@ The Factory page is the live reference (`factory-workspace.tsx` `uploadFactoryIm
 **Off by default.** Add it only when the user asks for it on a page. Under plain `crudRules`,
 `/<resource>/upload` and `/<resource>/template/upload` always answer with an error, so the feature also
 needs the backend routes (R4). **Every template upload follows the rules below** — the same on every page.
-Reference (built to them on 2026-12-01): Supplier — `features/app-config/suppliers/` and the API's
-`Features/Configuration/Supplier/Supplier.Upload.cs`.
+References: Supplier (no lookups) — `features/app-config/suppliers/` and the API's `Features/Configuration/Supplier/Supplier.Upload.cs`;
+Material (lookups, so missing records and quick add) — `features/app-config/materials/` and `Features/Configuration/Material/Material.Upload.cs`.
 
-### C.0 The rules (U1–U14)
+### C.0 The rules (U1–U15)
 
 All of them, on every page with an upload, new or existing; the summary reports each one like R1–R17. The backend's half
 is rules **T1–T9** of `production-feature`'s "Template upload".
 
-**U1 — Who can do what.**
+**U1 — Everyone with access to the page downloads, uploads and verifies; only an organization admin saves.** (The user's rule,
+2026-12-02; it replaces the separate "<Page title> Upload" menu.)
 
 | Action | Who | Enforced by |
 |---|---|---|
-| Download the template | any signed-in user with **Read** on the page's menu | the route's `PermissionFilter(menuName, Read)` |
-| Step 1 — verify a file | any signed-in user with **Read** on the page's menu | the route's `PermissionFilter(menuName, Read)` |
+| Download the template | any signed-in user with access to the page (**Read** on its menu) | the route's `PermissionFilter(menuName, Read)` |
+| Step 1 — upload a file and verify it | any signed-in user with access to the page (**Read** on its menu) | the route's `PermissionFilter(menuName, Read)` |
 | Quick add a missing record from the report | a user with **Create** (new record) / **Update** (e.g. re-activate one) on **that record's own menu** (Color, Size, Unit, …), not the page's | the backend sends `canCreate` / `canUpdate` per kind; the entity's own POST / PUT checks again |
-| Step 2 — save the file | **any user with Create on the page's upload menu**: a menu of its own named `<Page title> Upload` (Factory Setup → **"Factory Setup Upload"**), granted on User Menu Permission like any other menu | the save route's `PermissionFilter(uploadMenuName, Create)` |
+| Step 2 — save the uploaded file | **only an admin of the selected organization** (and a global admin), whatever menu grants anyone else holds | the save route's `OrganizationAdminFilter`, before its `PermissionFilter(menuName, Create)` |
 
-The frontend hides nothing it can't check, but the **backend is the authority** for every row of this table: a button
-the page shows is a convenience, never the check. The page's own Create does **not** allow saving an upload, and the
-upload menu's Create allows nothing else: they are granted separately. As with every menu, an organization admin (and a user
-whose menu checks are off) has it without a grant.
-
-**The upload menu** is a real menu: a `public const string uploadMenuName = "<Page title> Upload";` on the backend
-endpoints class, a `SEC_MENU` row in the page's module (seeded by a migration, `MenuSeed`), and a name the frontend
-checks with `fetchCurrentMenuPermission({ menuName: "<Page title> Upload" })`. It is not a sidebar item (no
-`module-navigation.ts` entry, no `MENU_NAME_TO_O2S` entry). See `production-feature`'s "Template upload" for the backend.
+The **backend is the authority** for every row of this table: a button the page shows is a convenience, never the check.
+No menu grant lets anyone else save an upload, the page's own Create included, so there is **no upload menu**: no
+`uploadMenuName`, no `SEC_MENU` row, nothing on User Menu Permission. The page asks `isOrganizationAdmin` (`lib/iam-access.ts`)
+whether to show Save. It holds for **every** route that saves what an uploaded file contains (HR Imports too), not for an
+image or attachment of a form, nor for an upload that only fills a form (Job Entry's PO file).
 
 **U2 — Two steps, two routes; the save never trusts step 1.**
 - Step 1 `POST .../upload/verify` (multipart `file`) reads and checks every row against the page's rules and the
   organization's data and **saves nothing**. Valid → 200 `{ valid: true, rowCount, rows }` (`rows` = a preview the page may
   show). Invalid → **400** whose `Data` is the **upload report** (U3) and whose `ErrorMessage` is one sentence.
-- Step 2 `POST .../upload` (multipart `file`, the same file) is refused first without Create on the upload menu (U1),
+- Step 2 `POST .../upload` (multipart `file`, the same file) is refused first for anyone but an organization admin (U1),
   then runs step 1's check again on the server, then saves every row in **one** `SaveChangesAsync` (all or nothing).
   - Invalid → 400 + the report (as step 1; the data may have changed since).
-  - No Create on the upload menu → **403** (the permission filter's own answer, before the file is read). The page
-    offers Save only after a successful verify, so it shows **the upload access notice** (below) for it, never the
-    server's text. (403, never 401: the adapter treats a 401 as an expired session and signs the user out.)
+  - Not an organization admin → **403** with `Data: { organizationAdminRequired: true }` (the filter's own answer, before the
+    file is read). The page offers Save only after a successful verify, so it shows **the upload access notice** (below) for
+    it, never the server's text. (403, never 401: the adapter treats a 401 as an expired session and signs the user out.)
 
-**The upload access notice** — the exact wording, on every page, whenever a verified file can't be saved for want of
-the upload menu (shown instead of Save, and again if the save answers 403). It states that the file is fine and names
-the permission to ask for, each on its own line:
+**The upload access notice** — the exact wording, on every page, whenever a verified file can't be saved because the user is
+not an organization admin (shown instead of Save, and again if the save answers that 403). It states that the file is fine
+and who can save it:
 
-> **This upload file is OK, but to save it you need the permission below.**
-> **Menu name:** Factory Setup Upload
-> **Access:** Create
-> Ask an administrator to grant it on User Menu Permission, then upload the file again.
+> **This upload file is OK, but only an organization admin can save it.**
+> Send the file to an admin of this organization to upload and save it.
 
 An amber box inside the upload dialog (`role="alert"`, `rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs
-leading-5 text-amber-900`, dark `border-amber-400/30 bg-amber-500/10 text-amber-100`); the first line `font-semibold`;
-"Menu name" and "Access" as label / value rows, the value in `font-semibold` — the menu name is the `uploadMenuName`
-string exactly as seeded (one `__THING___UPLOAD_MENU_NAME` constant in `__file__.types.ts`, used for the permission check,
-the service's 403 check and the notice). Not a toast: the user needs to read and copy the menu name. The dialog still shows "All <rowCount>
-rows are valid." above it.
+leading-5 text-amber-900`, dark `border-amber-400/30 bg-amber-500/10 text-amber-100`); the first line `font-semibold`. Not a
+toast. The dialog still shows "All <rowCount> rows are valid." above it.
 
 Saved → 200 `{ inserted, updated, skipped }`.
 
@@ -256,8 +248,8 @@ Saved → 200 `{ inserted, updated, skipped }`.
 (e.g. a style's name and buyer from the same row). `reason`: `missing` (needs Create) or `inactive` (exists but is
 inactive / deleted; needs Update to re-activate or Delete-menu restore).
 
-**U4 — The report dialog** (one component per page, C.6; the quick add blocks are modelled on Job Entry's
-`MissingPoDetailsSetupList` in `features/merchandising/jobs/component/job-form-dialog.tsx`):
+**U4 — The report dialog** (one component per page, C.6; the quick add blocks are Material's, `MissingBlock` in
+`features/app-config/materials/component/material-upload-dialog.tsx`):
 - Title "<Label> upload report", a one-line summary ("120 rows checked · 4 missing records · 1 error"), then one block
   per `missing` kind ("Colors — 2 missing") listing each value with its row numbers, then the `errors` table
   (Row / Column / Value / Problem), scrollable inside the dialog.
@@ -275,10 +267,10 @@ inactive / deleted; needs Update to re-activate or Delete-menu restore).
   page — only the final save does.
 
 **U5 — After a successful verify** the same dialog shows "All <rowCount> rows are valid.", a preview of the first rows, and:
-- for a user with **Create on the upload menu** (U1; `canSaveUpload`, C.4): a **Save <labels>** button → step 2 →
+- for an **organization admin** (U1; `canSaveUpload`, C.4): a **Save <labels>** button → step 2 →
   `toast.success("<n> <labels> saved.")`, close, `triggerRefresh()`;
-- for anyone else: no Save button, and **the upload access notice** (U2). If the server still answers 403 (the grant
-  was removed meanwhile), show the same notice instead of a toast.
+- for anyone else: no Save button, and **the upload access notice** (U2). If the server still answers its 403 (the admin
+  role was removed meanwhile), show the same notice instead of a toast.
 
 **U6 — Limits and file types**: `.csv` and `.xlsx` (first sheet), ≤ 5 MB, ≤ 10 000 rows, headers matched case- and
 space-insensitively, in any order; `.xls` is refused ("save it as .xlsx").
@@ -302,21 +294,24 @@ save uses (T6), so what the upload accepts and what the form accepts never diffe
 (`uploadSessionRef`), an organization change closes the dialog, and it can't be closed while saving. At most 200 errors and
 5 preview rows are rendered.
 
-**U12 — The access notice is only for the upload menu's own 403.** The service compares the 403's `data.menu` with the upload
-menu's name; any other 403 (the organization, an inactive membership) is an ordinary error, since the notice would
-name a permission that does not help.
+**U12 — The access notice is only for the organization-admin 403.** The service checks the 403's
+`data.organizationAdminRequired`; any other 403 (no access to the page, the organization, an inactive membership) is an ordinary
+error, since the notice would give a reason that is not the one.
 
 **U13 — The dropdown is the shared `AppBulkUploadMenu`**, in `ModulePageHeader`'s `leadingActions` (R4), shown to everyone who can
 **view** the page, both items (U1). No hand-written dropdown or file input in the workspace. A record that names no
 other record (Supplier) always gets `missing: []`, and its page has no quick add code.
 
-**U14 — The summary says what is left to the user**: the migration to apply, the grant to give (C.8), and what was not tested. The
-upload is not called working before that.
+**U14 — The summary says what is left to the user** (C.8) and what was not tested. The upload is not called working before that.
+
+**U15 — The dialog's tables have small corners.** The errors table and the preview table sit in a box with `rounded-sm`
+(`overflow-x-auto rounded-sm border border-slate-200 dark:border-white/10`, one `TABLE_BOX_CLASS` for both), never
+`rounded-xl` / `rounded-2xl`: the large radius cuts into the header and the corner cells. Notices and buttons in the dialog
+keep `rounded-xl`.
 
 ### C.1 Backend first
 
-The slice needs three routes: `GET .../upload/template`, `POST .../upload/verify`, `POST .../upload`, and the upload menu's
-migration. If they don't exist, add them in `O2S-backend` with its `production-feature` skill (section "Template upload") before writing the
+The slice needs three routes: `GET .../upload/template`, `POST .../upload/verify`, `POST .../upload`. If they don't exist, add them in `O2S-backend` with its `production-feature` skill (section "Template upload") before writing the
 frontend.
 
 ### C.2 Adapter rule
@@ -347,9 +342,6 @@ frontend.
 `__file__.types.ts`:
 
 ```ts
-/** Saving a bulk upload is Create on this menu: the API's uploadMenuName, exactly as it is seeded. */
-export const __THING___UPLOAD_MENU_NAME = "<Page title> Upload"
-
 export type __Thing__UploadError = { row: number; column: string; value?: string | null; message: string }
 // plus `missing: __Thing__UploadMissingGroup[]` (U3) when the record names other records
 export type __Thing__UploadReport = { rowCount: number; errors: __Thing__UploadError[] }
@@ -376,7 +368,7 @@ export class __Thing__UploadReportError extends Error {
   }
 }
 
-/** The file is valid, but the user has no Create on the upload menu (403 on save). */
+/** The file is valid, but only an organization admin can save it (403 on save). */
 export class __Thing__UploadForbiddenError extends Error {}
 
 export async function download__Thing__UploadTemplate({ apiUrl, accessToken, organizationId }: {
@@ -424,10 +416,9 @@ async function send__Thing__Upload<T>(path: string, { apiUrl, accessToken, file,
       throw new __Thing__UploadReportError(failure?.message || "The file has problems.", data)
     }
 
-    // The API's permission filter names the menu it refused.
-    const menu = typeof data === "object" && data !== null && "menu" in data ? data.menu : undefined
-    if (response.status === 403 && menu === __THING___UPLOAD_MENU_NAME) {
-      throw new __Thing__UploadForbiddenError("You do not have permission to save a __label__ upload.")
+    // The API's OrganizationAdminFilter says so; any other 403 is an ordinary error.
+    if (response.status === 403 && typeof data === "object" && data !== null && "organizationAdminRequired" in data) {
+      throw new __Thing__UploadForbiddenError(failure?.message || "Only an organization admin can save an uploaded file.")
     }
   }
 
@@ -445,18 +436,17 @@ export function save__Thing__Upload(args: __Thing__UploadArgs) {
 }
 ```
 
-> **Check the 403's `menu`, not only its status (U12).** The save can be refused for another reason (the organization, an
-> inactive membership), and the access notice would then name a permission that does not help. `PermissionFilter`
-> answers `{ message, menu, permission }`, which the adapter passes on as `data` (its `message` is only the status text).
+> **Check the 403's `data.organizationAdminRequired`, not only its status (U12).** The save can be refused for another reason
+> (no access to the page, the organization, an inactive membership), and the access notice would then give the wrong one.
 
 ### C.4 Workspace (`__file__-workspace.tsx`)
 
 - **State:** `downloadingTemplate`, `upload: __Thing__UploadState | null` and `uploadSessionRef` (goes up whenever a file
   starts or the dialog closes, so a slow answer for an earlier file is dropped, as the editor's session ref does).
-- **Permission:** the access effect reads both menus in one `Promise.all` (`readRules(<page menu>)`,
-  `readRules(__THING___UPLOAD_MENU_NAME)`) and keeps `canSaveUpload: uploadRules.canCreate` in the same `loadedAccess`
-  state, under the same `accessKey` (R2). `fetchCurrentMenuPermission` matches the menu name exactly, and a Create
-  grant always carries Read there, so it finds the upload menu by itself.
+- **Who saves:** the access effect reads the page's menu rules and `isOrganizationAdmin({ apiUrl, accessToken, user,
+  organizationId })` (`lib/iam-access.ts`: an admin of the selected organization, or a global admin) in one `Promise.all`, and keeps
+  the latter as `canSaveUpload` in the same `loadedAccess` state, under the same `accessKey` (R2). Never derive it from
+  a menu's `canCreate`.
 - **Download:** `link.download = "__resource__-upload-template.xlsx"` (the browser can't read the API's file name).
 - **Pick** (U11) → copy the file, then verify. Without the copy, editing the file on disk after picking it makes *Verify
   again* and *Save* fail in the browser with what looks like "no connection":
@@ -503,7 +493,6 @@ The dialog is rendered once in the workspace, next to the other dialogs:
 <__Thing__UploadDialog
   upload={upload}
   canSave={loadedAccess?.canSaveUpload ?? false}
-  uploadMenuName={__THING___UPLOAD_MENU_NAME}
   onPick={(file) => void pickUpload(file)}
   onVerify={() => {
     if (upload) void verifyUpload(upload.file)
@@ -517,14 +506,17 @@ The dialog is rendered once in the workspace, next to the other dialogs:
 
 ### C.6 The dialog (`component/__file__-upload-dialog.tsx`)
 
-Copy `features/app-config/suppliers/component/supplier-upload-dialog.tsx` and change the columns of its preview (and add
-the `missing` blocks of U4 when the record names other records). What it does, on every page:
+Copy `features/app-config/suppliers/component/supplier-upload-dialog.tsx`, or Material's `material-upload-dialog.tsx` when the record
+names other records (it has the `missing` blocks of U4), and change the columns of its preview. Quick adds: their states live in
+the report phase (`quickAdds`, keyed by `quickAddKey(kind, value)`), so a new verify clears them; the workspace's `quickAdd` calls the
+entity's own `create…`, or for an inactive record `fetch…` then `update…` with its own values and `isActive: true` (never the
+file's spelling); *Verify again* waits while one is saving. What the dialog does, on every page:
 - R16's shape for a dialog that is not a form: `max-h-[90dvh]`, compact header and footer bars, full-size buttons on
   mobile, only the body scrolls (`ScrollArea`'s `viewportClassName="max-h-[60dvh]"`).
 - At most 200 errors are rendered ("And n more errors. …"): a 10 000-row file can have tens of thousands.
 - A valid file shows a preview of its first 5 rows ("And n more rows."), so the user sees the columns landed right.
 - It can't be closed while saving: the answer belongs in it.
-- The tables scroll sideways in their own box (`overflow-x-auto`, `min-w-md`); `line-clamp-*` goes on a `div` inside the
+- The tables scroll sideways in their own box (`overflow-x-auto rounded-sm`, `min-w-md`); `line-clamp-*` goes on a `div` inside the
   cell, never on the `td` (it changes the cell's display).
 
 Every piece above must be used: a flag or import nobody reads breaks R10.
@@ -533,13 +525,12 @@ Every piece above must be used: a flag or import nobody reads breaks R10.
 
 Download the template as a Read-only user → upload a file with a missing record and a bad cell → the report lists
 both with row numbers → quick add the record (button only with that entity's Create) → Verify again → "All rows are
-valid" → without Create on "<Page title> Upload": the access notice, no Save → grant it on User Menu Permission →
-Save → toast, list refreshed → the same file again: every name is reported as already existing.
+valid" → a user with every grant on the page but not an organization admin: the access notice, no Save → an organization
+admin: Save → toast, list refreshed → the same file again: every name is reported as already existing.
 
 ### C.8 What to tell the user (U14)
 
-The page does not work until these are done, so list them in the summary:
-1. Stop the API, run `dotnet ef database update --project O2S` in `O2S-backend` (a local API does not migrate itself; a
-   deployed one does), start it again. The migration is the upload menu's row.
-2. Grant **Create** on "<Page title> Upload" to whoever may save (organization admins have it). An organization with its
-   own menu list needs the menu added to that list first.
+- Restart the API: the running one has no upload routes. If the change has a migration, it is the user's to apply
+  (`dotnet ef database update --project O2S`: a local API does not migrate itself; a deployed one does).
+- Who can save: the admins of the organization (Organization Users, role admin) and global admins. There is no grant to give.
+- What was not tested.

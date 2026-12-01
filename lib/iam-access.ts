@@ -9,8 +9,8 @@ import { MODULE_NAVIGATION, type ModuleNavigationItem } from "@/lib/module-navig
 const CACHE_MS = 60_000
 const cache = new Map<string, { at: number; result: Promise<boolean> }>()
 
-/** True for a global admin, or a member whose role in the selected organization is admin. */
-export function canOpenIam({
+/** True for a global admin, or a member whose role in the selected organization is admin (as the API's OrganizationAdminFilter). */
+export function isOrganizationAdmin({
   apiUrl,
   accessToken,
   user,
@@ -40,6 +40,8 @@ export function canOpenIam({
   cache.set(key, { at: Date.now(), result })
   return result
 }
+
+export const canOpenIam = isOrganizationAdmin
 
 /** The modules to show: IAM only when the user may open it, the rest as the permissions gave them. */
 export function withIamAccess(modules: ModuleNavigationItem[], iamAllowed: boolean): ModuleNavigationItem[] {

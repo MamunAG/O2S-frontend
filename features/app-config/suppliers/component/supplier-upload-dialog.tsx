@@ -18,10 +18,8 @@ import type { SupplierUploadReport, SupplierUploadRow, SupplierUploadState } fro
 
 type SupplierUploadDialogProps = {
   upload: SupplierUploadState | null
-  /** Create on the upload menu. */
+  /** An admin of the selected organization: nobody else saves an uploaded file. */
   canSave: boolean
-  /** The menu that permission is granted on, exactly as an administrator finds it. */
-  uploadMenuName: string
   /** Another (corrected) file. */
   onPick: (file: File) => void
   /** The same file again. */
@@ -37,7 +35,7 @@ const MAX_ROWS_SHOWN = 5
 const BUTTON_CLASS = "h-9 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed"
 const HEAD_CLASS = "px-2 py-1 text-left font-medium text-slate-500 dark:text-slate-400"
 const CELL_CLASS = "px-2 py-1 align-top break-words"
-const TABLE_BOX_CLASS = "overflow-x-auto rounded-xl border border-slate-200 dark:border-white/10"
+const TABLE_BOX_CLASS = "overflow-x-auto rounded-sm border border-slate-200 dark:border-white/10"
 
 function plural(count: number, word: string) {
   return `${count} ${word}${count === 1 ? "" : "s"}`
@@ -132,25 +130,19 @@ function RowsPreview({ rows }: { rows: SupplierUploadRow[] }) {
   )
 }
 
-function UploadAccessNotice({ menuName }: { menuName: string }) {
+function UploadAccessNotice() {
   return (
     <div
       role="alert"
       className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs leading-5 text-amber-900 dark:border-amber-400/30 dark:bg-amber-500/10 dark:text-amber-100"
     >
-      <p className="font-semibold">This upload file is OK, but to save it you need the permission below.</p>
-      <p>
-        Menu name: <span className="font-semibold">{menuName}</span>
-      </p>
-      <p>
-        Access: <span className="font-semibold">Create</span>
-      </p>
-      <p>Ask an administrator to grant it on User Menu Permission, then upload the file again.</p>
+      <p className="font-semibold">This upload file is OK, but only an organization admin can save it.</p>
+      <p>Send the file to an admin of this organization to upload and save it.</p>
     </div>
   )
 }
 
-function SupplierUploadBody({ upload, canSave, uploadMenuName }: Pick<SupplierUploadDialogProps, "canSave" | "uploadMenuName"> & { upload: SupplierUploadState }) {
+function SupplierUploadBody({ upload, canSave }: { upload: SupplierUploadState; canSave: boolean }) {
   if (upload.phase === "verifying") {
     return (
       <div className="flex items-center justify-center gap-2 py-8 text-sm text-slate-500 dark:text-slate-400">
@@ -182,17 +174,16 @@ function SupplierUploadBody({ upload, canSave, uploadMenuName }: Pick<SupplierUp
         <CheckCircle2 className="size-4 shrink-0" />
         {rowCount === 1 ? "The 1 row is valid." : `All ${rowCount} rows are valid.`}
       </p>
-      {refused ? <UploadAccessNotice menuName={uploadMenuName} /> : null}
+      {refused ? <UploadAccessNotice /> : null}
       <RowsPreview rows={rows} />
     </>
   )
 }
 
-/** Step 1's answer (the problems, or all valid) and, with the upload permission, step 2: Save. */
+/** Step 1's answer (the problems, or all valid) and, for an organization admin, step 2: Save. */
 export function SupplierUploadDialog({
   upload,
   canSave,
-  uploadMenuName,
   onPick,
   onVerify,
   onSave,
@@ -222,7 +213,7 @@ export function SupplierUploadDialog({
 
             <ScrollArea className="min-h-0 flex-1" viewportClassName="max-h-[60dvh]">
               <div className="space-y-4 px-6 py-5">
-                <SupplierUploadBody upload={upload} canSave={canSave} uploadMenuName={uploadMenuName} />
+                <SupplierUploadBody upload={upload} canSave={canSave} />
               </div>
             </ScrollArea>
 

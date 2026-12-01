@@ -212,6 +212,19 @@ export const configurationRules: O2sRule[] = [
   ...crudRules("material-group", "/configuration/material-group", { label: "This material group" }),
   ...crudRules("material", "/configuration/material", {
     label: "This material",
+    extra: [
+      {
+        methods: ["GET"],
+        match: /^\/api\/v1\/material\/template\/upload$/,
+        to: (_m, ctx) => organizationPath(ctx, "/configuration/material/upload/template"),
+        file: true,
+      },
+      {
+        methods: ["POST"],
+        match: /^\/api\/v1\/material\/upload(\/verify)?$/,
+        to: (m, ctx) => organizationPath(ctx, `/configuration/material/upload${m[1] ?? ""}`),
+      },
+    ],
     fromO2s: (r) => imageFields({ ...r, unit: lookup(r.units), materialGroup: lookup(r.materialGroups) }),
     toO2s: (b) => {
       const { unit: _u, materialGroup: _g, image: _i, ...rest } = b

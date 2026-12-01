@@ -72,9 +72,6 @@ export type SupplierAccessRules = {
   canDelete: boolean
 }
 
-/** Saving a bulk upload is Create on this menu: the API's uploadMenuName, exactly as it is seeded. */
-export const SUPPLIER_UPLOAD_MENU_NAME = "Supplier Entry Upload"
-
 /** A problem in the uploaded file; `row` is the file's row number (header = 1). */
 export type SupplierUploadError = {
   row: number

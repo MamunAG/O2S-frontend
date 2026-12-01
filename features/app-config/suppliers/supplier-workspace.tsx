@@ -22,6 +22,7 @@ import { Card, CardContent } from "@/components/ui/card"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { fetchCurrentMenuPermission } from "@/features/iam/menu-permissions/menu-permission.service"
 import { parseStoredAuthUser } from "@/lib/auth-session"
+import { isOrganizationAdmin } from "@/lib/iam-access"
 import { readSelectedOrganizationId, SELECTED_ORGANIZATION_CHANGED_EVENT } from "@/lib/organization-selection"
 
 import { ActiveSuppliersSection, EmptyState } from "./component/active-suppliers-section"
@@ -45,7 +46,6 @@ import {
 import {
   EMPTY_FILTERS,
   EMPTY_FORM_VALUES,
-  SUPPLIER_UPLOAD_MENU_NAME,
   type SupplierAccessRules,
   type SupplierFilterValues,
   type SupplierFormValues,
@@ -325,15 +325,16 @@ export function SupplierWorkspace({ apiUrl }: { apiUrl: string }) {
     if (!token) return
 
     let cancelled = false
-    const isAdmin = parseStoredAuthUser(window.localStorage.getItem("auth_user"))?.role === "admin"
-    const readRules = (menuName: string): Promise<SupplierAccessRules> =>
-      isAdmin
+    const user = parseStoredAuthUser(window.localStorage.getItem("auth_user"))
+    const request: Promise<SupplierAccessRules> =
+      user?.role === "admin"
         ? Promise.resolve(FULL_ACCESS)
-        : fetchCurrentMenuPermission({ apiUrl, accessToken: token, organizationId, menuName })
+        : fetchCurrentMenuPermission({ apiUrl, accessToken: token, organizationId, menuName: SUPPLIER_MENU_NAME })
 
-    Promise.all([readRules(SUPPLIER_MENU_NAME), readRules(SUPPLIER_UPLOAD_MENU_NAME)])
-      .then(([rules, uploadRules]) => {
-        if (!cancelled) setLoadedAccess({ key: accessKey, rules, canSaveUpload: uploadRules.canCreate, error: "" })
+    // Saving an uploaded file is for the organization's admins, whatever the menu grants.
+    Promise.all([request, isOrganizationAdmin({ apiUrl, accessToken: token, user, organizationId: organizationId ?? "" })])
+      .then(([rules, canSaveUpload]) => {
+        if (!cancelled) setLoadedAccess({ key: accessKey, rules, canSaveUpload, error: "" })
       })
       .catch((caught: unknown) => {
         if (cancelled) return
@@ -782,7 +783,6 @@ export function SupplierWorkspace({ apiUrl }: { apiUrl: string }) {
       <SupplierUploadDialog
         upload={upload}
         canSave={loadedAccess?.canSaveUpload ?? false}
-        uploadMenuName={SUPPLIER_UPLOAD_MENU_NAME}
         onPick={(file) => void pickUpload(file)}
         onVerify={() => {
           if (upload) void verifyUpload(upload.file)

@@ -21,35 +21,51 @@ import {
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { ScrollArea } from "@/components/ui/scroll-area"
-import { fetchMaterialGroups } from "@/features/app-config/material-groups/material-group.service"
-import { fetchUnits } from "@/features/app-config/units/unit.service"
+import {
+  createMaterialGroup,
+  fetchMaterialGroup,
+  fetchMaterialGroups,
+  updateMaterialGroup,
+} from "@/features/app-config/material-groups/material-group.service"
+import { createUnit, fetchUnit, fetchUnits, updateUnit } from "@/features/app-config/units/unit.service"
 import { fetchCurrentMenuPermission } from "@/features/iam/menu-permissions/menu-permission.service"
 import { parseStoredAuthUser } from "@/lib/auth-session"
+import { isOrganizationAdmin } from "@/lib/iam-access"
 import { readSelectedOrganizationId, SELECTED_ORGANIZATION_CHANGED_EVENT } from "@/lib/organization-selection"
 
 import { ActiveMaterialsSection, EmptyState } from "./component/active-materials-section"
 import { MaterialFormDialog } from "./component/material-form-dialog"
+import { MaterialUploadDialog } from "./component/material-upload-dialog"
 import { DeletedMaterialsSection, type DeletedMaterialActionMode } from "./component/deleted-materials-section"
 import {
   createMaterial,
   downloadMaterialUploadTemplate,
   fetchMaterial,
   fetchMaterials,
+  MaterialUploadForbiddenError,
+  MaterialUploadReportError,
   permanentlyDeleteMaterial,
   restoreMaterial,
+  saveMaterialUpload,
   softDeleteMaterial,
   updateMaterial,
   uploadMaterialImageFile,
-  uploadMaterialTemplate,
+  verifyMaterialUpload,
 } from "./material.service"
 import { MATERIAL_IMAGE_MAX_SIZE_BYTES, MATERIAL_IMAGE_TOO_LARGE_MESSAGE } from "./material.constants"
 import {
   EMPTY_FILTERS,
   EMPTY_FORM_VALUES,
+  quickAddKey,
   type MaterialAccessRules,
   type MaterialFilterValues,
   type MaterialFormValues,
   type MaterialRecord,
+  type MaterialUploadMissingGroup,
+  type MaterialUploadMissingItem,
+  type MaterialUploadQuickAdd,
+  type MaterialUploadState,
+  type MaterialUploadVerified,
   type PaginationMeta,
 } from "./material.types"
 
@@ -238,14 +254,21 @@ export function MaterialWorkspace({ apiUrl }: { apiUrl: string }) {
   const [pendingMode, setPendingMode] = useState<DeletedMaterialActionMode | null>(null)
   const [pendingWorking, setPendingWorking] = useState(false)
   const [downloadingTemplate, setDownloadingTemplate] = useState(false)
-  const [uploadingTemplate, setUploadingTemplate] = useState(false)
+  const [upload, setUpload] = useState<MaterialUploadState | null>(null)
+  // Goes up whenever the upload dialog starts on a file or closes, so a slow answer for an earlier one is dropped.
+  const uploadSessionRef = useRef(0)
 
   const organizationId = selectedOrganizationId || undefined
 
   // Which organization's access was last read, and which list request last finished: "loading" and "error" are
   // derived from these instead of set inside the effects (react-hooks/set-state-in-effect).
   const accessKey = JSON.stringify([organizationId, refreshVersion])
-  const [loadedAccess, setLoadedAccess] = useState<{ key: string; rules: MaterialAccessRules; error: string } | null>(null)
+  const [loadedAccess, setLoadedAccess] = useState<{
+    key: string
+    rules: MaterialAccessRules
+    canSaveUpload: boolean
+    error: string
+  } | null>(null)
   const access = loadedAccess?.rules ?? null
 
   const requestKey = JSON.stringify([
@@ -289,6 +312,11 @@ export function MaterialWorkspace({ apiUrl }: { apiUrl: string }) {
     setEditingId(null)
   }, [])
 
+  const closeUpload = useCallback(() => {
+    uploadSessionRef.current += 1
+    setUpload(null)
+  }, [])
+
   useEffect(() => {
     function handleOrganizationChange(event: Event) {
       const next = (event instanceof CustomEvent ? event.detail?.organizationId : readSelectedOrganizationId()) || ""
@@ -300,6 +328,7 @@ export function MaterialWorkspace({ apiUrl }: { apiUrl: string }) {
       setDeletedPage(1)
       setDeletedFilters(EMPTY_FILTERS)
       closeEditor()
+      closeUpload()
       setDeleteTarget(null)
       setRecentlyDeleted(null)
       setPendingTarget(null)
@@ -308,7 +337,7 @@ export function MaterialWorkspace({ apiUrl }: { apiUrl: string }) {
 
     window.addEventListener(SELECTED_ORGANIZATION_CHANGED_EVENT, handleOrganizationChange)
     return () => window.removeEventListener(SELECTED_ORGANIZATION_CHANGED_EVENT, handleOrganizationChange)
-  }, [closeEditor, selectedOrganizationId])
+  }, [closeEditor, closeUpload, selectedOrganizationId])
 
   const triggerRefresh = useCallback(() => setRefreshVersion((current) => current + 1), [])
 
@@ -318,21 +347,23 @@ export function MaterialWorkspace({ apiUrl }: { apiUrl: string }) {
     if (!token) return
 
     let cancelled = false
-    const isAdmin = parseStoredAuthUser(window.localStorage.getItem("auth_user"))?.role === "admin"
-    const request: Promise<MaterialAccessRules> = isAdmin
-      ? Promise.resolve(FULL_ACCESS)
-      : fetchCurrentMenuPermission({ apiUrl, accessToken: token, organizationId, menuName: MATERIAL_MENU_NAME })
+    const user = parseStoredAuthUser(window.localStorage.getItem("auth_user"))
+    const request: Promise<MaterialAccessRules> =
+      user?.role === "admin"
+        ? Promise.resolve(FULL_ACCESS)
+        : fetchCurrentMenuPermission({ apiUrl, accessToken: token, organizationId, menuName: MATERIAL_MENU_NAME })
 
-    request
-      .then((rules) => {
-        if (!cancelled) setLoadedAccess({ key: accessKey, rules, error: "" })
+    // Saving an uploaded file is for the organization's admins, whatever the menu grants.
+    Promise.all([request, isOrganizationAdmin({ apiUrl, accessToken: token, user, organizationId: organizationId ?? "" })])
+      .then(([rules, canSaveUpload]) => {
+        if (!cancelled) setLoadedAccess({ key: accessKey, rules, canSaveUpload, error: "" })
       })
       .catch((caught: unknown) => {
         if (cancelled) return
         const message = errorMessage(caught, "Unable to load your material menu access right now.")
         if (handleAuthFailure(message)) return
         toast.error(message)
-        setLoadedAccess({ key: accessKey, rules: NO_ACCESS, error: message })
+        setLoadedAccess({ key: accessKey, rules: NO_ACCESS, canSaveUpload: false, error: message })
       })
 
     return () => {
@@ -624,7 +655,7 @@ export function MaterialWorkspace({ apiUrl }: { apiUrl: string }) {
       const url = window.URL.createObjectURL(blob)
       const link = document.createElement("a")
       link.href = url
-      link.download = "material-upload-template.csv"
+      link.download = "material-upload-template.xlsx"
       document.body.appendChild(link)
       link.click()
       link.remove()
@@ -637,22 +668,112 @@ export function MaterialWorkspace({ apiUrl }: { apiUrl: string }) {
     }
   }, [apiUrl, handleAuthFailure, organizationId, readToken])
 
-  const uploadTemplate = useCallback(async (file: File) => {
-    const token = readToken()
-    if (!token) return
+  /** Adds (or activates) a record the file names, through that record's own service; Verify again then finds it. */
+  const quickAdd = useCallback(async (group: MaterialUploadMissingGroup, item: MaterialUploadMissingItem) => {
+    const session = uploadSessionRef.current
+    const mark = (state: MaterialUploadQuickAdd) => {
+      if (uploadSessionRef.current !== session) return
+      setUpload((current) =>
+        current?.phase === "report"
+          ? { ...current, quickAdds: { ...current.quickAdds, [quickAddKey(group.kind, item.value)]: state } }
+          : current,
+      )
+    }
 
-    setUploadingTemplate(true)
+    mark({ status: "saving" })
     try {
-      const result = await uploadMaterialTemplate({ apiUrl, accessToken: token, file, organizationId })
-      toast.success(`Material upload completed. ${result.inserted} inserted, ${result.skipped} already existed.`)
+      const token = readToken()
+      if (!token) return
+
+      const call = { apiUrl, accessToken: token, organizationId }
+      const id = item.existingId
+      if (item.reason === "inactive" && id) {
+        // The record keeps its own values; only its active flag changes.
+        if (group.kind === "unit") {
+          const unit = await fetchUnit({ ...call, id })
+          await updateUnit({ ...call, id, payload: { name: unit.name, isActive: true } })
+        } else {
+          const materialGroup = await fetchMaterialGroup({ ...call, id })
+          await updateMaterialGroup({
+            ...call,
+            id,
+            payload: { name: materialGroup.name, description: materialGroup.description ?? "", isActive: true },
+          })
+        }
+      } else if (group.kind === "unit") {
+        await createUnit({ ...call, payload: { name: item.value, isActive: true } })
+      } else {
+        await createMaterialGroup({ ...call, payload: { name: item.value, description: "", isActive: true } })
+      }
+      mark({ status: "saved" })
+    } catch (caught) {
+      const message = errorMessage(caught, `Unable to save the ${group.label.toLowerCase()} right now.`)
+      if (handleAuthFailure(message)) return
+      mark({ status: "failed", message })
+    }
+  }, [apiUrl, handleAuthFailure, organizationId, readToken])
+
+  /** Step 1: the API checks the file and saves nothing; the dialog shows its answer. */
+  const verifyUpload = useCallback(async (file: File) => {
+    const session = ++uploadSessionRef.current
+    const isCurrent = () => uploadSessionRef.current === session
+
+    setUpload({ phase: "verifying", file })
+    try {
+      const token = readToken()
+      if (!token) return
+
+      const verified = await verifyMaterialUpload({ apiUrl, accessToken: token, file, organizationId })
+      if (isCurrent()) setUpload({ phase: "verified", file, verified })
+    } catch (caught) {
+      if (!isCurrent()) return
+      if (caught instanceof MaterialUploadReportError) {
+        setUpload({ phase: "report", file, report: caught.report, quickAdds: {} })
+        return
+      }
+      const message = errorMessage(caught, "Unable to check the material file right now.")
+      if (!handleAuthFailure(message)) setUpload({ phase: "failed", file, message })
+    }
+  }, [apiUrl, handleAuthFailure, organizationId, readToken])
+
+  /** A picked file. Its bytes are copied, so editing it on disk does not break Verify again or Save. */
+  const pickUpload = useCallback(async (file: File) => {
+    try {
+      await verifyUpload(new File([await file.arrayBuffer()], file.name, { type: file.type }))
+    } catch {
+      toast.error("The file could not be read. Pick it again.")
+    }
+  }, [verifyUpload])
+
+  /** Step 2: the API checks the file again, then saves every row or none. */
+  const saveUpload = useCallback(async (file: File, verified: MaterialUploadVerified) => {
+    const session = uploadSessionRef.current
+    const isCurrent = () => uploadSessionRef.current === session
+
+    setUpload({ phase: "saving", file, verified })
+    try {
+      const token = readToken()
+      if (!token) return
+
+      const saved = await saveMaterialUpload({ apiUrl, accessToken: token, file, organizationId })
+      toast.success(`${saved.inserted} ${saved.inserted === 1 ? "material" : "materials"} saved.`)
+      if (isCurrent()) closeUpload()
       triggerRefresh()
     } catch (caught) {
-      const message = errorMessage(caught, "Unable to upload the material template right now.")
-      if (!handleAuthFailure(message)) toast.error(message)
-    } finally {
-      setUploadingTemplate(false)
+      if (caught instanceof MaterialUploadReportError) {
+        if (isCurrent()) setUpload({ phase: "report", file, report: caught.report, quickAdds: {} })
+        return
+      }
+      if (caught instanceof MaterialUploadForbiddenError) {
+        if (isCurrent()) setUpload({ phase: "verified", file, verified, forbidden: true })
+        return
+      }
+      const message = errorMessage(caught, "Unable to save the materials right now.")
+      if (handleAuthFailure(message)) return
+      toast.error(message)
+      if (isCurrent()) setUpload({ phase: "verified", file, verified })
     }
-  }, [apiUrl, handleAuthFailure, organizationId, readToken, triggerRefresh])
+  }, [apiUrl, closeUpload, handleAuthFailure, organizationId, readToken, triggerRefresh])
 
   const activeTotal = meta?.total ?? materials.length
   const deletedTotal = deletedMeta?.total ?? deletedMaterials.length
@@ -691,13 +812,13 @@ export function MaterialWorkspace({ apiUrl }: { apiUrl: string }) {
       }
       onRefresh={triggerRefresh}
       leadingActions={
-        !problem && access?.canCreate ? (
+        !problem && access?.canView ? (
           <AppBulkUploadMenu
             recordsLabel="materials"
             downloading={downloadingTemplate}
-            uploading={uploadingTemplate}
+            uploading={upload?.phase === "verifying" || upload?.phase === "saving"}
             onDownload={() => void downloadTemplate()}
-            onUpload={(file) => void uploadTemplate(file)}
+            onUpload={(file) => void pickUpload(file)}
           />
         ) : undefined
       }
@@ -825,6 +946,20 @@ export function MaterialWorkspace({ apiUrl }: { apiUrl: string }) {
           if (!open) closeEditor()
         }}
         onSubmit={submitEditor}
+      />
+
+      <MaterialUploadDialog
+        upload={upload}
+        canSave={loadedAccess?.canSaveUpload ?? false}
+        onQuickAdd={(group, item) => void quickAdd(group, item)}
+        onPick={(file) => void pickUpload(file)}
+        onVerify={() => {
+          if (upload) void verifyUpload(upload.file)
+        }}
+        onSave={() => {
+          if (upload?.phase === "verified") void saveUpload(upload.file, upload.verified)
+        }}
+        onClose={closeUpload}
       />
 
       <DeleteConfirmDialog

@@ -3,9 +3,25 @@ import type {
   MaterialFilterValues,
   MaterialFormValues,
   MaterialRecord,
+  MaterialUploadReport,
+  MaterialUploadSaved,
+  MaterialUploadVerified,
   PaginatedResponse,
 } from "./material.types"
 import { MATERIAL_IMAGE_TOO_LARGE_MESSAGE } from "./material.constants"
+
+/** The uploaded file has problems (400): nothing was saved. */
+export class MaterialUploadReportError extends Error {
+  constructor(
+    message: string,
+    readonly report: MaterialUploadReport,
+  ) {
+    super(message)
+  }
+}
+
+/** The file is valid, but only an organization admin can save it (403 on save). */
+export class MaterialUploadForbiddenError extends Error {}
 
 type BackendFileRecord = {
   id?: string
@@ -72,96 +88,6 @@ async function readJsonResponse<T>(response: Response) {
   }
 
   return payload
-}
-
-type MaterialUploadMissingSetup = {
-  units?: string[]
-  materialGroups?: string[]
-}
-
-type MaterialUploadErrorReport = {
-  missing?: MaterialUploadMissingSetup
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return Boolean(value) && typeof value === "object" && !Array.isArray(value)
-}
-
-function extractResponseMessage(payload: unknown) {
-  if (!isRecord(payload)) {
-    return ""
-  }
-
-  const message = payload.message
-
-  return typeof message === "string" ? message : ""
-}
-
-function findMaterialUploadReport(
-  payload: unknown,
-  depth = 0
-): MaterialUploadErrorReport | undefined {
-  if (!isRecord(payload) || depth > 3) {
-    return undefined
-  }
-
-  if (isRecord(payload.uploadReport)) {
-    return payload.uploadReport as MaterialUploadErrorReport
-  }
-
-  if (isRecord(payload.data)) {
-    const directReport = findMaterialUploadReport(payload.data, depth + 1)
-    if (directReport) {
-      return directReport
-    }
-  }
-
-  if (isRecord(payload.message)) {
-    const nestedReport = findMaterialUploadReport(payload.message, depth + 1)
-    if (nestedReport) {
-      return nestedReport
-    }
-  }
-
-  if (isRecord(payload.error)) {
-    return findMaterialUploadReport(payload.error, depth + 1)
-  }
-
-  return undefined
-}
-
-function formatMissingSetupList(values?: string[]) {
-  const items = [...new Set((values ?? []).map((value) => value.trim()).filter(Boolean))]
-
-  if (!items.length) {
-    return ""
-  }
-
-  return items.join(", ")
-}
-
-function buildMaterialUploadErrorMessage(
-  fallbackMessage: string,
-  report?: MaterialUploadErrorReport
-) {
-  const units = formatMissingSetupList(report?.missing?.units)
-  const groups = formatMissingSetupList(report?.missing?.materialGroups)
-
-  const parts: string[] = []
-
-  if (units) {
-    parts.push(`Units missing: ${units}.`)
-  }
-
-  if (groups) {
-    parts.push(`Material groups missing: ${groups}.`)
-  }
-
-  if (!parts.length) {
-    return fallbackMessage
-  }
-
-  return `${fallbackMessage} ${parts.join(" ")}`
 }
 
 function appendFilterParams(url: URL, filters: Partial<MaterialFilterValues>) {
@@ -386,78 +312,72 @@ export async function downloadMaterialUploadTemplate({
     {
       method: "GET",
       headers: buildRequestHeaders({ accessToken, organizationId }),
+      cache: "no-store",
     }
   )
 
-  if (response.status === 401) {
-    throw new Error("Your session expired. Please sign in again.")
-  }
-
-  if (response.status === 403) {
-    throw new Error("You do not have permission to download the material template.")
-  }
-
-  if (!response.ok) {
-    throw new Error("Unable to download the material upload template right now.")
+  // The API generates the .xlsx per request; a JSON answer is a failure, with its message.
+  if (!response.ok || response.headers.get("Content-Type")?.includes("json")) {
+    await readJsonResponse(response)
+    throw new Error("The material template was returned without a file.")
   }
 
   return response.blob()
 }
 
-export async function uploadMaterialTemplate({
-  apiUrl,
-  accessToken,
-  file,
-  organizationId,
-}: {
+type MaterialUploadArgs = {
   apiUrl: string
   accessToken: string
   file: File
   organizationId?: string
-}): Promise<{ inserted: number; skipped: number }> {
-  const formData = new FormData()
-  formData.append("file", file)
+}
 
-  const response = await fetch(buildApiUrl(apiUrl, "/api/v1/material/upload"), {
+function isUploadReport(data: unknown): data is MaterialUploadReport {
+  return typeof data === "object" && data !== null && "missing" in data && Array.isArray(data.missing) && "errors" in data && Array.isArray(data.errors)
+}
+
+/** Step 1 (verify) or step 2 (save): the same file, a different route. */
+async function sendMaterialUpload<T>(path: string, { apiUrl, accessToken, file, organizationId }: MaterialUploadArgs) {
+  const body = new FormData()
+  body.append("file", file)
+
+  const response = await fetch(buildApiUrl(apiUrl, path), {
     method: "POST",
     headers: buildRequestHeaders({ accessToken, organizationId }),
-    body: formData,
+    body,
   })
 
-  let payload: unknown = null
+  if (response.status === 400 || response.status === 403) {
+    const failure = (await response.clone().json().catch(() => null)) as ApiResponse | null
+    const data = failure?.data
 
-  try {
-    payload = await response.json()
-  } catch {
-    payload = null
+    if (response.status === 400 && isUploadReport(data)) {
+      throw new MaterialUploadReportError(failure?.message || "The file has problems.", data)
+    }
+
+    // The API's OrganizationAdminFilter says so; any other 403 is an ordinary error.
+    if (response.status === 403 && typeof data === "object" && data !== null && "organizationAdminRequired" in data) {
+      throw new MaterialUploadForbiddenError(failure?.message || "Only an organization admin can save an uploaded file.")
+    }
   }
 
-  if (response.status === 401) {
-    throw new Error("Your session expired. Please sign in again.")
-  }
+  const payload = await readJsonResponse<T>(response)
 
-  if (response.status === 403) {
-    throw new Error(
-      extractResponseMessage(payload) ||
-        "You do not have permission to upload materials."
-    )
-  }
-
-  const uploadReport = findMaterialUploadReport(payload)
-
-  const successPayload = isRecord(payload) ? (payload as ApiResponse<{ inserted: number; skipped: number }>) : null
-
-  if (!response.ok || !successPayload?.success) {
-    const message = extractResponseMessage(payload) || "Unable to upload the material template right now."
-
-    throw new Error(buildMaterialUploadErrorMessage(message, uploadReport))
-  }
-
-  if (!successPayload.data) {
+  if (!payload.data) {
     throw new Error("The material upload completed without a summary.")
   }
 
-  return successPayload.data
+  return payload.data
+}
+
+/** Step 1: checks every row of the file and saves nothing. */
+export function verifyMaterialUpload(args: MaterialUploadArgs) {
+  return sendMaterialUpload<MaterialUploadVerified>("/api/v1/material/upload/verify", args)
+}
+
+/** Step 2 (organization admins only): the API checks the file again, then saves every row or none. */
+export function saveMaterialUpload(args: MaterialUploadArgs) {
+  return sendMaterialUpload<MaterialUploadSaved>("/api/v1/material/upload", args)
 }
 
 export async function softDeleteMaterial({
