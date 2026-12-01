@@ -172,8 +172,13 @@ The Factory page is the live reference (`factory-workspace.tsx` `uploadFactoryIm
 **Off by default.** Add it only when the user asks for it on a page. Under plain `crudRules`,
 `/<resource>/upload` and `/<resource>/template/upload` always answer with an error, so the feature also
 needs the backend routes (R4). **Every template upload follows the rules below** — the same on every page.
+Reference (built to them on 2026-12-01): Supplier — `features/app-config/suppliers/` and the API's
+`Features/Configuration/Supplier/Supplier.Upload.cs`.
 
-### C.0 The rules (U1–U6)
+### C.0 The rules (U1–U14)
+
+All of them, on every page with an upload, new or existing; the summary reports each one like R1–R17. The backend's half
+is rules **T1–T9** of `production-feature`'s "Template upload".
 
 **U1 — Who can do what.**
 
@@ -217,10 +222,11 @@ the permission to ask for, each on its own line:
 An amber box inside the upload dialog (`role="alert"`, `rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs
 leading-5 text-amber-900`, dark `border-amber-400/30 bg-amber-500/10 text-amber-100`); the first line `font-semibold`;
 "Menu name" and "Access" as label / value rows, the value in `font-semibold` — the menu name is the `uploadMenuName`
-string exactly as seeded (copy it into one `UPLOAD_MENU_NAME` constant in the workspace, used for the permission check
-and the notice). Not a toast: the user needs to read and copy the menu name. The dialog still shows "All <rowCount>
+string exactly as seeded (one `__THING___UPLOAD_MENU_NAME` constant in `__file__.types.ts`, used for the permission check,
+the service's 403 check and the notice). Not a toast: the user needs to read and copy the menu name. The dialog still shows "All <rowCount>
 rows are valid." above it.
-  - Saved → 200 `{ inserted, updated, skipped }`.
+
+Saved → 200 `{ inserted, updated, skipped }`.
 
 **U3 — The upload report** (`Data` of the 400), per page but always this shape:
 
@@ -250,7 +256,7 @@ rows are valid." above it.
 (e.g. a style's name and buyer from the same row). `reason`: `missing` (needs Create) or `inactive` (exists but is
 inactive / deleted; needs Update to re-activate or Delete-menu restore).
 
-**U4 — The report dialog** (one component per page, modelled on Job Entry's `JobPoDetailsUploadReportDialog` +
+**U4 — The report dialog** (one component per page, C.6; the quick add blocks are modelled on Job Entry's
 `MissingPoDetailsSetupList` in `features/merchandising/jobs/component/job-form-dialog.tsx`):
 - Title "<Label> upload report", a one-line summary ("120 rows checked · 4 missing records · 1 error"), then one block
   per `missing` kind ("Colors — 2 missing") listing each value with its row numbers, then the `errors` table
@@ -260,25 +266,57 @@ inactive / deleted; needs Update to re-activate or Delete-menu restore).
   adapter rule, R11), never a page-local fetch. While saving: spinner; done: "Saved" + check, disabled; failed: the
   adapter's message under the item. Without the grant: no button, and the line reads
   "Ask someone with <menuName> access to add it."
-- Footer: **Close** and **Verify again**, which re-runs step 1 with the **same `File`** (kept in state; the user does
+- Footer: **Close**, **Upload corrected file** (picks another file and verifies it: most errors are fixed in the file)
+  and **Verify again**, which re-runs step 1 with the **same file** (a copy kept in state, C.4; the user does
   not pick it again). Once step 1 passes, the dialog moves on to step 2 (U5).
+- A file the API could not read at all (wrong type, no required column, an unknown column, too large) shows its message
+  in the same dialog, with the same buttons.
 - Feedback through the dialog (and `toast.error` for a failure, R12); a quick add calls no `triggerRefresh()` of the
   page — only the final save does.
 
-**U5 — After a successful verify** the same dialog shows "All <rowCount> rows are valid." and:
+**U5 — After a successful verify** the same dialog shows "All <rowCount> rows are valid.", a preview of the first rows, and:
 - for a user with **Create on the upload menu** (U1; `canSaveUpload`, C.4): a **Save <labels>** button → step 2 →
   `toast.success("<n> <labels> saved.")`, close, `triggerRefresh()`;
 - for anyone else: no Save button, and **the upload access notice** (U2). If the server still answers 403 (the grant
   was removed meanwhile), show the same notice instead of a toast.
 
-**U6 — Limits and file types** as the backend's `JobPoUpload`: `.csv` and `.xlsx` (first sheet), ≤ 5 MB, ≤ 10 000 rows,
-headers matched case- and space-insensitively; `.xls` is refused ("save it as .xlsx"). The template the page downloads
-is the one the verify reads — same columns, same order.
+**U6 — Limits and file types**: `.csv` and `.xlsx` (first sheet), ≤ 5 MB, ≤ 10 000 rows, headers matched case- and
+space-insensitively, in any order; `.xls` is refused ("save it as .xlsx").
+
+**U7 — The API generates the template, on each request.** An `.xlsx`, never a file kept in `public/` or in either repo, never
+built in the browser. Headers only, no example row; the same columns the verify reads. The page downloads it as
+`<resource>-upload-template.xlsx`. A user who asks only for the template gets only the template: build the download, say the
+upload still answers with an error, and ask before building the rest.
+
+**U8 — An upload only adds.** A key (name, code, …) already in use, or repeated in the file, is an error of the report; it
+never overwrites a record. Updating existing records is built only when the user asks for it.
+
+**U9 — Nothing in the file is dropped or changed without a word.** A column the template does not have is refused, by name. Every
+problem of every row is reported at once, with its row number; a file with one bad row saves none of its rows.
+
+**U10 — A row is checked by the form's own rules.** Required fields, lengths and formats come from the one validator the form's
+save uses (T6), so what the upload accepts and what the form accepts never differ.
+
+**U11 — The dialog works on a copy of the file, and on one file at a time.** The picked file's bytes are copied into a new `File`
+(C.4), or editing it on disk breaks *Verify again* and *Save*. A slow answer for an earlier file is dropped
+(`uploadSessionRef`), an organization change closes the dialog, and it can't be closed while saving. At most 200 errors and
+5 preview rows are rendered.
+
+**U12 — The access notice is only for the upload menu's own 403.** The service compares the 403's `data.menu` with the upload
+menu's name; any other 403 (the organization, an inactive membership) is an ordinary error, since the notice would
+name a permission that does not help.
+
+**U13 — The dropdown is the shared `AppBulkUploadMenu`**, in `ModulePageHeader`'s `leadingActions` (R4), shown to everyone who can
+**view** the page, both items (U1). No hand-written dropdown or file input in the workspace. A record that names no
+other record (Supplier) always gets `missing: []`, and its page has no quick add code.
+
+**U14 — The summary says what is left to the user**: the migration to apply, the grant to give (C.8), and what was not tested. The
+upload is not called working before that.
 
 ### C.1 Backend first
 
-The slice needs three routes: `GET .../upload/template`, `POST .../upload/verify`, `POST .../upload`. If they don't
-exist, add them in `O2S-backend` with its `production-feature` skill (section "Template upload") before writing the
+The slice needs three routes: `GET .../upload/template`, `POST .../upload/verify`, `POST .../upload`, and the upload menu's
+migration. If they don't exist, add them in `O2S-backend` with its `production-feature` skill (section "Template upload") before writing the
 frontend.
 
 ### C.2 Adapter rule
@@ -289,143 +327,219 @@ frontend.
 ...crudRules("__resource__", "__o2sPath__", {
   label: "This __label__",
   extra: [
-    { methods: ["GET"], match: /^\/api\/v1\/__resource__\/template\/upload$/, to: (_m, ctx) => organizationPath(ctx, "__o2sPath__/upload/template"), file: true },
-    { methods: ["POST"], match: /^\/api\/v1\/__resource__\/upload\/verify$/, to: (_m, ctx) => organizationPath(ctx, "__o2sPath__/upload/verify") },
-    { methods: ["POST"], match: /^\/api\/v1\/__resource__\/upload$/, to: (_m, ctx) => organizationPath(ctx, "__o2sPath__/upload") },
+    {
+      methods: ["GET"],
+      match: /^\/api\/v1\/__resource__\/template\/upload$/,
+      to: (_m, ctx) => organizationPath(ctx, "__o2sPath__/upload/template"),
+      file: true,
+    },
+    {
+      methods: ["POST"],
+      match: /^\/api\/v1\/__resource__\/upload(\/verify)?$/,
+      to: (m, ctx) => organizationPath(ctx, `__o2sPath__/upload${m[1] ?? ""}`),
+    },
   ],
 }),
 ```
 
-### C.3 Service (`__file__.service.ts`)
+### C.3 Types and service
+
+`__file__.types.ts`:
 
 ```ts
+/** Saving a bulk upload is Create on this menu: the API's uploadMenuName, exactly as it is seeded. */
+export const __THING___UPLOAD_MENU_NAME = "<Page title> Upload"
+
+export type __Thing__UploadError = { row: number; column: string; value?: string | null; message: string }
+// plus `missing: __Thing__UploadMissingGroup[]` (U3) when the record names other records
+export type __Thing__UploadReport = { rowCount: number; errors: __Thing__UploadError[] }
+export type __Thing__UploadRow = { row: number; /* the file's columns */ }
+export type __Thing__UploadVerified = { valid: true; rowCount: number; rows: __Thing__UploadRow[] }
+export type __Thing__UploadSaved = { inserted: number; updated: number; skipped: number }
+
+/** The upload dialog: step 1 (verify), its answer, then step 2 (save). */
+export type __Thing__UploadState =
+  | { phase: "verifying"; file: File }
+  | { phase: "failed"; file: File; message: string }
+  | { phase: "report"; file: File; report: __Thing__UploadReport }
+  | { phase: "verified"; file: File; verified: __Thing__UploadVerified; forbidden?: boolean }
+  | { phase: "saving"; file: File; verified: __Thing__UploadVerified }
+```
+
+`__file__.service.ts` (`buildApiUrl`, `buildRequestHeaders`, `readJsonResponse` are the service's own):
+
+```ts
+/** The uploaded file has problems (400): nothing was saved. */
 export class __Thing__UploadReportError extends Error {
-  constructor(message: string, public report: __Thing__UploadReport) {
+  constructor(message: string, readonly report: __Thing__UploadReport) {
     super(message)
   }
 }
 
-/** 403 on save: the file is valid but the caller has no Create on the upload menu (U2). */
+/** The file is valid, but the user has no Create on the upload menu (403 on save). */
 export class __Thing__UploadForbiddenError extends Error {}
 
-export async function download__Thing__Template({ apiUrl, accessToken, organizationId }: {
+export async function download__Thing__UploadTemplate({ apiUrl, accessToken, organizationId }: {
   apiUrl: string
   accessToken: string
   organizationId?: string
 }) {
-  const response = await fetch(new URL("/api/v1/__resource__/template/upload", apiUrl), {
+  const response = await fetch(buildApiUrl(apiUrl, "/api/v1/__resource__/template/upload"), {
+    method: "GET",
     headers: buildRequestHeaders({ accessToken, organizationId }),
+    cache: "no-store",
   })
-  if (!response.ok) throw new Error(extractErrorMessage(await response.json().catch(() => null), "Unable to download the __label__ template."))
+
+  // The API generates the .xlsx per request; a JSON answer is a failure, with its message.
+  if (!response.ok || response.headers.get("Content-Type")?.includes("json")) {
+    await readJsonResponse(response)
+    throw new Error("The __label__ template was returned without a file.")
+  }
   return response.blob()
 }
 
-/** Step 1 (verify) or step 2 (save): the same file, a different route. */
-async function send__Thing__Upload(step: "verify" | "save", { apiUrl, accessToken, file, organizationId }: {
-  apiUrl: string
-  accessToken: string
-  file: File
-  organizationId?: string
-}) {
-  const body = new FormData()
-  body.append("file", file)
-  const path = step === "verify" ? "/api/v1/__resource__/upload/verify" : "/api/v1/__resource__/upload"
-  const response = await fetch(new URL(path, apiUrl), { method: "POST", headers: buildRequestHeaders({ accessToken, organizationId }), body })
-  const payload: unknown = await response.json().catch(() => null)
+type __Thing__UploadArgs = { apiUrl: string; accessToken: string; file: File; organizationId?: string }
 
-  if (response.status === 401) throw new Error("Your session expired. Please sign in again.")
-  const message = extractErrorMessage(payload, "The __label__ file could not be uploaded.")
-  if (response.status === 403) throw new __Thing__UploadForbiddenError(message)
-  if (!response.ok) {
-    const report = extract__Thing__UploadReport(payload)
-    if (report) throw new __Thing__UploadReportError(message, report)
-    throw new Error(message)
-  }
-  return isRecord(payload) ? payload.data : null
+function isUploadReport(data: unknown): data is __Thing__UploadReport {
+  return typeof data === "object" && data !== null && "rowCount" in data && "errors" in data && Array.isArray(data.errors)
 }
 
-export const verify__Thing__Upload = (args: Parameters<typeof send__Thing__Upload>[1]) =>
-  send__Thing__Upload("verify", args) as Promise<__Thing__UploadVerified>
-export const save__Thing__Upload = (args: Parameters<typeof send__Thing__Upload>[1]) =>
-  send__Thing__Upload("save", args) as Promise<__Thing__UploadSaved>
+/** Step 1 (verify) or step 2 (save): the same file, a different route. */
+async function send__Thing__Upload<T>(path: string, { apiUrl, accessToken, file, organizationId }: __Thing__UploadArgs) {
+  const body = new FormData()
+  body.append("file", file)
+
+  // No contentType: the browser sets the multipart boundary.
+  const response = await fetch(buildApiUrl(apiUrl, path), {
+    method: "POST",
+    headers: buildRequestHeaders({ accessToken, organizationId }),
+    body,
+  })
+
+  if (response.status === 400 || response.status === 403) {
+    const failure = (await response.clone().json().catch(() => null)) as ApiResponse | null
+    const data = failure?.data
+
+    if (response.status === 400 && isUploadReport(data)) {
+      throw new __Thing__UploadReportError(failure?.message || "The file has problems.", data)
+    }
+
+    // The API's permission filter names the menu it refused.
+    const menu = typeof data === "object" && data !== null && "menu" in data ? data.menu : undefined
+    if (response.status === 403 && menu === __THING___UPLOAD_MENU_NAME) {
+      throw new __Thing__UploadForbiddenError("You do not have permission to save a __label__ upload.")
+    }
+  }
+
+  const payload = await readJsonResponse<T>(response)
+  if (!payload.data) throw new Error("The __label__ upload completed without a summary.")
+  return payload.data
+}
+
+export function verify__Thing__Upload(args: __Thing__UploadArgs) {
+  return send__Thing__Upload<__Thing__UploadVerified>("/api/v1/__resource__/upload/verify", args)
+}
+
+export function save__Thing__Upload(args: __Thing__UploadArgs) {
+  return send__Thing__Upload<__Thing__UploadSaved>("/api/v1/__resource__/upload", args)
+}
 ```
 
-Types (`__file__.types.ts`): `__Thing__UploadReport` / `…MissingGroup` / `…MissingItem` / `…RowError` as U3,
-`__Thing__UploadVerified = { valid: true; rowCount: number; rows: … }`, `__Thing__UploadSaved = { inserted: number; updated: number; skipped: number }`.
+> **Check the 403's `menu`, not only its status (U12).** The save can be refused for another reason (the organization, an
+> inactive membership), and the access notice would then name a permission that does not help. `PermissionFilter`
+> answers `{ message, menu, permission }`, which the adapter passes on as `data` (its `message` is only the status text).
 
 ### C.4 Workspace (`__file__-workspace.tsx`)
 
-State: the hidden input's ref, `downloadingTemplate`, the upload dialog's state
-`{ file: File; phase: "verifying" | "report" | "verified" | "saving"; report?: …; verified?: …; forbidden?: boolean } | null`,
-and `canSaveUpload` (Create on the upload menu, `fetchCurrentMenuPermission({ menuName: "<Page title> Upload" })`,
-loaded with the page's other access data, keyed to `selectedOrganizationId` — no setState in an effect beyond the
-loader's own pattern, R2).
-
-- picking a file → `phase: "verifying"` → `verify__Thing__Upload` → `"verified"` or, on `__Thing__UploadReportError`, `"report"`;
-- **Verify again** → the same with `upload.file`;
-- **Save** (only with `canSaveUpload`) → `"saving"` → `save__Thing__Upload` → success toast, close, `triggerRefresh()`;
-  `__Thing__UploadReportError` → back to `"report"`; `__Thing__UploadForbiddenError` → `forbidden: true` (the notice shows
-  U2's message, not the server's text);
-- clear the input's value after reading the file, so the same file can be picked again.
+- **State:** `downloadingTemplate`, `upload: __Thing__UploadState | null` and `uploadSessionRef` (goes up whenever a file
+  starts or the dialog closes, so a slow answer for an earlier file is dropped, as the editor's session ref does).
+- **Permission:** the access effect reads both menus in one `Promise.all` (`readRules(<page menu>)`,
+  `readRules(__THING___UPLOAD_MENU_NAME)`) and keeps `canSaveUpload: uploadRules.canCreate` in the same `loadedAccess`
+  state, under the same `accessKey` (R2). `fetchCurrentMenuPermission` matches the menu name exactly, and a Create
+  grant always carries Read there, so it finds the upload menu by itself.
+- **Download:** `link.download = "__resource__-upload-template.xlsx"` (the browser can't read the API's file name).
+- **Pick** (U11) → copy the file, then verify. Without the copy, editing the file on disk after picking it makes *Verify
+  again* and *Save* fail in the browser with what looks like "no connection":
+  ```ts
+  const pickUpload = useCallback(async (file: File) => {
+    try {
+      await verifyUpload(new File([await file.arrayBuffer()], file.name, { type: file.type }))
+    } catch {
+      toast.error("The file could not be read. Pick it again.")
+    }
+  }, [verifyUpload])
+  ```
+- **Verify** → `"verifying"` → `"verified"`; `__Thing__UploadReportError` → `"report"`; anything else (no Name column,
+  too large, no connection) → `"failed"` with the adapter's message shown in the dialog, not a toast.
+- **Save** (only from `"verified"` with `canSaveUpload`) → `"saving"` → success toast, close, `triggerRefresh()`;
+  `__Thing__UploadReportError` → `"report"`; `__Thing__UploadForbiddenError` → `"verified"` with `forbidden: true`;
+  anything else → `toast.error` and back to `"verified"`, so the user can press Save again.
+- **Organization change:** close the upload dialog with the rest (`closeUpload()` in `handleOrganizationChange`).
 
 ### C.5 The dropdown goes in the page header, before Refresh
 
-R4: built in the workspace and passed as `ModulePageHeader`'s `leadingActions` (shown before Refresh), never as
-`actions` and never in the table section. Shown to everyone who can open the page (Read), since U1 lets them download and verify.
+R4: the shared `AppBulkUploadMenu` (`components/app-bulk-upload-menu.tsx`) as `ModulePageHeader`'s `leadingActions`
+(shown before Refresh), never as `actions` and never in the table section. Don't write the dropdown or its hidden file
+input by hand: the component has both, takes `.csv` and `.xlsx`, and clears the input so the same file can be picked
+again. It shows to everyone who can **view** the page, not only to Create: U1 lets them download and verify.
 
 ```tsx
-const templateMenu = (
-  <DropdownMenu>
-    <DropdownMenuTrigger asChild>
-      <Button type="button" variant="outline" size="sm" className="rounded-xl" disabled={downloadingTemplate || upload?.phase === "verifying" || upload?.phase === "saving"}>
-        {downloadingTemplate || upload?.phase === "verifying" || upload?.phase === "saving" ? <Loader2 className="size-3.5 animate-spin" /> : <FileSpreadsheet className="size-3.5" />}
-        Bulk upload
-        <ChevronDown className="size-3.5" />
-      </Button>
-    </DropdownMenuTrigger>
-    <DropdownMenuContent align="end" className="w-52">
-      <DropdownMenuItem onSelect={() => void downloadTemplate()} disabled={downloadingTemplate}>
-        <Download className="mr-2 size-3.5" />
-        {downloadingTemplate ? "Downloading template..." : "Download template"}
-      </DropdownMenuItem>
-      <DropdownMenuSeparator />
-      <DropdownMenuItem onSelect={() => uploadInputRef.current?.click()}>
-        <Upload className="mr-2 size-3.5" />
-        Upload __labels__
-      </DropdownMenuItem>
-    </DropdownMenuContent>
-  </DropdownMenu>
-)
-
-const header = (
-  <ModulePageHeader
-    /* …eyebrow, title, description, badges, onRefresh, onCreate, createLabel… */
-    leadingActions={error ? undefined : templateMenu}
-  />
-)
+leadingActions={
+  !problem && access?.canView ? (
+    <AppBulkUploadMenu
+      recordsLabel="__labels__"
+      downloading={downloadingTemplate}
+      uploading={upload?.phase === "verifying" || upload?.phase === "saving"}
+      onDownload={() => void downloadTemplate()}
+      onUpload={(file) => void pickUpload(file)}
+    />
+  ) : undefined
+}
 ```
 
-Render the hidden file input and the upload dialog (C.4 / U4 / U5) once in the workspace, next to the other dialogs:
+The dialog is rendered once in the workspace, next to the other dialogs:
 
 ```tsx
-<input
-  ref={uploadInputRef}
-  type="file"
-  accept=".csv,text/csv,.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-  className="hidden"
-  onChange={(event) => {
-    const file = event.target.files?.[0]
-    event.target.value = ""
-    if (file) void verifyUpload(file)
+<__Thing__UploadDialog
+  upload={upload}
+  canSave={loadedAccess?.canSaveUpload ?? false}
+  uploadMenuName={__THING___UPLOAD_MENU_NAME}
+  onPick={(file) => void pickUpload(file)}
+  onVerify={() => {
+    if (upload) void verifyUpload(upload.file)
   }}
+  onSave={() => {
+    if (upload?.phase === "verified") void saveUpload(upload.file, upload.verified)
+  }}
+  onClose={closeUpload}
 />
 ```
 
+### C.6 The dialog (`component/__file__-upload-dialog.tsx`)
+
+Copy `features/app-config/suppliers/component/supplier-upload-dialog.tsx` and change the columns of its preview (and add
+the `missing` blocks of U4 when the record names other records). What it does, on every page:
+- R16's shape for a dialog that is not a form: `max-h-[90dvh]`, compact header and footer bars, full-size buttons on
+  mobile, only the body scrolls (`ScrollArea`'s `viewportClassName="max-h-[60dvh]"`).
+- At most 200 errors are rendered ("And n more errors. …"): a 10 000-row file can have tens of thousands.
+- A valid file shows a preview of its first 5 rows ("And n more rows."), so the user sees the columns landed right.
+- It can't be closed while saving: the answer belongs in it.
+- The tables scroll sideways in their own box (`overflow-x-auto`, `min-w-md`); `line-clamp-*` goes on a `div` inside the
+  cell, never on the `td` (it changes the cell's display).
+
 Every piece above must be used: a flag or import nobody reads breaks R10.
 
-### C.6 Verify (in the browser, with the backend up)
+### C.7 Verify (in the browser, with the backend up — only when the user asks for it)
 
 Download the template as a Read-only user → upload a file with a missing record and a bad cell → the report lists
 both with row numbers → quick add the record (button only with that entity's Create) → Verify again → "All rows are
 valid" → without Create on "<Page title> Upload": the access notice, no Save → grant it on User Menu Permission →
-Save → toast, list refreshed.
+Save → toast, list refreshed → the same file again: every name is reported as already existing.
+
+### C.8 What to tell the user (U14)
+
+The page does not work until these are done, so list them in the summary:
+1. Stop the API, run `dotnet ef database update --project O2S` in `O2S-backend` (a local API does not migrate itself; a
+   deployed one does), start it again. The migration is the upload menu's row.
+2. Grant **Create** on "<Page title> Upload" to whoever may save (organization admins have it). An organization with its
+   own menu list needs the menu added to that list first.

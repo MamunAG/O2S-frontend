@@ -26,6 +26,7 @@ import { readSelectedOrganizationId, SELECTED_ORGANIZATION_CHANGED_EVENT } from 
 
 import { ActiveSuppliersSection, EmptyState } from "./component/active-suppliers-section"
 import { SupplierFormDialog } from "./component/supplier-form-dialog"
+import { SupplierUploadDialog } from "./component/supplier-upload-dialog"
 import { DeletedSuppliersSection, type DeletedSupplierActionMode } from "./component/deleted-suppliers-section"
 import {
   createSupplier,
@@ -34,17 +35,23 @@ import {
   fetchSuppliers,
   permanentlyDeleteSupplier,
   restoreSupplier,
+  saveSupplierUpload,
   softDeleteSupplier,
+  SupplierUploadForbiddenError,
+  SupplierUploadReportError,
   updateSupplier,
-  uploadSupplierTemplate,
+  verifySupplierUpload,
 } from "./supplier.service"
 import {
   EMPTY_FILTERS,
   EMPTY_FORM_VALUES,
+  SUPPLIER_UPLOAD_MENU_NAME,
   type SupplierAccessRules,
   type SupplierFilterValues,
   type SupplierFormValues,
   type SupplierRecord,
+  type SupplierUploadState,
+  type SupplierUploadVerified,
   type PaginationMeta,
 } from "./supplier.types"
 
@@ -229,14 +236,21 @@ export function SupplierWorkspace({ apiUrl }: { apiUrl: string }) {
   const [pendingMode, setPendingMode] = useState<DeletedSupplierActionMode | null>(null)
   const [pendingWorking, setPendingWorking] = useState(false)
   const [downloadingTemplate, setDownloadingTemplate] = useState(false)
-  const [uploadingTemplate, setUploadingTemplate] = useState(false)
+  const [upload, setUpload] = useState<SupplierUploadState | null>(null)
+  // Goes up whenever the upload dialog starts on a file or closes, so a slow answer for an earlier one is dropped.
+  const uploadSessionRef = useRef(0)
 
   const organizationId = selectedOrganizationId || undefined
 
   // Which organization's access was last read, and which list request last finished: "loading" and "error" are
   // derived from these instead of set inside the effects (react-hooks/set-state-in-effect).
   const accessKey = JSON.stringify([organizationId, refreshVersion])
-  const [loadedAccess, setLoadedAccess] = useState<{ key: string; rules: SupplierAccessRules; error: string } | null>(null)
+  const [loadedAccess, setLoadedAccess] = useState<{
+    key: string
+    rules: SupplierAccessRules
+    canSaveUpload: boolean
+    error: string
+  } | null>(null)
   const access = loadedAccess?.rules ?? null
 
   const requestKey = JSON.stringify([
@@ -276,6 +290,11 @@ export function SupplierWorkspace({ apiUrl }: { apiUrl: string }) {
     setEditingId(null)
   }, [])
 
+  const closeUpload = useCallback(() => {
+    uploadSessionRef.current += 1
+    setUpload(null)
+  }, [])
+
   useEffect(() => {
     function handleOrganizationChange(event: Event) {
       const next = (event instanceof CustomEvent ? event.detail?.organizationId : readSelectedOrganizationId()) || ""
@@ -287,6 +306,7 @@ export function SupplierWorkspace({ apiUrl }: { apiUrl: string }) {
       setDeletedPage(1)
       setDeletedFilters(EMPTY_FILTERS)
       closeEditor()
+      closeUpload()
       setDeleteTarget(null)
       setRecentlyDeleted(null)
       setPendingTarget(null)
@@ -295,7 +315,7 @@ export function SupplierWorkspace({ apiUrl }: { apiUrl: string }) {
 
     window.addEventListener(SELECTED_ORGANIZATION_CHANGED_EVENT, handleOrganizationChange)
     return () => window.removeEventListener(SELECTED_ORGANIZATION_CHANGED_EVENT, handleOrganizationChange)
-  }, [closeEditor, selectedOrganizationId])
+  }, [closeEditor, closeUpload, selectedOrganizationId])
 
   const triggerRefresh = useCallback(() => setRefreshVersion((current) => current + 1), [])
 
@@ -306,20 +326,21 @@ export function SupplierWorkspace({ apiUrl }: { apiUrl: string }) {
 
     let cancelled = false
     const isAdmin = parseStoredAuthUser(window.localStorage.getItem("auth_user"))?.role === "admin"
-    const request: Promise<SupplierAccessRules> = isAdmin
-      ? Promise.resolve(FULL_ACCESS)
-      : fetchCurrentMenuPermission({ apiUrl, accessToken: token, organizationId, menuName: SUPPLIER_MENU_NAME })
+    const readRules = (menuName: string): Promise<SupplierAccessRules> =>
+      isAdmin
+        ? Promise.resolve(FULL_ACCESS)
+        : fetchCurrentMenuPermission({ apiUrl, accessToken: token, organizationId, menuName })
 
-    request
-      .then((rules) => {
-        if (!cancelled) setLoadedAccess({ key: accessKey, rules, error: "" })
+    Promise.all([readRules(SUPPLIER_MENU_NAME), readRules(SUPPLIER_UPLOAD_MENU_NAME)])
+      .then(([rules, uploadRules]) => {
+        if (!cancelled) setLoadedAccess({ key: accessKey, rules, canSaveUpload: uploadRules.canCreate, error: "" })
       })
       .catch((caught: unknown) => {
         if (cancelled) return
         const message = errorMessage(caught, "Unable to load your supplier menu access right now.")
         if (handleAuthFailure(message)) return
         toast.error(message)
-        setLoadedAccess({ key: accessKey, rules: NO_ACCESS, error: message })
+        setLoadedAccess({ key: accessKey, rules: NO_ACCESS, canSaveUpload: false, error: message })
       })
 
     return () => {
@@ -519,7 +540,7 @@ export function SupplierWorkspace({ apiUrl }: { apiUrl: string }) {
       const url = window.URL.createObjectURL(blob)
       const link = document.createElement("a")
       link.href = url
-      link.download = "supplier-upload-template.csv"
+      link.download = "supplier-upload-template.xlsx"
       document.body.appendChild(link)
       link.click()
       link.remove()
@@ -532,22 +553,67 @@ export function SupplierWorkspace({ apiUrl }: { apiUrl: string }) {
     }
   }, [apiUrl, handleAuthFailure, organizationId, readToken])
 
-  const uploadTemplate = useCallback(async (file: File) => {
-    const token = readToken()
-    if (!token) return
+  /** Step 1: the API checks the file and saves nothing; the dialog shows its answer. */
+  const verifyUpload = useCallback(async (file: File) => {
+    const session = ++uploadSessionRef.current
+    const isCurrent = () => uploadSessionRef.current === session
 
-    setUploadingTemplate(true)
+    setUpload({ phase: "verifying", file })
     try {
-      const result = await uploadSupplierTemplate({ apiUrl, accessToken: token, file, organizationId })
-      toast.success(`Supplier upload completed. ${result.inserted} inserted, ${result.skipped} already existed.`)
+      const token = readToken()
+      if (!token) return
+
+      const verified = await verifySupplierUpload({ apiUrl, accessToken: token, file, organizationId })
+      if (isCurrent()) setUpload({ phase: "verified", file, verified })
+    } catch (caught) {
+      if (!isCurrent()) return
+      if (caught instanceof SupplierUploadReportError) {
+        setUpload({ phase: "report", file, report: caught.report })
+        return
+      }
+      const message = errorMessage(caught, "Unable to check the supplier file right now.")
+      if (!handleAuthFailure(message)) setUpload({ phase: "failed", file, message })
+    }
+  }, [apiUrl, handleAuthFailure, organizationId, readToken])
+
+  /** A picked file. Its bytes are copied, so editing it on disk does not break Verify again or Save. */
+  const pickUpload = useCallback(async (file: File) => {
+    try {
+      await verifyUpload(new File([await file.arrayBuffer()], file.name, { type: file.type }))
+    } catch {
+      toast.error("The file could not be read. Pick it again.")
+    }
+  }, [verifyUpload])
+
+  /** Step 2: the API checks the file again, then saves every row or none. */
+  const saveUpload = useCallback(async (file: File, verified: SupplierUploadVerified) => {
+    const session = uploadSessionRef.current
+    const isCurrent = () => uploadSessionRef.current === session
+
+    setUpload({ phase: "saving", file, verified })
+    try {
+      const token = readToken()
+      if (!token) return
+
+      const saved = await saveSupplierUpload({ apiUrl, accessToken: token, file, organizationId })
+      toast.success(`${saved.inserted} ${saved.inserted === 1 ? "supplier" : "suppliers"} saved.`)
+      if (isCurrent()) closeUpload()
       triggerRefresh()
     } catch (caught) {
-      const message = errorMessage(caught, "Unable to upload the supplier template right now.")
-      if (!handleAuthFailure(message)) toast.error(message)
-    } finally {
-      setUploadingTemplate(false)
+      if (caught instanceof SupplierUploadReportError) {
+        if (isCurrent()) setUpload({ phase: "report", file, report: caught.report })
+        return
+      }
+      if (caught instanceof SupplierUploadForbiddenError) {
+        if (isCurrent()) setUpload({ phase: "verified", file, verified, forbidden: true })
+        return
+      }
+      const message = errorMessage(caught, "Unable to save the suppliers right now.")
+      if (handleAuthFailure(message)) return
+      toast.error(message)
+      if (isCurrent()) setUpload({ phase: "verified", file, verified })
     }
-  }, [apiUrl, handleAuthFailure, organizationId, readToken, triggerRefresh])
+  }, [apiUrl, closeUpload, handleAuthFailure, organizationId, readToken, triggerRefresh])
 
   const activeTotal = meta?.total ?? suppliers.length
   const deletedTotal = deletedMeta?.total ?? deletedSuppliers.length
@@ -586,13 +652,13 @@ export function SupplierWorkspace({ apiUrl }: { apiUrl: string }) {
       }
       onRefresh={triggerRefresh}
       leadingActions={
-        !problem && access?.canCreate ? (
+        !problem && access?.canView ? (
           <AppBulkUploadMenu
             recordsLabel="suppliers"
             downloading={downloadingTemplate}
-            uploading={uploadingTemplate}
+            uploading={upload?.phase === "verifying" || upload?.phase === "saving"}
             onDownload={() => void downloadTemplate()}
-            onUpload={(file) => void uploadTemplate(file)}
+            onUpload={(file) => void pickUpload(file)}
           />
         ) : undefined
       }
@@ -711,6 +777,20 @@ export function SupplierWorkspace({ apiUrl }: { apiUrl: string }) {
           if (!open) closeEditor()
         }}
         onSubmit={submitEditor}
+      />
+
+      <SupplierUploadDialog
+        upload={upload}
+        canSave={loadedAccess?.canSaveUpload ?? false}
+        uploadMenuName={SUPPLIER_UPLOAD_MENU_NAME}
+        onPick={(file) => void pickUpload(file)}
+        onVerify={() => {
+          if (upload) void verifyUpload(upload.file)
+        }}
+        onSave={() => {
+          if (upload?.phase === "verified") void saveUpload(upload.file, upload.verified)
+        }}
+        onClose={closeUpload}
       />
 
       <DeleteConfirmDialog

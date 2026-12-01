@@ -193,7 +193,22 @@ export const configurationRules: O2sRule[] = [
   }),
   ...crudRules("unit", "/configuration/unit", { label: "This unit" }),
   ...crudRules("factory", "/configuration/factory", { label: "This factory", fromO2s: imageFields }),
-  ...crudRules("supplier", "/configuration/supplier", { label: "This supplier" }),
+  ...crudRules("supplier", "/configuration/supplier", {
+    label: "This supplier",
+    extra: [
+      {
+        methods: ["GET"],
+        match: /^\/api\/v1\/supplier\/template\/upload$/,
+        to: (_m, ctx) => organizationPath(ctx, "/configuration/supplier/upload/template"),
+        file: true,
+      },
+      {
+        methods: ["POST"],
+        match: /^\/api\/v1\/supplier\/upload(\/verify)?$/,
+        to: (m, ctx) => organizationPath(ctx, `/configuration/supplier/upload${m[1] ?? ""}`),
+      },
+    ],
+  }),
   ...crudRules("material-group", "/configuration/material-group", { label: "This material group" }),
   ...crudRules("material", "/configuration/material", {
     label: "This material",

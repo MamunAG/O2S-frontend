@@ -48,7 +48,7 @@ export function AppBulkUploadMenu({ recordsLabel, downloading, uploading, onDown
       <input
         ref={inputRef}
         type="file"
-        accept=".csv,text/csv"
+        accept=".csv,text/csv,.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
         className="hidden"
         onChange={(event) => {
           const file = event.currentTarget.files?.[0]

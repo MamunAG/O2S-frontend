@@ -1,10 +1,27 @@
-import type {
-  ApiResponse,
-  SupplierFilterValues,
-  SupplierFormValues,
-  SupplierRecord,
-  PaginatedResponse,
+import {
+  SUPPLIER_UPLOAD_MENU_NAME,
+  type ApiResponse,
+  type SupplierFilterValues,
+  type SupplierFormValues,
+  type SupplierRecord,
+  type SupplierUploadReport,
+  type SupplierUploadSaved,
+  type SupplierUploadVerified,
+  type PaginatedResponse,
 } from "./supplier.types"
+
+/** The uploaded file has problems (400): nothing was saved. */
+export class SupplierUploadReportError extends Error {
+  constructor(
+    message: string,
+    readonly report: SupplierUploadReport,
+  ) {
+    super(message)
+  }
+}
+
+/** The file is valid, but the user has no Create on the upload menu (403 on save). */
+export class SupplierUploadForbiddenError extends Error {}
 
 function buildApiUrl(apiUrl: string, path: string) {
   return new URL(path, apiUrl)
@@ -194,53 +211,73 @@ export async function downloadSupplierUploadTemplate({
     {
       method: "GET",
       headers: buildRequestHeaders({ accessToken, organizationId }),
+      cache: "no-store",
     }
   )
 
-  if (response.status === 401) {
-    throw new Error("Your session expired. Please sign in again.")
-  }
-
-  if (response.status === 403) {
-    throw new Error("You do not have permission to download the supplier template.")
-  }
-
-  if (!response.ok) {
-    throw new Error("Unable to download the supplier upload template right now.")
+  // The API generates the .xlsx per request; a JSON answer is a failure, with its message.
+  if (!response.ok || response.headers.get("Content-Type")?.includes("json")) {
+    await readJsonResponse(response)
+    throw new Error("The supplier template was returned without a file.")
   }
 
   return response.blob()
 }
 
-export async function uploadSupplierTemplate({
-  apiUrl,
-  accessToken,
-  file,
-  organizationId,
-}: {
+type SupplierUploadArgs = {
   apiUrl: string
   accessToken: string
   file: File
   organizationId?: string
-}): Promise<{ inserted: number; skipped: number }> {
-  const formData = new FormData()
-  formData.append("file", file)
+}
 
-  const response = await fetch(buildApiUrl(apiUrl, "/api/v1/supplier/upload"), {
+function isUploadReport(data: unknown): data is SupplierUploadReport {
+  return typeof data === "object" && data !== null && "rowCount" in data && "errors" in data && Array.isArray(data.errors)
+}
+
+/** Step 1 (verify) or step 2 (save): the same file, a different route. */
+async function sendSupplierUpload<T>(path: string, { apiUrl, accessToken, file, organizationId }: SupplierUploadArgs) {
+  const body = new FormData()
+  body.append("file", file)
+
+  const response = await fetch(buildApiUrl(apiUrl, path), {
     method: "POST",
     headers: buildRequestHeaders({ accessToken, organizationId }),
-    body: formData,
+    body,
   })
 
-  const payload = await readJsonResponse<{ inserted: number; skipped: number }>(
-    response
-  )
+  if (response.status === 400 || response.status === 403) {
+    const failure = (await response.clone().json().catch(() => null)) as ApiResponse | null
+    const data = failure?.data
+
+    if (response.status === 400 && isUploadReport(data)) {
+      throw new SupplierUploadReportError(failure?.message || "The file has problems.", data)
+    }
+
+    // The API's permission filter names the menu it refused.
+    const menu = typeof data === "object" && data !== null && "menu" in data ? data.menu : undefined
+    if (response.status === 403 && menu === SUPPLIER_UPLOAD_MENU_NAME) {
+      throw new SupplierUploadForbiddenError("You do not have permission to save a supplier upload.")
+    }
+  }
+
+  const payload = await readJsonResponse<T>(response)
 
   if (!payload.data) {
     throw new Error("The supplier upload completed without a summary.")
   }
 
   return payload.data
+}
+
+/** Step 1: checks every row of the file and saves nothing. */
+export function verifySupplierUpload(args: SupplierUploadArgs) {
+  return sendSupplierUpload<SupplierUploadVerified>("/api/v1/supplier/upload/verify", args)
+}
+
+/** Step 2: the API checks the file again, then saves every row or none. */
+export function saveSupplierUpload(args: SupplierUploadArgs) {
+  return sendSupplierUpload<SupplierUploadSaved>("/api/v1/supplier/upload", args)
 }
 
 export async function updateSupplier({

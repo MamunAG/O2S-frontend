@@ -72,6 +72,54 @@ export type SupplierAccessRules = {
   canDelete: boolean
 }
 
+/** Saving a bulk upload is Create on this menu: the API's uploadMenuName, exactly as it is seeded. */
+export const SUPPLIER_UPLOAD_MENU_NAME = "Supplier Entry Upload"
+
+/** A problem in the uploaded file; `row` is the file's row number (header = 1). */
+export type SupplierUploadError = {
+  row: number
+  column: string
+  value?: string | null
+  message: string
+}
+
+/** A supplier names no other record, so there is nothing to quick add: the API's `missing` is always empty. */
+export type SupplierUploadReport = {
+  rowCount: number
+  errors: SupplierUploadError[]
+}
+
+export type SupplierUploadRow = {
+  row: number
+  name: string
+  code?: string | null
+  contact?: string | null
+  email?: string | null
+  address?: string | null
+  remarks?: string | null
+  isActive: boolean
+}
+
+export type SupplierUploadVerified = {
+  valid: true
+  rowCount: number
+  rows: SupplierUploadRow[]
+}
+
+export type SupplierUploadSaved = {
+  inserted: number
+  updated: number
+  skipped: number
+}
+
+/** The upload dialog: step 1 (verify), its answer, then step 2 (save). */
+export type SupplierUploadState =
+  | { phase: "verifying"; file: File }
+  | { phase: "failed"; file: File; message: string }
+  | { phase: "report"; file: File; report: SupplierUploadReport }
+  | { phase: "verified"; file: File; verified: SupplierUploadVerified; forbidden?: boolean }
+  | { phase: "saving"; file: File; verified: SupplierUploadVerified }
+
 export const EMPTY_FILTERS: SupplierFilterValues = {
   name: "",
   code: "",
