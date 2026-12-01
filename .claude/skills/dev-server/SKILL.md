@@ -1,6 +1,6 @@
 ---
 name: dev-server
-description: Start, stop, check or read the logs of the O2S dev servers — the Next.js frontend (port 3000) and, where .NET is installed, the O2S backend (port 5299) — in the background, waiting until they answer. Use whenever the user asks to start / run / launch / restart / stop the dev server, the app, the frontend or the backend, to "open the app locally", or before a screenshot or browser check they asked for. Also covers previewing a page with mocked API answers when no backend can run (cloud containers have no .NET SDK or database).
+description: ALWAYS use this skill when the user says "screenshot" (any request with the word screenshot, e.g. "screenshot", "take a screenshot of X", "send me a screenshot") - it starts the dev server and takes the screenshot with scripts/preview.js. Also: start, stop, check or read the logs of the O2S dev servers — the Next.js frontend (port 3000) and, where .NET is installed, the O2S backend (port 5299) — in the background, waiting until they answer. Use whenever the user asks to start / run / launch / restart / stop the dev server, the app, the frontend or the backend, to "open the app locally", or before a screenshot or browser check they asked for. Also covers previewing a page with mocked API answers when no backend can run (cloud containers have no .NET SDK or database).
 ---
 
 # O2S dev servers
@@ -23,6 +23,22 @@ leaves alone one that is already running, so calling `start` twice is safe.
 Logs and pid files live in `/tmp/o2s-dev` (`O2S_DEV_DIR` overrides). Run `start` with a Bash `timeout` of at least
 300000 ms: the first Next.js compile takes 30–60 s, a first `dotnet run` (restore + build) longer. Missing
 `node_modules` are installed first.
+
+## "Screenshot" = this skill
+
+Whenever the user says **screenshot**, use this skill, every time: that word is their request for a scripted browser
+run (the `O2S-frontend/CLAUDE.md` rule below), so no further confirmation is needed.
+
+1. `scripts/dev-server.sh start frontend` (the backend too if one can run here and the page needs real data).
+2. Find the page: the route the user named, else the page changed in this conversation (its route in
+   `lib/module-navigation.ts`); a dialog → `--click "<button>" --dialog`.
+3. No backend running → `scripts/preview.js` with fixtures shaped like the backend DTO so the page shows realistic
+   rows (see "No backend here" below); a backend running → the same script still works, or a Playwright run of your
+   own against the real API.
+4. Save the images in the scratchpad at `--scale 2`, look at each (Read) before sending, fix the fixtures if the
+   page shows an error or an empty state the user did not ask for.
+5. Send them with SendUserFile (`display: "render"`), and say what is real and what is mocked.
+6. Leave the dev server running.
 
 ## Steps
 

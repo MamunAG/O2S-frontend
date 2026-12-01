@@ -10,3 +10,6 @@ Guidance for Claude Code when working in this repository.
   skill or checklist that says to run them (`new-page`'s "Verify" walkthrough included): say in the summary what was
   not tested.
 - The same rule holds for the backend, `../O2S-backend` (no `dotnet test`); read its `CLAUDE.md` before changing it.
+- **"Screenshot" means the `dev-server` skill** (`.claude/skills/dev-server/`): whenever the user says screenshot, use
+  it — start the dev server and take the screenshot with its `scripts/preview.js` (mocked API answers when no backend
+  runs). The word itself is the request for that browser run.
