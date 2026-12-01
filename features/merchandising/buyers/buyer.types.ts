@@ -53,15 +53,12 @@ export type BuyerRecord = {
   deleted_at?: string | null
 }
 
+/** Only properties of the backend's BuyerParams. isActive ("" | "true" | "false") is for other pages' buyer lookups. */
 export type BuyerFilterValues = {
   name: string
   displayName: string
-  contact: string
-  email: string
   countryId: string
-  address: string
   isActive: string
-  remarks: string
 }
 
 export type BuyerFormValues = {
@@ -75,10 +72,28 @@ export type BuyerFormValues = {
   isActive: boolean
 }
 
-export type BuyerUploadReport = {
-  inserted: number
-  skipped: number
-  missing?: {
-    countries?: string[]
-  }
+/** What the user may do on the Buyer Setup menu. */
+export type BuyerAccessRules = {
+  canView: boolean
+  canCreate: boolean
+  canUpdate: boolean
+  canDelete: boolean
+}
+
+export const EMPTY_FILTERS: BuyerFilterValues = {
+  name: "",
+  displayName: "",
+  countryId: "",
+  isActive: "",
+}
+
+export const EMPTY_FORM_VALUES: BuyerFormValues = {
+  name: "",
+  displayName: "",
+  contact: "",
+  email: "",
+  countryId: "",
+  address: "",
+  remarks: "",
+  isActive: true,
 }

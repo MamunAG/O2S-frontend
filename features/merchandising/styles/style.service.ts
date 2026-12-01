@@ -79,35 +79,16 @@ async function readJsonResponse<T>(response: Response) {
 }
 
 function appendFilterParams(url: URL, filters: Partial<StyleFilterValues>) {
-  const productType = filters.productType?.trim() ?? ""
-  const buyerId = filters.buyerId?.trim() ?? ""
-  const styleNo = filters.styleNo?.trim() ?? ""
-  const styleName = filters.styleName?.trim() ?? ""
-  const itemType = filters.itemType?.trim() ?? ""
-  const currencyId = filters.currencyId?.trim() ?? ""
-  const isActive = filters.isActive?.trim() ?? ""
-
-  if (productType) url.searchParams.set("productType", productType)
-  if (buyerId) url.searchParams.set("buyerId", buyerId)
-  if (styleNo) url.searchParams.set("styleNo", styleNo)
-  if (styleName) url.searchParams.set("styleName", styleName)
-  if (itemType) url.searchParams.set("itemType", itemType)
-  if (currencyId) url.searchParams.set("currencyId", currencyId)
-  if (isActive) url.searchParams.set("isActive", isActive)
+  for (const [key, value] of Object.entries(filters)) {
+    const trimmedValue = value?.trim()
+    if (trimmedValue) url.searchParams.set(key, trimmedValue)
+  }
 }
 
+// null, not undefined: a field left out of the payload keeps its stored value, so it could never be cleared.
 function optionalString(value: string) {
   const trimmedValue = value.trim()
-  return trimmedValue || undefined
-}
-
-function optionalNumber(value: string) {
-  const trimmedValue = value.trim()
-  return trimmedValue ? Number(trimmedValue) : undefined
-}
-
-function requiredNumber(value: string) {
-  return Number(value.trim())
+  return trimmedValue || null
 }
 
 function normalizeNumber(value: string) {
@@ -124,22 +105,23 @@ function buildStylePayload(payload: StyleFormValues) {
     itemType: optionalString(payload.itemType),
     productDepartment: optionalString(payload.productDepartment),
     cmSewing: normalizeNumber(payload.cmSewing),
-    currencyId: String(payload.currencyId),
+    currencyId: payload.currencyId,
     smvSewing: normalizeNumber(payload.smvSewing),
     smvSewingSideSeam: normalizeNumber(payload.smvSewingSideSeam),
     smvCutting: normalizeNumber(payload.smvCutting),
     smvCuttingSideSeam: normalizeNumber(payload.smvCuttingSideSeam),
     smvFinishing: normalizeNumber(payload.smvFinishing),
-    imageId: (payload.imageId ? String(payload.imageId) : null),
+    imageId: payload.imageId || null,
     remarks: optionalString(payload.remarks),
     isActive: payload.isActive,
     itemUom: optionalString(payload.itemUom),
     productFamily: optionalString(payload.productFamily),
-    styleToColorMaps: payload.colors.map((item) => ({ colorId: Number(item.value) })),
-    styleToSizeMaps: payload.sizes.map((item) => ({ sizeId: Number(item.value) })),
-    styleToEmbellishmentMaps: payload.embellishments.map((item) => ({
-      embellishmentId: Number(item.value),
-    })),
+    // A row with nothing picked yet is not a mapping.
+    styleToColorMaps: payload.colors.filter((item) => item.value).map((item) => ({ colorId: item.value })),
+    styleToSizeMaps: payload.sizes.filter((item) => item.value).map((item) => ({ sizeId: item.value })),
+    styleToEmbellishmentMaps: payload.embellishments
+      .filter((item) => item.value)
+      .map((item) => ({ embellishmentId: item.value })),
   }
 }
 
@@ -239,107 +221,30 @@ export async function uploadStyleImageFile({
   apiUrl,
   accessToken,
   file,
+  organizationId,
 }: {
   apiUrl: string
   accessToken: string
   file: File
+  organizationId?: string
 }): Promise<BackendFileRecord> {
   const formData = new FormData()
   formData.append("file", file)
 
-  const response = await fetch(`${apiUrl}/api/v1/files/upload`, {
+  const response = await fetch(buildApiUrl(apiUrl, "/api/v1/files/upload"), {
     method: "POST",
-    headers: {
-      Authorization: `Bearer ${accessToken}`,
-      Accept: "application/json",
-    },
+    headers: buildRequestHeaders({ accessToken, organizationId }),
     body: formData,
   })
-
-  let payload: { success?: boolean; message?: string; data?: BackendFileRecord } | null = null
-
-  try {
-    payload = (await response.json()) as { success?: boolean; message?: string; data?: BackendFileRecord }
-  } catch {
-    payload = null
-  }
-
-  if (response.status === 401 || response.status === 403) {
-    throw new Error("Your session expired. Please sign in again.")
-  }
 
   if (response.status === 413) {
     throw new Error("The selected image is too large. Please choose a smaller image.")
   }
 
-  if (
-    payload?.message?.toLowerCase().includes("file too large") ||
-    payload?.message?.toLowerCase().includes("payload too large") ||
-    payload?.message?.includes("LIMIT_FILE_SIZE")
-  ) {
-    throw new Error("The selected image is too large. Please choose a smaller image.")
-  }
-
-  if (!response.ok || !payload?.success || !payload.data) {
-    throw new Error(payload?.message || "Unable to save the uploaded image right now.")
-  }
-
-  return payload.data
-}
-
-export async function downloadStyleUploadTemplate({
-  apiUrl,
-  accessToken,
-  organizationId,
-}: {
-  apiUrl: string
-  accessToken: string
-  organizationId?: string
-}) {
-  const response = await fetch(buildApiUrl(apiUrl, "/api/v1/style/template/upload"), {
-    method: "GET",
-    headers: buildRequestHeaders({ accessToken, organizationId }),
-  })
-
-  if (response.status === 401) {
-    throw new Error("Your session expired. Please sign in again.")
-  }
-
-  if (response.status === 403) {
-    throw new Error("You do not have permission to download the style template.")
-  }
-
-  if (!response.ok) {
-    throw new Error("Unable to download the style upload template right now.")
-  }
-
-  return response.blob()
-}
-
-export async function uploadStyleTemplate({
-  apiUrl,
-  accessToken,
-  file,
-  organizationId,
-}: {
-  apiUrl: string
-  accessToken: string
-  file: File
-  organizationId?: string
-}): Promise<{ inserted: number; skipped: number }> {
-  const formData = new FormData()
-  formData.append("file", file)
-
-  const response = await fetch(buildApiUrl(apiUrl, "/api/v1/style/upload"), {
-    method: "POST",
-    headers: buildRequestHeaders({ accessToken, organizationId }),
-    body: formData,
-  })
-
-  const payload = await readJsonResponse<{ inserted: number; skipped: number }>(response)
+  const payload = await readJsonResponse<BackendFileRecord>(response)
 
   if (!payload.data) {
-    throw new Error("The style upload completed without a summary.")
+    throw new Error("The uploaded image was saved, but no file record was returned.")
   }
 
   return payload.data

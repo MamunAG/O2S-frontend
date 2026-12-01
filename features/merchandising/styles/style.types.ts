@@ -124,13 +124,10 @@ export type StyleRecord = {
   deleted_at?: string | null
 }
 
+/** Only properties of the backend's StyleParams. isActive ("" | "true" | "false") is for other pages' style lookups. */
 export type StyleFilterValues = {
-  productType: string
   buyerId: string
   styleNo: string
-  styleName: string
-  itemType: string
-  currencyId: string
   isActive: string
 }
 
@@ -175,4 +172,42 @@ export type StyleDialogSectionId =
 export type StyleFormError = {
   message: string
   section: StyleDialogSectionId
+}
+
+/** What the user may do on the Style Setup menu. */
+export type StyleAccessRules = {
+  canView: boolean
+  canCreate: boolean
+  canUpdate: boolean
+  canDelete: boolean
+}
+
+export const EMPTY_FILTERS: StyleFilterValues = {
+  buyerId: "",
+  styleNo: "",
+  isActive: "",
+}
+
+export const EMPTY_FORM_VALUES: StyleFormValues = {
+  productType: "",
+  buyerId: "",
+  styleNo: "",
+  styleName: "",
+  itemType: "",
+  productDepartment: "",
+  cmSewing: "0",
+  currencyId: "",
+  smvSewing: "0",
+  smvSewingSideSeam: "0",
+  smvCutting: "0",
+  smvCuttingSideSeam: "0",
+  smvFinishing: "0",
+  imageId: "",
+  remarks: "",
+  isActive: true,
+  itemUom: "",
+  productFamily: "",
+  colors: [],
+  sizes: [],
+  embellishments: [],
 }

@@ -1,42 +1,19 @@
-/* eslint-disable react-hooks/incompatible-library */
 "use client"
 
 import { useMemo, useState } from "react"
+import { MoreHorizontal, Shirt } from "lucide-react"
+import type { ColumnDef } from "@tanstack/react-table"
 
-import {
-  ChevronLeft,
-  ChevronRight,
-  ChevronsLeft,
-  ChevronsRight,
-  Download,
-  MoreHorizontal,
-  Search,
-  Upload,
-  UserRound,
-} from "lucide-react"
-import {
-  type ColumnDef,
-  getCoreRowModel,
-  useReactTable,
-} from "@tanstack/react-table"
-
-import { AppDataTable } from "@/components/app-data-table"
 import {
   AppCombobox,
   type AppComboboxLoadParams,
   type AppComboboxLoadResult,
   type AppComboboxOption,
 } from "@/components/app-combobox"
-import { AppSelect } from "@/components/app-select"
+import { AppDataFilterForm, FILTER_DEBOUNCE_MS } from "@/components/app-data-filter-form"
+import { AppDataSection } from "@/components/app-data-section"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -44,40 +21,49 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { Input } from "@/components/ui/input"
-import { Skeleton } from "@/components/ui/skeleton"
 
-import type { BuyerSummary, PaginationMeta, StyleFilterValues, StyleRecord } from "../style.types"
+import {
+  EMPTY_FILTERS,
+  type PaginationMeta,
+  type StyleAccessRules,
+  type StyleFilterValues,
+  type StyleRecord,
+} from "../style.types"
 
-const ALL_STATUS_VALUE = "__all_statuses__"
+const CELL_TEXT_CLASS = "truncate text-xs text-slate-700 dark:text-slate-200"
 
-type BuyerFilterOption = BuyerSummary & AppComboboxOption
+// Fixed widths: the table grows to their sum and scrolls inside its card.
+const COLUMN_CLASS_NAMES: Record<string, string> = {
+  style: "sticky left-0 z-10 h-8 w-56 bg-white py-1 dark:bg-slate-950",
+  buyer: "h-8 w-40 py-1",
+  itemType: "h-8 w-32 py-1",
+  department: "h-8 w-32 py-1",
+  uom: "h-8 w-20 py-1",
+  cm: "h-8 w-28 py-1",
+  currency: "h-8 w-28 py-1",
+  status: "h-8 w-24 py-1",
+  created: "h-8 w-44 py-1",
+  updated: "h-8 w-44 py-1",
+  actions: "h-8 w-24 py-1",
+}
 
-type StyleTableSectionProps = {
-  styles: StyleRecord[]
+type RowActionHandlers = {
+  access: StyleAccessRules
+  onEdit: (id: string) => void
+  onDelete: (record: StyleRecord) => void
+}
+
+type ActiveStylesSectionProps = RowActionHandlers & {
+  data: StyleRecord[]
   meta: PaginationMeta | null
   page: number
   limit: number
-  loadingStyles: boolean
-  draftFilters: StyleFilterValues
-  activeFilters: StyleFilterValues
-  buyerOptions: BuyerSummary[]
-  loadBuyerOptions: (params: AppComboboxLoadParams) => Promise<AppComboboxLoadResult<BuyerFilterOption>>
-  onDraftFiltersChange: (nextValues: StyleFilterValues) => void
-  onActiveFiltersChange: (nextValues: StyleFilterValues) => void
-  onPageChange: (nextPage: number | ((current: number) => number)) => void
+  loading: boolean
+  filters: StyleFilterValues
+  loadBuyerOptions: (params: AppComboboxLoadParams) => Promise<AppComboboxLoadResult<AppComboboxOption>>
+  onFilterChange: (nextValues: StyleFilterValues) => void
+  onPageChange: (nextPage: number) => void
   onLimitChange: (nextPageSize: number) => void
-  onCreateStyle: () => void
-  onEditStyle: (styleId: string) => void
-  onDeleteStyle: (style: StyleRecord) => void
-  onResetFilters: () => void
-  onDownloadTemplate: () => void
-  onUploadTemplate: () => void
-  canCreateStyle: boolean
-  canUpdateStyle: boolean
-  canDeleteStyle: boolean
-  downloadingTemplate: boolean
-  uploadingTemplate: boolean
 }
 
 function formatDate(value?: string | null) {
@@ -87,31 +73,35 @@ function formatDate(value?: string | null) {
   return new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeStyle: "short" }).format(parsed)
 }
 
-function getBuyerLabel(buyer?: BuyerSummary | null, buyerId?: string | null) {
-  return buyer?.name?.trim() || (buyerId ? `Buyer #${buyerId}` : "No buyer")
+function getBuyerLabel(record: StyleRecord) {
+  return record.buyer?.name?.trim() || "No buyer"
 }
 
 function getUserLabel(user?: { name?: string | null } | null, fallback?: string | null) {
   return user?.name?.trim() || fallback?.trim() || ""
 }
 
-function styleStatusTone(style?: StyleRecord | null) {
-  if (!style) return "outline" as const
-  if (style.deleted_at) return "destructive" as const
-  return style.isActive === false ? "outline" : "secondary"
+function getStatusLabel(record: StyleRecord) {
+  if (record.deleted_at) return "Deleted"
+  return record.isActive === false ? "Inactive" : "Active"
 }
 
-function getStyleImageUrl(style: StyleRecord) {
+function getStatusTone(record: StyleRecord) {
+  if (record.deleted_at) return "destructive" as const
+  return record.isActive === false ? ("outline" as const) : ("secondary" as const)
+}
+
+function getImageUrl(record: StyleRecord) {
   return (
-    style.image?.thumbnail_url?.trim() ||
-    style.image?.public_url?.trim() ||
-    style.image?.file_url?.trim() ||
-    style.image?.file_path?.trim() ||
+    record.image?.thumbnail_url?.trim() ||
+    record.image?.public_url?.trim() ||
+    record.image?.file_url?.trim() ||
+    record.image?.file_path?.trim() ||
     ""
   )
 }
 
-function EmptyState({
+export function EmptyState({
   title,
   description,
   actionLabel,
@@ -120,90 +110,84 @@ function EmptyState({
   title: string
   description: string
   actionLabel: string
-  onAction: () => void
+  /** Leave out for a state without a button. */
+  onAction?: () => void
 }) {
   return (
     <div className="flex min-h-80 flex-col items-center justify-center rounded-3xl border border-dashed border-slate-200 bg-white/75 px-6 py-12 text-center shadow-[0_20px_80px_rgba(15,23,42,0.06)] backdrop-blur dark:border-white/10 dark:bg-slate-950/60">
       <div className="flex size-12 items-center justify-center rounded-2xl bg-slate-900 text-white dark:bg-white dark:text-slate-900">
-        <UserRound className="size-5" />
+        <Shirt className="size-5" />
       </div>
       <h3 className="mt-4 text-lg font-semibold text-slate-950 dark:text-white">{title}</h3>
       <p className="mt-2 max-w-lg text-sm leading-6 text-slate-600 dark:text-slate-300">{description}</p>
-      <Button type="button" onClick={onAction} className="mt-6 rounded-xl">
-        {actionLabel}
-      </Button>
+      {onAction ? (
+        <Button type="button" onClick={onAction} className="mt-6 rounded-xl">
+          {actionLabel}
+        </Button>
+      ) : null}
     </div>
   )
 }
 
+/** The style's image, or the first letter of its number. `className` sets the box and letter sizes. */
+function StyleThumbnail({ record, className }: { record: StyleRecord; className: string }) {
+  const imageUrl = getImageUrl(record)
+
+  return (
+    <div
+      className={`flex shrink-0 items-center justify-center overflow-hidden rounded-md border border-slate-200 bg-slate-50 font-semibold text-slate-700 dark:border-white/10 dark:bg-white/3 dark:text-slate-200 ${className}`}
+    >
+      {imageUrl ? (
+        // eslint-disable-next-line @next/next/no-img-element -- O2S file URLs are not configured for next/image
+        <img src={imageUrl} alt={record.styleNo || "Style image"} className="h-full w-full object-cover" />
+      ) : (
+        (record.styleNo?.trim() || "?").charAt(0).toUpperCase()
+      )}
+    </div>
+  )
+}
+
+function RowActions({ record, access, onEdit, onDelete }: RowActionHandlers & { record: StyleRecord }) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button type="button" variant="ghost" size="icon-sm" className="size-7 rounded-full">
+          <MoreHorizontal className="size-3.5" />
+          <span className="sr-only">Open actions</span>
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-44">
+        {access.canUpdate ? <DropdownMenuItem onSelect={() => onEdit(record.id)}>Edit style</DropdownMenuItem> : null}
+        {access.canUpdate && access.canDelete ? <DropdownMenuSeparator /> : null}
+        {access.canDelete ? (
+          <DropdownMenuItem variant="destructive" onSelect={() => onDelete(record)}>
+            Delete style
+          </DropdownMenuItem>
+        ) : null}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}
+
 export function ActiveStylesSection({
-  styles,
+  data,
   meta,
   page,
   limit,
-  loadingStyles,
-  draftFilters,
-  activeFilters,
-  buyerOptions,
+  loading,
+  filters,
+  access,
   loadBuyerOptions,
-  onDraftFiltersChange,
-  onActiveFiltersChange,
+  onFilterChange,
   onPageChange,
   onLimitChange,
-  onCreateStyle,
-  onEditStyle,
-  onDeleteStyle,
-  onResetFilters,
-  onDownloadTemplate,
-  onUploadTemplate,
-  canCreateStyle,
-  canUpdateStyle,
-  canDeleteStyle,
-  downloadingTemplate,
-  uploadingTemplate,
-}: StyleTableSectionProps) {
-  const [selectedFilterBuyer, setSelectedFilterBuyer] = useState<BuyerFilterOption | null>(null)
-  const selectableBuyers = useMemo(
-    () =>
-      buyerOptions
-        .filter((buyer) => buyer.id != null)
-        .map<BuyerFilterOption>((buyer) => ({
-          ...buyer,
-          label: buyer.name ?? "",
-          value: String(buyer.id),
-        })),
-    [buyerOptions],
-  )
-  const derivedFilterBuyer = useMemo(
-    () => selectableBuyers.find((buyer) => buyer.value === draftFilters.buyerId) ?? null,
-    [draftFilters.buyerId, selectableBuyers],
-  )
-  const filterBuyerValue =
-    draftFilters.buyerId && selectedFilterBuyer?.value === draftFilters.buyerId
-      ? selectedFilterBuyer
-      : derivedFilterBuyer
-
-  const filterCount = useMemo(
-    () =>
-      [
-        draftFilters.buyerId,
-        draftFilters.styleNo,
-        draftFilters.itemType,
-        draftFilters.currencyId,
-        draftFilters.isActive,
-        draftFilters.productType,
-      ].filter((value) => value.trim()).length,
-    [draftFilters],
-  )
-
-  const filtersActive = Boolean(
-    activeFilters.buyerId ||
-    activeFilters.styleNo ||
-    activeFilters.itemType ||
-    activeFilters.currencyId ||
-    activeFilters.isActive ||
-    activeFilters.productType
-  )
+  onEdit,
+  onDelete,
+}: ActiveStylesSectionProps) {
+  const [pickedBuyer, setPickedBuyer] = useState<AppComboboxOption | null>(null)
+  // Shown only while it is the buyer filtered by, so Reset and an organization switch clear it too.
+  const filterBuyer = pickedBuyer?.value === filters.buyerId ? pickedBuyer : null
+  const filtersActive = Object.values(filters).some((value) => value.trim())
 
   const pageSummary = useMemo(() => {
     if (!meta || meta.total === 0) return "No styles found"
@@ -212,466 +196,209 @@ export function ActiveStylesSection({
     return `Showing ${start}-${end} of ${meta.total}`
   }, [meta])
 
-  const columns = useMemo<ColumnDef<StyleRecord>[]>(
-    () => [
-      {
-        id: "style",
-        header: "Style",
-        cell: ({ row }) => {
-          const s = row.original
-          const imageUrl = getStyleImageUrl(s)
-          return (
-            <div className="pl-4">
-              <div className="flex items-center gap-3">
-                <div className="flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-md border border-slate-200 bg-slate-50 dark:border-white/10 dark:bg-white/[0.03]">
-                  {imageUrl ? (
-                    <img
-                      src={imageUrl}
-                      alt={s.styleNo || "Style image"}
-                      className="h-full w-full object-cover"
-                    />
-                  ) : (
-                    <span className="text-[11px] font-semibold text-slate-700 dark:text-slate-200">
-                      {(s.styleNo?.trim() || "?").charAt(0).toUpperCase()}
-                    </span>
-                  )}
-                </div>
-                <div className="min-w-0">
-                  <p className="truncate text-xs font-semibold">{s.styleNo}</p>
-                  <p className="truncate text-[11px] text-slate-500">{s.styleName ?? "-"}</p>
-                </div>
-              </div>
+  const columns = useMemo<ColumnDef<StyleRecord>[]>(() => [
+    {
+      id: "style",
+      header: "Style",
+      cell: ({ row }) => (
+        <div className="pl-4">
+          <div className="flex items-center gap-2">
+            <StyleThumbnail record={row.original} className="size-7 text-[11px]" />
+            <div className="min-w-0">
+              <p className="truncate text-xs font-semibold text-slate-950 dark:text-slate-50">{row.original.styleNo}</p>
+              <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">{row.original.styleName || "-"}</p>
             </div>
-          )
-        },
+          </div>
+        </div>
+      ),
+    },
+    {
+      id: "buyer",
+      header: "Buyer",
+      cell: ({ row }) => <p className={`${CELL_TEXT_CLASS} font-medium`}>{getBuyerLabel(row.original)}</p>,
+    },
+    {
+      id: "itemType",
+      header: "Item Type",
+      cell: ({ row }) => <p className={CELL_TEXT_CLASS}>{row.original.itemType || "-"}</p>,
+    },
+    {
+      id: "department",
+      header: "Department",
+      cell: ({ row }) => <p className={CELL_TEXT_CLASS}>{row.original.productDepartment || "-"}</p>,
+    },
+    {
+      id: "uom",
+      header: "UOM",
+      cell: ({ row }) => <p className={CELL_TEXT_CLASS}>{row.original.itemUom || "-"}</p>,
+    },
+    {
+      id: "cm",
+      header: () => <span className="block text-right">CM Sewing</span>,
+      cell: ({ row }) => <p className={`${CELL_TEXT_CLASS} text-right`}>{row.original.cmSewing ?? "-"}</p>,
+    },
+    {
+      id: "currency",
+      header: "Currency",
+      cell: ({ row }) => <p className={CELL_TEXT_CLASS}>{row.original.currency?.currencyName || "-"}</p>,
+    },
+    {
+      id: "status",
+      header: "Status",
+      cell: ({ row }) => (
+        <Badge variant={getStatusTone(row.original)} className="rounded-full px-2 py-0">
+          {getStatusLabel(row.original)}
+        </Badge>
+      ),
+    },
+    {
+      id: "created",
+      header: "Created",
+      cell: ({ row }) => {
+        const creator = getUserLabel(row.original.created_by_user, row.original.created_by_id)
+        return (
+          <div>
+            <p className={CELL_TEXT_CLASS}>{formatDate(row.original.created_at)}</p>
+            <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">{creator ? `Created by ${creator}` : "-"}</p>
+          </div>
+        )
       },
-      {
-        id: "buyer",
-        header: "Buyer",
-        cell: ({ row }) => {
-          const s = row.original
-          return (
-            <span className="text-xs font-medium">
-              {getBuyerLabel(s.buyer, s.buyerId)}
-            </span>
-          )
-        },
+    },
+    {
+      id: "updated",
+      header: "Updated",
+      cell: ({ row }) => {
+        if (!row.original.updated_by_id && !row.original.updated_by_user) {
+          return <p className="text-xs text-slate-500 dark:text-slate-400">Not edited yet</p>
+        }
+
+        const editor = getUserLabel(row.original.updated_by_user, row.original.updated_by_id)
+        return (
+          <div>
+            <p className={CELL_TEXT_CLASS}>{formatDate(row.original.updated_at)}</p>
+            <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">{editor ? `Updated by ${editor}` : "-"}</p>
+          </div>
+        )
       },
-      {
-        id: "itemType",
-        header: "Item Type",
-        cell: ({ row }) => (
-          <span className="text-xs">{row.original.itemType ?? "-"}</span>
+    },
+    {
+      id: "actions",
+      header: () => <span className="pr-4">Actions</span>,
+      cell: ({ row }) =>
+        access.canUpdate || access.canDelete ? (
+          <div className="pr-4 text-right">
+            <RowActions record={row.original} access={access} onEdit={onEdit} onDelete={onDelete} />
+          </div>
+        ) : (
+          <div className="pr-4 text-right text-xs text-slate-400 dark:text-slate-500">No actions</div>
         ),
-      },
-      {
-        id: "department",
-        header: "Department",
-        cell: ({ row }) => (
-          <span className="text-xs">{row.original.productDepartment ?? "-"}</span>
-        ),
-      },
-      {
-        id: "uom",
-        header: "UOM",
-        cell: ({ row }) => (
-          <span className="text-xs">{row.original.itemUom ?? "-"}</span>
-        ),
-      },
-      {
-        id: "cm",
-        header: "CM Sewing",
-        cell: ({ row }) => (
-          <span className="text-xs">
-            {row.original.cmSewing ?? "-"}
-          </span>
-        ),
-      },
-      {
-        id: "currency",
-        header: "Currency",
-        cell: ({ row }) => {
-          const c = row.original.currency
-          return (
-            <span className="text-xs">
-              {c ? c.currencyName : row.original.currencyId}
-            </span>
-          )
-        },
-      },
-      {
-        id: "status",
-        header: "Status",
-        cell: ({ row }) => {
-          const s = row.original
-          const label = s.deleted_at
-            ? "Deleted"
-            : s.isActive === false
-              ? "Inactive"
-              : "Active"
+    },
+  ], [access, onDelete, onEdit])
 
-          const tone = styleStatusTone(s)
+  const clearFilters = () => {
+    onFilterChange(EMPTY_FILTERS)
+    onPageChange(1)
+  }
 
-          return (
-            <Badge variant={tone} className="rounded-full px-3 py-1">
-              {label}
-            </Badge>
-          )
-        },
-      },
-      {
-        id: "created",
-        header: "Created",
-        cell: ({ row }) => {
-          const s = row.original
-          return (
-            <div className="space-y-1">
-              <p className="text-xs">{formatDate(s.created_at)}</p>
-              <p className="text-[11px] text-slate-500">
-                {getUserLabel(s.created_by_user, s.created_by_id)
-                  ? `Created by ${getUserLabel(s.created_by_user, s.created_by_id)}`
-                  : "-"}
-              </p>
-            </div>
-          )
-        },
-      },
-      {
-        id: "updated",
-        header: "Updated",
-        cell: ({ row }) => {
-          const s = row.original
-          const hasUpdate = Boolean(s.updated_by_id || s.updated_by_user)
-
-          return (
-            <div className="space-y-1">
-              {hasUpdate ? (
-                <>
-                  <p className="text-xs">{formatDate(s.updated_at)}</p>
-                  <p className="text-[11px] text-slate-500">
-                    {getUserLabel(s.updated_by_user, s.updated_by_id)
-                      ? `Updated by ${getUserLabel(s.updated_by_user, s.updated_by_id)}`
-                      : "-"}
-                  </p>
-                </>
-              ) : (
-                <p className="text-xs text-slate-400">Not edited</p>
-              )}
-            </div>
-          )
-        },
-      },
-      {
-        id: "actions",
-        header: () => <span className="pr-4">Actions</span>,
-        cell: ({ row }) => {
-          const s = row.original
-          const hasActions = canUpdateStyle || canDeleteStyle
-
-          if (!hasActions) {
-            return (
-              <div className="pr-4 text-right text-xs text-slate-400">
-                No actions
-              </div>
-            )
-          }
-
-          return (
-            <div className="pr-4 text-right">
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button type="button" variant="ghost" size="icon-sm">
-                    <MoreHorizontal className="size-3.5" />
-                  </Button>
-                </DropdownMenuTrigger>
-
-                <DropdownMenuContent align="end" className="w-44">
-                  {canUpdateStyle && (
-                    <DropdownMenuItem onSelect={() => onEditStyle(s.id)}>
-                      Edit
-                    </DropdownMenuItem>
-                  )}
-
-                  {canUpdateStyle && canDeleteStyle && (
-                    <DropdownMenuSeparator />
-                  )}
-
-                  {canDeleteStyle && (
-                    <DropdownMenuItem
-                      variant="destructive"
-                      onSelect={() => onDeleteStyle(s)}
-                    >
-                      Delete
-                    </DropdownMenuItem>
-                  )}
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </div>
-          )
-        },
-      },
-    ],
-    [canDeleteStyle, canUpdateStyle, onDeleteStyle, onEditStyle]
+  const emptyState = (
+    <EmptyState
+      title="No styles found"
+      description={
+        filtersActive
+          ? "Try clearing or relaxing the current filters."
+          : access.canCreate
+            ? "Create the first style to get started."
+            : "No style records are available for the selected organization."
+      }
+      actionLabel="Reset"
+      onAction={filtersActive ? clearFilters : undefined}
+    />
   )
 
-  const table = useReactTable({
-    data: styles,
-    columns,
-    getCoreRowModel: getCoreRowModel(),
-  })
-
   return (
-    <Card className="overflow-hidden border-white/60 bg-white/80 shadow-[0_20px_80px_rgba(15,23,42,0.08)] backdrop-blur dark:border-white/10 dark:bg-slate-950/70">
-      <CardHeader className="border-b border-slate-200/70 py-0 dark:border-white/10">
-        <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
-          <div>
-            <CardTitle className="text-base">Styles table</CardTitle>
-            <CardDescription>{pageSummary}</CardDescription>
-          </div>
-          <div className="flex items-center gap-2">
-            <Badge variant="outline" className="w-fit rounded-full px-3 py-1">
-              Page {meta?.totalPages ? meta.page : 0} of {meta?.totalPages ?? 0}
-            </Badge>
-            <Badge variant="outline" className="w-fit rounded-full px-2.5 py-0.5 text-[11px]">
-              {filterCount} active filter{filterCount === 1 ? "" : "s"}
-            </Badge>
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button type="button" variant="outline" className="rounded-full" disabled={!canCreateStyle}>
-                  <MoreHorizontal className="size-2.5" />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-52">
-                <DropdownMenuItem onSelect={onDownloadTemplate} disabled={downloadingTemplate}>
-                  <Download className="mr-2 size-3.5" />
-                  {downloadingTemplate ? "Downloading template..." : "Download template"}
-                </DropdownMenuItem>
-                <DropdownMenuItem onSelect={onUploadTemplate} disabled={uploadingTemplate}>
-                  <Upload className="mr-2 size-3.5" />
-                  {uploadingTemplate ? "Uploading styles..." : "Upload styles"}
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
-        </div>
-      </CardHeader>
-      <CardContent className="p-3 sm:p-0 sm:px-2">
-        <form
-          onSubmit={(event) => {
-            event.preventDefault()
-            onActiveFiltersChange(draftFilters)
-            onPageChange(1)
-          }}
-          className="grid gap-3 sm:grid-cols-2 xl:grid-cols-6"
-        >
-          <div className="min-w-0 space-y-1">
-            <label htmlFor="filterStyleBuyer" className="text-xs font-medium text-slate-700 dark:text-slate-300">Buyer</label>
-            <AppCombobox
-              value={filterBuyerValue}
-              onValueChange={(buyer) => {
-                setSelectedFilterBuyer(buyer)
-                onDraftFiltersChange({ ...draftFilters, buyerId: buyer?.value ?? "" })
-              }}
-              loadItems={loadBuyerOptions}
-              initialLimit={10}
-              searchLimit={10}
-              inputProps={{ id: "filterStyleBuyer" }}
-              placeholder="All buyers"
-              loadingMessage="Loading buyers..."
-              emptyMessage="No buyers match your search."
-              showClear={Boolean(draftFilters.buyerId)}
-              inputClassName="h-7 rounded-md px-2 text-xs"
-              contentClassName="overflow-hidden rounded-2xl border border-slate-200 bg-white/95 shadow-[0_18px_45px_rgba(15,23,42,0.14)] ring-1 ring-slate-950/5 backdrop-blur dark:border-white/10 dark:bg-slate-950/95"
-            />
-          </div>
-          <div className="min-w-0 space-y-1">
-            <label htmlFor="filterStyleNo" className="text-xs font-medium text-slate-700 dark:text-slate-300">Style No</label>
-            <Input
-              id="filterStyleNo"
-              value={draftFilters.styleNo}
-              className="h-7 rounded-md px-2 text-xs"
-              onChange={(event) => onDraftFiltersChange({ ...draftFilters, styleNo: event.target.value })}
-              placeholder="Input style no"
-            />
-          </div>
-          <div className="min-w-0 space-y-1">
-            <label htmlFor="filterStyleItemType" className="text-xs font-medium text-slate-700 dark:text-slate-300">Item Type</label>
-            <Input
-              id="filterStyleItemType"
-              value={draftFilters.itemType}
-              className="h-7 rounded-md px-2 text-xs"
-              onChange={(event) => onDraftFiltersChange({ ...draftFilters, itemType: event.target.value })}
-              placeholder="Input item type"
-            />
-          </div>
-          <div className="min-w-0 space-y-1">
-            <label htmlFor="filterStyleStatus" className="text-xs font-medium text-slate-700 dark:text-slate-300">Status</label>
-            <AppSelect
-              triggerId="filterStyleStatus"
-              value={draftFilters.isActive || ALL_STATUS_VALUE}
-              onValueChange={(value) => onDraftFiltersChange({ ...draftFilters, isActive: value === ALL_STATUS_VALUE ? "" : value })}
-              placeholder="All statuses"
-              options={[
-                { value: ALL_STATUS_VALUE, label: "All statuses" },
-                { value: "true", label: "Active" },
-                { value: "false", label: "Inactive" },
-              ]}
-            />
-          </div>
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-end xl:col-span-2 xl:justify-self-end">
-            <Button type="submit" className="w-full rounded-xl sm:w-auto">
-              <Search className="size-3.5" />
-              Search
-            </Button>
-            <Button type="button" variant="outline" className="w-full rounded-xl sm:w-auto" onClick={onResetFilters}>
-              Reset
-            </Button>
-            {canCreateStyle ? (
-              <Button type="button" onClick={onCreateStyle} className="w-full rounded-xl sm:w-auto">
-                <UserRound className="size-3.5" />
-                New style
-              </Button>
+    // No title: the active section has no header bar (R15).
+    <AppDataSection
+      data={data}
+      columns={columns}
+      loading={loading}
+      pageSummary={pageSummary}
+      page={page}
+      totalPages={meta?.totalPages ?? 1}
+      pageSize={limit}
+      pageSizeOptions={[5, 10, 25, 50]}
+      onPageChange={onPageChange}
+      onPageSizeChange={(nextPageSize) => {
+        onLimitChange(nextPageSize)
+        onPageChange(1)
+      }}
+      getRowId={(record) => record.id}
+      emptyState={emptyState}
+      columnClassNames={COLUMN_CLASS_NAMES}
+      filters={
+        <AppDataFilterForm
+          fields={[
+            {
+              id: "filterStyleBuyer",
+              label: "Buyer",
+              kind: "custom",
+              control: (
+                <AppCombobox
+                  value={filterBuyer}
+                  onValueChange={(buyer) => {
+                    setPickedBuyer(buyer)
+                    onFilterChange({ ...filters, buyerId: buyer?.value ?? "" })
+                  }}
+                  loadItems={loadBuyerOptions}
+                  initialLimit={10}
+                  searchLimit={10}
+                  inputProps={{ id: "filterStyleBuyer" }}
+                  placeholder="All buyers"
+                  loadingMessage="Loading buyers..."
+                  emptyMessage="No buyers match your search."
+                  showClear={Boolean(filters.buyerId)}
+                  inputClassName="h-7 w-full min-w-0 rounded-md text-xs"
+                  contentClassName="rounded-lg"
+                />
+              ),
+            },
+            {
+              id: "filterStyleNo",
+              label: "Style No",
+              kind: "text",
+              value: filters.styleNo,
+              placeholder: "Input style no",
+              onValueChange: (styleNo) => onFilterChange({ ...filters, styleNo }),
+            },
+          ]}
+          debounceMs={FILTER_DEBOUNCE_MS}
+          onReset={clearFilters}
+        />
+      }
+      renderMobileItem={(record) => (
+        <article className="rounded-2xl border border-slate-200/70 bg-white/90 p-4 shadow-sm dark:border-white/10 dark:bg-white/3">
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex min-w-0 flex-1 items-center gap-3">
+              <StyleThumbnail record={record} className="size-9 text-sm" />
+              <div className="min-w-0">
+                <p className="truncate text-sm font-semibold text-slate-950 dark:text-slate-50">{record.styleNo}</p>
+                <p className="truncate text-xs text-slate-500 dark:text-slate-400">{record.styleName || "-"}</p>
+              </div>
+            </div>
+            {access.canUpdate || access.canDelete ? (
+              <RowActions record={record} access={access} onEdit={onEdit} onDelete={onDelete} />
             ) : null}
           </div>
-        </form>
-      </CardContent>
 
-      <CardContent className="p-0 border-t border-slate-200/70 dark:border-white/10">
-        <div className="lg:hidden">
-          {loadingStyles ? (
-            <div className="space-y-3 p-4">
-              {Array.from({ length: 5 }).map((_, index) => (
-                <Skeleton key={index} className="h-32 rounded-2xl" />
-              ))}
-            </div>
-          ) : styles.length > 0 ? (
-            <div className="space-y-3 p-4">
-              {styles.map((style) => {
-                const imageUrl = getStyleImageUrl(style)
-                const tone = styleStatusTone(style)
-                const label = style.deleted_at ? "Deleted" : style.isActive === false ? "Inactive" : "Active"
-
-                return (
-                  <article
-                    key={style.id}
-                    className="rounded-2xl border border-slate-200/70 bg-white/90 p-4 shadow-sm dark:border-white/10 dark:bg-white/3"
-                  >
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-3">
-                          <div className="flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-md border border-slate-200 bg-slate-50 dark:border-white/10 dark:bg-white/[0.03]">
-                            {imageUrl ? (
-                              <img
-                                src={imageUrl}
-                                alt={style.styleNo || "Style image"}
-                                className="h-full w-full object-cover"
-                              />
-                            ) : (
-                              <span className="text-sm font-semibold text-slate-700 dark:text-slate-200">
-                                {(style.styleNo?.trim() || "?").charAt(0).toUpperCase()}
-                              </span>
-                            )}
-                          </div>
-                          <div className="min-w-0">
-                            <p className="truncate text-sm font-semibold text-slate-950 dark:text-slate-50">{style.styleNo}</p>
-                            <p className="truncate text-xs text-slate-500 dark:text-slate-400">{style.styleName}</p>
-                          </div>
-                        </div>
-                      </div>
-
-                      {canUpdateStyle || canDeleteStyle ? (
-                        <DropdownMenu>
-                          <DropdownMenuTrigger asChild>
-                            <Button type="button" variant="ghost" size="icon-sm" className="rounded-full">
-                              <MoreHorizontal className="size-3.5" />
-                              <span className="sr-only">Open actions</span>
-                            </Button>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end" className="w-44">
-                            {canUpdateStyle ? <DropdownMenuItem onSelect={() => onEditStyle(style.id)}>Edit style</DropdownMenuItem> : null}
-                            {canUpdateStyle && canDeleteStyle ? <DropdownMenuSeparator /> : null}
-                            {canDeleteStyle ? <DropdownMenuItem variant="destructive" onSelect={() => onDeleteStyle(style)}>Delete style</DropdownMenuItem> : null}
-                          </DropdownMenuContent>
-                        </DropdownMenu>
-                      ) : null}
-                    </div>
-
-                    <div className="mt-3 flex flex-wrap gap-2">
-                      <Badge variant={tone} className="rounded-full px-3 py-1">{label}</Badge>
-                      <Badge variant="outline" className="rounded-full px-3 py-1">{getBuyerLabel(style.buyer, style.buyerId)}</Badge>
-                    </div>
-
-                    <div className="mt-4 space-y-1 text-xs text-slate-500 dark:text-slate-400">
-                      <p>Created: {formatDate(style.created_at)}</p>
-                    </div>
-                  </article>
-                )
-              })}
-            </div>
-          ) : (
-            <div className="p-4">
-              <EmptyState
-                title="No styles found"
-                description={
-                  filtersActive
-                    ? "Try clearing or relaxing the current filters."
-                    : canCreateStyle
-                      ? "Create the first style to get started."
-                      : "No style records are available for the selected organization."
-                }
-                actionLabel={filtersActive || !canCreateStyle ? "Reset filters" : "New style"}
-                onAction={filtersActive || !canCreateStyle ? onResetFilters : onCreateStyle}
-              />
-            </div>
-          )}
-
-          <div className="flex flex-col gap-3 border-t border-slate-200/70 px-4 py-4 dark:border-white/10 sm:flex-row sm:items-center sm:justify-between">
-            <p className="text-xs text-slate-500 dark:text-slate-400">{pageSummary}</p>
-            <div className="flex items-center justify-between gap-2">
-              <Button type="button" variant="outline" size="icon-sm" className="rounded-xl" onClick={() => onPageChange(1)} disabled={loadingStyles || page <= 1}>
-                <ChevronsLeft className="size-3.5" />
-              </Button>
-              <Button type="button" variant="outline" size="icon-sm" className="rounded-xl" onClick={() => onPageChange((current) => Math.max(1, current - 1))} disabled={loadingStyles || page <= 1}>
-                <ChevronLeft className="size-3.5" />
-              </Button>
-              <Button type="button" variant="outline" size="icon-sm" className="rounded-xl" onClick={() => onPageChange((current) => Math.min(meta?.totalPages ?? 1, current + 1))} disabled={loadingStyles || page >= (meta?.totalPages ?? 1)}>
-                <ChevronRight className="size-3.5" />
-              </Button>
-              <Button type="button" variant="outline" size="icon-sm" className="rounded-xl" onClick={() => onPageChange(meta?.totalPages ?? 1)} disabled={loadingStyles || page >= (meta?.totalPages ?? 1)}>
-                <ChevronsRight className="size-3.5" />
-              </Button>
-            </div>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <Badge variant={getStatusTone(record)} className="rounded-full px-3 py-1">{getStatusLabel(record)}</Badge>
+            <Badge variant="outline" className="rounded-full px-3 py-1">{getBuyerLabel(record)}</Badge>
           </div>
-        </div>
 
-        <div className="hidden lg:block">
-          <AppDataTable
-            table={table}
-            pageSummary={pageSummary}
-            page={page}
-            totalPages={meta?.totalPages ?? 1}
-            pageSize={limit}
-            isLoading={loadingStyles}
-            pageSizeOptions={[10, 25, 50, 100]}
-            onPageChange={(nextPage) => onPageChange(nextPage)}
-            onPageSizeChange={(nextPageSize) => onLimitChange(nextPageSize)}
-            emptyState={
-              <EmptyState
-                title="No styles found"
-                description={
-                  filtersActive
-                    ? "Try clearing or relaxing the current filters."
-                    : canCreateStyle
-                      ? "Create the first style to get started."
-                      : "No style records are available for the selected organization."
-                }
-                actionLabel={filtersActive || !canCreateStyle ? "Reset filters" : "New style"}
-                onAction={filtersActive || !canCreateStyle ? onResetFilters : onCreateStyle}
-              />
-            }
-          />
-        </div>
-      </CardContent>
-    </Card>
+          <div className="mt-4 space-y-1 text-xs text-slate-500 dark:text-slate-400">
+            <p>Created: {formatDate(record.created_at)}</p>
+          </div>
+        </article>
+      )}
+    />
   )
 }

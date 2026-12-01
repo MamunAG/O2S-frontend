@@ -1,343 +1,127 @@
 "use client"
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
-import { Loader2, Plus, RefreshCcw, Trash2, Undo2, Users } from "lucide-react"
+import { Loader2, Trash2, Undo2 } from "lucide-react"
 import { toast } from "sonner"
 
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
-import { Badge } from "@/components/ui/badge"
+import type { AppComboboxLoadParams, AppComboboxOption } from "@/components/app-combobox"
+import { ModulePageHeader } from "@/components/module-page-header"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { ScrollArea } from "@/components/ui/scroll-area"
-import { Skeleton } from "@/components/ui/skeleton"
+import { fetchCurrencies } from "@/features/app-config/currencies/currency.service"
 import { fetchCurrentMenuPermission } from "@/features/iam/menu-permissions/menu-permission.service"
+import { fetchBuyers } from "@/features/merchandising/buyers/buyer.service"
+import { fetchColors } from "@/features/merchandising/colors/color.service"
+import { fetchEmbellishments } from "@/features/merchandising/embellishments/embellishment.service"
+import { fetchSizes } from "@/features/merchandising/sizes/size.service"
 import { parseStoredAuthUser } from "@/lib/auth-session"
 import { readSelectedOrganizationId, SELECTED_ORGANIZATION_CHANGED_EVENT } from "@/lib/organization-selection"
 
-import { type AppComboboxLoadParams, type AppComboboxOption } from "@/components/app-combobox"
-import { fetchBuyers } from "@/features/merchandising/buyers/buyer.service"
-import { fetchCurrencies } from "@/features/app-config/currencies/currency.service"
-import { fetchColors } from "@/features/merchandising/colors/color.service"
-import { fetchSizes } from "@/features/merchandising/sizes/size.service"
-import { fetchEmbellishments } from "@/features/merchandising/embellishments/embellishment.service"
-import type {
-  BuyerSummary,
-  ColorSummary,
-  CurrencySummary,
-  EmbellishmentSummary,
-  SizeSummary,
-  StyleFilterValues,
-  StyleFormError,
-  StyleFormValues,
-  StyleRecord,
-  PaginationMeta,
-} from "./style.types"
-
+import { ActiveStylesSection, EmptyState } from "./component/active-styles-section"
 import { StyleFormDialog } from "./component/style-form-dialog"
-import { ActiveStylesSection } from "./component/active-styles-section"
-import { DeletedStylesSection } from "./component/deleted-styles-section"
+import { DeletedStylesSection, type DeletedStyleActionMode } from "./component/deleted-styles-section"
 import {
   createStyle,
-  downloadStyleUploadTemplate,
   fetchStyle,
   fetchStyles,
   permanentlyDeleteStyle,
   restoreStyle,
   softDeleteStyle,
-  uploadStyleImageFile,
-  uploadStyleTemplate,
   updateStyle,
+  uploadStyleImageFile,
 } from "./style.service"
+import {
+  EMPTY_FILTERS,
+  EMPTY_FORM_VALUES,
+  type PaginationMeta,
+  type StyleAccessRules,
+  type StyleFilterValues,
+  type StyleFormError,
+  type StyleFormValues,
+  type StyleRecord,
+} from "./style.types"
 
-type StyleEditorMode = "create" | "edit"
-type PendingDeleteMode = "restore" | "permanent"
-type StyleAccessRules = {
-  canView: boolean
-  canCreate: boolean
-  canUpdate: boolean
-  canDelete: boolean
-}
-
-type BuyerOption = BuyerSummary & AppComboboxOption
-type CurrencyOption = CurrencySummary & AppComboboxOption
-type ColorOption = ColorSummary & AppComboboxOption
-type SizeOption = SizeSummary & AppComboboxOption
-type EmbellishmentOption = EmbellishmentSummary & AppComboboxOption
+type EditorMode = "create" | "edit"
+type LookupResult = { items: AppComboboxOption[]; hasNextPage: boolean }
 
 const STYLE_MENU_NAME = "Style Setup"
-const EMPTY_ACCESS_RULES: StyleAccessRules = {
-  canView: false,
-  canCreate: false,
-  canUpdate: false,
-  canDelete: false,
+
+const NO_ACCESS: StyleAccessRules = { canView: false, canCreate: false, canUpdate: false, canDelete: false }
+const FULL_ACCESS: StyleAccessRules = { canView: true, canCreate: true, canUpdate: true, canDelete: true }
+
+const CARD_CLASS =
+  "overflow-hidden border-white/60 bg-white/85 shadow-[0_20px_80px_rgba(15,23,42,0.08)] backdrop-blur dark:border-white/10 dark:bg-slate-950/75"
+
+// Inline-size containment: one-line text and the table never widen the page on a phone.
+const PAGE_CLASS = "min-w-0 space-y-4 p-2 [contain:inline-size] sm:p-3 lg:p-4"
+
+/** The name shown in dialogs and the recently-deleted banner. */
+function getStyleLabel(record: StyleRecord) {
+  return record.styleNo?.trim() || record.styleName?.trim() || "this style"
 }
 
-const DEFAULT_FILTERS: StyleFilterValues = {
-  productType: "",
-  buyerId: "",
-  styleNo: "",
-  styleName: "",
-  itemType: "",
-  currencyId: "",
-  isActive: "",
-}
+const NUMBER_FIELDS = [
+  ["cmSewing", "CM Sewing"],
+  ["smvSewing", "SMV Sewing"],
+  ["smvSewingSideSeam", "SMV Sewing Side Seam"],
+  ["smvCutting", "SMV Cutting"],
+  ["smvCuttingSideSeam", "SMV Cutting Side Seam"],
+  ["smvFinishing", "SMV Finishing"],
+] as const
 
-const DEFAULT_FORM_VALUES: StyleFormValues = {
-  productType: "",
-  buyerId: "",
-  styleNo: "",
-  styleName: "",
-  itemType: "",
-  productDepartment: "",
-  cmSewing: "0",
-  currencyId: "",
-  smvSewing: "0",
-  smvSewingSideSeam: "0",
-  smvCutting: "0",
-  smvCuttingSideSeam: "0",
-  smvFinishing: "0",
-  imageId: "",
-  remarks: "",
-  isActive: true,
-  itemUom: "",
-  productFamily: "",
-  colors: [],
-  sizes: [],
-  embellishments: [],
-}
-
-const STATUS_OPTIONS = [
-  { value: "all", label: "All statuses" },
-  { value: "true", label: "Active" },
-  { value: "false", label: "Inactive" },
-]
-
-const ITEM_UOM_OPTIONS = [
-  { value: "none", label: "Select UOM" },
-  { value: "Pcs", label: "Pcs" },
-  { value: "Set", label: "Set" },
-]
-
-function getStyleLabel(style: StyleRecord) {
-  return style.styleNo?.trim() || style.styleName?.trim()
-}
-
-function getBuyerLabel(buyer?: BuyerSummary | null, buyerId?: string | null) {
-  return (
-    buyer?.displayName?.trim() ||
-    buyer?.name?.trim() ||
-    (buyerId ? `Buyer #${buyerId}` : "No buyer")
-  )
-}
-
-function getCurrencyLabel(currency?: CurrencySummary | null, currencyId?: string | null) {
-  return (
-    currency?.currencyName?.trim() ||
-    currency?.currencyCode?.trim() ||
-    (currencyId != null ? `Currency #${currencyId}` : "No currency")
-  )
-}
-
-function toBuyerOption(buyer: BuyerSummary | null | undefined): BuyerOption | null {
-  if (buyer?.id == null) {
-    return null
-  }
-
-  return {
-    ...buyer,
-    label: buyer.displayName?.trim() || buyer.name?.trim() || `Buyer #${buyer.id}`,
-    value: String(buyer.id),
-  }
-}
-
-function toCurrencyOption(currency: CurrencySummary | null | undefined): CurrencyOption | null {
-  if (currency?.id == null) {
-    return null
-  }
-
-  return {
-    ...currency,
-    label: currency.currencyName?.trim() || currency.currencyCode?.trim() || `Currency #${currency.id}`,
-    value: String(currency.id),
-  }
-}
-
-function mapChildOption(
-  value: string | number | null | undefined,
-  label: string | null | undefined,
-): AppComboboxOption | null {
-  if (value == null) {
-    return null
-  }
-
-  return {
-    value: String(value),
-    label: label?.trim() || String(value),
-  }
-}
-
-function normalizeStyleFormErrors(values: StyleFormValues): StyleFormError[] {
+/** The backend StyleValidator's checks that need no lookup. */
+function validateStyle(values: StyleFormValues) {
   const errors: StyleFormError[] = []
-
-  if (!values.buyerId.trim()) {
-    errors.push({ section: "basic-info", message: "Buyer is required." })
-  }
-
-  if (!values.currencyId.trim()) {
-    errors.push({ section: "basic-info", message: "Currency is required." })
-  }
 
   if (!values.styleNo.trim()) {
     errors.push({ section: "basic-info", message: "Style No is required." })
+  } else if (values.styleNo.trim().length > 100) {
+    errors.push({ section: "basic-info", message: "Style No must be 100 characters or fewer." })
+  }
+
+  if (!values.buyerId) errors.push({ section: "basic-info", message: "Buyer is required." })
+  if (!values.currencyId) errors.push({ section: "basic-info", message: "Currency is required." })
+
+  for (const [field, label] of NUMBER_FIELDS) {
+    const value = Number(values[field].trim())
+    if (!Number.isFinite(value) || value < 0) {
+      errors.push({ section: "production-smv", message: `${label} must be a number, 0 or more.` })
+    }
   }
 
   return errors
 }
 
-function normalizeAuthFailure(message: string) {
-  return (
-    message.toLowerCase().includes("session expired") ||
-    message.toLowerCase().includes("unauthorized")
-  )
+function isAuthFailure(message: string) {
+  const lower = message.toLowerCase()
+  return lower.includes("session expired") || lower.includes("unauthorized")
 }
 
-function EmptyState({
-  title,
-  description,
-  actionLabel,
-  onAction,
-}: {
-  title: string
-  description: string
-  actionLabel: string
-  onAction: () => void
-}) {
-  return (
-    <div className="flex min-h-80 flex-col items-center justify-center rounded-3xl border border-dashed border-slate-200 bg-white/75 px-6 py-12 text-center shadow-[0_20px_80px_rgba(15,23,42,0.06)] backdrop-blur dark:border-white/10 dark:bg-slate-950/60">
-      <div className="flex size-12 items-center justify-center rounded-2xl bg-slate-900 text-white dark:bg-white dark:text-slate-900">
-        <Users className="size-5" />
-      </div>
-      <h3 className="mt-4 text-lg font-semibold text-slate-950 dark:text-white">{title}</h3>
-      <p className="mt-2 max-w-lg text-sm leading-6 text-slate-600 dark:text-slate-300">{description}</p>
-      <Button type="button" onClick={onAction} className="mt-6 rounded-xl">
-        {actionLabel}
-      </Button>
-    </div>
-  )
-}
-
-const FILTER_SKELETONS = Array.from({ length: 6 })
-const ROW_SKELETONS = Array.from({ length: 5 })
-
-function StyleSectionSkeleton({ deleted = false }: { deleted?: boolean }) {
-  return (
-    <Card className="overflow-hidden border-white/60 bg-white/80 shadow-[0_20px_80px_rgba(15,23,42,0.08)] backdrop-blur dark:border-white/10 dark:bg-slate-950/70">
-      <CardContent className="border-b border-slate-200/70 p-4 dark:border-white/10 sm:p-5">
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-          <div className="space-y-2">
-            <Skeleton className="h-5 w-32 rounded-full" />
-            <Skeleton className="h-4 w-44 rounded-full" />
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <Skeleton className="h-7 w-20 rounded-full" />
-            <Skeleton className="h-6 w-24 rounded-full" />
-            {!deleted ? <Skeleton className="h-8 w-8 rounded-full" /> : null}
-          </div>
-        </div>
-      </CardContent>
-      <CardContent className="p-3 sm:p-0 sm:px-2">
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-6">
-          {FILTER_SKELETONS.slice(0, deleted ? 5 : 6).map((_, index) => (
-            <div key={index} className="min-w-0 space-y-1">
-              <Skeleton className="h-3 w-20 rounded-full" />
-              <Skeleton className="h-7 w-full rounded-md" />
-            </div>
-          ))}
-          <div className={deleted ? "flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-end" : "flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-end xl:col-span-6"}>
-            <Skeleton className="h-9 w-full rounded-xl sm:w-24" />
-            <Skeleton className="h-9 w-full rounded-xl sm:w-20" />
-            {!deleted ? <Skeleton className="h-9 w-full rounded-xl sm:w-28" /> : null}
-          </div>
-        </div>
-      </CardContent>
-      <CardContent className="border-t border-slate-200/70 p-0 dark:border-white/10">
-        <div className="hidden lg:block">
-          <div className="space-y-3 p-4">
-            {ROW_SKELETONS.map((_, index) => (
-              <div key={index} className="grid grid-cols-[1.4fr_1fr_1.2fr_1fr_1fr_0.6fr] items-center gap-4 rounded-2xl border border-slate-200/70 bg-white/60 p-4 dark:border-white/10 dark:bg-white/[0.03]">
-                <div className="flex items-center gap-3">
-                  <Skeleton className="size-8 rounded-full" />
-                  <div className="space-y-2">
-                    <Skeleton className="h-3 w-28 rounded-full" />
-                    <Skeleton className="h-3 w-20 rounded-full" />
-                  </div>
-                </div>
-                <Skeleton className="h-3 w-24 rounded-full" />
-                <Skeleton className="h-3 w-32 rounded-full" />
-                <Skeleton className="h-6 w-20 rounded-full" />
-                <div className="space-y-2">
-                  <Skeleton className="h-3 w-24 rounded-full" />
-                  <Skeleton className="h-3 w-20 rounded-full" />
-                </div>
-                <Skeleton className="ml-auto size-8 rounded-full" />
-              </div>
-            ))}
-          </div>
-        </div>
-        <div className="space-y-3 p-4 lg:hidden">
-          {ROW_SKELETONS.map((_, index) => (
-            <Skeleton key={index} className="h-32 rounded-2xl" />
-          ))}
-        </div>
-      </CardContent>
-    </Card>
-  )
-}
-
-function WorkspaceSkeleton() {
-  return (
-    <div className="flex h-full min-h-0 flex-col overflow-hidden">
-      <ScrollArea className="h-full">
-        <div className="space-y-6 p-4 sm:p-6 lg:p-8">
-          <Card className="overflow-hidden border-white/60 bg-white/85 shadow-[0_20px_80px_rgba(15,23,42,0.08)] backdrop-blur dark:border-white/10 dark:bg-slate-950/75">
-            <CardContent className="p-4 sm:p-8 sm:py-2">
-              <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-                <div className="space-y-3">
-                  <Skeleton className="h-4 w-48 rounded-full" />
-                  <Skeleton className="h-10 w-44 rounded-full sm:w-56" />
-                  <Skeleton className="h-4 w-full max-w-2xl rounded-full" />
-                  <div className="flex flex-wrap gap-2 pt-1">
-                    <Skeleton className="h-7 w-20 rounded-full" />
-                    <Skeleton className="h-7 w-20 rounded-full" />
-                    <Skeleton className="h-7 w-24 rounded-full" />
-                  </div>
-                </div>
-                <div className="flex flex-col gap-3 sm:flex-row">
-                  <Skeleton className="h-10 w-full rounded-xl sm:w-28" />
-                  <Skeleton className="h-10 w-full rounded-xl sm:w-32" />
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-
-          <StyleSectionSkeleton />
-          <StyleSectionSkeleton deleted />
-        </div>
-      </ScrollArea>
-    </div>
-  )
+function errorMessage(caught: unknown, fallback: string) {
+  return caught instanceof Error ? caught.message : fallback
 }
 
 function DeleteConfirmDialog({
   open,
-  style,
+  record,
   working,
   onOpenChange,
   onConfirm,
 }: {
   open: boolean
-  style: StyleRecord | null
+  record: StyleRecord | null
   working: boolean
   onOpenChange: (open: boolean) => void
   onConfirm: () => void
@@ -350,18 +134,14 @@ function DeleteConfirmDialog({
           <AlertDialogDescription>
             This will soft delete{" "}
             <span className="font-medium text-slate-900 dark:text-slate-100">
-              {style ? getStyleLabel(style) : "this style"}
+              {record ? getStyleLabel(record) : "this style"}
             </span>
-            . You can restore it from the recently deleted card before removing it permanently.
+            . You can restore it from the deleted list before removing it permanently.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel>Cancel</AlertDialogCancel>
-          <AlertDialogAction
-            variant="destructive"
-            onClick={onConfirm}
-            disabled={working}
-          >
+          <AlertDialogAction variant="destructive" onClick={onConfirm} disabled={working}>
             {working ? <Loader2 className="size-3.5 animate-spin" /> : null}
             Delete
           </AlertDialogAction>
@@ -371,17 +151,17 @@ function DeleteConfirmDialog({
   )
 }
 
-function RecentlyDeletedDialog({
+function DeletedActionDialog({
   open,
   action,
-  style,
+  record,
   working,
   onOpenChange,
   onConfirm,
 }: {
   open: boolean
-  action: PendingDeleteMode
-  style: StyleRecord | null
+  action: DeletedStyleActionMode
+  record: StyleRecord | null
   working: boolean
   onOpenChange: (open: boolean) => void
   onConfirm: () => void
@@ -400,18 +180,14 @@ function RecentlyDeletedDialog({
           <AlertDialogDescription>
             {description}{" "}
             <span className="font-medium text-slate-900 dark:text-slate-100">
-              {style ? getStyleLabel(style) : "this style"}
+              {record ? getStyleLabel(record) : "this style"}
             </span>
             .
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel>Cancel</AlertDialogCancel>
-          <AlertDialogAction
-            variant={action === "restore" ? "default" : "destructive"}
-            onClick={onConfirm}
-            disabled={working}
-          >
+          <AlertDialogAction variant={action === "restore" ? "default" : "destructive"} onClick={onConfirm} disabled={working}>
             {working ? <Loader2 className="size-3.5 animate-spin" /> : null}
             {action === "restore" ? "Restore" : "Delete permanently"}
           </AlertDialogAction>
@@ -421,1370 +197,714 @@ function RecentlyDeletedDialog({
   )
 }
 
+function PageSkeleton() {
+  return (
+    <>
+      <Card className={CARD_CLASS}>
+        <CardContent className="px-3 py-2 sm:px-4">
+          <div className="space-y-2">
+            <div className="h-6 w-56 rounded-full bg-slate-200 dark:bg-slate-800" />
+            <div className="h-4 w-full max-w-md rounded-full bg-slate-200 dark:bg-slate-800" />
+          </div>
+        </CardContent>
+      </Card>
+      <Card className={CARD_CLASS}>
+        <CardContent className="p-6">
+          <div className="space-y-3">
+            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+              <div className="h-9 rounded-xl bg-slate-200 dark:bg-slate-800" />
+              <div className="h-9 rounded-xl bg-slate-200 dark:bg-slate-800" />
+              <div className="h-9 rounded-xl bg-slate-200 dark:bg-slate-800" />
+              <div className="h-9 rounded-xl bg-slate-200 dark:bg-slate-800" />
+            </div>
+            <div className="h-72 rounded-2xl bg-slate-100 dark:bg-slate-900" />
+          </div>
+        </CardContent>
+      </Card>
+      <Card className={CARD_CLASS}>
+        <CardContent className="px-3 py-2 sm:px-4">
+          <div className="h-5 w-44 rounded-full bg-slate-200 dark:bg-slate-800" />
+        </CardContent>
+      </Card>
+    </>
+  )
+}
+
 export function StyleWorkspace({ apiUrl }: { apiUrl: string }) {
   const router = useRouter()
-  const uploadInputRef = useRef<HTMLInputElement | null>(null)
-  const [loadingStyles, setLoadingStyles] = useState(true)
-  const [loadingDeletedStyles, setLoadingDeletedStyles] = useState(true)
-  const [error, setError] = useState("")
-  const [deletedError, setDeletedError] = useState("")
+
   const [refreshVersion, setRefreshVersion] = useState(0)
   const [selectedOrganizationId, setSelectedOrganizationId] = useState(() =>
     typeof window === "undefined" ? "" : readSelectedOrganizationId(),
   )
-  const [accessRules, setAccessRules] = useState<StyleAccessRules | null>(null)
-  const [loadingAccessRules, setLoadingAccessRules] = useState(true)
-  const [accessError, setAccessError] = useState("")
 
   const [styles, setStyles] = useState<StyleRecord[]>([])
   const [meta, setMeta] = useState<PaginationMeta | null>(null)
   const [page, setPage] = useState(1)
   const [limit, setLimit] = useState(10)
+  const [activeFilters, setActiveFilters] = useState<StyleFilterValues>(EMPTY_FILTERS)
+
   const [deletedStyles, setDeletedStyles] = useState<StyleRecord[]>([])
   const [deletedMeta, setDeletedMeta] = useState<PaginationMeta | null>(null)
   const [deletedPage, setDeletedPage] = useState(1)
   const [deletedLimit, setDeletedLimit] = useState(5)
-  const [buyerOptions, setBuyerOptions] = useState<BuyerSummary[]>([])
-
-  const [draftFilters, setDraftFilters] = useState<StyleFilterValues>(DEFAULT_FILTERS)
-  const [activeFilters, setActiveFilters] = useState<StyleFilterValues>(DEFAULT_FILTERS)
-  const [deletedDraftFilters, setDeletedDraftFilters] = useState<StyleFilterValues>(DEFAULT_FILTERS)
-  const [deletedActiveFilters, setDeletedActiveFilters] = useState<StyleFilterValues>(DEFAULT_FILTERS)
+  const [deletedFilters, setDeletedFilters] = useState<StyleFilterValues>(EMPTY_FILTERS)
 
   const [editorOpen, setEditorOpen] = useState(false)
-  const [editorMode, setEditorMode] = useState<StyleEditorMode>("create")
+  const [editorMode, setEditorMode] = useState<EditorMode>("create")
   const [editorLoading, setEditorLoading] = useState(false)
   const [editorSubmitting, setEditorSubmitting] = useState(false)
   const [editorErrors, setEditorErrors] = useState<StyleFormError[]>([])
-  const [editorValues, setEditorValues] = useState<StyleFormValues>(DEFAULT_FORM_VALUES)
-  const [selectedBuyer, setSelectedBuyer] = useState<BuyerOption | null>(null)
-  const [selectedCurrency, setSelectedCurrency] = useState<CurrencyOption | null>(null)
+  const [editorValues, setEditorValues] = useState<StyleFormValues>(EMPTY_FORM_VALUES)
+  const [editorBuyer, setEditorBuyer] = useState<AppComboboxOption | null>(null)
+  const [editorCurrency, setEditorCurrency] = useState<AppComboboxOption | null>(null)
   const [imagePreviewUrl, setImagePreviewUrl] = useState("")
-  const [editingId, setEditingId] = useState<string | null>(null)
   const [imageUploading, setImageUploading] = useState(false)
-  const [uploadingTemplate, setUploadingTemplate] = useState(false)
-  const [downloadingTemplate, setDownloadingTemplate] = useState(false)
+  const [editingId, setEditingId] = useState<string | null>(null)
+  // Goes up whenever the dialog opens or closes, so a slow answer for an earlier one is dropped.
+  const editorSessionRef = useRef(0)
 
   const [deleteTarget, setDeleteTarget] = useState<StyleRecord | null>(null)
   const [deleteWorking, setDeleteWorking] = useState(false)
-  const [recentlyDeletedStyle, setRecentlyDeletedStyle] = useState<StyleRecord | null>(null)
-  const [pendingActionTarget, setPendingActionTarget] = useState<StyleRecord | null>(null)
-  const [pendingActionMode, setPendingActionMode] = useState<PendingDeleteMode | null>(null)
-  const [pendingActionWorking, setPendingActionWorking] = useState(false)
+  const [recentlyDeleted, setRecentlyDeleted] = useState<StyleRecord | null>(null)
+  const [pendingTarget, setPendingTarget] = useState<StyleRecord | null>(null)
+  const [pendingMode, setPendingMode] = useState<DeletedStyleActionMode | null>(null)
+  const [pendingWorking, setPendingWorking] = useState(false)
+
+  const organizationId = selectedOrganizationId || undefined
+
+  // Which organization's access was last read, and which list request last finished: "loading" and "error" are
+  // derived from these instead of set inside the effects (react-hooks/set-state-in-effect).
+  const accessKey = JSON.stringify([organizationId, refreshVersion])
+  const [loadedAccess, setLoadedAccess] = useState<{ key: string; rules: StyleAccessRules; error: string } | null>(null)
+  const access = loadedAccess?.rules ?? null
+
+  const requestKey = JSON.stringify([
+    page, limit, activeFilters, deletedPage, deletedLimit, deletedFilters, organizationId, refreshVersion,
+  ])
+  const [loaded, setLoaded] = useState<{ key: string; organizationId: string | undefined; error: string } | null>(null)
+  const loading = loaded?.key !== requestKey
+  const error = !loading && loaded ? loaded.error : ""
 
   const handleAuthFailure = useCallback(
     (message: string) => {
-      if (!normalizeAuthFailure(message)) {
-        return false
-      }
+      if (!isAuthFailure(message)) return false
 
-      if (typeof window !== "undefined") {
-        window.localStorage.removeItem("access_token")
-        window.localStorage.removeItem("refresh_token")
-        window.localStorage.removeItem("auth_user")
-      }
-
+      window.localStorage.removeItem("access_token")
+      window.localStorage.removeItem("refresh_token")
+      window.localStorage.removeItem("auth_user")
       router.replace("/sign-in")
       return true
     },
     [router],
   )
 
-  useEffect(() => {
-    if (typeof window === "undefined") {
-      return
-    }
+  /** The stored token, or null after sending the user to sign in. */
+  const readToken = useCallback(() => {
+    const token = window.localStorage.getItem("access_token")
+    if (!token) handleAuthFailure("Your session expired. Please sign in again.")
+    return token
+  }, [handleAuthFailure])
 
-    function handleOrganizationChange(event: Event) {
-      const nextOrganizationId =
-        event instanceof CustomEvent
-          ? event.detail?.organizationId
-          : readSelectedOrganizationId()
-
-      setSelectedOrganizationId(nextOrganizationId || "")
-    }
-
-    window.addEventListener(
-      SELECTED_ORGANIZATION_CHANGED_EVENT,
-      handleOrganizationChange,
-    )
-
-    return () => {
-      window.removeEventListener(
-        SELECTED_ORGANIZATION_CHANGED_EVENT,
-        handleOrganizationChange,
-      )
-    }
+  /** Empties the form; the setters never change, so neither does this. */
+  const resetEditor = useCallback(() => {
+    setEditorValues(EMPTY_FORM_VALUES)
+    setEditorBuyer(null)
+    setEditorCurrency(null)
+    setEditorErrors([])
+    setImagePreviewUrl("")
+    setImageUploading(false)
   }, [])
 
-  useEffect(() => {
-    if (typeof window === "undefined") {
-      return
-    }
-
-    let active = true
-
-    async function loadAccessRules() {
-      setLoadingAccessRules(true)
-      setAccessError("")
-
-      try {
-        const token = window.localStorage.getItem("access_token")
-
-        if (!token) {
-          handleAuthFailure("Your session expired. Please sign in again.")
-          return
-        }
-
-        const storedUser = parseStoredAuthUser(
-          window.localStorage.getItem("auth_user"),
-        )
-
-        if (storedUser?.role === "admin") {
-          if (active) {
-            setAccessRules({
-              canView: true,
-              canCreate: true,
-              canUpdate: true,
-              canDelete: true,
-            })
-          }
-          return
-        }
-
-        const permission = await fetchCurrentMenuPermission({
-          apiUrl,
-          accessToken: token,
-          organizationId: selectedOrganizationId || undefined,
-          menuName: STYLE_MENU_NAME,
-        })
-
-        if (!active) {
-          return
-        }
-
-        setAccessRules({
-          canView: permission.canView,
-          canCreate: permission.canCreate,
-          canUpdate: permission.canUpdate,
-          canDelete: permission.canDelete,
-        })
-      } catch (caughtError) {
-        if (!active) {
-          return
-        }
-
-        const message =
-          caughtError instanceof Error
-            ? caughtError.message
-            : "Unable to load your style menu access right now."
-
-        if (handleAuthFailure(message)) {
-          return
-        }
-
-        setAccessRules(EMPTY_ACCESS_RULES)
-        setAccessError(message)
-      } finally {
-        if (active) {
-          setLoadingAccessRules(false)
-        }
-      }
-    }
-
-    void loadAccessRules()
-
-    return () => {
-      active = false
-    }
-  }, [apiUrl, handleAuthFailure, refreshVersion, selectedOrganizationId])
+  const closeEditor = useCallback(() => {
+    editorSessionRef.current += 1
+    setEditorOpen(false)
+    resetEditor()
+    setEditorLoading(false)
+    setEditorSubmitting(false)
+    setEditingId(null)
+  }, [resetEditor])
 
   useEffect(() => {
-    if (typeof window === "undefined") {
-      return
+    function handleOrganizationChange(event: Event) {
+      const next = (event instanceof CustomEvent ? event.detail?.organizationId : readSelectedOrganizationId()) || ""
+      if (next === selectedOrganizationId) return
+      setSelectedOrganizationId(next)
+      // the buyer filters, the pages and anything open belong to the organization just left
+      setPage(1)
+      setActiveFilters(EMPTY_FILTERS)
+      setDeletedPage(1)
+      setDeletedFilters(EMPTY_FILTERS)
+      closeEditor()
+      setDeleteTarget(null)
+      setRecentlyDeleted(null)
+      setPendingTarget(null)
+      setPendingMode(null)
     }
 
-    let active = true
+    window.addEventListener(SELECTED_ORGANIZATION_CHANGED_EVENT, handleOrganizationChange)
+    return () => window.removeEventListener(SELECTED_ORGANIZATION_CHANGED_EVENT, handleOrganizationChange)
+  }, [closeEditor, selectedOrganizationId])
 
-    async function loadBuyerOptionsFromApi() {
-      if (loadingAccessRules) {
-        return
-      }
+  const triggerRefresh = useCallback(() => setRefreshVersion((current) => current + 1), [])
 
-      if (!accessRules?.canView) {
-        if (active) {
-          setBuyerOptions([])
-        }
-        return
-      }
+  // What the user may do here; a global admin skips the menu check.
+  useEffect(() => {
+    const token = readToken()
+    if (!token) return
 
-      try {
-        const token = window.localStorage.getItem("access_token")
+    let cancelled = false
+    const isAdmin = parseStoredAuthUser(window.localStorage.getItem("auth_user"))?.role === "admin"
+    const request: Promise<StyleAccessRules> = isAdmin
+      ? Promise.resolve(FULL_ACCESS)
+      : fetchCurrentMenuPermission({ apiUrl, accessToken: token, organizationId, menuName: STYLE_MENU_NAME })
 
-        if (!token) {
-          handleAuthFailure("Your session expired. Please sign in again.")
-          return
-        }
-
-        const pageSize = 100
-        const nextBuyerOptions: BuyerSummary[] = []
-        let currentPage = 1
-        let hasNextPage = true
-
-        while (hasNextPage) {
-          const response = await fetchBuyers({
-            apiUrl,
-            accessToken: token,
-            page: currentPage,
-            limit: pageSize,
-            filters: { name: "" },
-            organizationId: selectedOrganizationId || undefined,
-          })
-
-          if (!active) {
-            return
-          }
-
-          nextBuyerOptions.push(
-            ...response.items.filter((buyer) => buyer.deleted_at == null && buyer.isActive !== false),
-          )
-          hasNextPage = response.meta.hasNextPage
-          currentPage += 1
-        }
-
-        if (active) {
-          setBuyerOptions(nextBuyerOptions)
-        }
-      } catch (caughtError) {
-        if (!active) {
-          return
-        }
-
-        const message =
-          caughtError instanceof Error
-            ? caughtError.message
-            : "Unable to load style buyers right now."
-
-        if (!handleAuthFailure(message)) {
-          setBuyerOptions([])
-        }
-      }
-    }
-
-    void loadBuyerOptionsFromApi()
+    request
+      .then((rules) => {
+        if (!cancelled) setLoadedAccess({ key: accessKey, rules, error: "" })
+      })
+      .catch((caught: unknown) => {
+        if (cancelled) return
+        const message = errorMessage(caught, "Unable to load your style menu access right now.")
+        if (handleAuthFailure(message)) return
+        toast.error(message)
+        setLoadedAccess({ key: accessKey, rules: NO_ACCESS, error: message })
+      })
 
     return () => {
-      active = false
+      cancelled = true
     }
-  }, [
-    accessRules?.canView,
-    apiUrl,
-    handleAuthFailure,
-    loadingAccessRules,
-    refreshVersion,
-    selectedOrganizationId,
-  ])
+  }, [accessKey, apiUrl, handleAuthFailure, organizationId, readToken])
 
-  const openEditDialog = useCallback(
-    async (styleId: string) => {
-      if (!accessRules?.canUpdate) {
-        toast.error("You do not have permission to update styles.")
-        return
-      }
+  const canLoad = loadedAccess?.key === accessKey && loadedAccess.rules.canView
 
-      setEditorMode("edit")
-      setEditingId(styleId)
-      setEditorErrors([])
-      setEditorSubmitting(false)
-      setEditorLoading(true)
-      setEditorValues(DEFAULT_FORM_VALUES)
-      setSelectedBuyer(null)
-      setSelectedCurrency(null)
-      setImagePreviewUrl("")
-      setImageUploading(false)
-      setEditorOpen(true)
+  // Loads the active and the deleted page together; a newer request cancels the older one's result.
+  useEffect(() => {
+    if (!canLoad) return
 
-      try {
-        const token = window.localStorage.getItem("access_token")
+    const token = readToken()
+    if (!token) return
 
-        if (!token) {
-          handleAuthFailure("Your session expired. Please sign in again.")
-          return
-        }
+    let cancelled = false
 
-        const record = await fetchStyle({
-          apiUrl,
-          accessToken: token,
-          id: styleId,
-          organizationId: selectedOrganizationId || undefined,
-        })
+    Promise.all([
+      fetchStyles({ apiUrl, accessToken: token, page, limit, filters: activeFilters, organizationId }),
+      fetchStyles({
+        apiUrl,
+        accessToken: token,
+        page: deletedPage,
+        limit: deletedLimit,
+        filters: deletedFilters,
+        deletedOnly: true,
+        organizationId,
+      }),
+    ])
+      .then(([active, deleted]) => {
+        if (cancelled) return
+        setStyles(active.items)
+        setMeta(active.meta)
+        setDeletedStyles(deleted.items)
+        setDeletedMeta(deleted.meta)
+        setLoaded({ key: requestKey, organizationId, error: "" })
+      })
+      .catch((caught: unknown) => {
+        if (cancelled) return
+        const message = errorMessage(caught, "Unable to load styles right now.")
+        if (handleAuthFailure(message)) return
+        toast.error(message)
+        setLoaded({ key: requestKey, organizationId, error: message })
+      })
 
-        const nextBuyer = toBuyerOption(record.buyer) ?? mapChildOption(record.buyerId, getBuyerLabel(record.buyer, record.buyerId))
-        const nextCurrency = toCurrencyOption(record.currency) ?? mapChildOption(record.currencyId, getCurrencyLabel(record.currency, record.currencyId))
-
-        setEditorValues({
-          buyerId: record.buyerId ?? "",
-          productType: record.productType ?? "",
-          styleNo: record.styleNo ?? "",
-          styleName: record.styleName ?? "",
-          itemType: record.itemType ?? "",
-          productDepartment: record.productDepartment ?? "",
-          cmSewing: record.cmSewing != null ? String(record.cmSewing) : "0",
-          currencyId: record.currencyId != null ? String(record.currencyId) : "",
-          smvSewing: record.smvSewing != null ? String(record.smvSewing) : "0",
-          smvSewingSideSeam: record.smvSewingSideSeam != null ? String(record.smvSewingSideSeam) : "0",
-          smvCutting: record.smvCutting != null ? String(record.smvCutting) : "0",
-          smvCuttingSideSeam: record.smvCuttingSideSeam != null ? String(record.smvCuttingSideSeam) : "0",
-          smvFinishing: record.smvFinishing != null ? String(record.smvFinishing) : "0",
-          imageId: record.imageId != null ? String(record.imageId) : "",
-          remarks: record.remarks ?? "",
-          isActive: record.isActive !== false,
-          itemUom: record.itemUom ?? "",
-          productFamily: record.productFamily ?? "",
-          colors: record.styleToColorMaps?.map((map) => ({
-            id: String(map.id ?? crypto.randomUUID()),
-            value: String(map.colorId),
-            label: map.color?.colorDisplayName?.trim() || map.color?.colorName?.trim() || String(map.colorId),
-          })) ?? [],
-          sizes: record.styleToSizeMaps?.map((map) => ({
-            id: String(map.id ?? crypto.randomUUID()),
-            value: String(map.sizeId),
-            label: map.size?.sizeName?.trim() || String(map.sizeId),
-          })) ?? [],
-          embellishments: record.styleToEmbellishmentMaps?.map((map) => ({
-            id: String(map.id ?? crypto.randomUUID()),
-            value: String(map.embellishmentId),
-            label: map.embellishment?.name?.trim() || String(map.embellishmentId),
-          })) ?? [],
-        })
-        setSelectedBuyer(nextBuyer)
-        setSelectedCurrency(nextCurrency)
-        setImagePreviewUrl(
-          record.image?.public_url?.trim() ||
-            record.image?.file_url?.trim() ||
-            record.image?.file_path?.trim() ||
-            "",
-        )
-      } catch (caughtError) {
-        const message =
-          caughtError instanceof Error
-            ? caughtError.message
-            : "Unable to load the style record right now."
-
-        if (!handleAuthFailure(message)) {
-          setEditorErrors([{ section: "basic-info", message }])
-          toast.error(message)
-        }
-      } finally {
-        setEditorLoading(false)
-      }
-    },
-    [accessRules?.canUpdate, apiUrl, handleAuthFailure, selectedOrganizationId],
-  )
+    return () => {
+      cancelled = true
+    }
+  }, [activeFilters, apiUrl, canLoad, deletedFilters, deletedLimit, deletedPage, handleAuthFailure, limit, organizationId, page, readToken, requestKey])
 
   const loadBuyerOptions = useCallback(
-    async ({ query, page, limit }: AppComboboxLoadParams) => {
-      const token = window.localStorage.getItem("access_token")
-
-      if (!token) {
-        handleAuthFailure("Your session expired. Please sign in again.")
-        throw new Error("Your session expired. Please sign in again.")
-      }
+    async ({ query, page: lookupPage, limit: lookupLimit }: AppComboboxLoadParams): Promise<LookupResult> => {
+      const token = readToken()
+      if (!token) return { items: [], hasNextPage: false }
 
       const response = await fetchBuyers({
         apiUrl,
         accessToken: token,
-        page,
-        limit,
-        filters: { name: query },
-        organizationId: selectedOrganizationId || undefined,
+        page: lookupPage,
+        limit: lookupLimit,
+        filters: { name: query, isActive: "true" },
+        organizationId,
       })
 
       return {
-        items: response.items
-          .filter((buyer) => buyer.deleted_at == null && buyer.isActive !== false)
-          .map<BuyerOption>((buyer) => ({
-            ...buyer,
-            label: buyer.displayName?.trim() || buyer.name?.trim() || `Buyer #${buyer.id}`,
-            value: String(buyer.id),
-          })),
+        items: response.items.map((buyer) => ({ value: buyer.id, label: buyer.displayName?.trim() || buyer.name })),
         hasNextPage: response.meta.hasNextPage,
       }
     },
-    [apiUrl, handleAuthFailure, selectedOrganizationId],
+    [apiUrl, organizationId, readToken],
   )
 
   const loadCurrencyOptions = useCallback(
-    async ({ query, page, limit }: AppComboboxLoadParams) => {
-      const token = window.localStorage.getItem("access_token")
-
-      if (!token) {
-        handleAuthFailure("Your session expired. Please sign in again.")
-        throw new Error("Your session expired. Please sign in again.")
-      }
+    async ({ query, page: lookupPage, limit: lookupLimit }: AppComboboxLoadParams): Promise<LookupResult> => {
+      const token = readToken()
+      if (!token) return { items: [], hasNextPage: false }
 
       const response = await fetchCurrencies({
         apiUrl,
         accessToken: token,
-        page,
-        limit,
+        page: lookupPage,
+        limit: lookupLimit,
         filters: { currencyName: query },
-        organizationId: selectedOrganizationId || undefined,
+        organizationId,
       })
 
       return {
-        items: response.items
-          .map<CurrencyOption>((currency) => ({
-            ...currency,
-            label: currency.currencyName?.trim() || currency.currencyCode?.trim() || `Currency #${currency.id}`,
-            value: String(currency.id),
-          })),
+        items: response.items.map((currency) => ({
+          value: currency.id,
+          label: currency.currencyName?.trim() || currency.currencyCode?.trim() || "Unnamed currency",
+        })),
         hasNextPage: response.meta.hasNextPage,
       }
     },
-    [apiUrl, handleAuthFailure, selectedOrganizationId],
+    [apiUrl, organizationId, readToken],
   )
 
   const loadColorOptions = useCallback(
-    async ({ query, page, limit }: AppComboboxLoadParams) => {
-      const token = window.localStorage.getItem("access_token")
+    async ({ query, page: lookupPage, limit: lookupLimit }: AppComboboxLoadParams): Promise<LookupResult> => {
+      const token = readToken()
+      if (!token) return { items: [], hasNextPage: false }
 
-      if (!token) {
-        handleAuthFailure("Your session expired. Please sign in again.")
-        throw new Error("Your session expired. Please sign in again.")
-      }
-
+      // Only the name: O2S ANDs its filters, so the display name too would hide colors whose two names differ.
       const response = await fetchColors({
         apiUrl,
         accessToken: token,
-        page,
-        limit,
-        filters: { colorName: query, colorDisplayName: query },
-        organizationId: selectedOrganizationId || undefined,
+        page: lookupPage,
+        limit: lookupLimit,
+        filters: { colorName: query },
+        organizationId,
       })
 
       return {
         items: response.items
           .filter((color) => color.deleted_at == null && color.isActive !== false)
-          .map<ColorOption>((color) => ({
-            ...color,
-            label: color.colorDisplayName?.trim() || color.colorName?.trim() || `Color #${color.id}`,
-            value: String(color.id),
+          .map((color) => ({
+            value: color.id,
+            label: color.colorDisplayName?.trim() || color.colorName?.trim() || "Unnamed color",
           })),
         hasNextPage: response.meta.hasNextPage,
       }
     },
-    [apiUrl, handleAuthFailure, selectedOrganizationId],
+    [apiUrl, organizationId, readToken],
   )
 
   const loadSizeOptions = useCallback(
-    async ({ query, page, limit }: AppComboboxLoadParams) => {
-      const token = window.localStorage.getItem("access_token")
-
-      if (!token) {
-        handleAuthFailure("Your session expired. Please sign in again.")
-        throw new Error("Your session expired. Please sign in again.")
-      }
+    async ({ query, page: lookupPage, limit: lookupLimit }: AppComboboxLoadParams): Promise<LookupResult> => {
+      const token = readToken()
+      if (!token) return { items: [], hasNextPage: false }
 
       const response = await fetchSizes({
         apiUrl,
         accessToken: token,
-        page,
-        limit,
+        page: lookupPage,
+        limit: lookupLimit,
         filters: { sizeName: query },
-        organizationId: selectedOrganizationId || undefined,
+        organizationId,
       })
 
       return {
         items: response.items
           .filter((size) => size.deleted_at == null && size.isActive !== false)
-          .map<SizeOption>((size) => ({
-            ...size,
-            label: size.sizeName?.trim() || `Size #${size.id}`,
-            value: String(size.id),
-          })),
+          .map((size) => ({ value: size.id, label: size.sizeName?.trim() || "Unnamed size" })),
         hasNextPage: response.meta.hasNextPage,
       }
     },
-    [apiUrl, handleAuthFailure, selectedOrganizationId],
+    [apiUrl, organizationId, readToken],
   )
 
   const loadEmbellishmentOptions = useCallback(
-    async ({ query, page, limit }: AppComboboxLoadParams) => {
-      const token = window.localStorage.getItem("access_token")
-
-      if (!token) {
-        handleAuthFailure("Your session expired. Please sign in again.")
-        throw new Error("Your session expired. Please sign in again.")
-      }
+    async ({ query, page: lookupPage, limit: lookupLimit }: AppComboboxLoadParams): Promise<LookupResult> => {
+      const token = readToken()
+      if (!token) return { items: [], hasNextPage: false }
 
       const response = await fetchEmbellishments({
         apiUrl,
         accessToken: token,
-        page,
-        limit,
+        page: lookupPage,
+        limit: lookupLimit,
         filters: { name: query },
-        organizationId: selectedOrganizationId || undefined,
+        organizationId,
       })
 
       return {
         items: response.items
-          .filter((embellishment) => embellishment.deleted_at == null && embellishment.isActive !== "N")
-          .map<EmbellishmentOption>((embellishment) => ({
-            ...embellishment,
-            label: embellishment.name?.trim() || `Embellishment #${embellishment.id}`,
-            value: String(embellishment.id),
-          })),
+          // O2S sends a boolean; the type still says code-crafter's "Y" / "N".
+          .filter((item) => item.deleted_at == null && !["N", "false"].includes(String(item.isActive)))
+          .map((item) => ({ value: item.id, label: item.name?.trim() || "Unnamed embellishment" })),
         hasNextPage: response.meta.hasNextPage,
       }
     },
-    [apiUrl, handleAuthFailure, selectedOrganizationId],
+    [apiUrl, organizationId, readToken],
   )
-
-  const openPendingActionDialog = useCallback(
-    (style: StyleRecord, mode: PendingDeleteMode) => {
-      if (mode === "restore" && !accessRules?.canUpdate) {
-        toast.error("You do not have permission to restore styles.")
-        return
-      }
-
-      if (mode === "permanent" && !accessRules?.canDelete) {
-        toast.error("You do not have permission to permanently delete styles.")
-        return
-      }
-
-      setPendingActionTarget(style)
-      setPendingActionMode(mode)
-    },
-    [accessRules?.canDelete, accessRules?.canUpdate],
-  )
-
-  useEffect(() => {
-    if (typeof window === "undefined") {
-      return
-    }
-
-    let active = true
-
-    async function loadStyles() {
-      if (loadingAccessRules) {
-        return
-      }
-
-      if (!accessRules?.canView) {
-        setStyles([])
-        setMeta(null)
-        setLoadingStyles(false)
-        return
-      }
-
-      setLoadingStyles(true)
-      setError("")
-
-      try {
-        const token = window.localStorage.getItem("access_token")
-
-        if (!token) {
-          handleAuthFailure("Your session expired. Please sign in again.")
-          return
-        }
-
-        const response = await fetchStyles({
-          apiUrl,
-          accessToken: token,
-          page,
-          limit,
-          filters: activeFilters,
-          organizationId: selectedOrganizationId || undefined,
-        })
-
-        if (!active) {
-          return
-        }
-
-        setStyles(response.items)
-        setMeta(response.meta)
-      } catch (caughtError) {
-        if (!active) {
-          return
-        }
-
-        const message =
-          caughtError instanceof Error
-            ? caughtError.message
-            : "Unable to load styles right now."
-
-        if (handleAuthFailure(message)) {
-          return
-        }
-
-        setError(message)
-      } finally {
-        if (active) {
-          setLoadingStyles(false)
-        }
-      }
-    }
-
-    void loadStyles()
-
-    return () => {
-      active = false
-    }
-  }, [
-    accessRules?.canView,
-    activeFilters,
-    apiUrl,
-    handleAuthFailure,
-    limit,
-    loadingAccessRules,
-    page,
-    refreshVersion,
-    selectedOrganizationId,
-  ])
-
-  useEffect(() => {
-    if (typeof window === "undefined") {
-      return
-    }
-
-    let active = true
-
-    async function loadDeletedStyles() {
-      if (loadingAccessRules) {
-        return
-      }
-
-      if (!accessRules?.canView) {
-        setDeletedStyles([])
-        setDeletedMeta(null)
-        setLoadingDeletedStyles(false)
-        return
-      }
-
-      setLoadingDeletedStyles(true)
-      setDeletedError("")
-
-      try {
-        const token = window.localStorage.getItem("access_token")
-
-        if (!token) {
-          handleAuthFailure("Your session expired. Please sign in again.")
-          return
-        }
-
-        const response = await fetchStyles({
-          apiUrl,
-          accessToken: token,
-          page: deletedPage,
-          limit: deletedLimit,
-          filters: deletedActiveFilters,
-          deletedOnly: true,
-          organizationId: selectedOrganizationId || undefined,
-        })
-
-        if (!active) {
-          return
-        }
-
-        setDeletedStyles(response.items)
-        setDeletedMeta(response.meta)
-      } catch (caughtError) {
-        if (!active) {
-          return
-        }
-
-        const message =
-          caughtError instanceof Error
-            ? caughtError.message
-            : "Unable to load deleted styles right now."
-
-        if (handleAuthFailure(message)) {
-          return
-        }
-
-        setDeletedError(message)
-      } finally {
-        if (active) {
-          setLoadingDeletedStyles(false)
-        }
-      }
-    }
-
-    void loadDeletedStyles()
-
-    return () => {
-      active = false
-    }
-  }, [
-    accessRules?.canView,
-    apiUrl,
-    deletedActiveFilters,
-    deletedLimit,
-    deletedPage,
-    handleAuthFailure,
-    loadingAccessRules,
-    refreshVersion,
-    selectedOrganizationId,
-  ])
-
-  const activeCount = useMemo(
-    () => styles.filter((style) => style.isActive !== false && !style.deleted_at).length,
-    [styles],
-  )
-
-  function triggerRefresh() {
-    setRefreshVersion((current) => current + 1)
-  }
-
-  function resetActiveFilters() {
-    setDraftFilters(DEFAULT_FILTERS)
-    setActiveFilters(DEFAULT_FILTERS)
-    setPage(1)
-  }
 
   function openCreateDialog() {
-    if (!accessRules?.canCreate) {
-      toast.error("You do not have permission to create styles.")
-      return
-    }
-
+    editorSessionRef.current += 1
+    resetEditor()
     setEditorMode("create")
     setEditingId(null)
-    setEditorErrors([])
-    setEditorValues(DEFAULT_FORM_VALUES)
-    setSelectedBuyer(null)
-    setSelectedCurrency(null)
-    setImagePreviewUrl("")
-    setImageUploading(false)
-    setEditorLoading(false)
-    setEditorSubmitting(false)
     setEditorOpen(true)
   }
 
-  const uploadStyleImage = useCallback(
-    async (file: File | null | undefined) => {
-      if (!file) {
-        return
-      }
+  const openEditDialog = useCallback(async (id: string) => {
+    const session = ++editorSessionRef.current
+    const isCurrent = () => editorSessionRef.current === session
 
-      if (!accessRules?.canCreate && !(editorMode === "edit" && accessRules?.canUpdate)) {
-        toast.error("You do not have permission to upload style images.")
-        return
-      }
-
-      if (!file.type.startsWith("image/")) {
-        toast.error("Please choose an image file.")
-        return
-      }
-
-      setImageUploading(true)
-
-      try {
-        const token = window.localStorage.getItem("access_token")
-
-        if (!token) {
-          handleAuthFailure("Your session expired. Please sign in again.")
-          return
-        }
-
-        const fileRecord = await uploadStyleImageFile({
-          apiUrl,
-          accessToken: token,
-          file,
-        })
-
-        const uploadedPreviewUrl =
-          fileRecord.public_url?.trim() ||
-          fileRecord.file_url?.trim() ||
-          fileRecord.thumbnail_url?.trim() ||
-          ""
-
-        setEditorValues((current) => ({
-          ...current,
-          imageId: String(fileRecord.file_id),
-        }))
-        setImagePreviewUrl(uploadedPreviewUrl)
-
-        toast.success(
-          `Image uploaded successfully. File ID ${fileRecord.file_id} will be saved with the style.`,
-        )
-      } catch (caughtError) {
-        const message =
-          caughtError instanceof Error
-            ? caughtError.message
-            : "Unable to upload the style image right now."
-
-        if (!handleAuthFailure(message)) {
-          toast.error(message)
-        }
-      } finally {
-        setImageUploading(false)
-      }
-    },
-    [accessRules?.canCreate, accessRules?.canUpdate, apiUrl, editorMode, handleAuthFailure],
-  )
-
-  async function downloadTemplate() {
-    if (!accessRules?.canCreate || downloadingTemplate) {
-      if (!accessRules?.canCreate) {
-        toast.error("You do not have permission to download the style template.")
-      }
-
-      return
-    }
-
-    setDownloadingTemplate(true)
+    resetEditor()
+    setEditorMode("edit")
+    setEditingId(id)
+    setEditorOpen(true)
+    setEditorLoading(true)
 
     try {
-      const token = window.localStorage.getItem("access_token")
+      const token = readToken()
+      if (!token) return
 
-      if (!token) {
-        handleAuthFailure("Your session expired. Please sign in again.")
-        return
-      }
+      const rec = await fetchStyle({ apiUrl, accessToken: token, id, organizationId })
+      if (!isCurrent()) return
 
-      const blob = await downloadStyleUploadTemplate({
-        apiUrl,
-        accessToken: token,
-        organizationId: selectedOrganizationId || undefined,
+      setEditorValues({
+        productType: rec.productType ?? "",
+        buyerId: rec.buyerId ?? "",
+        styleNo: rec.styleNo ?? "",
+        styleName: rec.styleName ?? "",
+        itemType: rec.itemType ?? "",
+        productDepartment: rec.productDepartment ?? "",
+        cmSewing: String(rec.cmSewing ?? 0),
+        currencyId: rec.currencyId ?? "",
+        smvSewing: String(rec.smvSewing ?? 0),
+        smvSewingSideSeam: String(rec.smvSewingSideSeam ?? 0),
+        smvCutting: String(rec.smvCutting ?? 0),
+        smvCuttingSideSeam: String(rec.smvCuttingSideSeam ?? 0),
+        smvFinishing: String(rec.smvFinishing ?? 0),
+        imageId: rec.imageId ?? "",
+        remarks: rec.remarks ?? "",
+        isActive: rec.isActive !== false,
+        itemUom: rec.itemUom ?? "",
+        productFamily: rec.productFamily ?? "",
+        colors: (rec.styleToColorMaps ?? []).map((map) => ({
+          id: map.id ?? crypto.randomUUID(),
+          value: map.colorId,
+          label: map.color?.colorDisplayName?.trim() || map.color?.colorName?.trim() || "Unnamed color",
+        })),
+        sizes: (rec.styleToSizeMaps ?? []).map((map) => ({
+          id: map.id ?? crypto.randomUUID(),
+          value: map.sizeId,
+          label: map.size?.sizeName?.trim() || "Unnamed size",
+        })),
+        embellishments: (rec.styleToEmbellishmentMaps ?? []).map((map) => ({
+          id: map.id ?? crypto.randomUUID(),
+          value: map.embellishmentId,
+          label: map.embellishment?.name?.trim() || "Unnamed embellishment",
+        })),
       })
-
-      const url = window.URL.createObjectURL(blob)
-      const link = document.createElement("a")
-      link.href = url
-      link.download = "style-upload-template.csv"
-      document.body.appendChild(link)
-      link.click()
-      link.remove()
-      window.URL.revokeObjectURL(url)
-    } catch (caughtError) {
-      const message =
-        caughtError instanceof Error
-          ? caughtError.message
-          : "Unable to download the style template right now."
-
-      if (!handleAuthFailure(message)) {
-        toast.error(message)
-      }
-    } finally {
-      setDownloadingTemplate(false)
-    }
-  }
-
-  async function uploadTemplate(file: File | null | undefined) {
-    if (!file || uploadingTemplate) {
-      return
-    }
-
-    if (!accessRules?.canCreate) {
-      toast.error("You do not have permission to upload styles.")
-      return
-    }
-
-    setUploadingTemplate(true)
-
-    try {
-      const token = window.localStorage.getItem("access_token")
-
-      if (!token) {
-        handleAuthFailure("Your session expired. Please sign in again.")
-        return
-      }
-
-      const result = await uploadStyleTemplate({
-        apiUrl,
-        accessToken: token,
-        file,
-        organizationId: selectedOrganizationId || undefined,
-      })
-
-      toast.success(
-        `Style upload completed. ${result.inserted} inserted, ${result.skipped} already existed.`,
+      setEditorBuyer(
+        rec.buyerId
+          ? { value: rec.buyerId, label: rec.buyer?.displayName?.trim() || rec.buyer?.name?.trim() || "Unnamed buyer" }
+          : null,
       )
-      triggerRefresh()
-    } catch (caughtError) {
-      const message =
-        caughtError instanceof Error
-          ? caughtError.message
-          : "Unable to upload the style template right now."
-
-      if (!handleAuthFailure(message)) {
-        toast.error(message)
-      }
-    } finally {
-      setUploadingTemplate(false)
-
-      if (uploadInputRef.current) {
-        uploadInputRef.current.value = ""
-      }
-    }
-  }
-
-  function requestSoftDelete(style: StyleRecord) {
-    if (!accessRules?.canDelete) {
-      toast.error("You do not have permission to delete styles.")
-      return
-    }
-
-    setDeleteTarget(style)
-  }
-
-  async function submitEditor(values: StyleFormValues) {
-    if (editorSubmitting || editorLoading) {
-      return
-    }
-
-    if (editorMode === "create" && !accessRules?.canCreate) {
-      toast.error("You do not have permission to create styles.")
-      return
-    }
-
-    if (editorMode === "edit" && !accessRules?.canUpdate) {
-      toast.error("You do not have permission to update styles.")
-      return
-    }
-
-    const validationErrors = normalizeStyleFormErrors(values)
-
-    if (validationErrors.length > 0) {
-      setEditorErrors(validationErrors)
-      toast.error("Please complete the required style fields.")
-      return
-    }
-
-    setEditorSubmitting(true)
-    setEditorErrors([])
-
-    try {
-      const token = window.localStorage.getItem("access_token")
-
-      if (!token) {
-        handleAuthFailure("Your session expired. Please sign in again.")
-        return
-      }
-
-      if (editorMode === "create") {
-        await createStyle({
-          apiUrl,
-          accessToken: token,
-          payload: values,
-          organizationId: selectedOrganizationId || undefined,
-        })
-        toast.success("Style created successfully.")
-      } else if (editingId != null) {
-        await updateStyle({
-          apiUrl,
-          accessToken: token,
-          id: editingId,
-          payload: values,
-          organizationId: selectedOrganizationId || undefined,
-        })
-        toast.success("Style updated successfully.")
-      }
-
-      setEditorOpen(false)
-      setEditorValues(DEFAULT_FORM_VALUES)
-      setSelectedBuyer(null)
-      setSelectedCurrency(null)
-      setImagePreviewUrl("")
-      setImageUploading(false)
-      setEditingId(null)
-      triggerRefresh()
-    } catch (caughtError) {
-      const message =
-        caughtError instanceof Error
-          ? caughtError.message
-          : "Unable to save the style right now."
-
+      setEditorCurrency(
+        rec.currencyId
+          ? {
+              value: rec.currencyId,
+              label: rec.currency?.currencyName?.trim() || rec.currency?.currencyCode?.trim() || "Unnamed currency",
+            }
+          : null,
+      )
+      setImagePreviewUrl(
+        rec.image?.public_url?.trim() || rec.image?.file_url?.trim() || rec.image?.file_path?.trim() || "",
+      )
+    } catch (caught) {
+      if (!isCurrent()) return
+      const message = errorMessage(caught, "Unable to load the style record right now.")
       if (!handleAuthFailure(message)) {
         setEditorErrors([{ section: "basic-info", message }])
         toast.error(message)
       }
     } finally {
-      setEditorSubmitting(false)
+      if (isCurrent()) setEditorLoading(false)
     }
-  }
+  }, [apiUrl, handleAuthFailure, organizationId, readToken, resetEditor])
 
-  async function confirmSoftDelete() {
-    if (!deleteTarget || deleteWorking) {
+  const uploadStyleImage = useCallback(async (file: File | null | undefined) => {
+    if (!file) return
+
+    if (!file.type.startsWith("image/")) {
+      toast.error("Please choose an image file.")
       return
     }
 
-    if (!accessRules?.canDelete) {
-      toast.error("You do not have permission to delete styles.")
+    const session = editorSessionRef.current
+    const isCurrent = () => editorSessionRef.current === session
+
+    setImageUploading(true)
+
+    try {
+      const token = readToken()
+      if (!token) return
+
+      const record = await uploadStyleImageFile({ apiUrl, accessToken: token, file, organizationId })
+      // The form it was picked for is closed: the image belongs to no other style.
+      if (!isCurrent()) return
+
+      setEditorValues((current) => ({ ...current, imageId: record.file_id }))
+      setImagePreviewUrl(record.public_url?.trim() || record.file_url?.trim() || record.thumbnail_url?.trim() || "")
+      toast.success("Image uploaded. It is saved with the style.")
+    } catch (caught) {
+      const message = errorMessage(caught, "Unable to upload the style image right now.")
+      if (!handleAuthFailure(message)) toast.error(message)
+    } finally {
+      if (isCurrent()) setImageUploading(false)
+    }
+  }, [apiUrl, handleAuthFailure, organizationId, readToken])
+
+  const submitEditor = useCallback(async (values: StyleFormValues) => {
+    const errors = validateStyle(values)
+    if (errors.length > 0) {
+      setEditorErrors(errors)
+      toast.error("Please complete the required style fields.")
       return
     }
 
+    const session = editorSessionRef.current
+    const isCurrent = () => editorSessionRef.current === session
+
+    setEditorSubmitting(true)
+    setEditorErrors([])
+
+    try {
+      const token = readToken()
+      if (!token) return
+
+      if (editorMode === "create") {
+        await createStyle({ apiUrl, accessToken: token, payload: values, organizationId })
+        toast.success("Style created successfully.")
+      } else if (editingId != null) {
+        await updateStyle({ apiUrl, accessToken: token, id: editingId, payload: values, organizationId })
+        toast.success("Style updated successfully.")
+      }
+
+      if (isCurrent()) closeEditor()
+      triggerRefresh()
+    } catch (caught) {
+      const message = errorMessage(caught, "Unable to save the style right now.")
+      if (!handleAuthFailure(message)) {
+        if (isCurrent()) setEditorErrors([{ section: "basic-info", message }])
+        toast.error(message)
+      }
+    } finally {
+      if (isCurrent()) setEditorSubmitting(false)
+    }
+  }, [apiUrl, closeEditor, editingId, editorMode, handleAuthFailure, organizationId, readToken, triggerRefresh])
+
+  const confirmSoftDelete = useCallback(async () => {
+    if (!deleteTarget || deleteWorking) return
     setDeleteWorking(true)
 
     try {
-      const token = window.localStorage.getItem("access_token")
+      const token = readToken()
+      if (!token) return
 
-      if (!token) {
-        handleAuthFailure("Your session expired. Please sign in again.")
-        return
-      }
-
-      await softDeleteStyle({
-        apiUrl,
-        accessToken: token,
-        id: deleteTarget.id,
-        organizationId: selectedOrganizationId || undefined,
-      })
-
-      setRecentlyDeletedStyle(deleteTarget)
+      await softDeleteStyle({ apiUrl, accessToken: token, id: deleteTarget.id, organizationId })
+      setRecentlyDeleted(deleteTarget)
       setDeleteTarget(null)
       toast.success("Style moved to recently deleted.")
       triggerRefresh()
-    } catch (caughtError) {
-      const message =
-        caughtError instanceof Error
-          ? caughtError.message
-          : "Unable to delete the style right now."
-
-      if (!handleAuthFailure(message)) {
-        toast.error(message)
-      }
+    } catch (caught) {
+      const message = errorMessage(caught, "Unable to delete the style right now.")
+      if (!handleAuthFailure(message)) toast.error(message)
     } finally {
       setDeleteWorking(false)
     }
-  }
+  }, [apiUrl, deleteTarget, deleteWorking, handleAuthFailure, organizationId, readToken, triggerRefresh])
 
-  async function confirmPendingAction() {
-    if (!pendingActionTarget || !pendingActionMode || pendingActionWorking) {
-      return
-    }
+  const openPendingAction = useCallback((record: StyleRecord, mode: DeletedStyleActionMode) => {
+    setPendingTarget(record)
+    setPendingMode(mode)
+  }, [])
 
-    setPendingActionWorking(true)
+  const confirmPendingAction = useCallback(async () => {
+    if (!pendingTarget || !pendingMode || pendingWorking) return
+    setPendingWorking(true)
 
     try {
-      const token = window.localStorage.getItem("access_token")
+      const token = readToken()
+      if (!token) return
 
-      if (!token) {
-        handleAuthFailure("Your session expired. Please sign in again.")
-        return
-      }
-
-      if (pendingActionMode === "restore") {
-        if (!accessRules?.canUpdate) {
-          toast.error("You do not have permission to restore styles.")
-          return
-        }
-
-        await restoreStyle({
-          apiUrl,
-          accessToken: token,
-          id: pendingActionTarget.id,
-          organizationId: selectedOrganizationId || undefined,
-        })
+      if (pendingMode === "restore") {
+        await restoreStyle({ apiUrl, accessToken: token, id: pendingTarget.id, organizationId })
         toast.success("Style restored successfully.")
       } else {
-        if (!accessRules?.canDelete) {
-          toast.error("You do not have permission to permanently delete styles.")
-          return
-        }
-
-        await permanentlyDeleteStyle({
-          apiUrl,
-          accessToken: token,
-          id: pendingActionTarget.id,
-          organizationId: selectedOrganizationId || undefined,
-        })
+        await permanentlyDeleteStyle({ apiUrl, accessToken: token, id: pendingTarget.id, organizationId })
         toast.success("Style deleted permanently.")
       }
 
-      if (recentlyDeletedStyle?.id === pendingActionTarget.id) {
-        setRecentlyDeletedStyle(null)
-      }
-
-      setPendingActionTarget(null)
-      setPendingActionMode(null)
+      if (recentlyDeleted?.id === pendingTarget.id) setRecentlyDeleted(null)
+      setPendingTarget(null)
+      setPendingMode(null)
       triggerRefresh()
-    } catch (caughtError) {
-      const message =
-        caughtError instanceof Error
-          ? caughtError.message
-          : "Unable to complete the delete action right now."
-
-      if (!handleAuthFailure(message)) {
-        toast.error(message)
-      }
+    } catch (caught) {
+      const message = errorMessage(caught, "Unable to complete the delete action right now.")
+      if (!handleAuthFailure(message)) toast.error(message)
     } finally {
-      setPendingActionWorking(false)
+      setPendingWorking(false)
     }
-  }
+  }, [apiUrl, handleAuthFailure, organizationId, pendingMode, pendingTarget, pendingWorking, readToken, recentlyDeleted, triggerRefresh])
 
-  const deletedTotal = deletedMeta?.total ?? deletedStyles.length
   const activeTotal = meta?.total ?? styles.length
+  const deletedTotal = deletedMeta?.total ?? deletedStyles.length
+  const activeOnPage = styles.filter((record) => record.isActive !== false).length
 
-  if (
-    (loadingAccessRules || loadingStyles) &&
-    styles.length === 0 &&
-    (loadingAccessRules || loadingDeletedStyles) &&
-    deletedStyles.length === 0 &&
-    !error &&
-    !deletedError &&
-    !accessError
-  ) {
-    return <WorkspaceSkeleton />
-  }
+  // The state shown instead of the tables, if any.
+  const problem =
+    access && !access.canView
+      ? {
+          title: "Style access unavailable",
+          description:
+            loadedAccess?.error || "You do not have permission to view the Styles menu for the selected organization.",
+          actionLabel: "Retry",
+        }
+      : error
+        ? { title: "Unable to load styles", description: error, actionLabel: "Try again" }
+        : null
 
-  if (!loadingAccessRules && accessRules && !accessRules.canView) {
-    return (
-      <div className="space-y-6">
-        <Card className="border-white/60 bg-white/80 shadow-[0_20px_80px_rgba(15,23,42,0.08)] backdrop-blur dark:border-white/10 dark:bg-slate-950/70">
-          <CardContent className="p-6 sm:p-8">
-            <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-              <div>
-                <p className="text-sm font-medium uppercase tracking-[0.18em] text-slate-500 dark:text-slate-400">
-                  Merchandising
-                </p>
-                <h1 className="mt-2 text-3xl font-semibold tracking-tight">
-                  Styles
-                </h1>
-                <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600 dark:text-slate-300">
-                  Manage merchandising style master data.
-                </p>
-              </div>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={triggerRefresh}
-                className="rounded-xl"
-              >
-                <RefreshCcw className="size-3.5" />
-                Retry
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
+  // Nothing of this organization has finished loading yet (also while redirecting to sign-in).
+  const starting = !problem && (!access || !loaded || loaded.organizationId !== organizationId)
 
-        <EmptyState
-          title="Style access unavailable"
-          description={accessError || "You do not have permission to view the Styles menu for the selected organization."}
-          actionLabel="Retry"
-          onAction={triggerRefresh}
-        />
-      </div>
-    )
-  }
-
-  if (error) {
-    return (
-      <div className="space-y-6">
-        <Card className="border-white/60 bg-white/80 shadow-[0_20px_80px_rgba(15,23,42,0.08)] backdrop-blur dark:border-white/10 dark:bg-slate-950/70">
-          <CardContent className="p-6 sm:p-8">
-            <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-              <div>
-                <p className="text-sm font-medium uppercase tracking-[0.18em] text-slate-500 dark:text-slate-400">
-                  Merchandising
-                </p>
-                <h1 className="mt-2 text-3xl font-semibold tracking-tight">
-                  Styles
-                </h1>
-                <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600 dark:text-slate-300">
-                  Manage merchandising style master data.
-                </p>
-              </div>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={triggerRefresh}
-                className="rounded-xl"
-              >
-                <RefreshCcw className="size-3.5" />
-                Retry
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
-
-        <EmptyState
-          title="Unable to load styles"
-          description={error}
-          actionLabel="Try again"
-          onAction={triggerRefresh}
-        />
-      </div>
-    )
-  }
+  const header = (
+    <ModulePageHeader
+      eyebrow="Merchandising master data"
+      title="Styles"
+      description="Create, review, and maintain style records for the selected organization."
+      badges={
+        problem
+          ? []
+          : [
+              { label: `Total ${activeTotal}`, variant: "secondary" },
+              { label: `Active ${activeOnPage}` },
+              { label: `Deleted ${deletedTotal}` },
+              ...(recentlyDeleted ? [{ label: "Recently deleted", variant: "destructive" as const }] : []),
+            ]
+      }
+      onRefresh={triggerRefresh}
+      onCreate={!problem && access?.canCreate ? openCreateDialog : undefined}
+      createLabel="New style"
+    />
+  )
 
   return (
     <div className="flex h-full min-h-0 flex-col overflow-hidden">
       <ScrollArea className="h-full">
-        <div className="space-y-6 p-4 sm:p-6 lg:p-8">
-          <Card className="overflow-hidden border-white/60 bg-white/85 shadow-[0_20px_80px_rgba(15,23,42,0.08)] backdrop-blur dark:border-white/10 dark:bg-slate-950/75">
-            <CardContent className="p-4 sm:p-8 sm:py-2">
-              <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-                <div className="space-y-1.5">
-                  <p className="text-sm font-medium uppercase tracking-[0.18em] text-slate-500 dark:text-slate-400">
-                    Merchandising master data
-                  </p>
-                  <h1 className="text-2xl font-semibold tracking-tight text-slate-950 dark:text-white sm:text-4xl">
-                    Styles
-                  </h1>
-                  <p className="max-w-2xl text-sm leading-6 text-slate-600 dark:text-slate-300">
-                    Create, review, and maintain style records for the selected organization.
-                  </p>
+        <div className={PAGE_CLASS}>
+          {starting ? (
+            <PageSkeleton />
+          ) : problem ? (
+            <>
+              {header}
+              <EmptyState
+                title={problem.title}
+                description={problem.description}
+                actionLabel={problem.actionLabel}
+                onAction={triggerRefresh}
+              />
+            </>
+          ) : (
+            <>
+              {header}
 
-                  <div className="flex flex-wrap gap-2 pt-2">
-                    <Badge variant="secondary" className="rounded-full px-3 py-1">
-                      Total {activeTotal}
-                    </Badge>
-                    <Badge variant="outline" className="rounded-full px-3 py-1">
-                      Active {activeCount}
-                    </Badge>
-                    <Badge variant="outline" className="rounded-full px-3 py-1">
-                      Deleted {deletedTotal}
-                    </Badge>
-                    {recentlyDeletedStyle ? (
-                      <Badge variant="destructive" className="rounded-full px-3 py-1">
-                        Recently deleted
-                      </Badge>
-                    ) : null}
-                  </div>
-                </div>
+              {recentlyDeleted ? (
+                <Card className="border-amber-200 bg-amber-50/80 shadow-sm dark:border-amber-500/30 dark:bg-amber-500/10">
+                  <CardContent className="p-4 sm:p-5">
+                    <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+                      <div className="space-y-1">
+                        <p className="text-sm font-semibold text-amber-950 dark:text-amber-50">Recently deleted style</p>
+                        <p className="text-sm text-amber-900/80 dark:text-amber-100/85">
+                          {getStyleLabel(recentlyDeleted)} was soft deleted and can still be restored.
+                        </p>
+                      </div>
+                      {access?.canDelete ? (
+                        <div className="flex flex-wrap gap-2">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            className="rounded-xl border-amber-300 bg-white/70 text-amber-950 hover:bg-white dark:border-amber-400/40 dark:bg-transparent dark:text-amber-50"
+                            onClick={() => openPendingAction(recentlyDeleted, "restore")}
+                          >
+                            <Undo2 className="size-3.5" />
+                            Restore
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="destructive"
+                            className="rounded-xl"
+                            onClick={() => openPendingAction(recentlyDeleted, "permanent")}
+                          >
+                            <Trash2 className="size-3.5" />
+                            Delete permanently
+                          </Button>
+                        </div>
+                      ) : null}
+                    </div>
+                  </CardContent>
+                </Card>
+              ) : null}
 
-                <div className="flex flex-col gap-3 sm:flex-row">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={triggerRefresh}
-                    className="rounded-xl"
-                  >
-                    <RefreshCcw className="size-3.5" />
-                    Refresh
-                  </Button>
-                  {accessRules?.canCreate ? (
-                    <Button
-                      type="button"
-                      onClick={openCreateDialog}
-                      className="rounded-xl"
-                    >
-                      <Plus className="size-3.5" />
-                      New style
-                    </Button>
-                  ) : null}
-                </div>
-              </div>
-            </CardContent>
-          </Card>
+              <ActiveStylesSection
+                data={styles}
+                meta={meta}
+                loading={loading}
+                page={page}
+                limit={limit}
+                filters={activeFilters}
+                access={access ?? NO_ACCESS}
+                loadBuyerOptions={loadBuyerOptions}
+                onFilterChange={(next) => {
+                  setActiveFilters(next)
+                  setPage(1)
+                }}
+                onPageChange={setPage}
+                onLimitChange={setLimit}
+                onEdit={openEditDialog}
+                onDelete={setDeleteTarget}
+              />
 
-          {recentlyDeletedStyle ? (
-            <Card className="border-amber-200 bg-amber-50/80 shadow-sm dark:border-amber-500/30 dark:bg-amber-500/10">
-              <CardContent className="p-4 sm:p-5">
-                <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-                  <div className="space-y-1">
-                    <p className="text-sm font-semibold text-amber-950 dark:text-amber-50">
-                      Recently deleted style
-                    </p>
-                    <p className="text-sm text-amber-900/80 dark:text-amber-100/85">
-                      {getStyleLabel(recentlyDeletedStyle)} was soft deleted and can still be restored.
-                    </p>
-                  </div>
-                  <div className="flex flex-wrap gap-2">
-                    {accessRules?.canUpdate ? (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        className="rounded-xl border-amber-300 bg-white/70 text-amber-950 hover:bg-white dark:border-amber-400/40 dark:bg-transparent dark:text-amber-50"
-                        onClick={() =>
-                          openPendingActionDialog(recentlyDeletedStyle, "restore")
-                        }
-                      >
-                        <Undo2 className="size-3.5" />
-                        Restore
-                      </Button>
-                    ) : null}
-                    {accessRules?.canDelete ? (
-                      <Button
-                        type="button"
-                        variant="destructive"
-                        className="rounded-xl"
-                        onClick={() =>
-                          openPendingActionDialog(recentlyDeletedStyle, "permanent")
-                        }
-                      >
-                        <Trash2 className="size-3.5" />
-                        Delete permanently
-                      </Button>
-                    ) : null}
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          ) : null}
-
-          <ActiveStylesSection
-            styles={styles}
-            meta={meta}
-            page={page}
-            limit={limit}
-            loadingStyles={loadingStyles}
-            draftFilters={draftFilters}
-            activeFilters={activeFilters}
-            buyerOptions={buyerOptions}
-            loadBuyerOptions={loadBuyerOptions}
-            onDraftFiltersChange={setDraftFilters}
-            onActiveFiltersChange={setActiveFilters}
-            onPageChange={setPage}
-            onLimitChange={setLimit}
-            onCreateStyle={openCreateDialog}
-            onEditStyle={openEditDialog}
-            onDeleteStyle={requestSoftDelete}
-            onResetFilters={resetActiveFilters}
-            onDownloadTemplate={downloadTemplate}
-            onUploadTemplate={() => uploadInputRef.current?.click()}
-            canCreateStyle={Boolean(accessRules?.canCreate)}
-            canUpdateStyle={Boolean(accessRules?.canUpdate)}
-            canDeleteStyle={Boolean(accessRules?.canDelete)}
-            downloadingTemplate={downloadingTemplate}
-            uploadingTemplate={uploadingTemplate}
-          />
-
-          <input
-            ref={uploadInputRef}
-            type="file"
-            accept=".csv,text/csv,application/vnd.ms-excel"
-            className="hidden"
-            onChange={(event) => void uploadTemplate(event.target.files?.[0])}
-          />
-
-          {accessRules?.canView ? (
-            <DeletedStylesSection
-              deletedStyles={deletedStyles}
-              deletedMeta={deletedMeta}
-              deletedPage={deletedPage}
-              deletedLimit={deletedLimit}
-              loadingDeletedStyles={loadingDeletedStyles}
-              deletedError={deletedError}
-              deletedDraftFilters={deletedDraftFilters}
-              deletedActiveFilters={deletedActiveFilters}
-              buyerOptions={buyerOptions}
-              loadBuyerOptions={loadBuyerOptions}
-              onDeletedDraftFiltersChange={setDeletedDraftFilters}
-              onDeletedActiveFiltersChange={setDeletedActiveFilters}
-              onDeletedPageChange={setDeletedPage}
-              onDeletedLimitChange={setDeletedLimit}
-              onOpenAction={openPendingActionDialog}
-              canRestoreStyle={Boolean(accessRules?.canUpdate)}
-              canPermanentlyDeleteStyle={Boolean(accessRules?.canDelete)}
-            />
-          ) : null}
+              <DeletedStylesSection
+                data={deletedStyles}
+                meta={deletedMeta}
+                loading={loading}
+                page={deletedPage}
+                limit={deletedLimit}
+                filters={deletedFilters}
+                access={access ?? NO_ACCESS}
+                loadBuyerOptions={loadBuyerOptions}
+                onFilterChange={(next) => {
+                  setDeletedFilters(next)
+                  setDeletedPage(1)
+                }}
+                onPageChange={setDeletedPage}
+                onLimitChange={setDeletedLimit}
+                onOpenAction={openPendingAction}
+              />
+            </>
+          )}
         </div>
       </ScrollArea>
 
       <StyleFormDialog
-        key={`${editorOpen ? "open" : "closed"}-${editorMode}-${editingId ?? "new"}`}
         open={editorOpen}
         mode={editorMode}
         loading={editorLoading}
         submitting={editorSubmitting}
         values={editorValues}
         errors={editorErrors}
-        selectedBuyer={selectedBuyer}
-        selectedCurrency={selectedCurrency}
+        selectedBuyer={editorBuyer}
+        selectedCurrency={editorCurrency}
         imagePreviewUrl={imagePreviewUrl}
         imageUploading={imageUploading}
         loadBuyerOptions={loadBuyerOptions}
@@ -1792,49 +912,35 @@ export function StyleWorkspace({ apiUrl }: { apiUrl: string }) {
         loadColorOptions={loadColorOptions}
         loadSizeOptions={loadSizeOptions}
         loadEmbellishmentOptions={loadEmbellishmentOptions}
-        onBuyerOptionChange={setSelectedBuyer}
-        onCurrencyOptionChange={setSelectedCurrency}
+        onBuyerOptionChange={setEditorBuyer}
+        onCurrencyOptionChange={setEditorCurrency}
         onImageUpload={uploadStyleImage}
         onValuesChange={setEditorValues}
         onOpenChange={(open) => {
-          setEditorOpen(open)
-
-          if (!open) {
-      setEditorValues(DEFAULT_FORM_VALUES)
-      setSelectedBuyer(null)
-      setSelectedCurrency(null)
-      setImagePreviewUrl("")
-      setImageUploading(false)
-      setEditorErrors([])
-      setEditorLoading(false)
-      setEditorSubmitting(false)
-            setEditingId(null)
-          }
+          if (!open) closeEditor()
         }}
         onSubmit={() => void submitEditor(editorValues)}
       />
 
       <DeleteConfirmDialog
         open={Boolean(deleteTarget)}
-        style={deleteTarget}
+        record={deleteTarget}
         working={deleteWorking}
         onOpenChange={(open) => {
-          if (!open) {
-            setDeleteTarget(null)
-          }
+          if (!open) setDeleteTarget(null)
         }}
         onConfirm={confirmSoftDelete}
       />
 
-      <RecentlyDeletedDialog
-        open={Boolean(pendingActionTarget && pendingActionMode)}
-        action={pendingActionMode ?? "restore"}
-        style={pendingActionTarget}
-        working={pendingActionWorking}
+      <DeletedActionDialog
+        open={Boolean(pendingTarget && pendingMode)}
+        action={pendingMode ?? "restore"}
+        record={pendingTarget}
+        working={pendingWorking}
         onOpenChange={(open) => {
           if (!open) {
-            setPendingActionTarget(null)
-            setPendingActionMode(null)
+            setPendingTarget(null)
+            setPendingMode(null)
           }
         }}
         onConfirm={confirmPendingAction}
