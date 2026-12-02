@@ -5,6 +5,7 @@
 import { useState } from "react"
 
 import type { AppComboboxLoadParams, AppComboboxOption } from "@/components/app-combobox"
+import { AppListPageLink } from "@/components/app-list-page-link"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 
@@ -18,6 +19,7 @@ export function PickLookupDialog({
   onOpenChange,
   onPick,
   confirmLabel = "Set",
+  listPage,
 }: {
   open: boolean
   title: string
@@ -26,6 +28,8 @@ export function PickLookupDialog({
   onOpenChange: (open: boolean) => void
   onPick: (option: AppComboboxOption) => void
   confirmLabel?: string
+  /** The looked-up list's page, linked after the title (opens in a new tab). */
+  listPage?: { href: string; label: string }
 }) {
   const [picked, setPicked] = useState<AppComboboxOption | null>(null)
   return (
@@ -38,7 +42,10 @@ export function PickLookupDialog({
     >
       <DialogContent className="flex max-h-[90dvh] flex-col gap-0 overflow-hidden p-0 sm:max-w-md">
         <DialogHeader className={`${DIALOG_HEADER_CLASS} gap-0.5`}>
-          <DialogTitle>{title}</DialogTitle>
+          <div className="flex items-center gap-1">
+            <DialogTitle>{title}</DialogTitle>
+            {listPage ? <AppListPageLink href={listPage.href} label={listPage.label} /> : null}
+          </div>
           {description ? <DialogDescription>{description}</DialogDescription> : null}
         </DialogHeader>
         <div className="min-h-0 flex-1 overflow-y-auto px-6 py-4">

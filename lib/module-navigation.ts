@@ -394,6 +394,11 @@ export const MODULE_NAVIGATION: ModuleNavigationItem[] = [
                 permissionMenuName: "GMT Cost Scope Setup",
               },
               {
+                label: "GMT Part Setup",
+                href: "/merchandising/masters/gmt-parts",
+                permissionMenuName: "GMT Part Setup",
+              },
+              {
                 label: "Color Setup",
                 href: "/merchandising/masters/colors",
                 permissionMenuName: "Color Setup",

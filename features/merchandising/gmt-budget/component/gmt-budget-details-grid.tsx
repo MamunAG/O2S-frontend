@@ -9,6 +9,7 @@ import { ClipboardPaste, Copy, CopyPlus, Eraser, ListPlus, MoreHorizontal, Plus,
 import { toast } from "sonner"
 
 import type { AppComboboxLoadParams, AppComboboxOption } from "@/components/app-combobox"
+import { AppListPageLink } from "@/components/app-list-page-link"
 import { AppSelect } from "@/components/app-select"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -341,7 +342,12 @@ export function GmtBudgetDetailsGrid({
               <th rowSpan={2} className={cn(TH_CLASS, "min-w-28")}>Size</th>
               <th rowSpan={2} className={cn(TH_CLASS, "min-w-28")}>Color</th>
               <th rowSpan={2} className={cn(TH_CLASS, "min-w-40")}>Fabric Color</th>
-              <th rowSpan={2} className={cn(TH_CLASS, "min-w-36")}>GMT Parts</th>
+              <th rowSpan={2} className={cn(TH_CLASS, "min-w-36")}>
+                <span className="inline-flex items-center gap-1">
+                  GMT Parts
+                  <AppListPageLink href="/merchandising/masters/gmt-parts" label="GMT part" className="size-3.5 [&>svg]:size-3" />
+                </span>
+              </th>
               <th rowSpan={2} className={cn(TH_CLASS, "w-20")}>Fabric GSM</th>
               <th rowSpan={2} className={cn(TH_CLASS, "w-20")}>Finish Dia / Width</th>
               <th rowSpan={2} className={cn(TH_CLASS, "w-20")}>Fabric Form</th>
@@ -548,6 +554,7 @@ export function GmtBudgetDetailsGrid({
         title={picker === "fabric" ? "Change fabric / item" : "Change GMT parts"}
         description={`Sets it on the ${selected.size} checked row(s); nothing else on them changes.`}
         loadItems={picker === "fabric" ? loadMaterials : loadParts}
+        listPage={picker === "fabric" ? undefined : { href: "/merchandising/masters/gmt-parts", label: "GMT part" }}
         onOpenChange={(open) => !open && setPicker(null)}
         onPick={(option) => {
           if (picker === "fabric") void changeFabricOfSelected(option)
