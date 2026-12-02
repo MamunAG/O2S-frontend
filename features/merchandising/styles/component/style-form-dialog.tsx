@@ -426,21 +426,21 @@ function StyleForm({
 
   return (
     <form
-      className="flex h-full max-h-[95dvh] min-h-0 flex-col sm:max-h-[calc(100vh-2rem)]"
+      className="flex h-full max-h-[95dvh] min-h-0 w-full min-w-0 max-w-full flex-col overflow-hidden sm:max-h-[calc(100vh-2rem)]"
       onSubmit={(event) => {
         event.preventDefault()
         onSubmit()
       }}
     >
-      <div className="border-b border-slate-200/70 bg-white/80 py-1 pl-6 pr-10 dark:border-white/10 dark:bg-[#0a0d19]/95">
+      <div className="min-w-0 border-b border-slate-200/70 bg-white/80 py-1 pl-4 pr-10 dark:border-white/10 dark:bg-[#0a0d19]/95 sm:pl-6">
         <DialogHeader className="gap-0.5">
           <DialogTitle>{mode === "create" ? "Create style" : "Edit style"}</DialogTitle>
-          <DialogDescription>
+          <DialogDescription className="line-clamp-2 sm:line-clamp-none">
             Manage the parent style information and the color, size, and embellishment mappings.
           </DialogDescription>
         </DialogHeader>
 
-        <div className="mt-2 flex gap-2 overflow-x-auto overscroll-x-contain pb-1 lg:hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <div className="mt-2 flex min-w-0 gap-2 overflow-x-auto overscroll-x-contain pb-1 lg:hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {STYLE_DIALOG_SECTIONS.map((section) => (
             <button
               key={section.id}
@@ -507,8 +507,13 @@ function StyleForm({
           </nav>
         </aside>
 
-        <ScrollArea className="h-full min-h-0 min-w-0" viewportRef={scrollViewportRef} onScrollCapture={handleScroll}>
-          <div className="space-y-2.5 p-2 sm:p-3">
+        <ScrollArea
+          className="h-full min-h-0 w-full min-w-0 max-w-full overflow-hidden"
+          viewportClassName="overflow-x-hidden [&>div]:!block [&>div]:!w-full [&>div]:!min-w-0 [&>div]:!max-w-full"
+          viewportRef={scrollViewportRef}
+          onScrollCapture={handleScroll}
+        >
+          <div className="w-full min-w-0 max-w-full space-y-2.5 p-2 sm:p-3">
             {loading ? (
               <div className="grid gap-4 md:grid-cols-2">
                 {Array.from({ length: 12 }).map((_, index) => (
@@ -661,7 +666,7 @@ function StyleForm({
                   <CardHeader className="px-4 pb-2 pt-3">
                     <CardTitle className="text-sm">Production / SMV</CardTitle>
                   </CardHeader>
-                  <CardContent className="grid min-w-0 gap-4 px-3 pb-3 sm:px-4 md:grid-cols-2 xl:grid-cols-3">
+                  <CardContent className="grid min-w-0 grid-cols-2 gap-3 px-3 pb-3 sm:gap-4 sm:px-4 xl:grid-cols-3">
                     {([
                       ["cmSewing", "CM Sewing"],
                       ["smvSewing", "SMV Sewing"],
@@ -724,17 +729,17 @@ function StyleForm({
                     <CardTitle className="text-sm">Remarks / Status</CardTitle>
                   </CardHeader>
                   <CardContent className="grid gap-4 px-3 pb-3 sm:px-4 lg:grid-cols-[minmax(0,1fr)_18rem]">
-                    <div className="space-y-2">
+                    <div className="min-w-0 space-y-2">
                       <FieldLabel>Remarks</FieldLabel>
                       <Textarea className="rounded-md text-sm" value={values.remarks} onChange={(event) => update("remarks", event.target.value)} rows={4} placeholder="Optional remarks" />
                     </div>
-                    <div className="rounded-lg border border-slate-200 bg-slate-50/80 p-4 dark:border-white/10 dark:bg-white/3">
+                    <div className="min-w-0 rounded-lg border border-slate-200 bg-slate-50/80 p-3 dark:border-white/10 dark:bg-white/3 sm:p-4">
                       <div className="flex items-center justify-between gap-4">
                         <div>
                           <p className="text-sm font-medium">Active</p>
                           <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Active styles can be selected in merchandising flows.</p>
                         </div>
-                        <Switch checked={values.isActive} onCheckedChange={(checked) => update("isActive", checked)} />
+                        <Switch className="shrink-0" checked={values.isActive} onCheckedChange={(checked) => update("isActive", checked)} />
                       </div>
                     </div>
                   </CardContent>
@@ -745,7 +750,7 @@ function StyleForm({
         </ScrollArea>
       </div>
 
-      <div className="border-t border-slate-200/70 bg-white/80 px-6 py-2 dark:border-white/10 dark:bg-[#0a0d19]/95">
+      <div className="border-t border-slate-200/70 bg-white/80 px-4 py-2 dark:border-white/10 dark:bg-[#0a0d19]/95 sm:px-6">
         <DialogFooter>
           <Button
             type="button"
@@ -772,7 +777,7 @@ function StyleForm({
 export function StyleFormDialog({ open, ...form }: StyleFormDialogProps) {
   return (
     <Dialog open={open} onOpenChange={form.onOpenChange}>
-      <DialogContent className="h-[95dvh] max-h-[95dvh] w-[calc(100vw-1rem)] max-w-[calc(100vw-1rem)] gap-0 overflow-hidden rounded-xl border-slate-200/70 bg-slate-50 p-0 shadow-2xl dark:border-white/10 dark:bg-[#080a14] sm:h-[calc(100vh-2rem)] sm:max-h-[calc(100vh-2rem)] sm:max-w-7xl sm:rounded-lg">
+      <DialogContent className="h-[95dvh] max-h-[95dvh] w-[calc(100vw-1rem)] max-w-[calc(100vw-1rem)] grid-cols-[minmax(0,1fr)] gap-0 overflow-hidden rounded-xl border-slate-200/70 bg-slate-50 p-0 shadow-2xl dark:border-white/10 dark:bg-[#080a14] sm:h-[calc(100vh-2rem)] sm:max-h-[calc(100vh-2rem)] sm:max-w-7xl sm:rounded-lg">
         <StyleForm {...form} />
       </DialogContent>
     </Dialog>
