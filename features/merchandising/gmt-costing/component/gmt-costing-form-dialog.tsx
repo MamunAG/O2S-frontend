@@ -394,7 +394,7 @@ export function GmtCostingFormDialog({
     files: costing.lstFile.length,
   }
 
-  function sectionCard(id: SectionId, heading: string, body: React.ReactNode, actions?: React.ReactNode) {
+  function sectionCard(id: SectionId, heading: React.ReactNode, body: React.ReactNode, actions?: React.ReactNode) {
     return (
       <Card
         ref={(el) => {
@@ -629,7 +629,14 @@ export function GmtCostingFormDialog({
 
                       {sectionCard(
                         "wastage",
-                        "GMT Wastage",
+                        <span className="flex items-center gap-1">
+                          GMT Wastage
+                          <AppListPageLink
+                            href="/merchandising/masters/gmt-cost-scopes"
+                            label="GMT cost scope (GMT process)"
+                            className="size-3.5 [&>svg]:size-3"
+                          />
+                        </span>,
                         <WastageSection
                           rows={costing.lstDetails}
                           scopes={scopes}
