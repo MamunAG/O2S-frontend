@@ -20,6 +20,7 @@ import {
 import { toast } from "sonner"
 
 import type { AppComboboxLoadParams, AppComboboxOption } from "@/components/app-combobox"
+import { AppListPageLink } from "@/components/app-list-page-link"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -297,7 +298,12 @@ export function GmtDetailsGrid({
               <th rowSpan={2} className={cn(TH_CLASS, "min-w-32")}>Size</th>
               <th rowSpan={2} className={cn(TH_CLASS, "min-w-32")}>Color</th>
               <th rowSpan={2} className={cn(TH_CLASS, "min-w-40")}>Fabric Color</th>
-              <th rowSpan={2} className={cn(TH_CLASS, "min-w-36")}>GMT Parts</th>
+              <th rowSpan={2} className={cn(TH_CLASS, "min-w-36")}>
+                <span className="inline-flex items-center gap-1">
+                  GMT Parts
+                  <AppListPageLink href="/merchandising/masters/gmt-parts" label="GMT part" className="size-3.5 [&>svg]:size-3" />
+                </span>
+              </th>
               <th rowSpan={2} className={cn(TH_CLASS, "w-24")}>Fabric GSM</th>
               <th rowSpan={2} className={cn(TH_CLASS, "w-24")}>Finish Dia/ Width</th>
               <th rowSpan={2} className={cn(TH_CLASS, "w-24")}>Fabric Form</th>
@@ -553,6 +559,7 @@ export function GmtDetailsGrid({
         title={picker === "fabric" ? "Change fabric / item" : "Change GMT parts"}
         description={`Sets it on the ${selected.size} checked row(s); nothing else on them changes.`}
         loadItems={picker === "fabric" ? loadMaterials : loadParts}
+        listPage={picker === "fabric" ? undefined : { href: "/merchandising/masters/gmt-parts", label: "GMT part" }}
         onOpenChange={(open) => !open && setPicker(null)}
         onPick={(option) => {
           if (picker === "fabric") void changeFabricOfSelected(option)
