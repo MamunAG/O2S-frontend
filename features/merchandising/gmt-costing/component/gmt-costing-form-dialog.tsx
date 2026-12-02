@@ -648,7 +648,14 @@ export function GmtCostingFormDialog({
 
                       {sectionCard(
                         "other-cost",
-                        "Other Cost",
+                        <span className="flex items-center gap-1">
+                          Other Cost
+                          <AppListPageLink
+                            href="/merchandising/masters/gmt-cost-scopes"
+                            label="GMT cost scope (other cost)"
+                            className="size-3.5 [&>svg]:size-3"
+                          />
+                        </span>,
                         <OtherCostSection
                           rows={costing.lstGMTOtherCost}
                           scopes={scopes}
@@ -671,7 +678,14 @@ export function GmtCostingFormDialog({
 
                       {sectionCard(
                         "commission",
-                        "Commission",
+                        <span className="flex items-center gap-1">
+                          Commission
+                          <AppListPageLink
+                            href="/merchandising/masters/gmt-cost-scopes"
+                            label="GMT cost scope (commission)"
+                            className="size-3.5 [&>svg]:size-3"
+                          />
+                        </span>,
                         <CommissionSection
                           rows={costing.lstGMTCommission}
                           scopes={scopes}
