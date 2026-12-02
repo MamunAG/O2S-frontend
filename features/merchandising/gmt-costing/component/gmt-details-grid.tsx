@@ -283,7 +283,7 @@ export function GmtDetailsGrid({
         <table className="w-full min-w-[2900px] border-collapse text-xs">
           <thead className="bg-slate-50/80 dark:bg-white/5">
             <tr className="border-b">
-              <th rowSpan={2} className={cn(TH_CLASS, "sticky left-0 z-10 w-16 bg-slate-50 dark:bg-[#17131d]")}>
+              <th rowSpan={2} className={cn(TH_CLASS, "w-16 sm:sticky sm:left-0 sm:z-10 bg-slate-50 dark:bg-[#17131d]")}>
                 <div className="flex items-center gap-1.5">
                   <Checkbox
                     checked={allSelected ? true : selected.size ? "indeterminate" : false}
@@ -293,7 +293,7 @@ export function GmtDetailsGrid({
                   SL
                 </div>
               </th>
-              <th rowSpan={2} className={cn(TH_CLASS, "sticky left-16 z-10 min-w-56 bg-slate-50 dark:bg-[#17131d]")}>Fabric / Item</th>
+              <th rowSpan={2} className={cn(TH_CLASS, "min-w-56 sm:sticky sm:left-16 sm:z-10 bg-slate-50 dark:bg-[#17131d]")}>Fabric / Item</th>
               <th rowSpan={2} className={cn(TH_CLASS, "min-w-32")}>Size</th>
               <th rowSpan={2} className={cn(TH_CLASS, "min-w-32")}>Color</th>
               <th rowSpan={2} className={cn(TH_CLASS, "min-w-40")}>Fabric Color</th>
@@ -315,7 +315,7 @@ export function GmtDetailsGrid({
               <th rowSpan={2} className={cn(TH_CLASS, "w-20")}>Collar %</th>
               <th rowSpan={2} className={cn(TH_CLASS, "w-20")}>Collar Qty</th>
               <th rowSpan={2} className={cn(TH_CLASS, "min-w-44")}>Remarks</th>
-              <th rowSpan={2} className={cn(TH_CLASS, "sticky right-0 z-10 w-14 bg-slate-50 text-right dark:bg-[#17131d]")}>Action</th>
+              <th rowSpan={2} className={cn(TH_CLASS, "w-14 sm:sticky sm:right-0 sm:z-10 bg-slate-50 text-right dark:bg-[#17131d]")}>Action</th>
             </tr>
             <tr className="border-b">
               <th className={cn(TH_CLASS, "w-24")} title="A">Pcs GMT</th>
@@ -341,7 +341,7 @@ export function GmtDetailsGrid({
               const stickyBg = checked ? "bg-blue-50 dark:bg-[#1a2140]" : "bg-white dark:bg-[#17131d]"
               return (
                 <tr key={row.clientId} className={cn("border-b align-middle transition-colors", checked ? "bg-blue-50/70 dark:bg-blue-500/10" : "hover:bg-muted/40")}>
-                  <td className={cn(TD_CLASS, "sticky left-0 z-[1]", stickyBg)}>
+                  <td className={cn(TD_CLASS, "sm:sticky sm:left-0 sm:z-[1]", stickyBg)}>
                     <div className="flex items-center gap-1.5">
                       <Checkbox
                         checked={checked}
@@ -356,7 +356,7 @@ export function GmtDetailsGrid({
                       <span className="tabular-nums">{index + 1}</span>
                     </div>
                   </td>
-                  <td className={cn(TD_CLASS, "sticky left-16 z-[1]", stickyBg)}>
+                  <td className={cn(TD_CLASS, "sm:sticky sm:left-16 sm:z-[1]", stickyBg)}>
                     <LookupCombobox
                       value={row.fabricItemId}
                       label={row.fabricItemName}
@@ -481,7 +481,7 @@ export function GmtDetailsGrid({
                   <td className={TD_CLASS}>
                     <TextCell value={row.remarks} readOnly={readOnly} maxLength={500} onChange={(v) => patch(row.clientId, (r) => ({ ...r, remarks: v }))} />
                   </td>
-                  <td className={cn(TD_CLASS, "sticky right-0 z-[1] text-right", stickyBg)}>
+                  <td className={cn(TD_CLASS, "text-right sm:sticky sm:right-0 sm:z-[1]", stickyBg)}>
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
                         <Button type="button" variant="ghost" size="icon-sm" aria-label="Row actions">
