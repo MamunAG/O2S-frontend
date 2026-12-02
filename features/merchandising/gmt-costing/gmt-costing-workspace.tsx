@@ -317,9 +317,9 @@ export function GmtCostingWorkspace({ apiUrl }: { apiUrl: string }) {
           access={access ?? NO_ACCESS}
           onAuthFailure={handleAuthFailure}
           onOpenChange={setEditorOpen}
-          onSaved={(id) => {
+          onSaved={() => {
             triggerRefresh()
-            setEditor({ open: true, mode: "edit", id })
+            setEditor(CLOSED_EDITOR)
           }}
         />
       ) : null}

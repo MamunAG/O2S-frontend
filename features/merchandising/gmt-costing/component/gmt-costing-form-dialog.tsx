@@ -16,6 +16,7 @@ import {
   Loader2,
   Paperclip,
   Percent,
+  Plus,
   Settings2,
   Truck,
   Users,
@@ -190,7 +191,8 @@ export function GmtCostingFormDialog({
   access: AccessRules
   onAuthFailure: (message: string) => boolean
   onOpenChange: (open: boolean) => void
-  onSaved: (id: string) => void
+  /** Called after a save; the caller closes the dialog. */
+  onSaved: () => void
 }) {
   const [mode, setMode] = useState<GmtCostingDialogMode>(initialMode)
   const readOnly = mode === "view"
@@ -361,22 +363,15 @@ export function GmtCostingFormDialog({
       )
       if (costing.id) {
         await updateGmtCosting(ctx, costing.id, body)
-        const reloaded = costingFromDto(await fetchGmtCosting(ctx, costing.id))
-        setCosting(reloaded)
-        setDirty(false)
         toast.success("GMT costing updated.")
-        onSaved(reloaded.id)
       } else {
-        const saved = costingFromDto(await createGmtCosting(ctx, body))
-        setCosting(saved)
-        setMode("edit")
-        setDirty(false)
+        await createGmtCosting(ctx, body)
         toast.success("GMT costing saved.")
-        onSaved(saved.id)
       }
+      setDirty(false)
+      onSaved()
     } catch (caught) {
       setErrors([fail(caught, "Unable to save the GMT costing.")])
-    } finally {
       setSaving(false)
     }
   }
@@ -399,7 +394,7 @@ export function GmtCostingFormDialog({
     files: costing.lstFile.length,
   }
 
-  function sectionCard(id: SectionId, heading: string, body: React.ReactNode, actions?: React.ReactNode) {
+  function sectionCard(id: SectionId, heading: React.ReactNode, body: React.ReactNode, actions?: React.ReactNode) {
     return (
       <Card
         ref={(el) => {
@@ -634,7 +629,14 @@ export function GmtCostingFormDialog({
 
                       {sectionCard(
                         "wastage",
-                        "GMT Wastage",
+                        <span className="flex items-center gap-1">
+                          GMT Wastage
+                          <AppListPageLink
+                            href="/merchandising/masters/gmt-cost-scopes"
+                            label="GMT cost scope (GMT process)"
+                            className="size-3.5 [&>svg]:size-3"
+                          />
+                        </span>,
                         <WastageSection
                           rows={costing.lstDetails}
                           scopes={scopes}
@@ -646,7 +648,14 @@ export function GmtCostingFormDialog({
 
                       {sectionCard(
                         "other-cost",
-                        "Other Cost",
+                        <span className="flex items-center gap-1">
+                          Other Cost
+                          <AppListPageLink
+                            href="/merchandising/masters/gmt-cost-scopes"
+                            label="GMT cost scope (other cost)"
+                            className="size-3.5 [&>svg]:size-3"
+                          />
+                        </span>,
                         <OtherCostSection
                           rows={costing.lstGMTOtherCost}
                           scopes={scopes}
@@ -654,17 +663,46 @@ export function GmtCostingFormDialog({
                           readOnly={readOnly}
                           onChange={(lstGMTOtherCost) => update({ lstGMTOtherCost })}
                         />,
+                        !readOnly ? (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            className="rounded-lg"
+                            onClick={() => update({ lstGMTOtherCost: [...costing.lstGMTOtherCost, emptyOtherCost()] })}
+                          >
+                            <Plus className="size-3" /> Add cost
+                          </Button>
+                        ) : null,
                       )}
 
                       {sectionCard(
                         "commission",
-                        "Commission",
+                        <span className="flex items-center gap-1">
+                          Commission
+                          <AppListPageLink
+                            href="/merchandising/masters/gmt-cost-scopes"
+                            label="GMT cost scope (commission)"
+                            className="size-3.5 [&>svg]:size-3"
+                          />
+                        </span>,
                         <CommissionSection
                           rows={costing.lstGMTCommission}
                           scopes={scopes}
                           readOnly={readOnly}
                           onChange={(lstGMTCommission) => update({ lstGMTCommission })}
                         />,
+                        !readOnly ? (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            className="rounded-lg"
+                            onClick={() => update({ lstGMTCommission: [...costing.lstGMTCommission, emptyCommission()] })}
+                          >
+                            <Plus className="size-3" /> Add commission
+                          </Button>
+                        ) : null,
                       )}
 
                       {sectionCard(
