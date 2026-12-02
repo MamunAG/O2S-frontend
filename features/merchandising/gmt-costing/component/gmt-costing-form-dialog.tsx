@@ -191,7 +191,8 @@ export function GmtCostingFormDialog({
   access: AccessRules
   onAuthFailure: (message: string) => boolean
   onOpenChange: (open: boolean) => void
-  onSaved: (id: string) => void
+  /** Called after a save; the caller closes the dialog. */
+  onSaved: () => void
 }) {
   const [mode, setMode] = useState<GmtCostingDialogMode>(initialMode)
   const readOnly = mode === "view"
@@ -362,22 +363,15 @@ export function GmtCostingFormDialog({
       )
       if (costing.id) {
         await updateGmtCosting(ctx, costing.id, body)
-        const reloaded = costingFromDto(await fetchGmtCosting(ctx, costing.id))
-        setCosting(reloaded)
-        setDirty(false)
         toast.success("GMT costing updated.")
-        onSaved(reloaded.id)
       } else {
-        const saved = costingFromDto(await createGmtCosting(ctx, body))
-        setCosting(saved)
-        setMode("edit")
-        setDirty(false)
+        await createGmtCosting(ctx, body)
         toast.success("GMT costing saved.")
-        onSaved(saved.id)
       }
+      setDirty(false)
+      onSaved()
     } catch (caught) {
       setErrors([fail(caught, "Unable to save the GMT costing.")])
-    } finally {
       setSaving(false)
     }
   }
