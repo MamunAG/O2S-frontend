@@ -60,6 +60,9 @@ const STYLE_MENU_NAME = "Style Setup"
 const NO_ACCESS: StyleAccessRules = { canView: false, canCreate: false, canUpdate: false, canDelete: false }
 const FULL_ACCESS: StyleAccessRules = { canView: true, canCreate: true, canUpdate: true, canDelete: true }
 
+/** The currency a new style starts with (matched on the currency code). */
+const DEFAULT_CURRENCY_CODE = "USD"
+
 const CARD_CLASS =
   "overflow-hidden border-white/60 bg-white/85 shadow-[0_20px_80px_rgba(15,23,42,0.08)] backdrop-blur dark:border-white/10 dark:bg-slate-950/75"
 
@@ -543,6 +546,37 @@ export function StyleWorkspace({ apiUrl }: { apiUrl: string }) {
     setEditorMode("create")
     setEditingId(null)
     setEditorOpen(true)
+    void selectDefaultCurrency(editorSessionRef.current)
+  }
+
+  /** A new style starts in USD, unless the user picked a currency before the lookup answered. */
+  async function selectDefaultCurrency(session: number) {
+    const token = readToken()
+    if (!token) return
+
+    try {
+      const response = await fetchCurrencies({
+        apiUrl,
+        accessToken: token,
+        page: 1,
+        limit: 10,
+        filters: { currencyCode: DEFAULT_CURRENCY_CODE },
+        organizationId,
+      })
+      const usd = response.items.find(
+        (currency) => currency.currencyCode?.trim().toUpperCase() === DEFAULT_CURRENCY_CODE,
+      )
+      if (!usd || editorSessionRef.current !== session) return
+
+      const option = {
+        value: usd.id,
+        label: usd.currencyName?.trim() || usd.currencyCode?.trim() || DEFAULT_CURRENCY_CODE,
+      }
+      setEditorValues((current) => (current.currencyId ? current : { ...current, currencyId: option.value }))
+      setEditorCurrency((current) => current ?? option)
+    } catch {
+      // No default then: the user picks the currency, as before.
+    }
   }
 
   const openEditDialog = useCallback(async (id: string) => {
