@@ -85,9 +85,9 @@ const STYLE_DIALOG_SECTIONS: Array<{
   icon: typeof Info
 }> = [
     { id: "basic-info", label: "Basic Info", icon: Info },
-    { id: "production-smv", label: "Production / SMV", icon: Settings },
     { id: "colors", label: "Colors", icon: Palette },
     { id: "sizes", label: "Sizes", icon: Ruler },
+    { id: "production-smv", label: "Production / SMV", icon: Settings },
     { id: "embellishments", label: "Embellishments", icon: Sparkles },
     { id: "remarks-status", label: "Remarks / Status", icon: MessageSquare },
   ]
@@ -658,6 +658,26 @@ function StyleForm({
                   </CardContent>
                 </Card>
 
+                <ChildMappingCard
+                  sectionId="colors"
+                  sectionRef={setSectionRef("colors")}
+                  title="Color mappings"
+                  addLabel="Add color"
+                  placeholder="Search color"
+                  values={values.colors}
+                  loadItems={loadColorOptions}
+                  onChange={(nextValues) => update("colors", nextValues)}
+                />
+                <ChildMappingCard
+                  sectionId="sizes"
+                  sectionRef={setSectionRef("sizes")}
+                  title="Size mappings"
+                  addLabel="Add size"
+                  placeholder="Search size"
+                  values={values.sizes}
+                  loadItems={loadSizeOptions}
+                  onChange={(nextValues) => update("sizes", nextValues)}
+                />
                 <Card
                   id="production-smv"
                   ref={setSectionRef("production-smv")}
@@ -688,27 +708,6 @@ function StyleForm({
                     ))}
                   </CardContent>
                 </Card>
-
-                <ChildMappingCard
-                  sectionId="colors"
-                  sectionRef={setSectionRef("colors")}
-                  title="Color mappings"
-                  addLabel="Add color"
-                  placeholder="Search color"
-                  values={values.colors}
-                  loadItems={loadColorOptions}
-                  onChange={(nextValues) => update("colors", nextValues)}
-                />
-                <ChildMappingCard
-                  sectionId="sizes"
-                  sectionRef={setSectionRef("sizes")}
-                  title="Size mappings"
-                  addLabel="Add size"
-                  placeholder="Search size"
-                  values={values.sizes}
-                  loadItems={loadSizeOptions}
-                  onChange={(nextValues) => update("sizes", nextValues)}
-                />
                 <ChildMappingCard
                   sectionId="embellishments"
                   sectionRef={setSectionRef("embellishments")}
