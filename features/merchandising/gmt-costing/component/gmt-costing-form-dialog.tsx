@@ -16,6 +16,7 @@ import {
   Loader2,
   Paperclip,
   Percent,
+  Plus,
   Settings2,
   Truck,
   Users,
@@ -654,6 +655,17 @@ export function GmtCostingFormDialog({
                           readOnly={readOnly}
                           onChange={(lstGMTOtherCost) => update({ lstGMTOtherCost })}
                         />,
+                        !readOnly ? (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            className="rounded-lg"
+                            onClick={() => update({ lstGMTOtherCost: [...costing.lstGMTOtherCost, emptyOtherCost()] })}
+                          >
+                            <Plus className="size-3" /> Add cost
+                          </Button>
+                        ) : null,
                       )}
 
                       {sectionCard(

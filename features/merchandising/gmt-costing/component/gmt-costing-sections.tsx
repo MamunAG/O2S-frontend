@@ -19,7 +19,6 @@ import { cn } from "@/lib/utils"
 import {
   comboKeyOf,
   emptyCommission,
-  emptyOtherCost,
   gmtWastageTotalOf,
   newClientId,
   num,
@@ -181,15 +180,8 @@ export function OtherCostSection({
           </tr>
         ))}
       </Table>
-      <div className="flex items-center justify-between text-xs">
-        <span>
-          Total <b className="tabular-nums">{formatNumber(total)}</b> / pcs
-        </span>
-        {!readOnly ? (
-          <Button type="button" size="sm" variant="outline" className="rounded-lg" onClick={() => onChange([...rows, emptyOtherCost()])}>
-            <Plus className="size-3" /> Add cost
-          </Button>
-        ) : null}
+      <div className="text-xs">
+        Total <b className="tabular-nums">{formatNumber(total)}</b> / pcs
       </div>
       {options.length === 0 ? <p className="text-[11px] text-slate-500">No cost scope is marked as an other cost (GMT Cost Scope setup).</p> : null}
     </div>
