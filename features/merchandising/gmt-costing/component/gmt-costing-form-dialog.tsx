@@ -46,7 +46,9 @@ import {
   fetchStyleInfo,
   loadBuyerOptions,
   loadColorOptions,
+  loadCommissionScopeOptions,
   loadMaterialOptions,
+  loadOtherCostScopeOptions,
   loadPartOptions,
   loadStyleOptions,
   loadSupplierOptions,
@@ -306,6 +308,8 @@ export function GmtCostingFormDialog({
   const loadParts = useCallback((p: AppComboboxLoadParams) => loadPartOptions(ctx, p), [ctx])
   const loadColors = useCallback((p: AppComboboxLoadParams) => loadColorOptions(ctx, p), [ctx])
   const loadSuppliers = useCallback((p: AppComboboxLoadParams) => loadSupplierOptions(ctx, p), [ctx])
+  const loadOtherCostScopes = useCallback((p: AppComboboxLoadParams) => loadOtherCostScopeOptions(ctx, p), [ctx])
+  const loadCommissionScopes = useCallback((p: AppComboboxLoadParams) => loadCommissionScopeOptions(ctx, p), [ctx])
   const resolveMaterial = useCallback(
     async (id: string) => {
       const info = await fetchMaterialInfo(ctx, id)
@@ -661,6 +665,7 @@ export function GmtCostingFormDialog({
                           scopes={scopes}
                           style={style}
                           readOnly={readOnly}
+                          loadCosts={loadOtherCostScopes}
                           onChange={(lstGMTOtherCost) => update({ lstGMTOtherCost })}
                         />,
                         !readOnly ? (
@@ -688,8 +693,8 @@ export function GmtCostingFormDialog({
                         </span>,
                         <CommissionSection
                           rows={costing.lstGMTCommission}
-                          scopes={scopes}
                           readOnly={readOnly}
+                          loadCommissions={loadCommissionScopes}
                           onChange={(lstGMTCommission) => update({ lstGMTCommission })}
                         />,
                         !readOnly ? (

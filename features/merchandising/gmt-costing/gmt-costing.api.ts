@@ -204,6 +204,18 @@ export const loadMaterialOptions = (ctx: ApiContext, p: LoadParams) =>
     name: p.query, isActive: true, pageNumber: p.page, pageSize: p.limit,
   })
 
+/** Cost scopes marked as an other cost, searched by name on the server (the Other Cost rows' picker). */
+export const loadOtherCostScopeOptions = (ctx: ApiContext, p: LoadParams) =>
+  selectOptions(ctx, `${MERCH}/gmt-cost-scope`, (r) => String(r.name ?? ""), {
+    name: p.query, isActive: true, isOtherTypeCost: true, pageNumber: p.page, pageSize: p.limit,
+  })
+
+/** Cost scopes marked as a commission, searched by name on the server (the Commission rows' picker). */
+export const loadCommissionScopeOptions = (ctx: ApiContext, p: LoadParams) =>
+  selectOptions(ctx, `${MERCH}/gmt-cost-scope`, (r) => String(r.name ?? ""), {
+    name: p.query, isActive: true, isCommission: true, pageNumber: p.page, pageSize: p.limit,
+  })
+
 /** A material's unit and group (the group decides Is Color Wise). Null when it cannot be read. */
 export async function fetchMaterialInfo(ctx: ApiContext, id: string): Promise<MaterialInfo | null> {
   try {

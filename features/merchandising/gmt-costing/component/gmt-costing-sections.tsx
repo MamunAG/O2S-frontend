@@ -40,8 +40,6 @@ import { CELL_INPUT_CLASS, COMBO_CONTENT_CLASS, FIELD_CLASS, FieldLabel, LookupC
 
 type Load = (params: AppComboboxLoadParams) => Promise<{ items: AppComboboxOption[]; hasNextPage: boolean }>
 
-const scopeOptions = (scopes: CostScope[]) => scopes.map((s) => ({ value: String(s.id), label: s.name }))
-
 export function ScopePicker({
   value,
   label,
@@ -106,15 +104,18 @@ export function OtherCostSection({
   scopes,
   style,
   readOnly,
+  loadCosts,
   onChange,
 }: {
   rows: GmtOtherCost[]
   scopes: CostScope[]
   style: StyleInfo | null
   readOnly: boolean
+  /** Searches the other-cost scopes on the server, so one added in another tab is found. */
+  loadCosts: Load
   onChange: (rows: GmtOtherCost[]) => void
 }) {
-  const options = useMemo(() => scopeOptions(scopes.filter((s) => s.isOtherTypeCost)), [scopes])
+  const hasCostScopes = useMemo(() => scopes.some((s) => s.isOtherTypeCost), [scopes])
   const patch = (id: string, change: Partial<GmtOtherCost>) => onChange(rows.map((r) => (r.clientId === id ? { ...r, ...change } : r)))
   const total = rows.reduce((s, r) => s + num(r.costPerPcsGmt), 0)
   return (
@@ -137,10 +138,10 @@ export function OtherCostSection({
           <tr key={row.clientId} className="border-b">
             <td className={TD_CLASS}>{i + 1}</td>
             <td className={TD_CLASS}>
-              <ScopePicker
+              <LookupCombobox
                 value={row.costId}
                 label={row.costName}
-                options={options}
+                loadItems={loadCosts}
                 disabled={readOnly}
                 placeholder="Cost"
                 onChange={(o) => patch(row.clientId, { costId: o ? String(o.value) : "", costName: o?.label ?? "" })}
@@ -182,7 +183,7 @@ export function OtherCostSection({
       <div className="text-xs">
         Total <b className="tabular-nums">{formatNumber(total)}</b> / pcs
       </div>
-      {options.length === 0 ? <p className="text-[11px] text-slate-500">No cost scope is marked as an other cost (GMT Cost Scope setup).</p> : null}
+      {!hasCostScopes ? <p className="text-[11px] text-slate-500">No cost scope is marked as an other cost (GMT Cost Scope setup).</p> : null}
     </div>
   )
 }
@@ -232,16 +233,16 @@ export function ColorPicker({
 
 export function CommissionSection({
   rows,
-  scopes,
   readOnly,
+  loadCommissions,
   onChange,
 }: {
   rows: GmtCommission[]
-  scopes: CostScope[]
   readOnly: boolean
+  /** Searches the commission scopes on the server, so one added in another tab is found. */
+  loadCommissions: Load
   onChange: (rows: GmtCommission[]) => void
 }) {
-  const options = useMemo(() => scopeOptions(scopes.filter((s) => s.isCommission)), [scopes])
   const patch = (id: string, change: Partial<GmtCommission>) => onChange(rows.map((r) => (r.clientId === id ? { ...r, ...change } : r)))
   return (
     <div className="space-y-2">
@@ -262,10 +263,10 @@ export function CommissionSection({
           <tr key={row.clientId} className="border-b">
             <td className={TD_CLASS}>{i + 1}</td>
             <td className={TD_CLASS}>
-              <ScopePicker
+              <LookupCombobox
                 value={row.commissionId}
                 label={row.commissionName}
-                options={options}
+                loadItems={loadCommissions}
                 disabled={readOnly}
                 placeholder="Commission"
                 onChange={(o) => patch(row.clientId, { commissionId: o ? String(o.value) : "", commissionName: o?.label ?? "" })}
