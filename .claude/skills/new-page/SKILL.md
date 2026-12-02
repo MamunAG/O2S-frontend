@@ -360,6 +360,9 @@ when open, `aria-expanded`); clicking anywhere on the header or the chevron open
   Source, TNA's Task, which is kept in the TNA page's own task dialog). Nor do filter-row comboboxes
   (`AppDataFilterForm`, workspace filters) or a combobox in a grid cell, which has no label of its own.
 - Never a hand-written icon link: always `AppListPageLink` (R1).
+- Coming back from that tab, the combobox shows what was added there: `AppCombobox` marks its options stale when the
+  tab becomes visible / the window gets focus again, and the next open loads them again (a search typed then is
+  reloaded too, and the first page once it is cleared). A page needs nothing for it; its `loadItems` must not cache.
 - Reference: `features/app-config/materials/component/material-form-dialog.tsx` (unit, material group; 2026-12-01).
 
 ## Applying the rules

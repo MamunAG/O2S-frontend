@@ -111,8 +111,12 @@ export function AppCombobox<T extends AppComboboxOption>({
   const requestIdRef = useRef(0)
   const ignoreNextInputChangeRef = useRef(false)
   const optionCacheRef = useRef(new Map<string, T>())
+  // Set when the user comes back to this tab: the options may have changed in another one (a lookup label's list-page
+  // link opens its list in a new tab, where a record is added), so the next open loads them again.
+  const optionsStaleRef = useRef(false)
+  // The cached first page (shown for an empty search) is out of date: a search was reloaded after coming back.
+  const initialItemsStaleRef = useRef(false)
   const resolvedOpen = open ?? uncontrolledOpen
-  const handleOpenChange = onOpenChange ?? setUncontrolledOpen
   const resolvedDisabled = disabled || loading
   const resolvedShowClear = showClear ?? Boolean(value)
   const resolvedItems = loadItems ? remoteItems : items ?? []
@@ -206,6 +210,41 @@ export function AppCombobox<T extends AppComboboxOption>({
       return
     }
 
+    const markStale = () => {
+      if (document.visibilityState === "visible") {
+        optionsStaleRef.current = true
+      }
+    }
+
+    document.addEventListener("visibilitychange", markStale)
+    window.addEventListener("focus", markStale)
+
+    return () => {
+      document.removeEventListener("visibilitychange", markStale)
+      window.removeEventListener("focus", markStale)
+    }
+  }, [loadItems])
+
+  const handleOpenChange = useCallback(
+    (nextOpen: boolean) => {
+      if (nextOpen && loadItems && optionsStaleRef.current) {
+        optionsStaleRef.current = false
+        const trimmedQuery = searchQuery.trim()
+        // a search typed now: reload it, and the first page too once the search is cleared
+        initialItemsStaleRef.current = Boolean(trimmedQuery)
+        void runLoad(trimmedQuery, initialPage, trimmedQuery ? searchLimit : initialLimit, true)
+      }
+
+      ;(onOpenChange ?? setUncontrolledOpen)(nextOpen)
+    },
+    [initialLimit, initialPage, loadItems, onOpenChange, runLoad, searchLimit, searchQuery],
+  )
+
+  useEffect(() => {
+    if (!loadItems) {
+      return
+    }
+
     const timeout = window.setTimeout(() => {
       void runLoad("", initialPage, initialLimit, true)
     }, 0)
@@ -242,6 +281,15 @@ export function AppCombobox<T extends AppComboboxOption>({
     const trimmedQuery = searchQuery.trim()
 
     if (!trimmedQuery) {
+      if (initialItemsStaleRef.current) {
+        const timeout = window.setTimeout(() => {
+          initialItemsStaleRef.current = false
+          void runLoad("", initialPage, initialLimit, true)
+        }, 0)
+
+        return () => window.clearTimeout(timeout)
+      }
+
       if (hasLoadedInitialRef.current) {
         const timeout = window.setTimeout(() => {
           setRemoteItems(initialItemsRef.current)
