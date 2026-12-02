@@ -18,9 +18,8 @@ import {
 import { Separator } from "@/components/ui/separator"
 import { Skeleton } from "@/components/ui/skeleton"
 import {
-  clearAuthSessionCookie,
   clearAuthUserAvatarCookie,
-  clearAuthUserLabelCookie,
+  endSession,
   getAuthInitials,
   getAuthUserLabel,
   parseStoredAuthUser,
@@ -276,7 +275,7 @@ export function ProfileDashboard({ apiUrl }: ProfileDashboardProps) {
         const userId = storedUser?.id
 
         if (!accessToken || !userId) {
-          router.replace("/sign-in")
+          endSession()
           return
         }
 
@@ -316,13 +315,7 @@ export function ProfileDashboard({ apiUrl }: ProfileDashboardProps) {
           message.toLowerCase().includes("session expired") ||
           message.toLowerCase().includes("unauthorized")
         ) {
-          window.localStorage.removeItem("access_token")
-          window.localStorage.removeItem("refresh_token")
-          window.localStorage.removeItem("auth_user")
-          document.cookie = clearAuthSessionCookie()
-          document.cookie = clearAuthUserLabelCookie()
-          document.cookie = clearAuthUserAvatarCookie()
-          router.replace("/sign-in")
+          endSession()
           return
         }
 

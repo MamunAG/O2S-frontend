@@ -1,7 +1,6 @@
 "use client"
 
 import { useCallback, useEffect, useMemo, useState } from "react"
-import { useRouter } from "next/navigation"
 import { Loader2, Plus, RefreshCcw, Search, Trash2, Undo2 } from "lucide-react"
 import { toast } from "sonner"
 
@@ -19,7 +18,7 @@ import { createColor, fetchColors } from "@/features/merchandising/colors/color.
 import { fetchEmployee, fetchEmployees } from "@/features/hr-payroll/employee/employee.service"
 import { createSize, fetchSizes } from "@/features/merchandising/sizes/size.service"
 import { fetchStyles } from "@/features/merchandising/styles/style.service"
-import { parseStoredAuthUser } from "@/lib/auth-session"
+import { endSession, parseStoredAuthUser } from "@/lib/auth-session"
 import { readSelectedOrganizationId, SELECTED_ORGANIZATION_CHANGED_EVENT } from "@/lib/organization-selection"
 
 import { ActiveJobsSection } from "./component/active-jobs-section"
@@ -238,7 +237,6 @@ function RecentlyDeletedDialog({
 }
 
 export function JobWorkspace({ apiUrl }: { apiUrl: string }) {
-  const router = useRouter()
   const [selectedOrganizationId, setSelectedOrganizationId] = useState(() => (typeof window === "undefined" ? "" : readSelectedOrganizationId()))
   const [refreshVersion, setRefreshVersion] = useState(0)
   const [accessRules, setAccessRules] = useState<JobAccessRules | null>(null)
@@ -284,13 +282,10 @@ export function JobWorkspace({ apiUrl }: { apiUrl: string }) {
   const handleAuthFailure = useCallback(
     (message: string) => {
       if (!normalizeAuthFailure(message)) return false
-      window.localStorage.removeItem("access_token")
-      window.localStorage.removeItem("refresh_token")
-      window.localStorage.removeItem("auth_user")
-      router.replace("/sign-in")
+      endSession()
       return true
     },
-    [router],
+    [],
   )
 
   const triggerRefresh = useCallback(() => setRefreshVersion((current) => current + 1), [])

@@ -214,8 +214,12 @@ clear a lookup or image; display-only objects (`unit`, `image`) are never sent b
 **R8 — Page behaviour.**
 - The service: every function takes `{ apiUrl, accessToken, organizationId?, … }`, builds the URL with
   `new URL(path, apiUrl)`, sends `Authorization: Bearer` + `x-organization-id`, goes through `readJsonResponse`.
-- Auth: `access_token` read from `localStorage` per call; "session expired" / "unauthorized" clears the stored
-  tokens and `router.replace("/sign-in")` (`handleAuthFailure`).
+- Auth: `access_token` read from `localStorage` per call; "session expired" / "unauthorized" (the adapter already
+  tried a token refresh) or no stored token calls `endSession()` (`lib/auth-session.ts`, in `handleAuthFailure`): it
+  clears the tokens and login cookies, remembers the page and goes to `/sign-in`, and after the next sign-in
+  `resolveReturnPath` (`lib/return-path.ts`) opens that page again when the user may still open it. Never a
+  hand-written `router.replace("/sign-in")`: it forgets the page, and with the `auth_session` cookie still set the
+  middleware sends `/sign-in` on to the home page.
 - Organization: reload on `SELECTED_ORGANIZATION_CHANGED_EVENT`; pass `organizationId: selectedOrganizationId || undefined`.
   The adapter always sends a call to the organization selected **now**; a call whose `organizationId` differs (state
   kept from before a switch) is refused with a 409 "The selected organization changed. Close this form and try

@@ -16,7 +16,7 @@ import { fetchBuyers } from "@/features/merchandising/buyers/buyer.service"
 import { fetchJobNumbersByBuyer } from "@/features/merchandising/jobs/job.service"
 import { fetchUserOrganizations } from "@/features/organization/organization.service"
 import type { OrganizationRecord } from "@/features/organization/organization.types"
-import { parseStoredAuthUser } from "@/lib/auth-session"
+import { endSession, parseStoredAuthUser } from "@/lib/auth-session"
 import { readSelectedOrganizationId, SELECTED_ORGANIZATION_CHANGED_EVENT } from "@/lib/organization-selection"
 import { toast } from "sonner"
 
@@ -277,13 +277,10 @@ export function TnaReportWorkspace({ apiUrl }: { apiUrl: string }) {
   const handleAuthFailure = useCallback(
     (message: string) => {
       if (!normalizeAuthFailure(message)) return false
-      window.localStorage.removeItem("access_token")
-      window.localStorage.removeItem("refresh_token")
-      window.localStorage.removeItem("auth_user")
-      router.replace("/sign-in")
+      endSession()
       return true
     },
-    [router],
+    [],
   )
 
   const loadReport = useCallback(async () => {

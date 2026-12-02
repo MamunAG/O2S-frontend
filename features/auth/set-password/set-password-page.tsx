@@ -14,7 +14,9 @@ import {
   clearStoredAuthSession,
   markPasswordChangeRequired,
   serializeAuthSessionCookie,
+  type AuthUser,
 } from "@/lib/auth-session"
+import { resolveReturnPath } from "@/lib/return-path"
 
 import { setNewPassword } from "./set-password.service"
 
@@ -100,8 +102,14 @@ export function SetPasswordPage() {
       document.cookie = serializeAuthSessionCookie()
       markPasswordChangeRequired(false)
       toast.success("Your new password is set.")
+      // back to the page the session ended on (remembered before sign-in), when this user may open it; else home
+      const target = await resolveReturnPath({
+        apiUrl,
+        accessToken: session.access_token ?? accessToken,
+        user: (session.user ?? null) as AuthUser | null,
+      })
       // a full load: a client navigation could replay a cached redirect of "/" back to /sign-in
-      window.location.replace("/")
+      window.location.replace(target)
     } catch (caught) {
       const message = caught instanceof Error ? caught.message : "Unable to set the new password right now."
       setError(message)

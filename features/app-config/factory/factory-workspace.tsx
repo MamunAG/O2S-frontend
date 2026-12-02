@@ -1,7 +1,6 @@
 "use client"
 
 import { useCallback, useEffect, useState } from "react"
-import { useRouter } from "next/navigation"
 import { Loader2, Plus, Trash2, Undo2 } from "lucide-react"
 import { toast } from "sonner"
 
@@ -33,6 +32,7 @@ import {
     type FactoryRecord,
     type PaginationMeta,
 } from "./factory.types"
+import { endSession } from "@/lib/auth-session"
 
 type FactoryEditorMode = "create" | "edit"
 
@@ -214,7 +214,6 @@ function WorkspaceSkeleton() {
 }
 
 export function FactoryWorkspace({ apiUrl }: { apiUrl: string }) {
-    const router = useRouter()
 
     const [refreshVersion, setRefreshVersion] = useState(0)
     const [selectedOrganizationId, setSelectedOrganizationId] = useState(() =>
@@ -265,13 +264,10 @@ export function FactoryWorkspace({ apiUrl }: { apiUrl: string }) {
         (message: string) => {
             if (!isAuthFailure(message)) return false
 
-            window.localStorage.removeItem("access_token")
-            window.localStorage.removeItem("refresh_token")
-            window.localStorage.removeItem("auth_user")
-            router.replace("/sign-in")
+            endSession()
             return true
         },
-        [router],
+        [],
     )
 
     /** The stored token, or null after sending the user to sign in. */

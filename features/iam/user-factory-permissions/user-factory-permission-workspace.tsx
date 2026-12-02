@@ -1,7 +1,6 @@
 "use client"
 
 import { useCallback, useEffect, useState } from "react"
-import { useRouter } from "next/navigation"
 import { Users } from "lucide-react"
 import { toast } from "sonner"
 
@@ -21,6 +20,7 @@ import {
   type UserFactoryFilterValues,
   type UserFactorySummaryRecord,
 } from "./user-factory-permission.types"
+import { endSession } from "@/lib/auth-session"
 
 const CARD_CLASS =
   "overflow-hidden border-white/60 bg-white/85 shadow-[0_20px_80px_rgba(15,23,42,0.08)] backdrop-blur dark:border-white/10 dark:bg-slate-950/75"
@@ -65,8 +65,6 @@ function WorkspaceSkeleton() {
 }
 
 export function UserFactoryPermissionWorkspace({ apiUrl }: { apiUrl: string }) {
-  const router = useRouter()
-
   const [refreshVersion, setRefreshVersion] = useState(0)
   const [selectedOrganizationId, setSelectedOrganizationId] = useState(() =>
     typeof window === "undefined" ? "" : readSelectedOrganizationId(),
@@ -98,13 +96,10 @@ export function UserFactoryPermissionWorkspace({ apiUrl }: { apiUrl: string }) {
     (message: string) => {
       if (!isAuthFailure(message)) return false
 
-      window.localStorage.removeItem("access_token")
-      window.localStorage.removeItem("refresh_token")
-      window.localStorage.removeItem("auth_user")
-      router.replace("/sign-in")
+      endSession()
       return true
     },
-    [router],
+    [],
   )
 
   /** The stored token, or null after sending the user to sign in. */

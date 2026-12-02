@@ -1,7 +1,6 @@
 "use client"
 
 import { useCallback, useEffect, useState } from "react"
-import { useRouter } from "next/navigation"
 import { toast } from "sonner"
 
 import {
@@ -10,6 +9,7 @@ import {
   SELECTED_ORGANIZATION_CHANGED_EVENT,
 } from "@/lib/organization-selection"
 import type { HrRequestContext } from "./hr-api"
+import { endSession } from "@/lib/auth-session"
 
 function isAuthFailure(message: string) {
   const normalized = message.toLowerCase()
@@ -17,7 +17,6 @@ function isAuthFailure(message: string) {
 }
 
 export function useHrWorkspace(apiUrl: string) {
-  const router = useRouter()
   const [organizationId, setOrganizationId] = useState("")
   const [refreshVersion, setRefreshVersion] = useState(0)
 
@@ -43,15 +42,12 @@ export function useHrWorkspace(apiUrl: string) {
   const handleError = useCallback((error: unknown, fallback: string, showToast = true) => {
     const message = error instanceof Error ? error.message : fallback
     if (isAuthFailure(message)) {
-      window.localStorage.removeItem("access_token")
-      window.localStorage.removeItem("refresh_token")
-      window.localStorage.removeItem("auth_user")
-      router.replace("/sign-in")
+      endSession()
       return message
     }
     if (showToast) toast.error(message)
     return message
-  }, [router])
+  }, [])
 
   const triggerRefresh = useCallback(() => setRefreshVersion((current) => current + 1), [])
   return { organizationId, context, handleError, refreshVersion, triggerRefresh }

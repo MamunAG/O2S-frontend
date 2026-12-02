@@ -37,6 +37,7 @@ import {
   getAuthInitials,
   getAuthUserLabel,
   parseStoredAuthUser,
+  endSession,
 } from "@/lib/auth-session"
 import type { BackendProfileUser } from "@/features/profile/profile.types"
 
@@ -241,7 +242,7 @@ export function AccountDashboard() {
       const storedProfile = readStoredAccountProfile()
 
       if (!storedProfile) {
-        router.replace("/sign-in")
+        endSession()
         return
       }
 

@@ -1,7 +1,6 @@
 "use client"
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
-import { useRouter } from "next/navigation"
 import { Check, Edit3, Loader2, Plus, RefreshCcw, Trash2, Undo2, Users } from "lucide-react"
 import { toast } from "sonner"
 
@@ -34,7 +33,7 @@ import { createDesignation, fetchDesignations } from "@/features/app-config/desi
 import type { FactoryRecord } from "@/features/app-config/factory/factory.types"
 import type { DepartmentRecord } from "@/features/app-config/departments/department.types"
 import type { DesignationRecord } from "@/features/app-config/designations/designation.types"
-import { parseStoredAuthUser } from "@/lib/auth-session"
+import { parseStoredAuthUser, endSession } from "@/lib/auth-session"
 import { readSelectedOrganizationId, SELECTED_ORGANIZATION_CHANGED_EVENT } from "@/lib/organization-selection"
 
 import { ActiveEmployeesSection } from "./component/active-employees-section"
@@ -932,7 +931,6 @@ function EmployeeSectionCard({
 }
 
 export function EmployeeWorkspace({ apiUrl }: { apiUrl: string }) {
-  const router = useRouter()
   const uploadInputRef = useRef<HTMLInputElement | null>(null)
   const [loadingAccessRules, setLoadingAccessRules] = useState(true)
   const [accessRules, setAccessRules] = useState<EmployeeAccessRules | null>(null)
@@ -1004,16 +1002,10 @@ export function EmployeeWorkspace({ apiUrl }: { apiUrl: string }) {
         return false
       }
 
-      if (typeof window !== "undefined") {
-        window.localStorage.removeItem("access_token")
-        window.localStorage.removeItem("refresh_token")
-        window.localStorage.removeItem("auth_user")
-      }
-
-      router.replace("/sign-in")
+      endSession()
       return true
     },
-    [router],
+    [],
   )
 
   useEffect(() => {

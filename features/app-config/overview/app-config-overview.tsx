@@ -2,7 +2,6 @@
 
 import { type ReactNode, useCallback, useEffect, useState } from "react"
 import Link from "next/link"
-import { useRouter } from "next/navigation"
 import {
   AlertTriangle,
   ArrowLeftRight,
@@ -29,7 +28,7 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { fetchMenuPermissions } from "@/features/iam/menu-permissions/menu-permission.service"
-import { isGlobalAdmin, parseStoredAuthUser } from "@/lib/auth-session"
+import { endSession, isGlobalAdmin, parseStoredAuthUser } from "@/lib/auth-session"
 import {
   filterModuleSidebarGroupsByPermissions,
   getModuleNavigation,
@@ -696,8 +695,6 @@ function OverviewSkeleton() {
 }
 
 export function AppConfigOverview({ apiUrl }: { apiUrl: string }) {
-  const router = useRouter()
-
   const [refreshVersion, setRefreshVersion] = useState(0)
   const [selectedOrganizationId, setSelectedOrganizationId] = useState(() =>
     typeof window === "undefined" ? "" : readSelectedOrganizationId(),
@@ -716,13 +713,10 @@ export function AppConfigOverview({ apiUrl }: { apiUrl: string }) {
     (message: string) => {
       if (!isAuthFailure(message)) return false
 
-      window.localStorage.removeItem("access_token")
-      window.localStorage.removeItem("refresh_token")
-      window.localStorage.removeItem("auth_user")
-      router.replace("/sign-in")
+      endSession()
       return true
     },
-    [router],
+    [],
   )
 
   useEffect(() => {
