@@ -677,6 +677,17 @@ export function GmtCostingFormDialog({
                           readOnly={readOnly}
                           onChange={(lstGMTCommission) => update({ lstGMTCommission })}
                         />,
+                        !readOnly ? (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            className="rounded-lg"
+                            onClick={() => update({ lstGMTCommission: [...costing.lstGMTCommission, emptyCommission()] })}
+                          >
+                            <Plus className="size-3" /> Add commission
+                          </Button>
+                        ) : null,
                       )}
 
                       {sectionCard(

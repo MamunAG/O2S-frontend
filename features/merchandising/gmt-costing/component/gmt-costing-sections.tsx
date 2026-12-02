@@ -5,7 +5,7 @@
 // Cost & Wastage dialog; here each is a section of the entry dialog and edits the costing directly.
 
 import { useMemo, useRef, useState } from "react"
-import { Download, Loader2, Paperclip, Plus, Trash2, X } from "lucide-react"
+import { Download, Loader2, Paperclip, Trash2, X } from "lucide-react"
 import { toast } from "sonner"
 
 import type { AppComboboxLoadParams, AppComboboxOption } from "@/components/app-combobox"
@@ -18,7 +18,6 @@ import { cn } from "@/lib/utils"
 
 import {
   comboKeyOf,
-  emptyCommission,
   gmtWastageTotalOf,
   newClientId,
   num,
@@ -290,14 +289,7 @@ export function CommissionSection({
           </tr>
         ))}
       </Table>
-      <div className="flex items-center justify-between text-xs">
-        <span className="text-slate-500">A row is a % of the price or a value per pcs, not both.</span>
-        {!readOnly ? (
-          <Button type="button" size="sm" variant="outline" className="rounded-lg" onClick={() => onChange([...rows, emptyCommission()])}>
-            <Plus className="size-3" /> Add commission
-          </Button>
-        ) : null}
-      </div>
+      <p className="text-xs text-slate-500">A row is a % of the price or a value per pcs, not both.</p>
     </div>
   )
 }
