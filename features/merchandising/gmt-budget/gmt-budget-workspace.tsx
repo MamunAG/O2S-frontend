@@ -4,7 +4,6 @@
 // has a budget, NOT DONE when it has none. Ported from ClickERP's gmt-budget.index; the look is this app's.
 
 import { useCallback, useEffect, useMemo, useState } from "react"
-import { useRouter } from "next/navigation"
 import type { ColumnDef } from "@tanstack/react-table"
 import { Eye, MoreHorizontal, Pencil, Plus, RefreshCcw, Search, Trash2 } from "lucide-react"
 import { toast } from "sonner"
@@ -19,7 +18,7 @@ import { Card, CardContent } from "@/components/ui/card"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { fetchCurrentMenuPermission } from "@/features/iam/menu-permissions/menu-permission.service"
-import { parseStoredAuthUser } from "@/lib/auth-session"
+import { endSession, parseStoredAuthUser } from "@/lib/auth-session"
 import { readSelectedOrganizationId, SELECTED_ORGANIZATION_CHANGED_EVENT } from "@/lib/organization-selection"
 
 import { FIELD_CLASS, FieldLabel, INPUT_CLASS, LookupCombobox, formatDate, formatNumber } from "../gmt-costing/component/gmt-ui"
@@ -68,7 +67,6 @@ function toQuery(f: Filters): PoStyleFilters {
 type Editor = { mode: GmtBudgetDialogMode; id: string | null; seed: BudgetSeed | null; key: number }
 
 export function GmtBudgetWorkspace({ apiUrl }: { apiUrl: string }) {
-  const router = useRouter()
   const [organizationId, setOrganizationId] = useState(() => (typeof window === "undefined" ? "" : readSelectedOrganizationId()))
   const [access, setAccess] = useState<AccessRules | null>(null)
   const [accessError, setAccessError] = useState("")
@@ -91,13 +89,10 @@ export function GmtBudgetWorkspace({ apiUrl }: { apiUrl: string }) {
     (message: string) => {
       const lower = message.toLowerCase()
       if (!lower.includes("session expired") && !lower.includes("unauthorized")) return false
-      window.localStorage.removeItem("access_token")
-      window.localStorage.removeItem("refresh_token")
-      window.localStorage.removeItem("auth_user")
-      router.replace("/sign-in")
+      endSession()
       return true
     },
-    [router],
+    [],
   )
 
   const reportError = useCallback(

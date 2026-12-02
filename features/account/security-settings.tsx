@@ -32,6 +32,7 @@ import {
   clearAuthUserLabelCookie,
   getAuthUserLabel,
   parseStoredAuthUser,
+  endSession,
 } from "@/lib/auth-session"
 import { fetchProfile } from "@/features/profile/profile.service"
 import type { BackendProfileUser } from "@/features/profile/profile.types"
@@ -169,7 +170,7 @@ export function SecuritySettings({ apiUrl }: SecuritySettingsProps) {
       const nextSession = buildSessionState()
 
       if (!nextSession) {
-        router.replace("/sign-in")
+        endSession()
         return
       }
 
@@ -191,8 +192,7 @@ export function SecuritySettings({ apiUrl }: SecuritySettingsProps) {
         })
         .catch((error: unknown) => {
           if (isSessionError(error)) {
-            clearSession()
-            router.replace("/sign-in")
+            endSession()
             return
           }
 
@@ -226,7 +226,7 @@ export function SecuritySettings({ apiUrl }: SecuritySettingsProps) {
     event.preventDefault()
 
     if (!session) {
-      router.replace("/sign-in")
+      endSession()
       return
     }
 

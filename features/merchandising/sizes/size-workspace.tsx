@@ -1,7 +1,6 @@
 "use client"
 
 import { useCallback, useEffect, useRef, useState } from "react"
-import { useRouter } from "next/navigation"
 import { Loader2, Trash2, Undo2 } from "lucide-react"
 import { toast } from "sonner"
 
@@ -20,7 +19,7 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { fetchCurrentMenuPermission } from "@/features/iam/menu-permissions/menu-permission.service"
-import { parseStoredAuthUser } from "@/lib/auth-session"
+import { endSession, parseStoredAuthUser } from "@/lib/auth-session"
 import { readSelectedOrganizationId, SELECTED_ORGANIZATION_CHANGED_EVENT } from "@/lib/organization-selection"
 
 import { ActiveSizesSection, EmptyState } from "./component/active-sizes-section"
@@ -190,8 +189,6 @@ function PageSkeleton() {
 }
 
 export function SizeWorkspace({ apiUrl }: { apiUrl: string }) {
-  const router = useRouter()
-
   const [refreshVersion, setRefreshVersion] = useState(0)
   const [selectedOrganizationId, setSelectedOrganizationId] = useState(() =>
     typeof window === "undefined" ? "" : readSelectedOrganizationId(),
@@ -245,13 +242,10 @@ export function SizeWorkspace({ apiUrl }: { apiUrl: string }) {
     (message: string) => {
       if (!isAuthFailure(message)) return false
 
-      window.localStorage.removeItem("access_token")
-      window.localStorage.removeItem("refresh_token")
-      window.localStorage.removeItem("auth_user")
-      router.replace("/sign-in")
+      endSession()
       return true
     },
-    [router],
+    [],
   )
 
   /** The stored token, or null after sending the user to sign in. */

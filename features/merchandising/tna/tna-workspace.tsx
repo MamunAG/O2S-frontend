@@ -15,7 +15,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { fetchCurrentMenuPermission } from "@/features/iam/menu-permissions/menu-permission.service"
 import { fetchBuyers } from "@/features/merchandising/buyers/buyer.service"
 import { fetchJobNumbersByBuyer } from "@/features/merchandising/jobs/job.service"
-import { parseStoredAuthUser } from "@/lib/auth-session"
+import { endSession, parseStoredAuthUser } from "@/lib/auth-session"
 import { readSelectedOrganizationId, SELECTED_ORGANIZATION_CHANGED_EVENT } from "@/lib/organization-selection"
 
 import { ActiveTnaSection } from "./component/active-tna-section"
@@ -194,13 +194,10 @@ export function TnaWorkspace({ apiUrl }: { apiUrl: string }) {
   const handleAuthFailure = useCallback(
     (message: string) => {
       if (!normalizeAuthFailure(message)) return false
-      window.localStorage.removeItem("access_token")
-      window.localStorage.removeItem("refresh_token")
-      window.localStorage.removeItem("auth_user")
-      router.replace("/sign-in")
+      endSession()
       return true
     },
-    [router],
+    [],
   )
 
   const triggerRefresh = useCallback(() => setRefreshVersion((current) => current + 1), [])

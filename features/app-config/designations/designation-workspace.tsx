@@ -1,7 +1,6 @@
 "use client"
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
-import { useRouter } from "next/navigation"
 import { Loader2, Plus, RefreshCcw, Trash2, Undo2 } from "lucide-react"
 import { toast } from "sonner"
 
@@ -29,6 +28,7 @@ import {
 import type { DesignationFilterValues, DesignationFormValues, DesignationRecord, PaginationMeta } from "./designation.types"
 import AppAddNewButton from "@/components/app-add-new-button"
 import AppRefreshButton from "@/components/app-refresh-button"
+import { endSession } from "@/lib/auth-session"
 
 type DesignationEditorMode = "create" | "edit"
 type PendingDeleteMode = "restore" | "permanent"
@@ -145,7 +145,6 @@ function RecentlyDeletedDialog({
 }
 
 export function DesignationWorkspace({ apiUrl }: { apiUrl: string }) {
-  const router = useRouter()
   const uploadInputRef = useRef<HTMLInputElement | null>(null)
   const [loadingDesignations, setLoadingDesignations] = useState(true)
   const [loadingDeletedDesignations, setLoadingDeletedDesignations] = useState(true)
@@ -187,16 +186,10 @@ export function DesignationWorkspace({ apiUrl }: { apiUrl: string }) {
     (message: string) => {
       if (!normalizeAuthFailure(message)) return false
 
-      if (typeof window !== "undefined") {
-        window.localStorage.removeItem("access_token")
-        window.localStorage.removeItem("refresh_token")
-        window.localStorage.removeItem("auth_user")
-      }
-
-      router.replace("/sign-in")
+      endSession()
       return true
     },
-    [router],
+    [],
   )
 
   useEffect(() => {

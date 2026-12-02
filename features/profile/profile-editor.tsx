@@ -15,14 +15,13 @@ import { Input } from "@/components/ui/input"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Textarea } from "@/components/ui/textarea"
 import {
-  clearAuthSessionCookie,
   clearAuthUserAvatarCookie,
-  clearAuthUserLabelCookie,
   getAuthInitials,
   getAuthUserLabel,
   parseStoredAuthUser,
   serializeAuthUserAvatarCookie,
   serializeAuthUserLabelCookie,
+  endSession,
 } from "@/lib/auth-session"
 
 import { fetchProfile, uploadProfileFile, updateProfile } from "./profile.service"
@@ -281,7 +280,7 @@ export function ProfileEditor({ apiUrl }: ProfileEditorProps) {
       try {
         const session = buildSessionState()
         if (!session) {
-          router.replace("/sign-in")
+          endSession()
           return
         }
 
@@ -327,16 +326,7 @@ export function ProfileEditor({ apiUrl }: ProfileEditorProps) {
           message.toLowerCase().includes("session expired") ||
           message.toLowerCase().includes("unauthorized")
         ) {
-          if (typeof window !== "undefined") {
-            window.localStorage.removeItem("access_token")
-            window.localStorage.removeItem("refresh_token")
-            window.localStorage.removeItem("auth_user")
-            document.cookie = clearAuthSessionCookie()
-            document.cookie = clearAuthUserLabelCookie()
-            document.cookie = clearAuthUserAvatarCookie()
-          }
-
-          router.replace("/sign-in")
+          endSession()
           return
         }
 
@@ -378,7 +368,7 @@ export function ProfileEditor({ apiUrl }: ProfileEditorProps) {
 
     const session = buildSessionState()
     if (!session) {
-      router.replace("/sign-in")
+      endSession()
       return
     }
 
@@ -453,16 +443,7 @@ export function ProfileEditor({ apiUrl }: ProfileEditorProps) {
         message.toLowerCase().includes("session expired") ||
         message.toLowerCase().includes("unauthorized")
       ) {
-        if (typeof window !== "undefined") {
-          window.localStorage.removeItem("access_token")
-          window.localStorage.removeItem("refresh_token")
-          window.localStorage.removeItem("auth_user")
-          document.cookie = clearAuthSessionCookie()
-          document.cookie = clearAuthUserLabelCookie()
-          document.cookie = clearAuthUserAvatarCookie()
-        }
-
-        router.replace("/sign-in")
+        endSession()
         return
       }
 
@@ -491,7 +472,7 @@ export function ProfileEditor({ apiUrl }: ProfileEditorProps) {
     try {
       const session = buildSessionState()
       if (!session) {
-        router.replace("/sign-in")
+        endSession()
         return
       }
 

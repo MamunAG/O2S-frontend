@@ -8,7 +8,6 @@ import {
   useRef,
   useState,
 } from "react"
-import { useRouter } from "next/navigation"
 import {
   Download,
   Loader2,
@@ -75,6 +74,7 @@ import type {
   PaginationMeta,
 } from "./master-data.types"
 import { AppDatePicker } from "@/components/app-date-picker"
+import { endSession } from "@/lib/auth-session"
 
 const WEEKDAYS = [
   "Sunday",
@@ -721,7 +721,6 @@ export function MasterDataWorkspace({
   apiUrl: string
   config: MasterDataConfig
 }) {
-  const router = useRouter()
   const uploadRef = useRef<HTMLInputElement>(null)
   const [organizationId, setOrganizationId] = useState("")
   const [records, setRecords] = useState<MasterDataRecord[]>([])
@@ -754,13 +753,10 @@ export function MasterDataWorkspace({
   const authFailure = useCallback(
     (message: string) => {
       if (!isAuthError(message)) return false
-      localStorage.removeItem("access_token")
-      localStorage.removeItem("refresh_token")
-      localStorage.removeItem("auth_user")
-      router.replace("/sign-in")
+      endSession()
       return true
     },
-    [router]
+    []
   )
   useEffect(() => {
     const initialSync = window.setTimeout(

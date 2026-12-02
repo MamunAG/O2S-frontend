@@ -1,7 +1,6 @@
 "use client"
 
 import { useCallback, useEffect, useState } from "react"
-import { useRouter } from "next/navigation"
 import { toast } from "sonner"
 import {
   readSelectedOrganizationId,
@@ -9,6 +8,7 @@ import {
   SELECTED_ORGANIZATION_CHANGED_EVENT,
 } from "@/lib/organization-selection"
 import type { AuditRequestContext } from "./audit-log.service"
+import { endSession } from "@/lib/auth-session"
 
 function isAuthFailure(message: string) {
   const normalized = message.toLowerCase()
@@ -19,7 +19,6 @@ function isAuthFailure(message: string) {
 }
 
 export function useAuditLogWorkspace(apiUrl: string) {
-  const router = useRouter()
   const [organizationId, setOrganizationId] = useState("")
 
   useEffect(() => {
@@ -62,15 +61,12 @@ export function useAuditLogWorkspace(apiUrl: string) {
     (error: unknown, fallback: string) => {
       const message = error instanceof Error ? error.message : fallback
       if (isAuthFailure(message)) {
-        window.localStorage.removeItem("access_token")
-        window.localStorage.removeItem("refresh_token")
-        window.localStorage.removeItem("auth_user")
-        router.replace("/sign-in")
+        endSession()
         return
       }
       toast.error(message)
     },
-    [router]
+    []
   )
 
   return { organizationId, context, handleError }

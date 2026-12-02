@@ -1,7 +1,6 @@
 "use client"
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
-import { useRouter } from "next/navigation"
 import { Loader2, Plus, RefreshCcw, Trash2, Undo2 } from "lucide-react"
 import { toast } from "sonner"
 
@@ -27,6 +26,7 @@ import {
   updateDepartment,
 } from "./department.service"
 import type { DepartmentFilterValues, DepartmentFormValues, DepartmentRecord, PaginationMeta } from "./department.types"
+import { endSession } from "@/lib/auth-session"
 
 type DepartmentEditorMode = "create" | "edit"
 type PendingDeleteMode = "restore" | "permanent"
@@ -143,7 +143,6 @@ function RecentlyDeletedDialog({
 }
 
 export function DepartmentWorkspace({ apiUrl }: { apiUrl: string }) {
-  const router = useRouter()
   const uploadInputRef = useRef<HTMLInputElement | null>(null)
   const [loadingDepartments, setLoadingDepartments] = useState(true)
   const [loadingDeletedDepartments, setLoadingDeletedDepartments] = useState(true)
@@ -186,16 +185,10 @@ export function DepartmentWorkspace({ apiUrl }: { apiUrl: string }) {
     (message: string) => {
       if (!normalizeAuthFailure(message)) return false
 
-      if (typeof window !== "undefined") {
-        window.localStorage.removeItem("access_token")
-        window.localStorage.removeItem("refresh_token")
-        window.localStorage.removeItem("auth_user")
-      }
-
-      router.replace("/sign-in")
+      endSession()
       return true
     },
-    [router],
+    [],
   )
 
   useEffect(() => {

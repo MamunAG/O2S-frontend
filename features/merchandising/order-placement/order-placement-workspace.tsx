@@ -1,7 +1,6 @@
 "use client"
 
 import { useCallback, useEffect, useMemo, useState } from "react"
-import { useRouter } from "next/navigation"
 import { Loader2, Plus, RefreshCcw, Trash2, Undo2 } from "lucide-react"
 import { toast } from "sonner"
 
@@ -18,7 +17,7 @@ import { fetchCurrentMenuPermission } from "@/features/iam/menu-permissions/menu
 import { fetchBuyers } from "@/features/merchandising/buyers/buyer.service"
 import { fetchJob, fetchJobNumbersByBuyer, fetchJobs } from "@/features/merchandising/jobs/job.service"
 import type { JobDetailRecord } from "@/features/merchandising/jobs/job.types"
-import { parseStoredAuthUser } from "@/lib/auth-session"
+import { endSession, parseStoredAuthUser } from "@/lib/auth-session"
 import { readSelectedOrganizationId, SELECTED_ORGANIZATION_CHANGED_EVENT } from "@/lib/organization-selection"
 
 import { ActiveOrderPlacementsSection } from "./component/active-order-placements-section"
@@ -243,7 +242,6 @@ function RecentlyDeletedDialog({ open, action, record, working, onOpenChange, on
 }
 
 export function OrderPlacementWorkspace({ apiUrl }: { apiUrl: string }) {
-  const router = useRouter()
   const [selectedOrganizationId, setSelectedOrganizationId] = useState(() => (typeof window === "undefined" ? "" : readSelectedOrganizationId()))
   const [refreshVersion, setRefreshVersion] = useState(0)
   const [accessRules, setAccessRules] = useState<AccessRules | null>(null)
@@ -287,13 +285,10 @@ export function OrderPlacementWorkspace({ apiUrl }: { apiUrl: string }) {
   const handleAuthFailure = useCallback(
     (message: string) => {
       if (!normalizeAuthFailure(message)) return false
-      window.localStorage.removeItem("access_token")
-      window.localStorage.removeItem("refresh_token")
-      window.localStorage.removeItem("auth_user")
-      router.replace("/sign-in")
+      endSession()
       return true
     },
-    [router],
+    [],
   )
   const triggerRefresh = useCallback(() => setRefreshVersion((current) => current + 1), [])
 
