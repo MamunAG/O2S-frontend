@@ -21,6 +21,7 @@ import { toast } from "sonner"
 
 import type { AppComboboxLoadParams, AppComboboxOption } from "@/components/app-combobox"
 import { APP_FORM_SECTION_BUTTON_CLASS } from "@/components/app-form-section"
+import { appGridCell, type AppGridCellProps } from "@/components/app-grid-keyboard"
 import { AppListPageLink } from "@/components/app-list-page-link"
 import { AppRowDragHandle, moveItem, useRowReorder } from "@/components/app-row-reorder"
 import { Badge } from "@/components/ui/badge"
@@ -388,6 +389,7 @@ export function GmtDetailsGrid({
                       label={row.fabricItemName}
                       loadItems={loadMaterials}
                       placeholder="Fabric / item"
+                      gridCell={cell(index, 0)}
                       disabled={readOnly}
                       onChange={(option) => void pickMaterial(row.clientId, option)}
                     />
@@ -404,6 +406,7 @@ export function GmtDetailsGrid({
                       label={row.fabricColorName}
                       loadItems={loadColors}
                       placeholder="Fabric color"
+                      gridCell={cell(index, 1)}
                       disabled={readOnly}
                       onChange={(option) =>
                         patch(row.clientId, (r) => ({ ...r, fabricColorId: option ? String(option.value) : null, fabricColorName: option?.label ?? "" }))
@@ -416,6 +419,7 @@ export function GmtDetailsGrid({
                       label={row.gmtPartsName}
                       loadItems={loadParts}
                       placeholder="Part"
+                      gridCell={cell(index, 2)}
                       disabled={readOnly}
                       onChange={(option) =>
                         patch(row.clientId, (r) => ({ ...r, gmtPartsId: option ? String(option.value) : null, gmtPartsName: option?.label ?? "" }))
@@ -423,18 +427,22 @@ export function GmtDetailsGrid({
                     />
                   </td>
                   <td className={TD_CLASS}>
-                    <TextCell value={row.fabricGsm} readOnly={readOnly} maxLength={50} onChange={(v) => patch(row.clientId, (r) => ({ ...r, fabricGsm: v }))} />
+                    <TextCell value={row.fabricGsm} gridCell={cell(index, 3)} readOnly={readOnly} maxLength={50} onChange={(v) => patch(row.clientId, (r) => ({ ...r, fabricGsm: v }))} />
                   </td>
                   <td className={TD_CLASS}>
-                    <TextCell value={row.finishDia} readOnly={readOnly} maxLength={50} onChange={(v) => patch(row.clientId, (r) => ({ ...r, finishDia: v }))} />
+                    <TextCell value={row.finishDia} gridCell={cell(index, 4)} readOnly={readOnly} maxLength={50} onChange={(v) => patch(row.clientId, (r) => ({ ...r, finishDia: v }))} />
                   </td>
                   <td className={TD_CLASS}>
-                    <TextCell value={row.fabricForm} readOnly={readOnly} maxLength={50} onChange={(v) => patch(row.clientId, (r) => ({ ...r, fabricForm: v }))} />
+                    <TextCell value={row.fabricForm} gridCell={cell(index, 5)} readOnly={readOnly} maxLength={50} onChange={(v) => patch(row.clientId, (r) => ({ ...r, fabricForm: v }))} />
                   </td>
-                  {NUMBER_PASTE_FIELDS.map((field) => (
+                  {NUMBER_PASTE_FIELDS.map((field, fieldIndex) => (
                     <td key={field} className={TD_CLASS}>
                       <div onPaste={readOnly ? undefined : (event) => onColumnPaste(event, index, field)}>
-                        <NumInput value={row[field]} onValueChange={readOnly ? undefined : (v) => setNumber(row.clientId, field, v)} />
+                        <NumInput
+                          value={row[field]}
+                          onValueChange={readOnly ? undefined : (v) => setNumber(row.clientId, field, v)}
+                          gridCell={cell(index, 6 + fieldIndex)}
+                        />
                       </div>
                     </td>
                   ))}
@@ -457,6 +465,7 @@ export function GmtDetailsGrid({
                       value={row.gmtWastagePercentage}
                       onValueChange={readOnly || row.lstGMTWastage.length > 0 ? undefined : (v) => setNumber(row.clientId, "gmtWastagePercentage", v)}
                       title={row.lstGMTWastage.length ? "Set in the GMT Wastage section" : undefined}
+                      gridCell={cell(index, 8)}
                     />
                   </td>
                   <td className={TD_CLASS}><NumInput value={row.totalFabricItemQtyPerPcsGmt} /></td>
@@ -466,19 +475,21 @@ export function GmtDetailsGrid({
                       value={row.fabricItemPricePerUnitKg}
                       onValueChange={readOnly || fabricLocked(row) ? undefined : (v) => setNumber(row.clientId, "fabricItemPricePerUnitKg", v)}
                       title={fabricLocked(row) ? "Set by the fabric costing" : undefined}
+                      gridCell={cell(index, 9)}
                     />
                   </td>
                   <td className={TD_CLASS}>
                     <NumInput
                       value={row.fabricItemPricePerDzn}
                       onValueChange={readOnly || fabricLocked(row) ? undefined : (v) => setNumber(row.clientId, "fabricItemPricePerDzn", v)}
+                      gridCell={cell(index, 10)}
                     />
                   </td>
                   <td className={TD_CLASS}>
-                    <NumInput value={row.importChargePercentage} onValueChange={readOnly ? undefined : (v) => setNumber(row.clientId, "importChargePercentage", v)} />
+                    <NumInput value={row.importChargePercentage} gridCell={cell(index, 11)} onValueChange={readOnly ? undefined : (v) => setNumber(row.clientId, "importChargePercentage", v)} />
                   </td>
                   <td className={TD_CLASS}>
-                    <NumInput value={row.additionalPrice} onValueChange={readOnly ? undefined : (v) => setNumber(row.clientId, "additionalPrice", v)} />
+                    <NumInput value={row.additionalPrice} gridCell={cell(index, 12)} onValueChange={readOnly ? undefined : (v) => setNumber(row.clientId, "additionalPrice", v)} />
                   </td>
                   <td className={TD_CLASS}><NumInput value={row.totalFaricPricePerPcsGmt} /></td>
                   <td className={TD_CLASS}><NumInput value={row.totalFaricPricePerDznGmt} /></td>
@@ -499,13 +510,13 @@ export function GmtDetailsGrid({
                     />
                   </td>
                   <td className={TD_CLASS}>
-                    <NumInput value={row.collarPercentage} onValueChange={readOnly ? undefined : (v) => patch(row.clientId, (r) => ({ ...r, collarPercentage: v }))} />
+                    <NumInput value={row.collarPercentage} gridCell={cell(index, 13)} onValueChange={readOnly ? undefined : (v) => patch(row.clientId, (r) => ({ ...r, collarPercentage: v }))} />
                   </td>
                   <td className={TD_CLASS}>
-                    <NumInput value={row.collarQty} onValueChange={readOnly ? undefined : (v) => patch(row.clientId, (r) => ({ ...r, collarQty: v }))} />
+                    <NumInput value={row.collarQty} gridCell={cell(index, 14)} onValueChange={readOnly ? undefined : (v) => patch(row.clientId, (r) => ({ ...r, collarQty: v }))} />
                   </td>
                   <td className={TD_CLASS}>
-                    <TextCell value={row.remarks} readOnly={readOnly} maxLength={500} onChange={(v) => patch(row.clientId, (r) => ({ ...r, remarks: v }))} />
+                    <TextCell value={row.remarks} gridCell={cell(index, 15)} readOnly={readOnly} maxLength={500} onChange={(v) => patch(row.clientId, (r) => ({ ...r, remarks: v }))} />
                   </td>
                   <td className={cn(TD_CLASS, "w-8 px-0.5 text-center sm:sticky sm:right-0 sm:z-[1]", stickyBg)}>
                     <DropdownMenu>
@@ -591,9 +602,33 @@ export function GmtDetailsGrid({
   )
 }
 
-function TextCell({ value, onChange, readOnly, maxLength }: { value: string; onChange: (v: string) => void; readOnly: boolean; maxLength?: number }) {
-  return <Input value={value} maxLength={maxLength} readOnly={readOnly} onChange={(e) => onChange(e.target.value)} className={CELL_INPUT_CLASS} />
+function TextCell({
+  value,
+  onChange,
+  readOnly,
+  maxLength,
+  gridCell,
+}: {
+  value: string
+  onChange: (v: string) => void
+  readOnly: boolean
+  maxLength?: number
+  gridCell: AppGridCellProps
+}) {
+  return (
+    <Input
+      {...(readOnly ? {} : gridCell)}
+      value={value}
+      maxLength={maxLength}
+      readOnly={readOnly}
+      onChange={(e) => onChange(e.target.value)}
+      className={CELL_INPUT_CLASS}
+    />
+  )
 }
+
+/** The details grid's cells: Enter / Shift+Enter a row down / up, Tab / Shift+Tab the next / previous cell (R24). */
+const cell = (row: number, column: number) => appGridCell("gmt-details", row, column)
 
 function GroupCell({ row, kind, readOnly, onOpen }: { row: GmtCostingDetail; kind: GroupKind; readOnly: boolean; onOpen: () => void }) {
   const items = groupItemsOf(row, kind)

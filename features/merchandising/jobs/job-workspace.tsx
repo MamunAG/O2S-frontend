@@ -577,6 +577,26 @@ export function JobWorkspace({ apiUrl }: { apiUrl: string }) {
     [apiUrl, editorBuyerId, organizationId, readToken],
   )
 
+  // "Add by style": the style's own sizes (a PO detail row each) and colors.
+  const loadStyleSizes = useCallback(
+    async (styleId: string) => {
+      const token = readToken()
+      if (!token) throw new Error("Your session has ended. Sign in again.")
+      const style = await fetchStyle({ apiUrl, accessToken: token, id: styleId, organizationId })
+      return {
+        sizes: (style.styleToSizeMaps ?? []).map((map) => ({
+          value: map.sizeId,
+          label: map.size?.sizeName?.trim() || map.sizeId,
+        })),
+        colors: (style.styleToColorMaps ?? []).map((map) => ({
+          value: map.colorId,
+          label: map.color?.colorDisplayName?.trim() || map.color?.colorName?.trim() || map.colorId,
+        })),
+      }
+    },
+    [apiUrl, organizationId, readToken],
+  )
+
   const loadSizeOptions = useCallback(
     async ({ query, page: lookupPage, limit: lookupLimit }: AppComboboxLoadParams) => {
       const token = readToken()
@@ -1291,6 +1311,7 @@ export function JobWorkspace({ apiUrl }: { apiUrl: string }) {
         loadEmployeeOptions={loadEmployeeOptions}
         loadStyleOptions={loadStyleOptions}
         loadSizeOptions={loadSizeOptions}
+        loadStyleSizes={loadStyleSizes}
         loadColorOptions={loadColorOptions}
         onFactoryOptionChange={setSelectedFactory}
         onBuyerOptionChange={setSelectedBuyer}
