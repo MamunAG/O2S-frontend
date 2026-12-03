@@ -20,10 +20,11 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
+import { ScrollArea } from "@/components/ui/scroll-area"
 import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
 
-import type { EmployeeFormValues } from "../employee.types"
+import type { EmployeeFormValues, EmployeeSetupOptions } from "../employee.types"
 import { EmployeeExtendedProfileSections } from "./employee-extended-profile-sections"
 import { AppDatePicker } from "@/components/app-date-picker"
 
@@ -38,20 +39,19 @@ type EmployeeFormDialogProps = {
   submitting: boolean
   error: string
   mode: "create" | "edit"
-  initialValues: EmployeeFormValues
-  setupOptions: {
-    employmentTypes: Array<{ value: string; label: string }>
-    grades: Array<{ value: string; label: string }>
-    payGroups: Array<{ value: string; label: string }>
-    workLocations: Array<{ value: string; label: string }>
-  }
-  initialFactory: FactoryOption | null
+  /** Controlled: the workspace holds the values and the picked options. */
+  values: EmployeeFormValues
+  onValuesChange: (values: EmployeeFormValues) => void
+  setupOptions: EmployeeSetupOptions
+  factory: FactoryOption | null
+  onFactoryChange: (factory: FactoryOption | null) => void
   loadFactoryOptions: (params: AppComboboxLoadParams) => Promise<AppComboboxLoadResult<FactoryOption>>
-  initialDesignation: DesignationOption | null
+  designation: DesignationOption | null
+  onDesignationChange: (designation: DesignationOption | null) => void
   loadDesignationOptions: (params: AppComboboxLoadParams) => Promise<AppComboboxLoadResult<DesignationOption>>
-  initialDepartment: DepartmentOption | null
+  department: DepartmentOption | null
+  onDepartmentChange: (department: DepartmentOption | null) => void
   loadDepartmentOptions: (params: AppComboboxLoadParams) => Promise<AppComboboxLoadResult<DepartmentOption>>
-  initialGender: GenderOption | null
   imagePreviewUrl: string
   imageUploading: boolean
   onOpenChange: (open: boolean) => void
@@ -100,30 +100,29 @@ export function EmployeeFormDialog({
   submitting,
   error,
   mode,
-  initialValues,
+  values: draft,
+  onValuesChange,
   setupOptions,
-  initialFactory,
+  factory: selectedFactory,
+  onFactoryChange,
   loadFactoryOptions,
-  initialDesignation,
+  designation: selectedDesignation,
+  onDesignationChange,
   loadDesignationOptions,
-  initialDepartment,
+  department: selectedDepartment,
+  onDepartmentChange,
   loadDepartmentOptions,
-  initialGender,
   imagePreviewUrl,
   imageUploading,
   onOpenChange,
   onImageUpload,
   onSubmit,
 }: EmployeeFormDialogProps) {
-  const [draft, setDraft] = useState(initialValues)
   const [factoryComboboxOpen, setFactoryComboboxOpen] = useState(false)
-  const [selectedFactory, setSelectedFactory] = useState<FactoryOption | null>(initialFactory)
   const [designationComboboxOpen, setDesignationComboboxOpen] = useState(false)
-  const [selectedDesignation, setSelectedDesignation] = useState<DesignationOption | null>(initialDesignation)
   const [departmentComboboxOpen, setDepartmentComboboxOpen] = useState(false)
-  const [selectedDepartment, setSelectedDepartment] = useState<DepartmentOption | null>(initialDepartment)
   const [genderComboboxOpen, setGenderComboboxOpen] = useState(false)
-  const [selectedGender, setSelectedGender] = useState<GenderOption | null>(initialGender)
+  const selectedGender = GENDER_OPTIONS.find((option) => option.value === draft.gender) ?? null
   const imageInputRef = useRef<HTMLInputElement | null>(null)
   const title = mode === "create" ? "Create employee" : "Edit employee"
   const description =
@@ -132,33 +131,33 @@ export function EmployeeFormDialog({
       : "Update the selected employee record."
 
   function update<K extends keyof EmployeeFormValues>(key: K, value: EmployeeFormValues[K]) {
-    setDraft((current) => ({ ...current, [key]: value }))
+    onValuesChange({ ...draft, [key]: value })
   }
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="h-[95dvh] max-h-[95dvh] w-[calc(100vw-1rem)] max-w-[calc(100vw-1rem)] gap-0 overflow-hidden rounded-xl p-0 sm:left-1/2 sm:top-1/2 sm:h-auto sm:max-h-[calc(100dvh-2rem)] sm:w-[calc(100vw-2rem)] sm:max-w-4xl sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-xl">
         <form
-          className="flex h-full min-h-0 min-w-0 flex-col sm:max-h-[calc(100dvh-2rem)]"
+          className="flex h-full max-h-[95dvh] min-h-0 min-w-0 flex-col sm:max-h-[calc(100vh-2rem)]"
           onSubmit={(event) => {
             event.preventDefault()
             onSubmit(draft)
           }}
         >
-          <div className="shrink-0 border-b border-slate-200/70 px-4 pb-4 pt-5 pr-12 dark:border-white/10 sm:px-6 sm:pb-4 sm:pt-6 sm:pr-12">
-            <DialogHeader>
+          <div className="shrink-0 border-b border-slate-200/70 py-1 pl-6 pr-10 dark:border-white/10">
+            <DialogHeader className="gap-0.5">
               <DialogTitle>{title}</DialogTitle>
               <DialogDescription>{description}</DialogDescription>
             </DialogHeader>
 
             {!loading && error ? (
-              <div className="mt-4 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs leading-5 text-red-800 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-200">
+              <div className="mt-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs leading-5 text-red-800 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-200">
                 {error}
               </div>
             ) : null}
           </div>
 
-          <div className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain">
+          <ScrollArea className="min-h-0 flex-1">
             <div className="w-full min-w-0 max-w-full space-y-4 px-4 py-4 sm:px-6 sm:py-5">
               <div className="space-y-2">
                 <FieldLabel>Employee image</FieldLabel>
@@ -166,6 +165,7 @@ export function EmployeeFormDialog({
                   <div className="grid min-w-0 grid-cols-[5.5rem_minmax(0,1fr)] items-center gap-3 sm:grid-cols-[8rem_minmax(0,1fr)] sm:gap-4 md:grid-cols-[11rem_minmax(0,1fr)]">
                     <div className="overflow-hidden rounded-xl border border-dashed border-slate-200 bg-white dark:border-white/10 dark:bg-slate-950/40">
                       {imagePreviewUrl ? (
+                        // eslint-disable-next-line @next/next/no-img-element -- an O2S file URL, served by the API, not a static asset
                         <img
                           src={imagePreviewUrl}
                           alt="Uploaded employee preview"
@@ -226,7 +226,7 @@ export function EmployeeFormDialog({
                     onOpenChange={setFactoryComboboxOpen}
                     value={selectedFactory}
                     onValueChange={(factory) => {
-                      setSelectedFactory(factory)
+                      onFactoryChange(factory)
                       update("factoryId", factory?.value ?? "")
                       setFactoryComboboxOpen(false)
                     }}
@@ -290,7 +290,7 @@ export function EmployeeFormDialog({
                     onOpenChange={setDesignationComboboxOpen}
                     value={selectedDesignation}
                     onValueChange={(designation) => {
-                      setSelectedDesignation(designation)
+                      onDesignationChange(designation)
                       update("designationId", designation?.value ?? "")
                       setDesignationComboboxOpen(false)
                     }}
@@ -327,7 +327,7 @@ export function EmployeeFormDialog({
                     onOpenChange={setDepartmentComboboxOpen}
                     value={selectedDepartment}
                     onValueChange={(department) => {
-                      setSelectedDepartment(department)
+                      onDepartmentChange(department)
                       update("departmentId", department?.value ?? "")
                       setDepartmentComboboxOpen(false)
                     }}
@@ -387,7 +387,6 @@ export function EmployeeFormDialog({
                     items={GENDER_OPTIONS}
                     value={selectedGender}
                     onValueChange={(gender) => {
-                      setSelectedGender(gender)
                       update("gender", gender?.value ?? "")
                       setGenderComboboxOpen(false)
                     }}
@@ -472,27 +471,27 @@ export function EmployeeFormDialog({
                 value={draft}
                 setupOptions={setupOptions}
                 disabled={loading || submitting}
-                onChange={setDraft}
+                onChange={onValuesChange}
               />
             </div>
-          </div>
+          </ScrollArea>
 
-          <div className="shrink-0 border-t border-slate-200/70 px-4 py-3 dark:border-white/10 sm:px-6 sm:py-4">
-            <DialogFooter className="grid grid-cols-2 gap-2 sm:flex">
+          <div className="shrink-0 border-t border-slate-200/70 px-6 py-2 dark:border-white/10">
+            <DialogFooter>
               <Button
                 type="button"
                 variant="outline"
                 onClick={() => onOpenChange(false)}
-                className="w-full rounded-xl sm:w-auto"
+                className="h-9 min-w-24 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed"
               >
                 Cancel
               </Button>
               <Button
                 type="submit"
-                disabled={loading || submitting}
-                className="w-full rounded-xl sm:w-auto"
+                disabled={loading || submitting || imageUploading}
+                className="h-9 min-w-28 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed"
               >
-                {submitting ? <Loader2 className="size-3.5 animate-spin" /> : <FileText className="size-3.5" />}
+                {submitting ? <Loader2 className="size-4 animate-spin sm:size-3.5" /> : <FileText className="size-4 sm:size-3.5" />}
                 {mode === "create" ? "Save employee" : "Save changes"}
               </Button>
             </DialogFooter>
