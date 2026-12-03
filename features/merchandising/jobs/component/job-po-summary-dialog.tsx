@@ -1,8 +1,9 @@
 "use client"
 
 import { useCallback, useMemo, useState, type FormEvent, type ReactNode } from "react"
-import { Download, Loader2, Search } from "lucide-react"
+import { Loader2, Search } from "lucide-react"
 
+import { AppReportToolbar } from "@/components/app-report-toolbar"
 import {
   AppCombobox,
   type AppComboboxLoadParams,
@@ -182,7 +183,7 @@ export function JobPoSummaryDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="left-1/2 top-1/2 grid h-[min(92dvh,760px)] max-h-[90dvh] sm:max-h-[92dvh] w-[calc(100vw-1rem)] max-w-[calc(100vw-1rem)] -translate-x-1/2 -translate-y-1/2 grid-rows-[auto_auto_minmax(0,1fr)_auto] gap-0 overflow-hidden rounded-lg p-0 sm:h-[min(86dvh,720px)] sm:w-[min(980px,calc(100vw-2rem))] sm:max-w-[min(980px,calc(100vw-2rem))] xl:w-[min(1080px,calc(100vw-3rem))] xl:max-w-[min(1080px,calc(100vw-3rem))] 2xl:w-[min(1180px,calc(100vw-4rem))] 2xl:max-w-[min(1180px,calc(100vw-4rem))]">
+      <DialogContent className="left-1/2 top-1/2 grid h-[min(92dvh,760px)] max-h-[90dvh] sm:max-h-[92dvh] w-[calc(100vw-1rem)] max-w-[calc(100vw-1rem)] -translate-x-1/2 -translate-y-1/2 grid-rows-[auto_auto_auto_minmax(0,1fr)_auto] gap-0 overflow-hidden rounded-lg p-0 sm:h-[min(86dvh,720px)] sm:w-[min(980px,calc(100vw-2rem))] sm:max-w-[min(980px,calc(100vw-2rem))] xl:w-[min(1080px,calc(100vw-3rem))] xl:max-w-[min(1080px,calc(100vw-3rem))] 2xl:w-[min(1180px,calc(100vw-4rem))] 2xl:max-w-[min(1180px,calc(100vw-4rem))]">
         <DialogHeader className="min-w-0 gap-0.5 border-b border-slate-200/70 py-1 pr-10 pl-6 dark:border-white/10">
           <DialogTitle>PO Summary</DialogTitle>
           <DialogDescription className="max-w-full">
@@ -271,13 +272,35 @@ export function JobPoSummaryDialog({
           ) : null}
         </form>
 
+        {/* R20: the report's toolbar, under the search and above the results (they scroll, it stays). */}
+        <AppReportToolbar
+          className="px-4"
+          summary={
+            result && result.groups.length > 0
+              ? `${result.totalPoCount} PO${result.totalPoCount === 1 ? "" : "s"} · ${result.totalJobCount} job${result.totalJobCount === 1 ? "" : "s"} · ${result.totalRowCount} line${result.totalRowCount === 1 ? "" : "s"}`
+              : "Search a PO number to export or print its summary."
+          }
+          disabled={!result || result.groups.length === 0 || loading}
+          exporting={exporting}
+          onExportExcel={async () => {
+            if (!result) return
+            setExporting(true)
+            try {
+              await onExport(result.search)
+            } finally {
+              setExporting(false)
+            }
+          }}
+        />
+
         <ScrollArea
-          className="min-h-0 min-w-0 max-w-full overflow-hidden"
+          className="app-print-area min-h-0 min-w-0 max-w-full overflow-hidden"
           viewportClassName="overflow-x-hidden [&>div]:!block [&>div]:!w-full [&>div]:!min-w-0 [&>div]:!max-w-full"
         >
           <div className="w-full max-w-full min-w-0 space-y-3 overflow-x-hidden p-3 sm:p-4">
             {result ? (
               <>
+                <h2 className="hidden text-base font-semibold print:block">PO Summary: {result.search}</h2>
                 <div className="grid min-w-0 grid-cols-1 gap-2 min-[420px]:grid-cols-2 md:grid-cols-4">
                   <SummaryTile label="Jobs" value={result.totalJobCount} />
                   <SummaryTile
@@ -453,7 +476,7 @@ export function JobPoSummaryDialog({
           </div>
         </ScrollArea>
 
-        <DialogFooter className="flex-col-reverse gap-2 border-t border-slate-200/70 px-6 py-2 sm:flex-row sm:justify-end dark:border-white/10">
+        <DialogFooter className="flex-col-reverse gap-2 border-t border-slate-200/70 px-6 py-2 sm:flex-row sm:justify-end print:hidden dark:border-white/10">
           <Button
             type="button"
             variant="outline"
@@ -462,26 +485,6 @@ export function JobPoSummaryDialog({
           >
             Close
           </Button>
-          {/* The search shown, as an .xlsx: per-PO totals, then the lines. */}
-          {result && result.groups.length > 0 ? (
-            <Button
-              type="button"
-              variant="outline"
-              disabled={exporting || loading}
-              className="h-9 min-w-28 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed"
-              onClick={async () => {
-                setExporting(true)
-                try {
-                  await onExport(result.search)
-                } finally {
-                  setExporting(false)
-                }
-              }}
-            >
-              {exporting ? <Loader2 className="size-4 animate-spin sm:size-3.5" /> : <Download className="size-4 sm:size-3.5" />}
-              Export
-            </Button>
-          ) : null}
         </DialogFooter>
       </DialogContent>
     </Dialog>

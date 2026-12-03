@@ -319,6 +319,12 @@ export const merchandisingRules: O2sRule[] = [
       },
       {
         methods: ["GET"],
+        match: /^\/api\/v1\/tna\/report\/excel$/,
+        to: (_m, ctx) => organizationPath(ctx, `${MERCH}/tna/report/excel`),
+        file: true,
+      },
+      {
+        methods: ["GET"],
         match: /^\/api\/v1\/tna\/([^/]+)\/details\/([^/]+)\/revisions$/,
         to: (m, ctx) => organizationPath(ctx, `${MERCH}/tna/${m[1]}/details/${m[2]}/revisions`),
       },

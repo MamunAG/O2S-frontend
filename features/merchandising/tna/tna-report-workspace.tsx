@@ -1,10 +1,11 @@
 "use client"
 
-import { useCallback, useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
 
-import { ArrowLeft, ChevronDown, Download, FileSpreadsheet, FileText, Loader2, Mail, Printer, RefreshCcw, Search } from "lucide-react"
+import { ArrowLeft, ChevronDown, FileText, Loader2, Mail, RefreshCcw, Search } from "lucide-react"
 
+import { AppReportToolbar } from "@/components/app-report-toolbar"
 import { AppCombobox, type AppComboboxLoadParams, type AppComboboxLoadResult, type AppComboboxOption } from "@/components/app-combobox"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
@@ -22,7 +23,7 @@ import { toast } from "sonner"
 
 import { TnaFormDialog } from "./component/tna-form-dialog"
 import type { ImportTnaOption, LoadImportTnaOptionsParams } from "./component/tna-import-dialog"
-import { downloadTnaReportPdf, fetchTnaDetailRevisions, fetchTnaRecord, fetchTnaRecords, fetchTnaReport, fetchTnaTasks, updateTna } from "./tna.service"
+import { downloadTnaReportExcel, downloadTnaReportPdf, fetchTnaDetailRevisions, fetchTnaRecord, fetchTnaRecords, fetchTnaReport, fetchTnaTasks, updateTna } from "./tna.service"
 import type { TnaDetailRecord, TnaDetailRevisionRecord, TnaFilterValues, TnaFormValues, TnaRecord, TnaTaskRecord } from "./tna.types"
 
 type TaskColumn = {
@@ -108,15 +109,6 @@ function getDetailsByTaskId(record: TnaRecord) {
   }, {})
 }
 
-function escapeExcelHtml(value: string | number) {
-  return String(value)
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("'", "&#39;")
-}
-
 function getRevisionLines(detail: TnaDetailRecord) {
   const revisions = [...(detail.revisions ?? [])].sort((left, right) => {
     const leftTime = left.created_at ? new Date(left.created_at).getTime() : 0
@@ -134,71 +126,8 @@ function getRevisionLines(detail: TnaDetailRecord) {
   ]
 }
 
-function getTaskCellLines(detail?: TnaDetailRecord) {
-  if (!detail) {
-    return ["-"]
-  }
-
-  return [formatReportDate(detail.executionDate), ...getRevisionLines(detail)]
-}
-
-function buildTnaReportExcelHtml(records: TnaRecord[], taskColumns: TaskColumn[], organizationHeader: ReportOrganizationHeader) {
-  const headerCells = ["Buyer", "Job", "Lead", ...taskColumns.map((task) => task.label)]
-  const columnCount = headerCells.length
-  const organizationName = organizationHeader?.name?.trim()
-  const organizationAddress = organizationHeader?.address?.trim()
-  const reportHeaderRows = [
-    organizationName ? `<tr><th class="report-title" colspan="${columnCount}">${escapeExcelHtml(organizationName)}</th></tr>` : "",
-    organizationAddress ? `<tr><th class="report-address" colspan="${columnCount}">${escapeExcelHtml(organizationAddress)}</th></tr>` : "",
-    `<tr><th class="report-name" colspan="${columnCount}">TNA Report</th></tr>`,
-    `<tr><td class="report-spacer" colspan="${columnCount}"></td></tr>`,
-  ].join("")
-  const bodyRows = records.map((record) => {
-    const detailsByTaskId = getDetailsByTaskId(record)
-    const cells = [
-      getBuyerLabel(record),
-      getJobLabel(record),
-      Number(record.leadTime ?? 0),
-      ...taskColumns.map((task) => getTaskCellLines(detailsByTaskId[task.taskId]).join("<br>")),
-    ]
-
-    return `<tr>${cells.map((cell) => `<td>${escapeExcelHtml(cell).replaceAll("&lt;br&gt;", "<br>")}</td>`).join("")}</tr>`
-  })
-
-  return `
-    <html>
-      <head>
-        <meta charset="utf-8" />
-        <style>
-          table { border-collapse: collapse; }
-          th, td { border: 1px solid #000; padding: 4px; text-align: center; vertical-align: middle; white-space: nowrap; }
-          td { mso-number-format: "\\@"; }
-          .report-title, .report-address, .report-name, .report-spacer { border: 0; }
-          .report-title { font-size: 16px; font-weight: 700; }
-          .report-address { font-size: 11px; font-weight: 400; }
-          .report-name { font-size: 13px; font-weight: 700; padding-top: 8px; }
-          .report-spacer { height: 8px; }
-        </style>
-      </head>
-      <body>
-        <table>
-          <thead>
-            ${reportHeaderRows}
-            <tr>${headerCells.map((cell) => `<th>${escapeExcelHtml(cell)}</th>`).join("")}</tr>
-          </thead>
-          <tbody>${bodyRows.join("")}</tbody>
-        </table>
-      </body>
-    </html>
-  `
-}
-
-function buildTnaReportExcelBlob(records: TnaRecord[], taskColumns: TaskColumn[], organizationHeader: ReportOrganizationHeader) {
-  return new Blob([buildTnaReportExcelHtml(records, taskColumns, organizationHeader)], { type: "application/vnd.ms-excel;charset=utf-8" })
-}
-
 function buildTnaReportExcelFilename() {
-  return `tna-report-${new Date().toISOString().slice(0, 10)}.xls`
+  return `tna-report-${new Date().toISOString().slice(0, 10)}.xlsx`
 }
 
 function buildTnaReportPdfFilename() {
@@ -271,6 +200,7 @@ export function TnaReportWorkspace({ apiUrl }: { apiUrl: string }) {
   const [taskOptions, setTaskOptions] = useState<TnaTaskRecord[]>([])
   const [taskOptionsLoading, setTaskOptionsLoading] = useState(true)
   const [exportingPdf, setExportingPdf] = useState(false)
+  const [exportingExcel, setExportingExcel] = useState(false)
   const [organizationHeader, setOrganizationHeader] = useState<ReportOrganizationHeader>(null)
   const selectedBuyerId = draftFilters.buyerId.trim()
 
@@ -645,13 +575,40 @@ export function TnaReportWorkspace({ apiUrl }: { apiUrl: string }) {
     return () => window.clearTimeout(timeout)
   }, [loadReport, refreshVersion])
 
-  const taskColumns = useMemo(() => buildTaskColumns(records), [records])
+  /** The report as an .xlsx from the API (same filters and layout as the PDF); null when it failed. */
+  const downloadExcel = useCallback(async () => {
+    const token = window.localStorage.getItem("access_token")
+    if (!token) {
+      handleAuthFailure("Your session expired. Please sign in again.")
+      return null
+    }
 
-  const handleExportExcel = useCallback(() => {
-    if (!records.length) return
+    try {
+      const blob = await downloadTnaReportExcel({
+        apiUrl,
+        accessToken: token,
+        filters: activeFilters,
+        organizationId: selectedOrganizationId || undefined,
+      })
+      const filename = buildTnaReportExcelFilename()
+      downloadBlob(blob, filename)
+      return filename
+    } catch (caughtError) {
+      const message = caughtError instanceof Error ? caughtError.message : "Unable to download the TNA report Excel file right now."
+      if (!handleAuthFailure(message)) toast.error(message)
+      return null
+    }
+  }, [activeFilters, apiUrl, handleAuthFailure, selectedOrganizationId])
 
-    downloadBlob(buildTnaReportExcelBlob(records, taskColumns, organizationHeader), buildTnaReportExcelFilename())
-  }, [organizationHeader, records, taskColumns])
+  const handleExportExcel = useCallback(async () => {
+    if (!records.length || exportingExcel) return
+    setExportingExcel(true)
+    try {
+      if (await downloadExcel()) toast.success("TNA report Excel file downloaded.")
+    } finally {
+      setExportingExcel(false)
+    }
+  }, [downloadExcel, exportingExcel, records.length])
 
   const handleExportPdf = useCallback(async () => {
     if (!records.length) {
@@ -684,14 +641,14 @@ export function TnaReportWorkspace({ apiUrl }: { apiUrl: string }) {
     }
   }, [activeFilters, apiUrl, exportingPdf, handleAuthFailure, records.length, selectedOrganizationId])
 
-  const handleEmailDraft = useCallback(() => {
+  const handleEmailDraft = useCallback(async () => {
     if (!records.length) {
       toast.error("No TNA records are available to email.")
       return
     }
 
-    const filename = buildTnaReportExcelFilename()
-    downloadBlob(buildTnaReportExcelBlob(records, taskColumns, organizationHeader), filename)
+    const filename = await downloadExcel()
+    if (!filename) return
 
     const subject = "TNA Report"
     const organizationLines = organizationHeader?.name?.trim()
@@ -711,29 +668,13 @@ export function TnaReportWorkspace({ apiUrl }: { apiUrl: string }) {
     ].join("\n")
 
     window.location.href = `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`
-  }, [organizationHeader, records, taskColumns])
+  }, [downloadExcel, organizationHeader, records.length])
 
   return (
     <div className="flex h-full min-h-0 min-w-0 flex-col overflow-hidden print:block print:h-auto print:overflow-visible">
+      {/* The report prints landscape; what prints is the app-print-area (app/globals.css). */}
       <style>{`
         @media print {
-          body * {
-            visibility: hidden !important;
-          }
-
-          .tna-report-print-section,
-          .tna-report-print-section * {
-            visibility: visible !important;
-          }
-
-          .tna-report-print-section {
-            position: absolute !important;
-            inset: 0 auto auto 0 !important;
-            width: 100% !important;
-            margin: 0 !important;
-            padding: 0 !important;
-          }
-
           @page {
             size: landscape;
             margin: 5mm;
@@ -741,6 +682,33 @@ export function TnaReportWorkspace({ apiUrl }: { apiUrl: string }) {
         }
       `}</style>
       <ScrollArea className="h-full w-full print:h-auto">
+        {/* R20: Export Excel and Print stay in reach at the top while the report scrolls. */}
+        <AppReportToolbar
+          className="px-3 sm:px-4 lg:px-6"
+          summary={loading ? "Loading..." : `${records.length} TNA${records.length === 1 ? "" : "s"}`}
+          disabled={loading || records.length === 0}
+          exporting={exportingExcel}
+          onExportExcel={() => void handleExportExcel()}
+        >
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button type="button" variant="outline" size="sm" disabled={loading || records.length === 0} className="rounded-xl">
+                More
+                <ChevronDown className="size-3.5" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-44">
+              <DropdownMenuItem onSelect={() => void handleExportPdf()} disabled={exportingPdf}>
+                <FileText className="size-3.5" />
+                {exportingPdf ? "Downloading PDF..." : "PDF"}
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => void handleEmailDraft()}>
+                <Mail className="size-3.5" />
+                Email Draft
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </AppReportToolbar>
         <div className="min-w-0 space-y-5 p-3 sm:p-4 lg:p-6 print:space-y-4 print:p-0">
           <Card className="overflow-hidden border-white/60 bg-white/85 shadow-[0_20px_80px_rgba(15,23,42,0.08)] backdrop-blur print:hidden dark:border-white/10 dark:bg-slate-950/75">
             <CardContent className="p-3 sm:p-4">
@@ -750,38 +718,11 @@ export function TnaReportWorkspace({ apiUrl }: { apiUrl: string }) {
                   <h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-950 dark:text-white sm:text-3xl">TNA Report</h1>
                   <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Right-click a report row for context actions.</p>
                 </div>
-                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-4 print:hidden">
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 print:hidden">
                   <Button type="button" variant="outline" onClick={() => router.push("/merchandising/production/tna")} className="rounded-xl">
                     <ArrowLeft className="size-3.5" />
                     Back
                   </Button>
-                  <Button type="button" variant="outline" onClick={() => window.print()} className="rounded-xl">
-                    <Printer className="size-3.5" />
-                    Print
-                  </Button>
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <Button type="button" variant="outline" disabled={!records.length} className="rounded-xl">
-                        <Download className="size-3.5" />
-                        Export
-                        <ChevronDown className="ml-auto size-3.5" />
-                      </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end" className="w-44">
-                      <DropdownMenuItem onSelect={handleExportExcel}>
-                        <FileSpreadsheet className="size-3.5" />
-                        Excel
-                      </DropdownMenuItem>
-                      <DropdownMenuItem onSelect={() => void handleExportPdf()} disabled={exportingPdf}>
-                        <FileText className="size-3.5" />
-                        {exportingPdf ? "Downloading PDF..." : "PDF"}
-                      </DropdownMenuItem>
-                      <DropdownMenuItem onSelect={handleEmailDraft}>
-                        <Mail className="size-3.5" />
-                        Email Draft
-                      </DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
                   <Button type="button" variant="outline" onClick={() => setRefreshVersion((current) => current + 1)} className="rounded-xl">
                     <RefreshCcw className="size-3.5" />
                     Refresh
@@ -888,7 +829,7 @@ export function TnaReportWorkspace({ apiUrl }: { apiUrl: string }) {
               Loading TNA report...
             </div>
           ) : records.length > 0 ? (
-            <div className="tna-report-print-section min-w-0 space-y-0 print:space-y-1">
+            <div className="app-print-area min-w-0 space-y-0 print:space-y-1">
               <ReportOrganizationHeader organization={organizationHeader} />
               {records.map((record) => {
                 const detailsByTaskId = getDetailsByTaskId(record)

@@ -127,3 +127,51 @@
     @apply font-sans;
     }
 }
+/*
+ * Report printing (R20, components/app-report-toolbar.tsx): Print shows only the element marked app-print-area.
+ * Everything that neither holds it nor is inside it is not printed (so no blank pages), and the elements around it
+ * are opened up (no fixed height, scroll, transform or dialog centring), so a long report runs over as many pages as
+ * it needs, even one inside a dialog. Its own scroll areas are opened up too.
+ */
+@media print {
+  body:has(.app-print-area) *:not(:has(.app-print-area)):not(.app-print-area):not(.app-print-area *) {
+    display: none !important;
+  }
+
+  html:has(.app-print-area),
+  body:has(.app-print-area),
+  body:has(.app-print-area) *:has(.app-print-area) {
+    position: static !important;
+    display: block !important;
+    transform: none !important;
+    overflow: visible !important;
+    width: auto !important;
+    max-width: none !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    background: none !important;
+  }
+
+  .app-print-area {
+    width: 100% !important;
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+  }
+
+  .app-print-area [data-slot="scroll-area"],
+  .app-print-area [data-slot="scroll-area-viewport"] {
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+  }
+
+  @page {
+    margin: 8mm;
+  }
+}

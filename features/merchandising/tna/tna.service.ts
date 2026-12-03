@@ -192,6 +192,42 @@ export async function downloadTnaReportPdf({
   return response.blob()
 }
 
+/** The report as an .xlsx, laid out as the PDF (same filters). */
+export async function downloadTnaReportExcel({
+  apiUrl,
+  accessToken,
+  filters = {},
+  organizationId,
+}: {
+  apiUrl: string
+  accessToken: string
+  filters?: Partial<TnaFilterValues>
+  organizationId?: string
+}): Promise<Blob> {
+  const url = buildApiUrl(apiUrl, "/api/v1/tna/report/excel")
+  appendFilterParams(url, filters)
+
+  const response = await fetch(url, {
+    method: "GET",
+    headers: buildRequestHeaders({ accessToken, organizationId, accept: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }),
+    cache: "no-store",
+  })
+
+  if (response.status === 401) {
+    throw new Error("Your session expired. Please sign in again.")
+  }
+
+  if (response.status === 403) {
+    throw new Error("You do not have permission to export the TNA report.")
+  }
+
+  if (!response.ok) {
+    throw new Error("Unable to download the TNA report Excel file right now.")
+  }
+
+  return response.blob()
+}
+
 export async function fetchTnaRecord({
   apiUrl,
   accessToken,
