@@ -63,9 +63,10 @@ function appendFilterParams(url: URL, filters: Partial<TnaFilterValues>) {
   if (filters.leadTime?.trim()) url.searchParams.set("leadTime", filters.leadTime.trim())
 }
 
+// null, not undefined: an update is merged into the stored record, so a dropped key would keep the old value (R7).
 function optionalString(value: string) {
   const trimmed = value.trim()
-  return trimmed || undefined
+  return trimmed || null
 }
 
 function normalizeNumber(value: string) {
@@ -79,7 +80,9 @@ function buildTnaPayload(values: TnaFormValues) {
     jobId: values.jobId.trim(),
     leadTime: normalizeNumber(values.leadTime),
     tnaDetails: values.tnaDetails.map((detail, index) => ({
-      id: detail.id,
+      // A row added in the form has only a client key: the API takes an id as "this saved row" and refuses one it
+      // does not know, so a new row goes without one.
+      id: detail.isPersisted ? detail.id : null,
       taskId: detail.taskId.trim(),
       executionDate: detail.executionDate.trim(),
       days: normalizeNumber(detail.days),

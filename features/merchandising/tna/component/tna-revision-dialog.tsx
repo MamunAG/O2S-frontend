@@ -141,22 +141,22 @@ export function TnaRevisionDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90dvh] sm:max-h-[calc(100vh-2rem)] overflow-hidden p-0 sm:max-w-[58rem]">
-        <DialogHeader className="border-b border-slate-200/70 px-4 pb-3 pt-4 text-left dark:border-white/10">
+      <DialogContent className="flex max-h-[90dvh] flex-col gap-0 overflow-hidden p-0 sm:max-h-[calc(100vh-2rem)] sm:max-w-[58rem]">
+        <DialogHeader className="gap-0.5 border-b border-slate-200/70 py-1 pr-10 pl-6 text-left dark:border-white/10">
           <div className="flex items-center gap-2.5">
             <span className="flex size-8 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-700 dark:text-emerald-300">
               <CalendarClock className="size-4" />
             </span>
             <div>
               <DialogTitle>Revise execution date</DialogTitle>
-              <DialogDescription className="mt-1">
+              <DialogDescription>
                 Stage a date change for {taskLabel || "this task"}. It will be saved with the main TNA update.
               </DialogDescription>
             </div>
           </div>
         </DialogHeader>
 
-        <div className="grid max-h-[calc(100vh-13rem)] min-h-0 gap-4 overflow-y-auto px-4 py-3 lg:grid-cols-[minmax(0,0.86fr)_minmax(0,1.14fr)] lg:overflow-hidden">
+        <div className="grid min-h-0 flex-1 gap-4 overflow-y-auto px-6 py-3 lg:grid-cols-[minmax(0,0.86fr)_minmax(0,1.14fr)] lg:overflow-hidden">
           <div className="space-y-4 lg:min-h-0 lg:overflow-y-auto lg:pr-1">
             <div className="space-y-1.5">
               <label htmlFor="tna-revision-previous-date" className="text-xs font-medium text-slate-700 dark:text-slate-300">
@@ -272,13 +272,13 @@ export function TnaRevisionDialog({
           </div>
         </div>
 
-        <DialogFooter className="border-t border-slate-200/70 bg-slate-50/80 px-4 py-3 dark:border-white/10 dark:bg-white/[0.03]">
-          <Button type="button" variant="outline" className="rounded-xl" onClick={() => onOpenChange(false)}>
+        <DialogFooter className="border-t border-slate-200/70 bg-slate-50/80 px-6 py-2 dark:border-white/10 dark:bg-white/[0.03]">
+          <Button type="button" variant="outline" className="h-9 min-w-24 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed" onClick={() => onOpenChange(false)}>
             Close
           </Button>
           <Button
             type="button"
-            className="rounded-xl"
+            className="h-9 min-w-28 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed"
             disabled={!draft.newExecutionDate.trim() || revisionUnchanged}
             onClick={onSave}
           >

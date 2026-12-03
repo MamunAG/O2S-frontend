@@ -101,10 +101,20 @@ export type TnaRecord = {
   deleted_at?: string | null
 }
 
+/** The list filters: every one is a `TnaParams` property (buyerId, jobId, leadTime). */
 export type TnaFilterValues = {
   buyerId: string
   jobId: string
-  leadTime?: string
+  leadTime: string
+}
+
+export const EMPTY_FILTERS: TnaFilterValues = { buyerId: "", jobId: "", leadTime: "" }
+
+export type TnaAccessRules = {
+  canView: boolean
+  canCreate: boolean
+  canUpdate: boolean
+  canDelete: boolean
 }
 
 export type TnaDetailFormValues = {

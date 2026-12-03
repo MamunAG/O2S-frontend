@@ -1,81 +1,104 @@
 "use client"
 
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
-import { FileText, Loader2, Plus, RefreshCcw, Trash2, Undo2 } from "lucide-react"
+import { FileText, Loader2, Trash2, Undo2 } from "lucide-react"
 import { toast } from "sonner"
 
 import type { AppComboboxLoadParams, AppComboboxLoadResult, AppComboboxOption } from "@/components/app-combobox"
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
-import { Badge } from "@/components/ui/badge"
+import { ModulePageHeader } from "@/components/module-page-header"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { ScrollArea } from "@/components/ui/scroll-area"
-import { Skeleton } from "@/components/ui/skeleton"
 import { fetchCurrentMenuPermission } from "@/features/iam/menu-permissions/menu-permission.service"
 import { fetchBuyers } from "@/features/merchandising/buyers/buyer.service"
 import { fetchJobNumbersByBuyer } from "@/features/merchandising/jobs/job.service"
 import { endSession, parseStoredAuthUser } from "@/lib/auth-session"
 import { readSelectedOrganizationId, SELECTED_ORGANIZATION_CHANGED_EVENT } from "@/lib/organization-selection"
 
-import { ActiveTnaSection } from "./component/active-tna-section"
-import { DeletedTnaSection } from "./component/deleted-tna-section"
+import { ActiveTnaSection, EmptyState } from "./component/active-tna-section"
+import { DeletedTnaSection, type DeletedTnaActionMode } from "./component/deleted-tna-section"
 import { TnaFormDialog } from "./component/tna-form-dialog"
+import type { ImportTnaOption, LoadImportTnaOptionsParams } from "./component/tna-import-dialog"
 import { TnaTaskFromDialog } from "./component/tna-task-from-dialog"
-import { createTna, fetchTnaDetailRevisions, fetchTnaRecord, fetchTnaRecords, fetchTnaTasks, permanentlyDeleteTna, restoreTna, softDeleteTna, updateTna } from "./tna.service"
-import type { PaginationMeta, TnaFilterValues, TnaFormValues, TnaRecord, TnaTaskRecord } from "./tna.types"
+import {
+  createTna,
+  fetchTnaDetailRevisions,
+  fetchTnaRecord,
+  fetchTnaRecords,
+  fetchTnaTasks,
+  permanentlyDeleteTna,
+  restoreTna,
+  softDeleteTna,
+  updateTna,
+} from "./tna.service"
+import {
+  EMPTY_FILTERS,
+  type PaginationMeta,
+  type TnaAccessRules,
+  type TnaFilterValues,
+  type TnaFormValues,
+  type TnaRecord,
+  type TnaTaskRecord,
+} from "./tna.types"
 
-type TnaEditorMode = "create" | "edit"
-type PendingDeleteMode = "restore" | "permanent"
-type TnaAccessRules = {
-  canView: boolean
-  canCreate: boolean
-  canUpdate: boolean
-  canDelete: boolean
-}
+type EditorMode = "create" | "edit"
 
 const MENU_NAME = "TNA"
-const EMPTY_ACCESS_RULES: TnaAccessRules = { canView: false, canCreate: false, canUpdate: false, canDelete: false }
+const REPORT_HREF = "/merchandising/production/tna/report"
 
-const DEFAULT_FILTERS: TnaFilterValues = { buyerId: "", jobId: "" }
+const NO_ACCESS: TnaAccessRules = { canView: false, canCreate: false, canUpdate: false, canDelete: false }
+const FULL_ACCESS: TnaAccessRules = { canView: true, canCreate: true, canUpdate: true, canDelete: true }
 
-const DEFAULT_FORM_VALUES: TnaFormValues = {
-  buyerId: "",
-  jobId: "",
-  leadTime: "0",
-  tnaDetails: [
-    {
-      id: crypto.randomUUID(),
-      taskId: "",
-      executionDate: "",
-      days: "1",
-      relationFormula: "",
-      isPersisted: false,
-      revisions: [],
-    },
-  ],
+function emptyFormValues(): TnaFormValues {
+  return {
+    buyerId: "",
+    jobId: "",
+    leadTime: "0",
+    tnaDetails: [
+      {
+        id: crypto.randomUUID(),
+        taskId: "",
+        executionDate: "",
+        days: "1",
+        relationFormula: "",
+        isPersisted: false,
+        revisions: [],
+      },
+    ],
+  }
 }
 
-function normalizeAuthFailure(message: string) {
-  return message.toLowerCase().includes("session expired") || message.toLowerCase().includes("unauthorized")
+const CARD_CLASS =
+  "overflow-hidden border-white/60 bg-white/85 shadow-[0_20px_80px_rgba(15,23,42,0.08)] backdrop-blur dark:border-white/10 dark:bg-slate-950/75"
+
+// Inline-size containment: one-line text and the table never widen the page on a phone.
+const PAGE_CLASS = "min-w-0 space-y-4 p-2 [contain:inline-size] sm:p-3 lg:p-4"
+
+function isAuthFailure(message: string) {
+  const lower = message.toLowerCase()
+  return lower.includes("session expired") || lower.includes("unauthorized")
 }
 
-function getBuyerLabel(record?: TnaRecord | null) {
-  return record?.buyer?.displayName?.trim() || record?.buyer?.name?.trim() || "this TNA record"
+function errorMessage(caught: unknown, fallback: string) {
+  return caught instanceof Error ? caught.message : fallback
 }
 
-function getJobLabel(record?: TnaRecord | null) {
-  return record?.job?.jobNo?.trim() || "this TNA record"
-}
-
-function WorkspaceSkeleton() {
-  return (
-    <div className="space-y-6 p-4 sm:p-6 lg:p-8">
-      <Skeleton className="h-36 rounded-3xl" />
-      <Skeleton className="h-96 rounded-3xl" />
-      <Skeleton className="h-72 rounded-3xl" />
-    </div>
-  )
+function getTnaLabel(record?: TnaRecord | null) {
+  if (!record) return "this TNA record"
+  const buyer = record.buyer?.displayName?.trim() || record.buyer?.name?.trim() || "this TNA record"
+  const job = record.job?.jobNo?.trim() || "this TNA record"
+  return `${buyer} / ${job}`
 }
 
 function DeleteConfirmDialog({
@@ -97,7 +120,8 @@ function DeleteConfirmDialog({
         <AlertDialogHeader>
           <AlertDialogTitle>Delete TNA</AlertDialogTitle>
           <AlertDialogDescription>
-            This will soft delete <span className="font-medium text-slate-900 dark:text-slate-100">{record ? `${getBuyerLabel(record)} / ${getJobLabel(record)}` : "this TNA record"}</span>. You can restore it before removing it permanently.
+            This will soft delete <span className="font-medium text-slate-900 dark:text-slate-100">{getTnaLabel(record)}</span>. You can
+            restore it before removing it permanently.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
@@ -112,7 +136,7 @@ function DeleteConfirmDialog({
   )
 }
 
-function RecentlyDeletedDialog({
+function DeletedActionDialog({
   open,
   action,
   record,
@@ -121,7 +145,7 @@ function RecentlyDeletedDialog({
   onConfirm,
 }: {
   open: boolean
-  action: PendingDeleteMode
+  action: DeletedTnaActionMode
   record: TnaRecord | null
   working: boolean
   onOpenChange: (open: boolean) => void
@@ -133,8 +157,10 @@ function RecentlyDeletedDialog({
         <AlertDialogHeader>
           <AlertDialogTitle>{action === "restore" ? "Restore TNA" : "Delete TNA permanently"}</AlertDialogTitle>
           <AlertDialogDescription>
-            {action === "restore" ? "Bring this TNA record back into the active list." : "This will permanently remove the TNA record and cannot be undone."}{" "}
-            <span className="font-medium text-slate-900 dark:text-slate-100">{record ? `${getBuyerLabel(record)} / ${getJobLabel(record)}` : "this TNA record"}</span>.
+            {action === "restore"
+              ? "Bring this TNA record back into the active list."
+              : "This will permanently remove the TNA record and cannot be undone."}{" "}
+            <span className="font-medium text-slate-900 dark:text-slate-100">{getTnaLabel(record)}</span>.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
@@ -149,349 +175,297 @@ function RecentlyDeletedDialog({
   )
 }
 
+function PageSkeleton() {
+  return (
+    <>
+      <Card className={CARD_CLASS}>
+        <CardContent className="px-3 py-2 sm:px-4">
+          <div className="space-y-2">
+            <div className="h-6 w-56 rounded-full bg-slate-200 dark:bg-slate-800" />
+            <div className="h-4 w-full max-w-md rounded-full bg-slate-200 dark:bg-slate-800" />
+          </div>
+        </CardContent>
+      </Card>
+      <Card className={CARD_CLASS}>
+        <CardContent className="p-6">
+          <div className="space-y-3">
+            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+              <div className="h-9 rounded-xl bg-slate-200 dark:bg-slate-800" />
+              <div className="h-9 rounded-xl bg-slate-200 dark:bg-slate-800" />
+              <div className="h-9 rounded-xl bg-slate-200 dark:bg-slate-800" />
+            </div>
+            <div className="h-72 rounded-2xl bg-slate-100 dark:bg-slate-900" />
+          </div>
+        </CardContent>
+      </Card>
+      <Card className={CARD_CLASS}>
+        <CardContent className="px-3 py-2 sm:px-4">
+          <div className="h-5 w-44 rounded-full bg-slate-200 dark:bg-slate-800" />
+        </CardContent>
+      </Card>
+    </>
+  )
+}
+
 export function TnaWorkspace({ apiUrl }: { apiUrl: string }) {
   const router = useRouter()
-  const [selectedOrganizationId, setSelectedOrganizationId] = useState(() => (typeof window === "undefined" ? "" : readSelectedOrganizationId()))
   const [refreshVersion, setRefreshVersion] = useState(0)
-  const [accessRules, setAccessRules] = useState<TnaAccessRules | null>(null)
-  const [loadingAccessRules, setLoadingAccessRules] = useState(true)
-  const [accessError, setAccessError] = useState("")
+  const [taskVersion, setTaskVersion] = useState(0)
+  const [selectedOrganizationId, setSelectedOrganizationId] = useState(() =>
+    typeof window === "undefined" ? "" : readSelectedOrganizationId(),
+  )
+
   const [records, setRecords] = useState<TnaRecord[]>([])
-  const [deletedRecords, setDeletedRecords] = useState<TnaRecord[]>([])
   const [meta, setMeta] = useState<PaginationMeta | null>(null)
-  const [deletedMeta, setDeletedMeta] = useState<PaginationMeta | null>(null)
   const [page, setPage] = useState(1)
   const [limit, setLimit] = useState(10)
+  const [activeFilters, setActiveFilters] = useState<TnaFilterValues>(EMPTY_FILTERS)
+
+  const [deletedRecords, setDeletedRecords] = useState<TnaRecord[]>([])
+  const [deletedMeta, setDeletedMeta] = useState<PaginationMeta | null>(null)
   const [deletedPage, setDeletedPage] = useState(1)
   const [deletedLimit, setDeletedLimit] = useState(5)
-  const [loadingRecords, setLoadingRecords] = useState(true)
-  const [loadingDeletedRecords, setLoadingDeletedRecords] = useState(true)
-  const [error, setError] = useState("")
-  const [deletedError, setDeletedError] = useState("")
-  const [draftFilters, setDraftFilters] = useState<TnaFilterValues>(DEFAULT_FILTERS)
-  const [activeFilters, setActiveFilters] = useState<TnaFilterValues>(DEFAULT_FILTERS)
-  const [deletedDraftFilters, setDeletedDraftFilters] = useState<TnaFilterValues>(DEFAULT_FILTERS)
-  const [deletedActiveFilters, setDeletedActiveFilters] = useState<TnaFilterValues>(DEFAULT_FILTERS)
+  const [deletedFilters, setDeletedFilters] = useState<TnaFilterValues>(EMPTY_FILTERS)
+
   const [editorOpen, setEditorOpen] = useState(false)
-  const [editorMode, setEditorMode] = useState<TnaEditorMode>("create")
+  const [editorMode, setEditorMode] = useState<EditorMode>("create")
   const [editorLoading, setEditorLoading] = useState(false)
   const [editorSubmitting, setEditorSubmitting] = useState(false)
   const [editorError, setEditorError] = useState("")
-  const [editorValues, setEditorValues] = useState<TnaFormValues>(DEFAULT_FORM_VALUES)
-  const [initialBuyer, setInitialBuyer] = useState<{ value: string; label: string } | null>(null)
-  const [initialJob, setInitialJob] = useState<{ value: string; label: string } | null>(null)
+  const [editorValues, setEditorValues] = useState<TnaFormValues>(emptyFormValues)
+  const [initialBuyer, setInitialBuyer] = useState<AppComboboxOption | null>(null)
+  const [initialJob, setInitialJob] = useState<AppComboboxOption | null>(null)
   const [editingId, setEditingId] = useState<string | null>(null)
-  const [deleteTarget, setDeleteTarget] = useState<TnaRecord | null>(null)
-  const [deleteWorking, setDeleteWorking] = useState(false)
-  const [recentlyDeletedRecord, setRecentlyDeletedRecord] = useState<TnaRecord | null>(null)
-  const [pendingActionTarget, setPendingActionTarget] = useState<TnaRecord | null>(null)
-  const [pendingActionMode, setPendingActionMode] = useState<PendingDeleteMode | null>(null)
-  const [pendingActionWorking, setPendingActionWorking] = useState(false)
-  const [taskOptions, setTaskOptions] = useState<TnaTaskRecord[]>([])
-  const [taskOptionsLoading, setTaskOptionsLoading] = useState(true)
+  // Goes up whenever the editor opens or closes, so a slow answer for an earlier one is dropped.
+  const editorSessionRef = useRef(0)
   const [taskManagerOpen, setTaskManagerOpen] = useState(false)
 
-  const handleAuthFailure = useCallback(
-    (message: string) => {
-      if (!normalizeAuthFailure(message)) return false
-      endSession()
-      return true
-    },
-    [],
-  )
+  const [deleteTarget, setDeleteTarget] = useState<TnaRecord | null>(null)
+  const [deleteWorking, setDeleteWorking] = useState(false)
+  const [recentlyDeleted, setRecentlyDeleted] = useState<TnaRecord | null>(null)
+  const [pendingTarget, setPendingTarget] = useState<TnaRecord | null>(null)
+  const [pendingMode, setPendingMode] = useState<DeletedTnaActionMode | null>(null)
+  const [pendingWorking, setPendingWorking] = useState(false)
 
-  const triggerRefresh = useCallback(() => setRefreshVersion((current) => current + 1), [])
+  const organizationId = selectedOrganizationId || undefined
 
-  const loadTaskOptions = useCallback(async () => {
-    setTaskOptionsLoading(true)
-    try {
-      const token = window.localStorage.getItem("access_token")
-      if (!token) {
-        handleAuthFailure("Your session expired. Please sign in again.")
-        return
-      }
+  // Which organization's access was last read, and which list request last finished: "loading" and "error" are
+  // derived from these instead of set inside the effects (react-hooks/set-state-in-effect).
+  const accessKey = JSON.stringify([organizationId, refreshVersion])
+  const [loadedAccess, setLoadedAccess] = useState<{ key: string; rules: TnaAccessRules; error: string } | null>(null)
+  const access = loadedAccess?.rules ?? null
 
-      const response = await fetchTnaTasks({ apiUrl, accessToken: token, page: 1, limit: 100, organizationId: selectedOrganizationId || undefined })
-      setTaskOptions(response.items)
-    } catch (caughtError) {
-      const message = caughtError instanceof Error ? caughtError.message : "Unable to load TNA tasks right now."
-      if (!handleAuthFailure(message)) {
-        setTaskOptions([])
-      }
-    } finally {
-      setTaskOptionsLoading(false)
-    }
-  }, [apiUrl, handleAuthFailure, selectedOrganizationId])
+  const requestKey = JSON.stringify([
+    page, limit, activeFilters, deletedPage, deletedLimit, deletedFilters, organizationId, refreshVersion,
+  ])
+  const [loaded, setLoaded] = useState<{ key: string; organizationId: string | undefined; error: string } | null>(null)
+  const loading = loaded?.key !== requestKey
+  const error = !loading && loaded ? loaded.error : ""
+
+  // The form's task picker: the organization's active TNA tasks, read again when the task dialog changes them.
+  const taskKey = JSON.stringify([organizationId, refreshVersion, taskVersion])
+  const [loadedTasks, setLoadedTasks] = useState<{ key: string; items: TnaTaskRecord[] } | null>(null)
+  const taskOptions = useMemo(() => loadedTasks?.items ?? [], [loadedTasks])
+  const taskOptionsLoading = loadedTasks?.key !== taskKey
+
+  const handleAuthFailure = useCallback((message: string) => {
+    if (!isAuthFailure(message)) return false
+    endSession()
+    return true
+  }, [])
+
+  /** The stored token, or null after sending the user to sign in. */
+  const readToken = useCallback(() => {
+    const token = window.localStorage.getItem("access_token")
+    if (!token) handleAuthFailure("Your session expired. Please sign in again.")
+    return token
+  }, [handleAuthFailure])
+
+  const closeEditor = useCallback(() => {
+    editorSessionRef.current += 1
+    setEditorOpen(false)
+    setEditorValues(emptyFormValues())
+    setInitialBuyer(null)
+    setInitialJob(null)
+    setEditorError("")
+    setEditorLoading(false)
+    setEditorSubmitting(false)
+    setEditingId(null)
+  }, [])
 
   useEffect(() => {
     function handleOrganizationChange(event: Event) {
-      const nextOrganizationId = event instanceof CustomEvent ? event.detail?.organizationId : readSelectedOrganizationId()
-      setSelectedOrganizationId(nextOrganizationId || "")
+      const next = (event instanceof CustomEvent ? event.detail?.organizationId : readSelectedOrganizationId()) || ""
+      if (next === selectedOrganizationId) return
+      setSelectedOrganizationId(next)
+      // the filters, the pages and anything open belong to the organization just left
+      setPage(1)
+      setActiveFilters(EMPTY_FILTERS)
+      setDeletedPage(1)
+      setDeletedFilters(EMPTY_FILTERS)
+      closeEditor()
+      setTaskManagerOpen(false)
+      setDeleteTarget(null)
+      setRecentlyDeleted(null)
+      setPendingTarget(null)
+      setPendingMode(null)
     }
 
     window.addEventListener(SELECTED_ORGANIZATION_CHANGED_EVENT, handleOrganizationChange)
     return () => window.removeEventListener(SELECTED_ORGANIZATION_CHANGED_EVENT, handleOrganizationChange)
-  }, [])
+  }, [closeEditor, selectedOrganizationId])
 
+  const triggerRefresh = useCallback(() => setRefreshVersion((current) => current + 1), [])
+
+  // What the user may do here; a global admin skips the menu check.
   useEffect(() => {
-    let active = true
+    const token = readToken()
+    if (!token) return
 
-    async function loadAccessRules() {
-      setLoadingAccessRules(true)
-      setAccessError("")
-      try {
-        const token = window.localStorage.getItem("access_token")
-        if (!token) {
-          handleAuthFailure("Your session expired. Please sign in again.")
-          return
-        }
+    let cancelled = false
+    const isAdmin = parseStoredAuthUser(window.localStorage.getItem("auth_user"))?.role === "admin"
+    const request: Promise<TnaAccessRules> = isAdmin
+      ? Promise.resolve(FULL_ACCESS)
+      : fetchCurrentMenuPermission({ apiUrl, accessToken: token, organizationId, menuName: MENU_NAME })
 
-        const storedUser = parseStoredAuthUser(window.localStorage.getItem("auth_user"))
-        if (storedUser?.role === "admin") {
-          if (active) setAccessRules({ canView: true, canCreate: true, canUpdate: true, canDelete: true })
-          return
-        }
+    request
+      .then((rules) => {
+        if (!cancelled) setLoadedAccess({ key: accessKey, rules, error: "" })
+      })
+      .catch((caught: unknown) => {
+        if (cancelled) return
+        const message = errorMessage(caught, "Unable to load your TNA access right now.")
+        if (handleAuthFailure(message)) return
+        toast.error(message)
+        setLoadedAccess({ key: accessKey, rules: NO_ACCESS, error: message })
+      })
 
-        const permission = await fetchCurrentMenuPermission({
-          apiUrl,
-          accessToken: token,
-          organizationId: selectedOrganizationId || undefined,
-          menuName: MENU_NAME,
-        })
-
-        if (active) setAccessRules(permission)
-      } catch (caughtError) {
-        const message = caughtError instanceof Error ? caughtError.message : "Unable to load TNA access right now."
-        if (!handleAuthFailure(message) && active) {
-          setAccessRules(EMPTY_ACCESS_RULES)
-          setAccessError(message)
-        }
-      } finally {
-        if (active) setLoadingAccessRules(false)
-      }
-    }
-
-    void loadAccessRules()
     return () => {
-      active = false
+      cancelled = true
     }
-  }, [apiUrl, handleAuthFailure, refreshVersion, selectedOrganizationId])
+  }, [accessKey, apiUrl, handleAuthFailure, organizationId, readToken])
 
+  const canLoad = loadedAccess?.key === accessKey && loadedAccess.rules.canView
+
+  // Loads the active and the deleted page together; a newer request cancels the older one's result.
   useEffect(() => {
-    let active = true
+    if (!canLoad) return
 
-    async function loadTasks() {
-      setTaskOptionsLoading(true)
-      try {
-        const token = window.localStorage.getItem("access_token")
-        if (!token) {
-          handleAuthFailure("Your session expired. Please sign in again.")
-          return
-        }
+    const token = readToken()
+    if (!token) return
 
-        const response = await fetchTnaTasks({ apiUrl, accessToken: token, page: 1, limit: 100, organizationId: selectedOrganizationId || undefined })
-        if (active) {
-          setTaskOptions(response.items)
-        }
-      } catch (caughtError) {
-        const message = caughtError instanceof Error ? caughtError.message : "Unable to load TNA tasks right now."
-        if (!handleAuthFailure(message) && active) {
-          setTaskOptions([])
-        }
-      } finally {
-        if (active) setTaskOptionsLoading(false)
-      }
-    }
+    let cancelled = false
 
-    void loadTasks()
-    return () => {
-      active = false
-    }
-  }, [apiUrl, handleAuthFailure, refreshVersion, selectedOrganizationId])
-
-  useEffect(() => {
-    let active = true
-
-    async function loadRecords() {
-      if (loadingAccessRules) return
-      if (!accessRules?.canView) {
-        setRecords([])
-        setMeta(null)
-        setLoadingRecords(false)
-        return
-      }
-
-      setLoadingRecords(true)
-      setError("")
-      try {
-        const token = window.localStorage.getItem("access_token")
-        if (!token) {
-          handleAuthFailure("Your session expired. Please sign in again.")
-          return
-        }
-
-        const response = await fetchTnaRecords({
-          apiUrl,
-          accessToken: token,
-          page,
-          limit,
-          filters: activeFilters,
-          organizationId: selectedOrganizationId || undefined,
-        })
-
-        if (active) {
-          setRecords(response.items)
-          setMeta(response.meta)
-        }
-      } catch (caughtError) {
-        const message = caughtError instanceof Error ? caughtError.message : "Unable to load TNA records right now."
-        if (!handleAuthFailure(message) && active) setError(message)
-      } finally {
-        if (active) setLoadingRecords(false)
-      }
-    }
-
-    void loadRecords()
-    return () => {
-      active = false
-    }
-  }, [accessRules?.canView, activeFilters, apiUrl, handleAuthFailure, limit, loadingAccessRules, page, refreshVersion, selectedOrganizationId])
-
-  useEffect(() => {
-    let active = true
-
-    async function loadDeletedRecords() {
-      if (loadingAccessRules) return
-      if (!accessRules?.canView) {
-        setDeletedRecords([])
-        setDeletedMeta(null)
-        setLoadingDeletedRecords(false)
-        return
-      }
-
-      setLoadingDeletedRecords(true)
-      setDeletedError("")
-      try {
-        const token = window.localStorage.getItem("access_token")
-        if (!token) {
-          handleAuthFailure("Your session expired. Please sign in again.")
-          return
-        }
-
-        const response = await fetchTnaRecords({
-          apiUrl,
-          accessToken: token,
-          page: deletedPage,
-          limit: deletedLimit,
-          filters: deletedActiveFilters,
-          deletedOnly: true,
-          organizationId: selectedOrganizationId || undefined,
-        })
-
-        if (active) {
-          setDeletedRecords(response.items)
-          setDeletedMeta(response.meta)
-        }
-      } catch (caughtError) {
-        const message = caughtError instanceof Error ? caughtError.message : "Unable to load deleted TNA records right now."
-        if (!handleAuthFailure(message) && active) setDeletedError(message)
-      } finally {
-        if (active) setLoadingDeletedRecords(false)
-      }
-    }
-
-    void loadDeletedRecords()
-    return () => {
-      active = false
-    }
-  }, [accessRules?.canView, apiUrl, deletedActiveFilters, deletedLimit, deletedPage, handleAuthFailure, loadingAccessRules, refreshVersion, selectedOrganizationId])
-
-  const loadBuyerOptions = useCallback(
-    async ({ query, page: pageNumber, limit: pageLimit }: AppComboboxLoadParams): Promise<AppComboboxLoadResult<AppComboboxOption>> => {
-      const token = window.localStorage.getItem("access_token")
-      if (!token) throw new Error("Your session expired. Please sign in again.")
-      const response = await fetchBuyers({
+    Promise.all([
+      fetchTnaRecords({ apiUrl, accessToken: token, page, limit, filters: activeFilters, organizationId }),
+      fetchTnaRecords({
         apiUrl,
         accessToken: token,
-        page: pageNumber,
-        limit: pageLimit,
-        filters: { name: query, isActive: "true" },
-        organizationId: selectedOrganizationId || undefined,
+        page: deletedPage,
+        limit: deletedLimit,
+        filters: deletedFilters,
+        deletedOnly: true,
+        organizationId,
+      }),
+    ])
+      .then(([active, deleted]) => {
+        if (cancelled) return
+        setRecords(active.items)
+        setMeta(active.meta)
+        setDeletedRecords(deleted.items)
+        setDeletedMeta(deleted.meta)
+        setLoaded({ key: requestKey, organizationId, error: "" })
+      })
+      .catch((caught: unknown) => {
+        if (cancelled) return
+        const message = errorMessage(caught, "Unable to load TNA records right now.")
+        if (handleAuthFailure(message)) return
+        toast.error(message)
+        setLoaded({ key: requestKey, organizationId, error: message })
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [activeFilters, apiUrl, canLoad, deletedFilters, deletedLimit, deletedPage, handleAuthFailure, limit, organizationId, page, readToken, requestKey])
+
+  // The task options of the form (100 active tasks, as before).
+  useEffect(() => {
+    if (!canLoad) return
+
+    const token = readToken()
+    if (!token) return
+
+    let cancelled = false
+
+    fetchTnaTasks({ apiUrl, accessToken: token, page: 1, limit: 100, organizationId })
+      .then((response) => {
+        if (!cancelled) setLoadedTasks({ key: taskKey, items: response.items })
+      })
+      .catch((caught: unknown) => {
+        if (cancelled) return
+        const message = errorMessage(caught, "Unable to load TNA tasks right now.")
+        if (handleAuthFailure(message)) return
+        toast.error(message)
+        setLoadedTasks({ key: taskKey, items: [] })
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [apiUrl, canLoad, handleAuthFailure, organizationId, readToken, taskKey])
+
+  // ---------- lookups ----------
+
+  const loadBuyerOptions = useCallback(
+    async ({ query, page: lookupPage, limit: lookupLimit }: AppComboboxLoadParams): Promise<AppComboboxLoadResult<AppComboboxOption>> => {
+      const token = readToken()
+      if (!token) return { items: [], hasNextPage: false }
+      const response = await fetchBuyers({
+        apiUrl, accessToken: token, page: lookupPage, limit: lookupLimit, filters: { name: query, isActive: "true" }, organizationId,
       })
       return {
-        items: response.items.map((buyer) => ({
-          value: buyer.id,
-          label: buyer.displayName?.trim() || buyer.name,
-        })),
+        items: response.items.map((buyer) => ({ value: buyer.id, label: buyer.displayName?.trim() || buyer.name })),
         hasNextPage: response.meta.hasNextPage,
       }
     },
-    [apiUrl, selectedOrganizationId],
+    [apiUrl, organizationId, readToken],
   )
 
+  // A buyer's jobs (the list, the form and the import dialog all pick a job of the chosen buyer).
   const loadJobOptions = useCallback(
-    async (
-      { query }: AppComboboxLoadParams,
-      buyerId?: string,
-    ): Promise<AppComboboxLoadResult<AppComboboxOption>> => {
-      const token = window.localStorage.getItem("access_token")
-      if (!token) throw new Error("Your session expired. Please sign in again.")
+    async ({ query }: AppComboboxLoadParams, buyerId?: string): Promise<AppComboboxLoadResult<AppComboboxOption>> => {
+      if (!buyerId?.trim()) return { items: [], hasNextPage: false }
+      const token = readToken()
+      if (!token) return { items: [], hasNextPage: false }
 
-      if (!buyerId?.trim()) {
-        return {
-          items: [],
-          hasNextPage: false,
-        }
-      }
-
-      const jobs = await fetchJobNumbersByBuyer({
-        apiUrl,
-        accessToken: token,
-        buyerId: buyerId.trim(),
-        organizationId: selectedOrganizationId || undefined,
-      })
-
+      const jobs = await fetchJobNumbersByBuyer({ apiUrl, accessToken: token, buyerId: buyerId.trim(), organizationId })
       const normalizedQuery = query.trim().toLowerCase()
-      const items = jobs
-        .filter((job) => {
-          if (!normalizedQuery) return true
-          const jobLabel = job.jobNo?.trim() || ""
-          return jobLabel.toLowerCase().includes(normalizedQuery)
-        })
-        .map((job) => ({
-          value: job.id,
-          label: job.jobNo?.trim() || job.id,
-        }))
-
       return {
-        items,
+        items: jobs
+          .filter((job) => !normalizedQuery || (job.jobNo?.trim() || "").toLowerCase().includes(normalizedQuery))
+          .map((job) => ({ value: job.id, label: job.jobNo?.trim() || job.id })),
         hasNextPage: false,
       }
     },
-    [apiUrl, selectedOrganizationId],
+    [apiUrl, organizationId, readToken],
   )
 
+  // The import dialog's source list: saved TNAs other than the one being edited.
   const loadImportTnaOptions = useCallback(
-    async ({
-      buyerId,
-      jobId,
-      leadTime,
-      query,
-      page: pageNumber,
-      limit: pageLimit,
-    }: AppComboboxLoadParams & { buyerId?: string; jobId?: string; leadTime?: string }) => {
-      try {
-        const token = window.localStorage.getItem("access_token")
-        if (!token) throw new Error("Your session expired. Please sign in again.")
+    async ({ buyerId, jobId, leadTime, query, page: lookupPage, limit: lookupLimit }: LoadImportTnaOptionsParams): Promise<AppComboboxLoadResult<ImportTnaOption>> => {
+      const token = readToken()
+      if (!token) throw new Error("Your session expired. Please sign in again.")
 
+      try {
         const normalizedQuery = query.trim().toLowerCase()
         const response = await fetchTnaRecords({
           apiUrl,
           accessToken: token,
-          page: normalizedQuery ? 1 : pageNumber,
-          limit: normalizedQuery ? 100 : pageLimit,
+          page: normalizedQuery ? 1 : lookupPage,
+          limit: normalizedQuery ? 100 : lookupLimit,
           filters: { buyerId: buyerId ?? "", jobId: jobId ?? "", leadTime: leadTime ?? "" },
-          organizationId: selectedOrganizationId || undefined,
+          organizationId,
         })
 
         const items = response.items
@@ -499,114 +473,83 @@ export function TnaWorkspace({ apiUrl }: { apiUrl: string }) {
           .filter((record) => {
             if (!normalizedQuery) return true
             const createdAt = record.created_at ? String(record.created_at).slice(0, 10) : ""
-            return `${record.id} ${createdAt} ${getBuyerLabel(record)} ${getJobLabel(record)}`.toLowerCase().includes(normalizedQuery)
+            return `${record.id} ${createdAt} ${getTnaLabel(record)}`.toLowerCase().includes(normalizedQuery)
           })
           .map((record) => {
             const createdAt = record.created_at ? String(record.created_at).slice(0, 10) : "saved TNA"
             const rowCount = record.tnaDetails?.length ?? 0
-
-            return {
-              value: record.id,
-              label: `${createdAt} / ${rowCount} row${rowCount === 1 ? "" : "s"}`,
-              record,
-            }
+            return { value: record.id, label: `${createdAt} / ${rowCount} row${rowCount === 1 ? "" : "s"}`, record }
           })
 
-        return {
-          items,
-          hasNextPage: normalizedQuery ? false : response.meta.hasNextPage,
-        }
-      } catch (caughtError) {
-        const message = caughtError instanceof Error ? caughtError.message : "Unable to load source TNA records right now."
-        handleAuthFailure(message)
-        throw caughtError
+        return { items, hasNextPage: normalizedQuery ? false : response.meta.hasNextPage }
+      } catch (caught) {
+        handleAuthFailure(errorMessage(caught, ""))
+        throw caught
       }
     },
-    [apiUrl, editingId, handleAuthFailure, selectedOrganizationId],
+    [apiUrl, editingId, handleAuthFailure, organizationId, readToken],
   )
 
   const loadImportTnaRecord = useCallback(
     async (id: string) => {
+      const token = readToken()
+      if (!token) throw new Error("Your session expired. Please sign in again.")
       try {
-        const token = window.localStorage.getItem("access_token")
-        if (!token) throw new Error("Your session expired. Please sign in again.")
-
-        return await fetchTnaRecord({
-          apiUrl,
-          accessToken: token,
-          id,
-          organizationId: selectedOrganizationId || undefined,
-        })
-      } catch (caughtError) {
-        const message = caughtError instanceof Error ? caughtError.message : "Unable to load the source TNA record right now."
-        handleAuthFailure(message)
-        throw caughtError
+        return await fetchTnaRecord({ apiUrl, accessToken: token, id, organizationId })
+      } catch (caught) {
+        handleAuthFailure(errorMessage(caught, ""))
+        throw caught
       }
     },
-    [apiUrl, handleAuthFailure, selectedOrganizationId],
+    [apiUrl, handleAuthFailure, organizationId, readToken],
   )
 
   const loadDetailRevisions = useCallback(
     async (tnaId: string, detailId: string) => {
+      const token = readToken()
+      if (!token) throw new Error("Your session expired. Please sign in again.")
       try {
-        const token = window.localStorage.getItem("access_token")
-        if (!token) throw new Error("Your session expired. Please sign in again.")
-
-        return await fetchTnaDetailRevisions({
-          apiUrl,
-          accessToken: token,
-          tnaId,
-          detailId,
-          organizationId: selectedOrganizationId || undefined,
-        })
-      } catch (caughtError) {
-        const message = caughtError instanceof Error ? caughtError.message : "Unable to load revision history right now."
-        handleAuthFailure(message)
-        throw caughtError
+        return await fetchTnaDetailRevisions({ apiUrl, accessToken: token, tnaId, detailId, organizationId })
+      } catch (caught) {
+        handleAuthFailure(errorMessage(caught, ""))
+        throw caught
       }
     },
-    [apiUrl, handleAuthFailure, selectedOrganizationId],
+    [apiUrl, handleAuthFailure, organizationId, readToken],
   )
 
-  const openCreateDialog = useCallback(() => {
-    if (!accessRules?.canCreate) {
+  // ---------- editor ----------
+
+  function openCreateDialog() {
+    if (!access?.canCreate) {
       toast.error("You do not have permission to create TNA records.")
       return
     }
-
+    closeEditor()
+    editorSessionRef.current += 1
     setEditorMode("create")
-    setEditorValues(DEFAULT_FORM_VALUES)
-    setInitialBuyer(null)
-    setInitialJob(null)
-    setEditorError("")
     setEditorOpen(true)
-  }, [accessRules?.canCreate])
+  }
 
   const openEditDialog = useCallback(async (id: string) => {
-    if (!accessRules?.canUpdate) {
+    const session = ++editorSessionRef.current
+    const isCurrent = () => editorSessionRef.current === session
+    if (!access?.canUpdate) {
       toast.error("You do not have permission to update TNA records.")
       return
     }
-
     setEditorMode("edit")
-    setEditorLoading(true)
+    setEditingId(id)
     setEditorError("")
     setEditorOpen(true)
+    setEditorLoading(true)
+
+    const token = readToken()
+    if (!token) return
+
     try {
-      const token = window.localStorage.getItem("access_token")
-      if (!token) {
-        handleAuthFailure("Your session expired. Please sign in again.")
-        return
-      }
-
-      const record = await fetchTnaRecord({
-        apiUrl,
-        accessToken: token,
-        id,
-        organizationId: selectedOrganizationId || undefined,
-      })
-
-      setEditingId(record.id)
+      const record = await fetchTnaRecord({ apiUrl, accessToken: token, id, organizationId })
+      if (!isCurrent()) return
       setEditorValues({
         buyerId: record.buyerId ?? "",
         jobId: record.jobId ?? "",
@@ -618,372 +561,268 @@ export function TnaWorkspace({ apiUrl }: { apiUrl: string }) {
           days: String(detail.days ?? 0),
           sortOrder: detail.sortOrder ?? undefined,
           relationFormula: detail.relationFormula ?? "",
-          isPersisted: true,
+          isPersisted: Boolean(detail.id),
           revisions: [],
         })),
       })
-      setInitialBuyer(record.buyerId ? { value: record.buyerId, label: getBuyerLabel(record) } : null)
+      setInitialBuyer(record.buyerId ? { value: record.buyerId, label: record.buyer?.displayName?.trim() || record.buyer?.name?.trim() || record.buyerId } : null)
       setInitialJob(record.jobId ? { value: record.jobId, label: record.job?.jobNo?.trim() || record.jobId } : null)
-    } catch (caughtError) {
-      const message = caughtError instanceof Error ? caughtError.message : "Unable to load the TNA record right now."
+    } catch (caught) {
+      if (!isCurrent()) return
+      const message = errorMessage(caught, "Unable to load the TNA record right now.")
       if (!handleAuthFailure(message)) toast.error(message)
     } finally {
-      setEditorLoading(false)
+      if (isCurrent()) setEditorLoading(false)
     }
-  }, [accessRules?.canUpdate, apiUrl, handleAuthFailure, selectedOrganizationId])
-
-  const requestSoftDelete = useCallback((record: TnaRecord) => {
-    if (!accessRules?.canDelete) {
-      toast.error("You do not have permission to delete TNA records.")
-      return
-    }
-
-    setDeleteTarget(record)
-  }, [accessRules?.canDelete])
+  }, [access?.canUpdate, apiUrl, handleAuthFailure, organizationId, readToken])
 
   async function submitEditor(values: TnaFormValues) {
     if (editorSubmitting || editorLoading) return
-    if (editorMode === "create" && !accessRules?.canCreate) {
-      toast.error("You do not have permission to create TNA records.")
+    if (editorMode === "create" ? !access?.canCreate : !access?.canUpdate) {
+      toast.error(`You do not have permission to ${editorMode === "create" ? "create" : "update"} TNA records.`)
       return
     }
-    if (editorMode === "edit" && !accessRules?.canUpdate) {
-      toast.error("You do not have permission to update TNA records.")
-      return
-    }
+
+    const session = editorSessionRef.current
+    const isCurrent = () => editorSessionRef.current === session
+    const token = readToken()
+    if (!token) return
 
     setEditorSubmitting(true)
     setEditorError("")
-
     try {
-      const token = window.localStorage.getItem("access_token")
-      if (!token) {
-        handleAuthFailure("Your session expired. Please sign in again.")
-        return
-      }
-
       if (editorMode === "create") {
-        await createTna({
-          apiUrl,
-          accessToken: token,
-          payload: values,
-          organizationId: selectedOrganizationId || undefined,
-        })
+        await createTna({ apiUrl, accessToken: token, payload: values, organizationId })
         toast.success("TNA created successfully.")
       } else if (editingId) {
-        await updateTna({
-          apiUrl,
-          accessToken: token,
-          id: editingId,
-          payload: values,
-          organizationId: selectedOrganizationId || undefined,
-        })
+        await updateTna({ apiUrl, accessToken: token, id: editingId, payload: values, organizationId })
         toast.success("TNA updated successfully.")
       }
-
-      setEditorOpen(false)
-      setEditorValues(DEFAULT_FORM_VALUES)
-      setInitialBuyer(null)
-      setInitialJob(null)
-      setEditingId(null)
+      if (!isCurrent()) return
+      closeEditor()
       triggerRefresh()
-    } catch (caughtError) {
-      const message = caughtError instanceof Error ? caughtError.message : "Unable to save the TNA right now."
-      if (!handleAuthFailure(message)) {
-        setEditorError(message)
-        toast.error(message)
-      }
+    } catch (caught) {
+      if (!isCurrent()) return
+      const message = errorMessage(caught, "Unable to save the TNA right now.")
+      if (handleAuthFailure(message)) return
+      setEditorError(message)
+      toast.error(message)
     } finally {
-      setEditorSubmitting(false)
+      if (isCurrent()) setEditorSubmitting(false)
     }
   }
 
-  async function confirmSoftDelete() {
+  // ---------- delete / restore ----------
+
+  const requestSoftDelete = useCallback((record: TnaRecord) => {
+    if (!access?.canDelete) {
+      toast.error("You do not have permission to delete TNA records.")
+      return
+    }
+    setDeleteTarget(record)
+  }, [access?.canDelete])
+
+  const confirmSoftDelete = useCallback(async () => {
     if (!deleteTarget || deleteWorking) return
+    const token = readToken()
+    if (!token) return
 
     setDeleteWorking(true)
     try {
-      const token = window.localStorage.getItem("access_token")
-      if (!token) {
-        handleAuthFailure("Your session expired. Please sign in again.")
-        return
-      }
-
-      await softDeleteTna({
-        apiUrl,
-        accessToken: token,
-        id: deleteTarget.id,
-        organizationId: selectedOrganizationId || undefined,
-      })
-      setRecentlyDeletedRecord(deleteTarget)
+      await softDeleteTna({ apiUrl, accessToken: token, id: deleteTarget.id, organizationId })
+      setRecentlyDeleted(deleteTarget)
       setDeleteTarget(null)
       toast.success("TNA moved to recently deleted.")
       triggerRefresh()
-    } catch (caughtError) {
-      const message = caughtError instanceof Error ? caughtError.message : "Unable to delete the TNA right now."
+    } catch (caught) {
+      const message = errorMessage(caught, "Unable to delete the TNA right now.")
       if (!handleAuthFailure(message)) toast.error(message)
     } finally {
       setDeleteWorking(false)
     }
-  }
+  }, [apiUrl, deleteTarget, deleteWorking, handleAuthFailure, organizationId, readToken, triggerRefresh])
 
-  async function confirmPendingAction() {
-    if (!pendingActionTarget || !pendingActionMode || pendingActionWorking) return
+  const openPendingAction = useCallback((record: TnaRecord, mode: DeletedTnaActionMode) => {
+    setPendingTarget(record)
+    setPendingMode(mode)
+  }, [])
 
-    setPendingActionWorking(true)
+  // Restore and permanent delete both need Delete, as the API's restore / permanent routes do.
+  const confirmPendingAction = useCallback(async () => {
+    if (!pendingTarget || !pendingMode || pendingWorking) return
+    if (!access?.canDelete) {
+      toast.error("You do not have permission to restore or delete TNA records.")
+      return
+    }
+    const token = readToken()
+    if (!token) return
+
+    setPendingWorking(true)
     try {
-      const token = window.localStorage.getItem("access_token")
-      if (!token) {
-        handleAuthFailure("Your session expired. Please sign in again.")
-        return
-      }
-
-      if (pendingActionMode === "restore") {
-        if (!accessRules?.canUpdate) {
-          toast.error("You do not have permission to restore TNA records.")
-          return
-        }
-
-        await restoreTna({
-          apiUrl,
-          accessToken: token,
-          id: pendingActionTarget.id,
-          organizationId: selectedOrganizationId || undefined,
-        })
+      if (pendingMode === "restore") {
+        await restoreTna({ apiUrl, accessToken: token, id: pendingTarget.id, organizationId })
         toast.success("TNA restored successfully.")
       } else {
-        if (!accessRules?.canDelete) {
-          toast.error("You do not have permission to permanently delete TNA records.")
-          return
-        }
-
-        await permanentlyDeleteTna({
-          apiUrl,
-          accessToken: token,
-          id: pendingActionTarget.id,
-          organizationId: selectedOrganizationId || undefined,
-        })
+        await permanentlyDeleteTna({ apiUrl, accessToken: token, id: pendingTarget.id, organizationId })
         toast.success("TNA deleted permanently.")
       }
-
-      if (recentlyDeletedRecord?.id === pendingActionTarget.id) {
-        setRecentlyDeletedRecord(null)
-      }
-
-      setPendingActionTarget(null)
-      setPendingActionMode(null)
+      const doneId = pendingTarget.id
+      setRecentlyDeleted((current) => (current?.id === doneId ? null : current))
+      setPendingTarget(null)
+      setPendingMode(null)
       triggerRefresh()
-    } catch (caughtError) {
-      const message = caughtError instanceof Error ? caughtError.message : "Unable to complete the delete action right now."
+    } catch (caught) {
+      const message = errorMessage(caught, "Unable to complete this action right now.")
       if (!handleAuthFailure(message)) toast.error(message)
     } finally {
-      setPendingActionWorking(false)
+      setPendingWorking(false)
     }
-  }
+  }, [access?.canDelete, apiUrl, handleAuthFailure, organizationId, pendingMode, pendingTarget, pendingWorking, readToken, triggerRefresh])
 
-  const deletedTotal = deletedMeta?.total ?? deletedRecords.length
+  // ---------- render ----------
+
   const activeTotal = meta?.total ?? records.length
-  const activeCount = records.filter((record) => !record.deleted_at).length
+  const deletedTotal = deletedMeta?.total ?? deletedRecords.length
+  const activeCount = useMemo(() => records.filter((record) => !record.deleted_at).length, [records])
 
-  if ((loadingAccessRules || loadingRecords) && records.length === 0 && (loadingAccessRules || loadingDeletedRecords) && deletedRecords.length === 0 && !error && !deletedError && !accessError && !taskOptionsLoading) {
-    return <WorkspaceSkeleton />
-  }
+  const problem =
+    loadedAccess?.key === accessKey && !loadedAccess.rules.canView
+      ? {
+          title: loadedAccess.error ? "Unable to load access" : "TNA access unavailable",
+          description: loadedAccess.error || "You do not have permission to view the TNA menu for the selected organization.",
+          actionLabel: "Retry",
+        }
+      : error
+        ? { title: "Unable to load TNA", description: error, actionLabel: "Try again" }
+        : null
 
-  if (!loadingAccessRules && accessRules && !accessRules.canView) {
-    return (
-      <div className="space-y-6">
-        <Card className="border-white/60 bg-white/80 shadow-[0_20px_80px_rgba(15,23,42,0.08)] backdrop-blur dark:border-white/10 dark:bg-slate-950/70">
-          <CardContent className="p-6 sm:p-8">
-            <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-              <div>
-                <p className="text-sm font-medium uppercase tracking-[0.18em] text-slate-500 dark:text-slate-400">Merchandising</p>
-                <h1 className="mt-2 text-3xl font-semibold tracking-tight">TNA</h1>
-                <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600 dark:text-slate-300">Manage TNA records and task timelines.</p>
-              </div>
-              <Button type="button" variant="outline" onClick={triggerRefresh} className="rounded-xl">
-                <RefreshCcw className="size-3.5" />
-                Retry
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
-        <div className="rounded-3xl border border-dashed border-slate-200 bg-white/75 p-8 text-center shadow-[0_20px_80px_rgba(15,23,42,0.06)] backdrop-blur dark:border-white/10 dark:bg-slate-950/60">
-          <h3 className="text-lg font-semibold">TNA access unavailable</h3>
-          <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">{accessError || "You do not have permission to view the TNA menu for the selected organization."}</p>
-          <Button type="button" onClick={triggerRefresh} className="mt-6 rounded-xl">Retry</Button>
-        </div>
-      </div>
-    )
-  }
+  // Nothing of this organization has finished loading yet (also while redirecting to sign-in).
+  const starting = !problem && (!access || !loaded || loaded.organizationId !== organizationId)
 
-  if (error) {
-    return (
-      <div className="space-y-6">
-        <Card className="border-white/60 bg-white/80 shadow-[0_20px_80px_rgba(15,23,42,0.08)] backdrop-blur dark:border-white/10 dark:bg-slate-950/70">
-          <CardContent className="p-6 sm:p-8">
-            <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-              <div>
-                <p className="text-sm font-medium uppercase tracking-[0.18em] text-slate-500 dark:text-slate-400">Merchandising</p>
-                <h1 className="mt-2 text-3xl font-semibold tracking-tight">TNA</h1>
-                <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600 dark:text-slate-300">Manage TNA records and task timelines.</p>
-              </div>
-              <Button type="button" variant="outline" onClick={triggerRefresh} className="rounded-xl">
-                <RefreshCcw className="size-3.5" />
-                Retry
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
-        <div className="rounded-3xl border border-dashed border-slate-200 bg-white/75 p-8 text-center shadow-[0_20px_80px_rgba(15,23,42,0.06)] backdrop-blur dark:border-white/10 dark:bg-slate-950/60">
-          <h3 className="text-lg font-semibold">Unable to load TNA</h3>
-          <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">{error}</p>
-          <Button type="button" onClick={triggerRefresh} className="mt-6 rounded-xl">Try again</Button>
-        </div>
-      </div>
-    )
-  }
+  const header = (
+    <ModulePageHeader
+      eyebrow="Merchandising production"
+      title="TNA"
+      description="Create, review, and maintain TNA records with task timelines."
+      badges={
+        problem
+          ? []
+          : [
+              { label: `Total ${activeTotal}`, variant: "secondary" },
+              { label: `Active ${activeCount}` },
+              { label: `Deleted ${deletedTotal}` },
+              ...(recentlyDeleted ? [{ label: "Recently deleted", variant: "destructive" as const }] : []),
+            ]
+      }
+      onRefresh={triggerRefresh}
+      actions={
+        !problem && access?.canView ? (
+          <Button type="button" variant="outline" size="sm" className="rounded-xl" onClick={() => router.push(REPORT_HREF)}>
+            <FileText className="size-3.5" />
+            Report
+          </Button>
+        ) : null
+      }
+      onCreate={!problem && access?.canCreate ? openCreateDialog : undefined}
+      createLabel="New TNA"
+    />
+  )
 
   return (
     <div className="flex h-full min-h-0 flex-col overflow-hidden">
       <ScrollArea className="h-full">
-        <div className="space-y-6 p-4 sm:p-6 lg:p-8">
-          <Card className="overflow-hidden border-white/60 bg-white/85 shadow-[0_20px_80px_rgba(15,23,42,0.08)] backdrop-blur dark:border-white/10 dark:bg-slate-950/75">
-            <CardContent className="p-4 sm:p-8 sm:py-2">
-              <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-                <div className="space-y-1.5">
-                  <p className="text-sm font-medium uppercase tracking-[0.18em] text-slate-500 dark:text-slate-400">Merchandising production</p>
-                  <h1 className="text-2xl font-semibold tracking-tight text-slate-950 dark:text-white sm:text-4xl">TNA</h1>
-                  <p className="max-w-2xl text-sm leading-6 text-slate-600 dark:text-slate-300">Create, review, and maintain TNA records with task timelines.</p>
-                  <div className="flex flex-wrap gap-2 pt-2">
-                    <Badge variant="secondary" className="rounded-full px-3 py-1">Total {activeTotal}</Badge>
-                    <Badge variant="outline" className="rounded-full px-3 py-1">Active {activeCount}</Badge>
-                    <Badge variant="outline" className="rounded-full px-3 py-1">Deleted {deletedTotal}</Badge>
-                    {recentlyDeletedRecord ? <Badge variant="destructive" className="rounded-full px-3 py-1">Recently deleted</Badge> : null}
-                  </div>
-                </div>
+        <div className={PAGE_CLASS}>
+          {starting ? (
+            <PageSkeleton />
+          ) : problem ? (
+            <>
+              {header}
+              <EmptyState
+                title={problem.title}
+                description={problem.description}
+                actionLabel={problem.actionLabel}
+                onAction={triggerRefresh}
+              />
+            </>
+          ) : (
+            <>
+              {header}
 
-                <div className="flex flex-col gap-3 sm:flex-row">
-                  <Button type="button" variant="outline" onClick={triggerRefresh} className="rounded-xl">
-                    <RefreshCcw className="size-3.5" />
-                    Refresh
-                  </Button>
-                  {accessRules?.canView ? (
-                    <Button type="button" variant="outline" onClick={() => router.push("/merchandising/production/tna/report")} className="rounded-xl">
-                      <FileText className="size-3.5" />
-                      Report
-                    </Button>
-                  ) : null}
-                  {accessRules?.canCreate ? (
-                    <Button type="button" onClick={openCreateDialog} className="rounded-xl">
-                      <Plus className="size-3.5" />
-                      New TNA
-                    </Button>
-                  ) : null}
-                </div>
-              </div>
-            </CardContent>
-          </Card>
+              {recentlyDeleted && access?.canDelete ? (
+                <Card className="border-amber-200 bg-amber-50/80 shadow-sm dark:border-amber-500/30 dark:bg-amber-500/10">
+                  <CardContent className="p-4 sm:p-5">
+                    <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+                      <div className="space-y-1">
+                        <p className="text-sm font-semibold text-amber-950 dark:text-amber-50">Recently deleted TNA</p>
+                        <p className="text-sm text-amber-900/80 dark:text-amber-100/85">
+                          {getTnaLabel(recentlyDeleted)} was soft deleted and can still be restored.
+                        </p>
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          className="rounded-xl border-amber-300 bg-white/70 text-amber-950 hover:bg-white dark:border-amber-400/40 dark:bg-transparent dark:text-amber-50"
+                          onClick={() => openPendingAction(recentlyDeleted, "restore")}
+                        >
+                          <Undo2 className="size-3.5" />
+                          Restore
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="destructive"
+                          className="rounded-xl"
+                          onClick={() => openPendingAction(recentlyDeleted, "permanent")}
+                        >
+                          <Trash2 className="size-3.5" />
+                          Delete permanently
+                        </Button>
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+              ) : null}
 
-          {recentlyDeletedRecord ? (
-            <Card className="border-amber-200 bg-amber-50/80 shadow-sm dark:border-amber-500/30 dark:bg-amber-500/10">
-              <CardContent className="p-4 sm:p-5">
-                <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-                  <div className="space-y-1">
-                    <p className="text-sm font-semibold text-amber-950 dark:text-amber-50">Recently deleted TNA</p>
-                    <p className="text-sm text-amber-900/80 dark:text-amber-100/85">{getBuyerLabel(recentlyDeletedRecord)} / {getJobLabel(recentlyDeletedRecord)} was soft deleted and can still be restored.</p>
-                  </div>
-                  <div className="flex flex-wrap gap-2">
-                    {accessRules?.canUpdate ? (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        className="rounded-xl border-amber-300 bg-white/70 text-amber-950 hover:bg-white dark:border-amber-400/40 dark:bg-transparent dark:text-amber-50"
-                        onClick={() => {
-                          setPendingActionTarget(recentlyDeletedRecord)
-                          setPendingActionMode("restore")
-                        }}
-                      >
-                        <Undo2 className="size-3.5" />
-                        Restore
-                      </Button>
-                    ) : null}
-                    {accessRules?.canDelete ? (
-                      <Button
-                        type="button"
-                        variant="destructive"
-                        className="rounded-xl"
-                        onClick={() => {
-                          setPendingActionTarget(recentlyDeletedRecord)
-                          setPendingActionMode("permanent")
-                        }}
-                      >
-                        <Trash2 className="size-3.5" />
-                        Delete permanently
-                      </Button>
-                    ) : null}
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          ) : null}
+              <ActiveTnaSection
+                data={records}
+                meta={meta}
+                loading={loading}
+                page={page}
+                limit={limit}
+                filters={activeFilters}
+                access={access ?? NO_ACCESS}
+                loadBuyerOptions={loadBuyerOptions}
+                loadJobOptions={loadJobOptions}
+                onFilterChange={(next) => {
+                  setActiveFilters(next)
+                  setPage(1)
+                }}
+                onPageChange={setPage}
+                onLimitChange={setLimit}
+                onEdit={openEditDialog}
+                onDelete={requestSoftDelete}
+              />
 
-          {accessError && !accessRules?.canView ? (
-            <Card>
-              <CardContent className="p-6 text-sm text-destructive">{accessError}</CardContent>
-            </Card>
-          ) : null}
-
-          <ActiveTnaSection
-            records={records}
-            meta={meta}
-            page={page}
-            limit={limit}
-            loadingRecords={loadingRecords}
-            draftFilters={draftFilters}
-            activeFilters={activeFilters}
-            loadBuyerOptions={loadBuyerOptions}
-            loadJobOptions={loadJobOptions}
-            onDraftFiltersChange={setDraftFilters}
-            onActiveFiltersChange={setActiveFilters}
-            onPageChange={setPage}
-            onLimitChange={setLimit}
-            onCreateTna={openCreateDialog}
-            onEditTna={openEditDialog}
-            onDeleteTna={requestSoftDelete}
-            onResetFilters={() => {
-              setDraftFilters(DEFAULT_FILTERS)
-              setActiveFilters(DEFAULT_FILTERS)
-              setPage(1)
-            }}
-            canCreateTna={Boolean(accessRules?.canCreate)}
-            canUpdateTna={Boolean(accessRules?.canUpdate)}
-            canDeleteTna={Boolean(accessRules?.canDelete)}
-          />
-
-          {accessRules?.canView ? (
-            <DeletedTnaSection
-              deletedRecords={deletedRecords}
-              deletedMeta={deletedMeta}
-              deletedPage={deletedPage}
-              deletedLimit={deletedLimit}
-              loadingDeletedRecords={loadingDeletedRecords}
-              deletedError={deletedError}
-              deletedDraftFilters={deletedDraftFilters}
-              deletedActiveFilters={deletedActiveFilters}
-              loadBuyerOptions={loadBuyerOptions}
-              loadJobOptions={loadJobOptions}
-              onDeletedDraftFiltersChange={setDeletedDraftFilters}
-              onDeletedActiveFiltersChange={setDeletedActiveFilters}
-              onDeletedPageChange={setDeletedPage}
-              onDeletedLimitChange={setDeletedLimit}
-              onOpenAction={(record, mode) => {
-                setPendingActionTarget(record)
-                setPendingActionMode(mode)
-              }}
-              canRestoreTna={Boolean(accessRules?.canUpdate)}
-              canPermanentlyDeleteTna={Boolean(accessRules?.canDelete)}
-            />
-          ) : null}
+              <DeletedTnaSection
+                data={deletedRecords}
+                meta={deletedMeta}
+                loading={loading}
+                page={deletedPage}
+                limit={deletedLimit}
+                filters={deletedFilters}
+                access={access ?? NO_ACCESS}
+                loadBuyerOptions={loadBuyerOptions}
+                loadJobOptions={loadJobOptions}
+                onFilterChange={(next) => {
+                  setDeletedFilters(next)
+                  setDeletedPage(1)
+                }}
+                onPageChange={setDeletedPage}
+                onLimitChange={setDeletedLimit}
+                onOpenAction={openPendingAction}
+              />
+            </>
+          )}
         </div>
       </ScrollArea>
 
@@ -1006,16 +845,7 @@ export function TnaWorkspace({ apiUrl }: { apiUrl: string }) {
         loadDetailRevisions={loadDetailRevisions}
         onNewTask={() => setTaskManagerOpen(true)}
         onOpenChange={(open) => {
-          setEditorOpen(open)
-          if (!open) {
-            setEditorValues(DEFAULT_FORM_VALUES)
-            setInitialBuyer(null)
-            setInitialJob(null)
-            setEditorError("")
-            setEditorLoading(false)
-            setEditorSubmitting(false)
-            setEditingId(null)
-          }
+          if (!open) closeEditor()
         }}
         onSubmit={submitEditor}
       />
@@ -1023,9 +853,9 @@ export function TnaWorkspace({ apiUrl }: { apiUrl: string }) {
       <TnaTaskFromDialog
         open={taskManagerOpen}
         apiUrl={apiUrl}
-        organizationId={selectedOrganizationId || undefined}
+        organizationId={organizationId}
         onOpenChange={setTaskManagerOpen}
-        onTasksChanged={loadTaskOptions}
+        onTasksChanged={() => setTaskVersion((current) => current + 1)}
       />
 
       <DeleteConfirmDialog
@@ -1035,21 +865,21 @@ export function TnaWorkspace({ apiUrl }: { apiUrl: string }) {
         onOpenChange={(open) => {
           if (!open) setDeleteTarget(null)
         }}
-        onConfirm={confirmSoftDelete}
+        onConfirm={() => void confirmSoftDelete()}
       />
 
-      <RecentlyDeletedDialog
-        open={Boolean(pendingActionTarget && pendingActionMode)}
-        action={pendingActionMode ?? "restore"}
-        record={pendingActionTarget}
-        working={pendingActionWorking}
+      <DeletedActionDialog
+        open={Boolean(pendingTarget && pendingMode)}
+        action={pendingMode ?? "restore"}
+        record={pendingTarget}
+        working={pendingWorking}
         onOpenChange={(open) => {
           if (!open) {
-            setPendingActionTarget(null)
-            setPendingActionMode(null)
+            setPendingTarget(null)
+            setPendingMode(null)
           }
         }}
-        onConfirm={confirmPendingAction}
+        onConfirm={() => void confirmPendingAction()}
       />
     </div>
   )
