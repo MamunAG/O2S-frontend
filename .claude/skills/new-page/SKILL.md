@@ -450,6 +450,12 @@ new one) spends its height on fields, not on headers and gaps. Set 2026-12-03 at
   "Actions"), is as narrow as its button (`w-8 px-0.5` in a grid), and is pinned to the right at every width
   (`sticky right-0 z-10` + the row background + `border-l`). The identity column (Cost Name, Style) is not pinned
   unless the user asks.
+- **Rows the user orders by hand are dragged by a grip in the SL column**: `components/app-row-reorder.tsx`
+  (`useRowReorder` + `AppRowDragHandle` + `moveItem`; pointer events, so mouse, touch and the arrow keys all work; the
+  grip is hidden read-only). The order is the saved order: the backend keeps child rows in the order sent. GMT costing's
+  details, other cost and commission use it (Job and TNA still have their own HTML5 drag, which touch cannot use).
+- **A lookup column or field links to its list page** (`AppListPageLink`, opens a new tab) so a missing record can be
+  added without leaving the form: GMT costing's GMT Parts column, Item-wise Supplier's Suppliers column.
 - **Related small tables sit side by side on wide screens** when the user asks (GMT costing: Other Cost and
   Commission from `xl`), with their columns narrowed so each fits half the width.
 - References: `components/app-form-section.ts`, `features/merchandising/gmt-costing/component/gmt-costing-form-dialog.tsx`,
