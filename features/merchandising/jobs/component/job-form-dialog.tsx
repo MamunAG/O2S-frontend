@@ -75,6 +75,7 @@ type MissingPoDetailsSetupItem = {
   label: string
   value: string
   canSave: boolean
+  note?: string
   row?: {
     poNumber: string
     styleNo: string
@@ -440,6 +441,11 @@ function MissingPoDetailsSetupList({
                     {item.label}
                   </Badge>
                 </div>
+                {item.note ? (
+                  <p className="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-400">
+                    {item.note}
+                  </p>
+                ) : null}
                 {errors[`${item.kind}:${item.value}`] ? (
                   <p className="mt-1 text-xs leading-5 text-destructive">
                     {errors[`${item.kind}:${item.value}`]}
@@ -524,8 +530,26 @@ function JobPoDetailsUploadReportDialog({
     value,
     canSave: true,
   }))
+  const inactiveItems = (
+    [
+      ["style", "Style", "Style Setup", report?.inactive?.styles],
+      ["color", "Color", "Color Setup", report?.inactive?.colors],
+      ["size", "Size", "Size Setup", report?.inactive?.sizes],
+    ] as const
+  ).flatMap(([kind, label, page, values]) =>
+    (values ?? []).map((value) => ({
+      kind,
+      label: `Inactive ${label.toLowerCase()}`,
+      value,
+      canSave: false,
+      note: `It exists but is inactive. Activate it on ${page}, then upload again.`,
+    }))
+  )
   const missingCount =
-    missingStyles.length + missingColors.length + missingSizes.length
+    missingStyles.length +
+    missingColors.length +
+    missingSizes.length +
+    inactiveItems.length
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -533,9 +557,9 @@ function JobPoDetailsUploadReportDialog({
         <DialogHeader>
           <DialogTitle>PO details upload report</DialogTitle>
           <DialogDescription>
-            The upload was stopped because setup data is missing. Add these
-            styles, colors, or sizes from their setup pages, then upload the
-            template again.
+            The upload was stopped because setup data is missing or inactive.
+            Add the missing styles, colors, or sizes, activate the inactive
+            ones on their setup pages, then upload the template again.
           </DialogDescription>
         </DialogHeader>
 
@@ -559,7 +583,7 @@ function JobPoDetailsUploadReportDialog({
             </div>
             <div className="rounded-xl border border-slate-200 p-3 dark:border-white/10">
               <p className="text-[11px] uppercase tracking-[0.18em] text-slate-500 dark:text-slate-400">
-                Missing setup
+                Missing / inactive
               </p>
               <p className="mt-1 text-xl font-semibold">{missingCount}</p>
             </div>
@@ -584,6 +608,14 @@ function JobPoDetailsUploadReportDialog({
           <MissingPoDetailsSetupList
             title="Sizes to add first"
             items={missingSizes}
+            savingKeys={savingKeys}
+            savedKeys={savedKeys}
+            errors={errors}
+            onSave={onSaveMissingSetup}
+          />
+          <MissingPoDetailsSetupList
+            title="Inactive setup to activate"
+            items={inactiveItems}
             savingKeys={savingKeys}
             savedKeys={savedKeys}
             errors={errors}
@@ -828,7 +860,21 @@ export function JobFormDialog({
         value: item.value,
         row: item.row,
       })
-      setSavedMissingSetupKeys((current) => new Set(current).add(key))
+      setSavedMissingSetupKeys((current) => {
+        const next = new Set(current).add(key)
+        // Adding a style also finds or creates the color and size of its row, so those are done too.
+        if (item.kind === "style" && item.row) {
+          const same = (a: string, b: string) =>
+            a.trim().toLowerCase() === b.trim().toLowerCase()
+          for (const color of uploadReport?.missing?.colors ?? []) {
+            if (same(color, item.row.color)) next.add(`color:${color}`)
+          }
+          for (const size of uploadReport?.missing?.sizes ?? []) {
+            if (same(size, item.row.size)) next.add(`size:${size}`)
+          }
+        }
+        return next
+      })
       toast.success(`${item.label} "${item.value}" saved successfully.`)
     } catch (caughtError) {
       const message =

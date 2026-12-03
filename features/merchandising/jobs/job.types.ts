@@ -242,6 +242,12 @@ export type JobPoDetailsUploadReport = {
     colors?: string[]
     sizes?: string[]
   }
+  /** Setup records that exist but are inactive: activate them on their setup pages. */
+  inactive?: {
+    styles?: string[]
+    colors?: string[]
+    sizes?: string[]
+  }
 }
 
 export type NextJobNumber = {
