@@ -32,12 +32,13 @@ import {
   fetchDesignations,
   updateDesignation,
 } from "@/features/app-config/designations/designation.service"
-import { fetchFactories } from "@/features/app-config/factory/factory.service"
 import { MASTER_DATA_CONFIGS } from "@/features/hr-payroll/master-data/master-data.config"
 import { listMasterData } from "@/features/hr-payroll/master-data/master-data.service"
 import { fetchCurrentMenuPermission } from "@/features/iam/menu-permissions/menu-permission.service"
 import { endSession, parseStoredAuthUser } from "@/lib/auth-session"
+import { readSelectedFactoryId } from "@/lib/factory-selection"
 import { isOrganizationAdmin } from "@/lib/iam-access"
+import { loadMyFactories } from "@/lib/my-factories"
 import { readSelectedOrganizationId, SELECTED_ORGANIZATION_CHANGED_EVENT } from "@/lib/organization-selection"
 
 import { ActiveEmployeesSection, EmptyState } from "./component/active-employees-section"
@@ -509,18 +510,31 @@ export function EmployeeWorkspace({ apiUrl }: { apiUrl: string }) {
     }
   }, [activeFilters, apiUrl, canLoad, canSeeDeleted, deletedFilters, deletedLimit, deletedPage, handleAuthFailure, limit, organizationId, page, readToken, requestKey])
 
+  // A new employee goes into the factory selected in the top bar (the API refuses any other, FactoryScope).
   function openCreateDialog() {
-    editorSessionRef.current += 1
+    const factoryId = readSelectedFactoryId(organizationId)
+    if (!factoryId) {
+      toast.error("Select a factory in the top bar first: new employees are added to it.")
+      return
+    }
+
+    const session = ++editorSessionRef.current
     setEditorMode("create")
     setEditorError("")
     setEditingId(null)
-    setEditorValues(EMPTY_FORM_VALUES)
-    setEditorFactory(null)
+    setEditorValues({ ...EMPTY_FORM_VALUES, factoryId })
+    setEditorFactory({ value: factoryId, label: "Selected factory" })
     setEditorDesignation(null)
     setEditorDepartment(null)
     setImagePreviewUrl("")
     setImageUploading(false)
     setEditorOpen(true)
+
+    void loadMyFactories(organizationId).then((mine) => {
+      const factory = mine?.factories.find((item) => item.id === factoryId)
+      if (!factory || editorSessionRef.current !== session) return
+      setEditorFactory({ value: factoryId, label: factory.displayName?.trim() || factory.name?.trim() || "Selected factory" })
+    })
   }
 
   const openEditDialog = useCallback(async (id: string) => {
@@ -574,28 +588,6 @@ export function EmployeeWorkspace({ apiUrl }: { apiUrl: string }) {
       if (isCurrent()) setEditorLoading(false)
     }
   }, [apiUrl, handleAuthFailure, organizationId, readToken])
-
-  const loadFactoryOptions = useCallback<ComboboxLoader>(
-    async ({ query, page: lookupPage, limit: lookupLimit }) => {
-      const token = readToken()
-      if (!token) return { items: [], hasNextPage: false }
-
-      const response = await fetchFactories({
-        apiUrl,
-        accessToken: token,
-        page: lookupPage,
-        limit: lookupLimit,
-        filters: { name: query, isActive: "true" },
-        organizationId,
-      })
-
-      return {
-        items: response.items.map((factory) => ({ value: factory.id, label: factory.displayName?.trim() || factory.name })),
-        hasNextPage: response.meta.hasNextPage,
-      }
-    },
-    [apiUrl, organizationId, readToken],
-  )
 
   const loadDesignationOptions = useCallback<ComboboxLoader>(
     async ({ query, page: lookupPage, limit: lookupLimit }) => {
@@ -673,7 +665,7 @@ export function EmployeeWorkspace({ apiUrl }: { apiUrl: string }) {
 
   const submitEditor = useCallback(async (values: EmployeeFormValues) => {
     if (!values.factoryId.trim()) {
-      setEditorError("Factory is required.")
+      setEditorError("Select a factory in the top bar first: employees are added to it.")
       return
     }
     if (!values.employeeCode.trim()) {
@@ -1021,7 +1013,6 @@ export function EmployeeWorkspace({ apiUrl }: { apiUrl: string }) {
                 limit={limit}
                 filters={activeFilters}
                 access={access ?? NO_ACCESS}
-                loadFactoryOptions={loadFactoryOptions}
                 loadDesignationOptions={loadDesignationOptions}
                 loadDepartmentOptions={loadDepartmentOptions}
                 onFilterChange={(next) => {
@@ -1043,7 +1034,6 @@ export function EmployeeWorkspace({ apiUrl }: { apiUrl: string }) {
                   limit={deletedLimit}
                   filters={deletedFilters}
                   access={access ?? NO_ACCESS}
-                  loadFactoryOptions={loadFactoryOptions}
                   loadDesignationOptions={loadDesignationOptions}
                   loadDepartmentOptions={loadDepartmentOptions}
                   onFilterChange={(next) => {
@@ -1070,8 +1060,6 @@ export function EmployeeWorkspace({ apiUrl }: { apiUrl: string }) {
         onValuesChange={setEditorValues}
         setupOptions={setupOptions}
         factory={editorFactory}
-        onFactoryChange={setEditorFactory}
-        loadFactoryOptions={loadFactoryOptions}
         designation={editorDesignation}
         onDesignationChange={setEditorDesignation}
         loadDesignationOptions={loadDesignationOptions}

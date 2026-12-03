@@ -37,7 +37,6 @@ type ActiveEmployeesSectionProps = RowActionHandlers & {
   limit: number
   loading: boolean
   filters: EmployeeFilterValues
-  loadFactoryOptions: EmployeeOptionLoader
   loadDesignationOptions: EmployeeOptionLoader
   loadDepartmentOptions: EmployeeOptionLoader
   onFilterChange: (nextValues: EmployeeFilterValues) => void
@@ -132,7 +131,6 @@ export function ActiveEmployeesSection({
   loading,
   filters,
   access,
-  loadFactoryOptions,
   loadDesignationOptions,
   loadDepartmentOptions,
   onFilterChange,
@@ -281,7 +279,6 @@ export function ActiveEmployeesSection({
         <EmployeeFilters
           idPrefix="filterEmployee"
           filters={filters}
-          loadFactoryOptions={loadFactoryOptions}
           loadDesignationOptions={loadDesignationOptions}
           loadDepartmentOptions={loadDepartmentOptions}
           onFilterChange={onFilterChange}
