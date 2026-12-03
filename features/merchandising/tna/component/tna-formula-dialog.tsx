@@ -27,6 +27,10 @@ type TnaFormulaDialogProps = {
 
 type TnaFormulaDialogContentProps = Omit<TnaFormulaDialogProps, "open">
 
+// Full-size footer buttons on mobile, compact from sm up (R16).
+const CANCEL_BUTTON_CLASS = "h-9 min-w-24 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed"
+const SAVE_BUTTON_CLASS = "h-9 min-w-28 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed"
+
 const KEYPAD_BUTTONS = ["(", ")", "/", "*", "7", "8", "9", "-", "4", "5", "6", "+", "1", "2", "3", "0"]
 const TASK_TOKEN_PATTERN = /(\{\{task:[^}]+\}\})/g
 
@@ -114,10 +118,11 @@ function TnaFormulaDialogContent({ activeTaskButtonId, initialFormula, taskButto
   }
 
   return (
-    <DialogContent className="left-0 top-0 h-[100dvh] max-h-[100dvh] w-[100vw] max-w-[100vw] translate-x-0 translate-y-0 overflow-hidden rounded-none p-0 sm:left-1/2 sm:top-1/2 sm:h-[calc(100vh-2rem)] sm:max-h-[calc(100vh-2rem)] sm:w-[min(980px,calc(100vw-2rem))] sm:max-w-[980px] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-2xl">
+    // A picker, not an entry form: a centered dialog at most 90% of the screen on mobile (R16).
+    <DialogContent className="h-[90dvh] max-h-[90dvh] w-[calc(100vw-1rem)] max-w-[calc(100vw-1rem)] overflow-hidden rounded-xl p-0 sm:h-[calc(100vh-2rem)] sm:max-h-[calc(100vh-2rem)] sm:w-[min(980px,calc(100vw-2rem))] sm:max-w-[980px] sm:rounded-2xl">
         <div className="flex h-full min-h-0 flex-col bg-gradient-to-b from-slate-50 to-white dark:from-slate-950 dark:to-slate-950">
-          <div className="border-b border-slate-200/70 px-4 pb-4 pt-5 sm:px-6 sm:pt-6 dark:border-white/10">
-            <DialogHeader>
+          <div className="border-b border-slate-200/70 py-1 pr-10 pl-6 dark:border-white/10">
+            <DialogHeader className="gap-0.5">
               <DialogTitle>Formula Builder</DialogTitle>
               <DialogDescription>
                 Click task, operator, and bracket buttons to build the relation formula for this TNA row.
@@ -200,13 +205,13 @@ function TnaFormulaDialogContent({ activeTaskButtonId, initialFormula, taskButto
             </div>
           </ScrollArea>
 
-          <div className="border-t border-slate-200/70 px-4 py-4 sm:px-6 dark:border-white/10">
+          <div className="border-t border-slate-200/70 px-6 py-2 dark:border-white/10">
             <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => onOpenChange(false)} className="rounded-xl">
+              <Button type="button" variant="outline" onClick={() => onOpenChange(false)} className={CANCEL_BUTTON_CLASS}>
                 Cancel
               </Button>
-              <Button type="button" onClick={handleSave} className="rounded-xl">
-                <FileText className="size-3.5" />
+              <Button type="button" onClick={handleSave} className={SAVE_BUTTON_CLASS}>
+                <FileText className="size-4 sm:size-3.5" />
                 Save Formula
               </Button>
             </DialogFooter>

@@ -508,7 +508,8 @@ export const MODULE_NAVIGATION: ModuleNavigationItem[] = [
           {
             label: "TNA",
             href: "/merchandising/production/tna",
-            permissionMenuName: "TNA Task Setup",
+            // The page and its API check the O2S menu "TNA" (TnaEndpoints.menuName), not "TNA Task".
+            permissionMenuName: "TNA",
           },
           //     {
           //       label: "Dummy merchandising",

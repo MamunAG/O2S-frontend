@@ -3,17 +3,23 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 
 import { zodResolver } from "@hookform/resolvers/zod"
-import { flexRender, getCoreRowModel, useReactTable, type ColumnDef } from "@tanstack/react-table"
 import { Controller, useController, useFieldArray, useForm, useFormState, useWatch } from "react-hook-form"
 import { ArrowDownNarrowWide, CalendarClock, CalendarIcon, Download, GripVertical, Loader2, Plus, Trash2, X, FileText } from "lucide-react"
 import type { DragEvent } from "react"
 import { z } from "zod"
 
 import { AppCombobox, type AppComboboxLoadParams, type AppComboboxLoadResult, type AppComboboxOption } from "@/components/app-combobox"
+import {
+  APP_FORM_SECTION_BUTTON_CLASS,
+  APP_FORM_SECTION_CARD_CLASS,
+  APP_FORM_SECTION_HEADER_BORDERED_CLASS,
+} from "@/components/app-form-section"
+import { appGridCell, type AppGridCellProps } from "@/components/app-grid-keyboard"
 import { AppListPageLink } from "@/components/app-list-page-link"
 import { Button } from "@/components/ui/button"
 import { AppDatePicker } from "@/components/app-date-picker"
 import { Calendar } from "@/components/ui/calendar"
+import { Card, CardHeader } from "@/components/ui/card"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -30,8 +36,6 @@ type TnaEditorMode = "create" | "edit"
 type BuyerOption = AppComboboxOption
 type JobOption = AppComboboxOption
 type TaskOption = AppComboboxOption
-type TnaDetailTableRow = TnaDetailFormValues
-
 type TnaFormDialogProps = {
   open: boolean
   mode: TnaEditorMode
@@ -74,6 +78,8 @@ type DaysInputCellProps = {
   className: string
   control: ReturnType<typeof useForm<TnaFormValues>>["control"]
   disabled?: boolean
+  /** Its place in the detail grid's keyboard moves (R24); left off while the cell is read-only. */
+  gridCell?: AppGridCellProps
   index: number
   register: ReturnType<typeof useForm<TnaFormValues>>["register"]
   onValueChange?: (value: string) => void
@@ -84,6 +90,8 @@ type ExecutionDateInputCellProps = {
   className: string
   control: ReturnType<typeof useForm<TnaFormValues>>["control"]
   disabled?: boolean
+  /** Its place in the detail grid's keyboard moves (R24); left off while the cell is read-only. */
+  gridCell?: AppGridCellProps
   index: number
   register: ReturnType<typeof useForm<TnaFormValues>>["register"]
   onValueChange?: (value: string) => void
@@ -96,7 +104,18 @@ type LeadTimeWarning = {
 }
 
 const MOBILE_MAX_SUMMARY_ERRORS = 3
+const DETAILS_GRID = "tna-details"
 const DETAIL_TABLE_INPUT_CLASS = "h-7 rounded-md px-1.5 text-[11px]"
+const DETAIL_HEADER_CLASS =
+  "sticky top-0 z-20 bg-white px-1.5 py-1 text-left font-medium whitespace-nowrap text-foreground shadow-[inset_0_-1px_0_rgba(226,232,240,0.9)] dark:bg-slate-950"
+const DETAIL_CELL_CLASS = "px-1.5 py-0.5 align-middle"
+// The row actions are pinned to the right at every width and as narrow as their two buttons (R22).
+const PINNED_ACTIONS_HEADER_CLASS = `${DETAIL_HEADER_CLASS} right-0 z-30 w-16 border-l border-slate-200/70 px-0.5 dark:border-white/10`
+const PINNED_ACTIONS_CELL_CLASS =
+  "sticky right-0 z-10 w-16 border-l border-slate-200/70 bg-white px-0.5 py-0.5 align-middle dark:border-white/10 dark:bg-slate-950"
+// Full-size footer buttons on mobile, compact from sm up (R16).
+const CANCEL_BUTTON_CLASS = "h-9 min-w-24 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed"
+const SAVE_BUTTON_CLASS = "h-9 min-w-28 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed"
 const EXCEEDING_DAYS_INPUT_CLASS = "border-amber-400 bg-amber-50 font-semibold text-amber-900 shadow-[0_0_0_1px_rgba(245,158,11,0.18)] dark:border-amber-400/60 dark:bg-amber-500/10 dark:text-amber-100"
 
 function FormulaButtonCell({ className = "h-7", control, index, renderFormulaLabel, onClearFormula, onOpenFormula }: FormulaButtonCellProps) {
@@ -134,7 +153,7 @@ function FormulaButtonCell({ className = "h-7", control, index, renderFormulaLab
   )
 }
 
-function DaysInputCell({ ariaInvalid = false, className, control, disabled = false, index, register, onValueChange }: DaysInputCellProps) {
+function DaysInputCell({ ariaInvalid = false, className, control, disabled = false, gridCell, index, register, onValueChange }: DaysInputCellProps) {
   const formula = useWatch({ control, name: `tnaDetails.${index}.relationFormula` }) ?? ""
   const days = useWatch({ control, name: `tnaDetails.${index}.days` }) ?? ""
   const leadTime = useWatch({ control, name: "leadTime" }) ?? ""
@@ -159,6 +178,7 @@ function DaysInputCell({ ariaInvalid = false, className, control, disabled = fal
       title={disabledTitle || (exceedsLeadTime ? `This row is ${overBy} day(s) over lead time.` : "Used when applying Set start date")}
       className={`${className} ${exceedsLeadTime ? EXCEEDING_DAYS_INPUT_CLASS : ""}`}
       aria-invalid={ariaInvalid}
+      {...(hasFormula || disabled ? {} : gridCell)}
       {...daysField}
       onChange={(event) => {
         daysField.onChange(event)
@@ -171,7 +191,7 @@ function DaysInputCell({ ariaInvalid = false, className, control, disabled = fal
   )
 }
 
-function ExecutionDateInputCell({ ariaInvalid = false, className, control, disabled = false, index, onValueChange }: ExecutionDateInputCellProps) {
+function ExecutionDateInputCell({ ariaInvalid = false, className, control, disabled = false, gridCell, index, onValueChange }: ExecutionDateInputCellProps) {
   const formula = useWatch({ control, name: `tnaDetails.${index}.relationFormula` }) ?? ""
   const hasFormula = Boolean(formula.trim())
   // Controlled (the shared date picker has no native input to register): same field, same blur behaviour.
@@ -186,6 +206,7 @@ function ExecutionDateInputCell({ ariaInvalid = false, className, control, disab
 
   return (
     <AppDatePicker
+      {...(hasFormula || disabled ? {} : gridCell)}
       ref={executionDateRef}
       name={executionDateName}
       className={className}
@@ -254,6 +275,11 @@ function DetailActionsCell({
   )
 }
 
+function FieldError({ message }: { message: string }) {
+  if (!message) return null
+  return <p className="px-1 text-[11px] leading-4 text-red-600 dark:text-red-300">{message}</p>
+}
+
 function DetailTableError({ message }: { message: string }) {
   if (!message) return null
   return <p className="pt-0.5 text-[10px] leading-3 text-red-600 dark:text-red-300">{message}</p>
@@ -266,30 +292,6 @@ function DetailTableFieldError({ control, index, field }: DetailTableFieldErrorP
   })
 
   return <DetailTableError message={detailErrorAt(errors as Record<string, unknown>, index, field)} />
-}
-
-function getDetailHeaderClass(columnId: string) {
-  const baseClass = "px-1.5 py-1 text-left font-medium whitespace-nowrap text-foreground"
-
-  if (columnId === "position") return `w-12 ${baseClass}`
-  if (columnId === "taskId") return `min-w-56 ${baseClass}`
-  if (columnId === "executionDate") return `min-w-40 ${baseClass}`
-  if (columnId === "days") return `w-28 ${baseClass}`
-  if (columnId === "relationFormula") return `min-w-64 ${baseClass}`
-  if (columnId === "actions") return `w-20 ${baseClass} text-right`
-
-  return baseClass
-}
-
-function getDetailCellClass(columnId: string) {
-  if (columnId === "position") return "px-1.5 py-0.5 align-middle text-xs whitespace-nowrap"
-  if (columnId === "taskId") return "min-w-56 px-1.5 py-0.5 align-middle"
-  if (columnId === "executionDate") return "min-w-40 px-1.5 py-0.5 align-middle"
-  if (columnId === "days") return "w-28 px-1.5 py-0.5 align-middle"
-  if (columnId === "relationFormula") return "min-w-64 px-1.5 py-0.5 align-middle"
-  if (columnId === "actions") return "px-1.5 py-0.5 text-right align-middle"
-
-  return "px-1.5 py-0.5 align-middle"
 }
 
 const tnaFormSchema = z.object({
@@ -470,8 +472,23 @@ function buildSummary(errors: Record<string, unknown>) {
   return summary
 }
 
-export function TnaFormDialog({
-  open,
+/**
+ * The TNA entry / edit dialog. The form inside is mounted while the dialog is open and mounted again once an edited
+ * record has loaded, so it starts from `initialValues` / `initialBuyer` / `initialJob` without copying them into state
+ * in an effect (R2).
+ */
+export function TnaFormDialog(props: TnaFormDialogProps) {
+  const { open, loading, currentTnaId, onOpenChange } = props
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="h-[95dvh] max-h-[95dvh] w-[calc(100vw-1rem)] max-w-[calc(100vw-1rem)] overflow-hidden rounded-xl p-0 sm:h-[calc(100vh-2rem)] sm:max-h-[calc(100vh-2rem)] sm:w-[calc(100vw-2rem)] sm:max-w-5xl sm:rounded-lg">
+        {open ? <TnaForm key={loading ? "loading" : `ready-${currentTnaId ?? "new"}`} {...props} /> : null}
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+function TnaForm({
   mode,
   loading,
   submitting,
@@ -494,10 +511,6 @@ export function TnaFormDialog({
   const isMobile = useIsMobile()
   const [selectedBuyer, setSelectedBuyer] = useState<BuyerOption | null>(initialBuyer)
   const [selectedJob, setSelectedJob] = useState<JobOption | null>(initialJob)
-  const [jobOptions, setJobOptions] = useState<JobOption[]>(initialJob ? [initialJob] : [])
-  const [jobOptionsLoading, setJobOptionsLoading] = useState(false)
-  const [jobOptionsError, setJobOptionsError] = useState("")
-  const [jobOpen, setJobOpen] = useState(false)
   const [formulaDialogOpen, setFormulaDialogOpen] = useState(false)
   const [formulaDetailIndex, setFormulaDetailIndex] = useState<number | null>(null)
   const [formulaInitialValue, setFormulaInitialValue] = useState("")
@@ -528,7 +541,6 @@ export function TnaFormDialog({
     handleSubmit,
     getValues,
     register,
-    reset,
     setValue,
     setFocus,
     formState: { errors },
@@ -547,85 +559,11 @@ export function TnaFormDialog({
     name: "tnaDetails",
   })
 
-  useEffect(() => {
-    if (!open) {
-      reset(initialValues)
-      setSelectedBuyer(initialBuyer)
-      setSelectedJob(initialJob)
-      setJobOptions(initialJob ? [initialJob] : [])
-      setJobOpen(false)
-      setImportDialogOpen(false)
-      setStartDateDialogOpen(false)
-      setPendingStartDate(undefined)
-      setRevisionDialogOpen(false)
-      setRevisionDetailIndex(null)
-      setRevisionDraft({ newExecutionDate: "", note: "" })
-      setSavedRevisionHistory([])
-      setRevisionHistoryLoading(false)
-      setRevisionHistoryError("")
-      return
-    }
-
-    reset(initialValues)
-    setSelectedBuyer(initialBuyer)
-    setSelectedJob(initialJob)
-    setJobOptions(initialJob ? [initialJob] : [])
-    setJobOpen(false)
-    setImportDialogOpen(false)
-    setStartDateDialogOpen(false)
-    setPendingStartDate(undefined)
-    setRevisionDialogOpen(false)
-    setRevisionDetailIndex(null)
-    setRevisionDraft({ newExecutionDate: "", note: "" })
-    setSavedRevisionHistory([])
-    setRevisionHistoryLoading(false)
-    setRevisionHistoryError("")
-  }, [initialBuyer, initialJob, initialValues, open, reset])
-
-  useEffect(() => {
-    if (!selectedBuyerId) {
-      setSelectedJob(null)
-      setJobOptions([])
-      setJobOpen(false)
-    }
-  }, [selectedBuyerId])
-
-  useEffect(() => {
-    if (!open || !selectedBuyerId) {
-      return
-    }
-
-    let active = true
-
-    async function loadBuyerJobs() {
-      setJobOptionsLoading(true)
-      setJobOptionsError("")
-
-      try {
-        const result = await loadJobOptions({ query: "", page: 1, limit: 100 }, selectedBuyerId)
-        const nextItems = Array.isArray(result) ? result : result.items
-
-        if (active) {
-          setJobOptions(nextItems)
-        }
-      } catch (caughtError) {
-        if (active) {
-          setJobOptions([])
-          setJobOptionsError(caughtError instanceof Error ? caughtError.message : "Unable to load jobs for the selected buyer.")
-        }
-      } finally {
-        if (active) {
-          setJobOptionsLoading(false)
-        }
-      }
-    }
-
-    void loadBuyerJobs()
-
-    return () => {
-      active = false
-    }
-  }, [loadJobOptions, open, selectedBuyerId])
+  // The job picker lists the selected buyer's jobs; a new buyer is a new list (the combobox is keyed by it).
+  const loadBuyerJobOptions = useCallback(
+    (params: AppComboboxLoadParams) => loadJobOptions(params, selectedBuyerId),
+    [loadJobOptions, selectedBuyerId],
+  )
 
   const summary = useMemo(() => buildSummary(errors as Record<string, unknown>), [errors])
   const visibleSummary = isMobile ? summary.slice(0, MOBILE_MAX_SUMMARY_ERRORS) : summary
@@ -993,12 +931,11 @@ export function TnaFormDialog({
     setRevisionDraft({ newExecutionDate, note: "" })
   }, [getValues, handleExecutionDateChange, revisionDetailIndex, revisionDraft.newExecutionDate, revisionDraft.note, setValue])
 
+  // A formula row's date follows the rows it refers to (setValue is the form's own store, not React state).
   useEffect(() => {
-    if (!open) return
-
     const details = getValues("tnaDetails")
     recalculateFormulaDates(details)
-  }, [formulaRecalculationKey, getValues, open, recalculateFormulaDates])
+  }, [formulaRecalculationKey, getValues, recalculateFormulaDates])
 
   function handleStartDateButtonClick() {
     setPendingStartDate(parseCalendarDate(getValues("tnaDetails.0.executionDate")) ?? new Date())
@@ -1032,157 +969,61 @@ export function TnaFormDialog({
     setStartDateDialogOpen(false)
   }
 
-  const detailColumns = useMemo<ColumnDef<TnaDetailTableRow>[]>(
-    () => [
-      {
-        id: "position",
-        header: "#",
-        cell: ({ row }) => (
-          <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              draggable
-              onDragStart={(event) => handleDetailDragStart(event, row.original.id)}
-              onDragEnd={() => setDraggingDetailId("")}
-              className="flex size-6 cursor-grab items-center justify-center rounded-md text-slate-400 hover:bg-slate-900/5 hover:text-slate-600 active:cursor-grabbing dark:hover:bg-white/[0.04] dark:hover:text-slate-200"
-              aria-label={`Drag row ${row.index + 1}`}
-            >
-              <GripVertical className="size-3.5" />
-            </button>
-            <span>{row.index + 1}</span>
-          </div>
-        ),
-      },
-      {
-        id: "taskId",
-        header: () => <>Task <span className="text-destructive">*</span></>,
-        cell: ({ row }) => (
-          <Controller
-            name={`tnaDetails.${row.index}.taskId`}
-            control={control}
-            render={({ field: taskField }) => (
-              <div className="flex h-full flex-col justify-center gap-0.5">
-                <AppCombobox
-                  value={taskComboboxOptions.find((task) => task.value === taskField.value) ?? null}
-                  onValueChange={(task) => taskField.onChange(task?.value ?? "")}
-                  items={taskComboboxOptions}
-                  placeholder="Select task"
-                  loadingMessage="Loading tasks..."
-                  emptyMessage="No tasks match your search."
-                  disabled={taskOptionsLoading}
-                  showClear={Boolean(taskField.value)}
-                  inputClassName={DETAIL_TABLE_INPUT_CLASS}
-                  contentClassName="overflow-hidden rounded-lg border border-slate-200 bg-white/95 shadow-[0_18px_45px_rgba(15,23,42,0.14)] ring-1 ring-slate-950/5 backdrop-blur dark:border-white/10 dark:bg-slate-950/95"
-                />
-                <DetailTableFieldError control={control} index={row.index} field="taskId" />
-              </div>
-            )}
+  function taskCombobox(index: number, inputClassName: string) {
+    return (
+      <Controller
+        name={`tnaDetails.${index}.taskId`}
+        control={control}
+        render={({ field: taskField }) => (
+          <AppCombobox
+            value={taskComboboxOptions.find((task) => task.value === taskField.value) ?? null}
+            onValueChange={(task) => taskField.onChange(task?.value ?? "")}
+            items={taskComboboxOptions}
+            placeholder="Select task"
+            loadingMessage="Loading tasks..."
+            emptyMessage="No tasks match your search."
+            disabled={taskOptionsLoading}
+            showClear={Boolean(taskField.value)}
+            inputProps={taskOptionsLoading ? undefined : appGridCell(DETAILS_GRID, index, 0)}
+            inputClassName={inputClassName}
+            contentClassName="overflow-hidden rounded-lg border border-slate-200 bg-white/95 shadow-[0_18px_45px_rgba(15,23,42,0.14)] ring-1 ring-slate-950/5 backdrop-blur dark:border-white/10 dark:bg-slate-950/95"
           />
-        ),
-      },
-      {
-        id: "executionDate",
-        header: () => (
-          <button
-            type="button"
-            className="inline-flex items-center gap-1 rounded-md text-left font-medium transition-colors hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-            onClick={handleExecutionDateSort}
-            aria-label="Sort execution date ascending"
-          >
-            <span>Execution date <span className="text-destructive">*</span></span>
-            <ArrowDownNarrowWide className="size-3.5" aria-hidden="true" />
-          </button>
-        ),
-        cell: ({ row }) => (
-          <div className="flex h-full flex-col justify-center gap-0.5">
-            <ExecutionDateInputCell
-              className={DETAIL_TABLE_INPUT_CLASS}
-              control={control}
-              index={row.index}
-              register={register}
-              onValueChange={(value) => handleExecutionDateChange(row.index, value)}
-            />
-            <DetailTableFieldError control={control} index={row.index} field="executionDate" />
-          </div>
-        ),
-      },
-      {
-        id: "days",
-        header: () => <>Days <span className="text-destructive">*</span></>,
-        cell: ({ row }) => (
-          <div className="flex h-full flex-col justify-center gap-0.5">
-            <DaysInputCell
-              className={DETAIL_TABLE_INPUT_CLASS}
-              control={control}
-              index={row.index}
-              register={register}
-              onValueChange={(value) => handleDaysChange(row.index, value)}
-            />
-            <DetailTableFieldError control={control} index={row.index} field="days" />
-          </div>
-        ),
-      },
-      {
-        id: "relationFormula",
-        header: "Formula",
-        cell: ({ row }) => (
-          <div className="flex h-full flex-col justify-center gap-0.5">
-            <FormulaButtonCell
-              control={control}
-              index={row.index}
-              renderFormulaLabel={getRenderedFormulaLabel}
-              onClearFormula={handleClearRelationFormula}
-              onOpenFormula={handleRelationFormulaButtonClick}
-            />
-            <DetailTableFieldError control={control} index={row.index} field="relationFormula" />
-          </div>
-        ),
-      },
-      {
-        id: "actions",
-        header: "Action",
-        cell: ({ row }) => (
-          <DetailActionsCell
-            control={control}
-            fieldsLength={fields.length}
-            index={row.index}
-            onOpenRevision={handleOpenRevisionDialog}
-            onRemove={remove}
-          />
-        ),
-      },
-    ],
-    [control, fields.length, getRenderedFormulaLabel, handleClearRelationFormula, handleDaysChange, handleExecutionDateChange, handleExecutionDateSort, handleOpenRevisionDialog, handleRelationFormulaButtonClick, register, remove, taskComboboxOptions, taskOptionsLoading],
-  )
+        )}
+      />
+    )
+  }
 
-  const detailTable = useReactTable({
-    data: fields,
-    columns: detailColumns,
-    getCoreRowModel: getCoreRowModel(),
-    getRowId: (row) => row.id,
-  })
+  function lookupLabel(id: string, label: string, href: string, noun: string) {
+    return (
+      <>
+        <label htmlFor={id} className="px-1 text-xs font-medium text-nowrap">
+          {label} <span className="text-destructive">*</span>
+        </label>
+        <AppListPageLink href={href} label={noun} className="mr-1 size-3.5 [&>svg]:size-3" />
+      </>
+    )
+  }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="h-[95dvh] max-h-[95dvh] w-[calc(100vw-1rem)] max-w-[calc(100vw-1rem)] overflow-hidden rounded-xl p-0 sm:left-1/2 sm:top-1/2 sm:h-[calc(100vh-2rem)] sm:max-h-[calc(100vh-2rem)] sm:w-[calc(100vw-2rem)] sm:max-w-5xl sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-lg">
+    <>
         <form
           className="flex h-full max-h-[95dvh] flex-col sm:max-h-[calc(100vh-2rem)]"
           onSubmit={handleSubmit(handleValidSubmit, handleInvalid)}
         >
-          <div className="border-b border-slate-200/70 px-4 pb-4 pt-5 sm:px-6 sm:pt-6 dark:border-white/10">
-            <DialogHeader>
+          <div className="border-b border-slate-200/70 py-1 pr-10 pl-6 dark:border-white/10">
+            <DialogHeader className="gap-0.5">
               <DialogTitle>{title}</DialogTitle>
               <DialogDescription>{description}</DialogDescription>
             </DialogHeader>
 
             {!loading && error ? (
-              <div className="mt-4 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs leading-5 text-red-800 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-200">
+              <div className="mt-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs leading-5 text-red-800 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-200">
                 {error}
               </div>
             ) : null}
 
             {!loading && summary.length > 0 ? (
-              <div className="mt-3 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs leading-5 text-red-800 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-200">
+              <div className="mt-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs leading-5 text-red-800 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-200">
                 <p className="font-medium">Please fix the following:</p>
                 <ul className="mt-1 space-y-1">
                   {visibleSummary.map((entry) => (
@@ -1198,7 +1039,7 @@ export function TnaFormDialog({
           </div>
 
           <div className="min-h-0 flex-1 overflow-y-auto lg:overflow-hidden">
-            <div className="flex min-h-full flex-col gap-2 px-4 py-2 sm:px-6 sm:py-2 lg:h-full lg:min-h-0">
+            <div className="flex min-h-full flex-col gap-2 px-4 py-2 sm:px-6 lg:h-full lg:min-h-0">
               {loading ? (
                 <div className="space-y-4 py-2">
                   <Skeleton className="h-11 w-full rounded-xl" />
@@ -1206,36 +1047,38 @@ export function TnaFormDialog({
                   <Skeleton className="h-11 w-full rounded-xl" />
                 </div>
               ) : (
-                <div className="flex min-h-0 flex-1 flex-col gap-1">
-                  <div className="grid gap-3 md:grid-cols-3 mb-1">
+                <div className="flex min-h-0 flex-1 flex-col gap-2">
+                  <div className="grid gap-x-3 gap-y-1.5 md:grid-cols-3">
                     <Controller
                       name="buyerId"
                       control={control}
                       render={({ field }) => (
-                        <div className="flex items-center">
-                          <label htmlFor="tna-buyer" className="text-sm font-medium text-nowrap px-1">
-                            Buyer <span className="text-destructive">*</span>
-                          </label>
-                          <AppListPageLink href="/merchandising/masters/buyers" label="buyer" className="mr-1" />
-                          <AppCombobox
-                            value={selectedBuyer}
-                            onValueChange={(buyer) => {
-                              setSelectedBuyer(buyer)
-                              field.onChange(buyer?.value ?? "")
-                              setValue("jobId", "")
-                              setSelectedJob(null)
-                            }}
-                            loadItems={loadBuyerOptions}
-                            initialLimit={10}
-                            searchLimit={10}
-                            inputProps={{ id: "tna-buyer", "aria-invalid": Boolean(errors.buyerId) }}
-                            placeholder="Search buyer"
-                            loadingMessage="Loading buyers..."
-                            emptyMessage="No buyers match your search."
-                            showClear={Boolean(field.value)}
-                            contentClassName="overflow-hidden rounded-lg border border-slate-200 bg-white/95 shadow-[0_18px_45px_rgba(15,23,42,0.14)] ring-1 ring-slate-950/5 backdrop-blur dark:border-white/10 dark:bg-slate-950/95"
-                          />
-                          <p className="text-[11px] leading-5 text-red-600 dark:text-red-300">{getErrorMessage(errors.buyerId?.message)}</p>
+                        <div className="min-w-0 space-y-0.5">
+                          <div className="flex min-w-0 items-center">
+                            {lookupLabel("tna-buyer", "Buyer", "/merchandising/masters/buyers", "buyer")}
+                            <div className="min-w-0 flex-1">
+                              <AppCombobox
+                                value={selectedBuyer}
+                                onValueChange={(buyer) => {
+                                  setSelectedBuyer(buyer)
+                                  field.onChange(buyer?.value ?? "")
+                                  setValue("jobId", "")
+                                  setSelectedJob(null)
+                                }}
+                                loadItems={loadBuyerOptions}
+                                initialLimit={10}
+                                searchLimit={10}
+                                inputProps={{ id: "tna-buyer", "aria-invalid": Boolean(errors.buyerId) }}
+                                placeholder="Search buyer"
+                                loadingMessage="Loading buyers..."
+                                emptyMessage="No buyers match your search."
+                                showClear={Boolean(field.value)}
+                                inputClassName="h-7 text-xs"
+                                contentClassName="overflow-hidden rounded-lg border border-slate-200 bg-white/95 shadow-[0_18px_45px_rgba(15,23,42,0.14)] ring-1 ring-slate-950/5 backdrop-blur dark:border-white/10 dark:bg-slate-950/95"
+                              />
+                            </div>
+                          </div>
+                          <FieldError message={getErrorMessage(errors.buyerId?.message)} />
                         </div>
                       )}
                     />
@@ -1244,44 +1087,40 @@ export function TnaFormDialog({
                       name="jobId"
                       control={control}
                       render={({ field }) => (
-                        <div className="flex items-center">
-                          <label htmlFor="tna-job" className="text-sm font-medium text-nowrap px-1">
-                            Job <span className="text-destructive">*</span>
-                          </label>
-                          <AppListPageLink href="/merchandising/production/orders/purchase-order" label="job" className="mr-1" />
-                          <AppCombobox
-                            value={selectedJob}
-                            key={selectedBuyerId || "buyer-empty"}
-                            open={jobOpen}
-                            items={jobOptions}
-                            onOpenChange={(open) => {
-                              setJobOpen(open)
-                              if (!open && !field.value) {
-                                setSelectedJob(null)
-                              }
-                            }}
-                            onValueChange={(job) => {
-                              setSelectedJob(job)
-                              field.onChange(job?.value ?? "")
-                              setJobOpen(false)
-                            }}
-                            inputProps={{ id: "tna-job", "aria-invalid": Boolean(errors.jobId) }}
-                            placeholder={selectedBuyerId ? "Search job" : "Select buyer first"}
-                            loading={jobOptionsLoading}
-                            loadingMessage="Loading jobs..."
-                            emptyMessage={jobOptionsError || (selectedBuyerId ? "No jobs match your search." : "Select a buyer to load matching jobs.")}
-                            showClear={Boolean(field.value)}
-                            disabled={!selectedBuyerId}
-                            contentClassName="overflow-hidden rounded-lg border border-slate-200 bg-white/95 shadow-[0_18px_45px_rgba(15,23,42,0.14)] ring-1 ring-slate-950/5 backdrop-blur dark:border-white/10 dark:bg-slate-950/95"
-                          />
-                          <p className="text-[11px] leading-5 text-red-600 dark:text-red-300">{getErrorMessage(errors.jobId?.message)}</p>
+                        <div className="min-w-0 space-y-0.5">
+                          <div className="flex min-w-0 items-center">
+                            {lookupLabel("tna-job", "Job", "/merchandising/production/orders/purchase-order", "job")}
+                            <div className="min-w-0 flex-1">
+                              <AppCombobox
+                                // a new buyer is a new job list
+                                key={selectedBuyerId || "buyer-empty"}
+                                value={selectedJob}
+                                onValueChange={(job) => {
+                                  setSelectedJob(job)
+                                  field.onChange(job?.value ?? "")
+                                }}
+                                loadItems={loadBuyerJobOptions}
+                                initialLimit={100}
+                                searchLimit={100}
+                                inputProps={{ id: "tna-job", "aria-invalid": Boolean(errors.jobId) }}
+                                placeholder={selectedBuyerId ? "Search job" : "Select buyer first"}
+                                loadingMessage="Loading jobs..."
+                                emptyMessage={selectedBuyerId ? "No jobs match your search." : "Select a buyer to load matching jobs."}
+                                showClear={Boolean(field.value)}
+                                disabled={!selectedBuyerId}
+                                inputClassName="h-7 text-xs"
+                                contentClassName="overflow-hidden rounded-lg border border-slate-200 bg-white/95 shadow-[0_18px_45px_rgba(15,23,42,0.14)] ring-1 ring-slate-950/5 backdrop-blur dark:border-white/10 dark:bg-slate-950/95"
+                              />
+                            </div>
+                          </div>
+                          <FieldError message={getErrorMessage(errors.jobId?.message)} />
                         </div>
                       )}
                     />
 
-                    <div className="grid gap-4 md:grid-cols-2">
-                      <div className="flex items-center">
-                        <label htmlFor="tna-leadTime" className="text-sm font-medium text-nowrap px-1">
+                    <div className="min-w-0 space-y-0.5">
+                      <div className="flex min-w-0 items-center">
+                        <label htmlFor="tna-leadTime" className="px-1 text-xs font-medium text-nowrap">
                           Lead time <span className="text-destructive">*</span>
                         </label>
                         <Input
@@ -1291,253 +1130,290 @@ export function TnaFormDialog({
                           step="1"
                           placeholder="Input lead time"
                           aria-invalid={Boolean(errors.leadTime)}
+                          className="h-7 min-w-0 flex-1 text-xs"
                           {...register("leadTime")}
                         />
-                        <p className="text-[11px] leading-5 text-red-600 dark:text-red-300">{getErrorMessage(errors.leadTime?.message)}</p>
                       </div>
+                      <FieldError message={getErrorMessage(errors.leadTime?.message)} />
                     </div>
                   </div>
 
-                  <div className="space-y-3 rounded-xl border-slate-200/80 bg-slate-50/60 p-3 sm:p-4 lg:flex lg:min-h-0 lg:flex-1 lg:flex-col lg:overflow-hidden dark:border-white/10 dark:bg-white/3 border overflow-hidden">
-                    <div className="rounded-tl-xl rounded-tr-xl flex flex-col gap-3 border-b border-slate-200/70 bg-slate-50/95 px-3 py-3 backdrop-blur sm:-mx-4 sm:-mt-4 sm:flex-row sm:items-center sm:justify-between sm:px-4 dark:border-white/10 dark:bg-slate-950/95">
-                      <div>
+                  <Card className={`${APP_FORM_SECTION_CARD_CLASS} lg:flex lg:min-h-0 lg:flex-1 lg:flex-col`}>
+                    <CardHeader className={APP_FORM_SECTION_HEADER_BORDERED_CLASS}>
+                      <div className="min-w-0">
                         <p className="text-sm font-semibold text-slate-950 dark:text-slate-50">TNA detail rows</p>
-                        <p className="text-xs text-slate-500 dark:text-slate-400">
-                          Each row links a task to an execution date and formula.
-                        </p>
+                        <p className="text-xs text-slate-500 dark:text-slate-400">Each row links a task to an execution date and formula.</p>
                       </div>
-                      <div className="flex flex-col gap-2 sm:flex-row">
-                        <Button
-                          type="button"
-                          variant="outline"
-                          className="w-full rounded-xl sm:w-auto"
-                          onClick={() => setImportDialogOpen(true)}
-                        >
-                          <Download className="size-3.5" />
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <Button type="button" variant="outline" size="sm" className={APP_FORM_SECTION_BUTTON_CLASS} onClick={() => setImportDialogOpen(true)}>
+                          <Download className="size-3" />
                           Import
                         </Button>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          className="w-full rounded-xl sm:w-auto"
-                          onClick={handleStartDateButtonClick}
-                        >
-                          <CalendarIcon className="size-3.5" />
+                        <Button type="button" variant="outline" size="sm" className={APP_FORM_SECTION_BUTTON_CLASS} onClick={handleStartDateButtonClick}>
+                          <CalendarIcon className="size-3" />
                           Set start date
                         </Button>
                         {onNewTask ? (
-                          <Button
-                            type="button"
-                            variant="outline"
-                            className="w-full rounded-xl sm:w-auto"
-                            onClick={onNewTask}
-                          >
-                            <Plus className="size-3.5" />
+                          <Button type="button" variant="outline" size="sm" className={APP_FORM_SECTION_BUTTON_CLASS} onClick={onNewTask}>
+                            <Plus className="size-3" />
                             New Task
                           </Button>
                         ) : null}
-                        <Button
-                          type="button"
-                          variant="outline"
-                          className="w-full rounded-xl sm:w-auto"
-                          onClick={() => append(emptyDetailRow())}
-                        >
-                          <Plus className="size-3.5" />
+                        <Button type="button" variant="outline" size="sm" className={APP_FORM_SECTION_BUTTON_CLASS} onClick={() => append(emptyDetailRow())}>
+                          <Plus className="size-3" />
                           Add row
                         </Button>
                       </div>
-                    </div>
+                    </CardHeader>
 
-                    {leadTimeWarning ? (
-                      <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs leading-5 text-amber-900 dark:border-amber-400/30 dark:bg-amber-500/10 dark:text-amber-100">
-                        Plan uses <span className="font-semibold">{leadTimeWarning.planDays}</span> days, which is <span className="font-semibold">{leadTimeWarning.overBy}</span> day(s) over the <span className="font-semibold">{leadTimeWarning.leadTime}</span>-day lead time. Saving is allowed, but this plan is outside the target window.
-                      </div>
-                    ) : null}
+                    <div className="space-y-2 p-2 sm:p-3 lg:flex lg:min-h-0 lg:flex-1 lg:flex-col">
+                      {leadTimeWarning ? (
+                        <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs leading-5 text-amber-900 dark:border-amber-400/30 dark:bg-amber-500/10 dark:text-amber-100">
+                          Plan uses <span className="font-semibold">{leadTimeWarning.planDays}</span> days, which is <span className="font-semibold">{leadTimeWarning.overBy}</span> day(s) over the <span className="font-semibold">{leadTimeWarning.leadTime}</span>-day lead time. Saving is allowed, but this plan is outside the target window.
+                        </div>
+                      ) : null}
 
-                    <div className="space-y-2 lg:hidden">
-                      {fields.map((field, index) => (
-                        <div
-                          key={field.id}
-                          onDragOver={handleDetailDragOver}
-                          onDrop={(event) => handleDetailDrop(event, field.id)}
-                          className={`rounded-lg border border-slate-200 bg-white p-2.5 transition-opacity dark:border-white/10 dark:bg-slate-950/40 ${draggingDetailId === field.id ? "opacity-60" : ""}`}
-                        >
-                          <div className="flex items-center justify-between gap-2">
-                            <div className="flex items-center gap-2">
-                              <button
-                                type="button"
-                                draggable
-                                onDragStart={(event) => handleDetailDragStart(event, field.id)}
-                                onDragEnd={() => setDraggingDetailId("")}
-                                className="flex size-6 cursor-grab items-center justify-center rounded-md text-slate-400 hover:bg-slate-900/5 hover:text-slate-600 active:cursor-grabbing dark:hover:bg-white/[0.04] dark:hover:text-slate-200"
-                                aria-label={`Drag row ${index + 1}`}
-                              >
-                                <GripVertical className="size-3" />
-                              </button>
-                              <p className="text-xs font-semibold text-slate-900 dark:text-slate-100">Row {index + 1}</p>
+                      <div className="space-y-2 lg:hidden">
+                        {fields.map((field, index) => (
+                          <div
+                            key={field.id}
+                            onDragOver={handleDetailDragOver}
+                            onDrop={(event) => handleDetailDrop(event, field.id)}
+                            className={`rounded-lg border border-slate-200 bg-white p-2.5 transition-opacity dark:border-white/10 dark:bg-slate-950/40 ${draggingDetailId === field.id ? "opacity-60" : ""}`}
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <div className="flex items-center gap-2">
+                                <button
+                                  type="button"
+                                  draggable
+                                  onDragStart={(event) => handleDetailDragStart(event, field.id)}
+                                  onDragEnd={() => setDraggingDetailId("")}
+                                  className="flex size-6 cursor-grab items-center justify-center rounded-md text-slate-400 hover:bg-slate-900/5 hover:text-slate-600 active:cursor-grabbing dark:hover:bg-white/[0.04] dark:hover:text-slate-200"
+                                  aria-label={`Drag row ${index + 1}`}
+                                >
+                                  <GripVertical className="size-3" />
+                                </button>
+                                <p className="text-xs font-semibold text-slate-900 dark:text-slate-100">Row {index + 1}</p>
+                              </div>
+                              <div className="flex items-center gap-1">
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="icon"
+                                  className={`size-6 rounded-md ${(watchedDetails[index]?.revisions?.length ?? 0) > 0 ? "text-emerald-700 hover:text-emerald-800 dark:text-emerald-300" : "text-slate-500 hover:text-primary"}`}
+                                  onClick={() => handleOpenRevisionDialog(index)}
+                                  disabled={!canReviseDetail(index)}
+                                  title={getReviseDisabledReason(index)}
+                                  aria-label={`Revise row ${index + 1}`}
+                                >
+                                  <CalendarClock className="size-3" />
+                                </Button>
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="icon"
+                                  className="size-6 rounded-md text-destructive hover:text-destructive"
+                                  onClick={() => remove(index)}
+                                  disabled={fields.length <= 1}
+                                  aria-label={`Remove row ${index + 1}`}
+                                >
+                                  <Trash2 className="size-3" />
+                                </Button>
+                              </div>
                             </div>
-                            <div className="flex items-center gap-1">
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="icon"
-                                className={`size-6 rounded-md ${(watchedDetails[index]?.revisions?.length ?? 0) > 0 ? "text-emerald-700 hover:text-emerald-800 dark:text-emerald-300" : "text-slate-500 hover:text-primary"}`}
-                                onClick={() => handleOpenRevisionDialog(index)}
-                                disabled={!canReviseDetail(index)}
-                                title={getReviseDisabledReason(index)}
-                                aria-label={`Revise row ${index + 1}`}
-                              >
-                                <CalendarClock className="size-3" />
-                              </Button>
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="icon"
-                                className="size-6 rounded-md text-destructive hover:text-destructive"
-                                onClick={() => remove(index)}
-                                disabled={fields.length <= 1}
-                                aria-label={`Remove row ${index + 1}`}
-                              >
-                                <Trash2 className="size-3" />
-                              </Button>
-                            </div>
-                          </div>
 
-                          <div className="mt-2.5 space-y-2">
-                            <Controller
-                              name={`tnaDetails.${index}.taskId`}
-                              control={control}
-                              render={({ field: taskField }) => (
+                            <div className="mt-2.5 space-y-2">
+                              <div className="space-y-1">
+                                <label className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                                  Task <span className="text-destructive">*</span>
+                                </label>
+                                {taskCombobox(index, "h-8 rounded-md px-1.5 text-[11px]")}
+                                <p className="min-h-3.5 text-[10px] leading-4 text-red-600 dark:text-red-300">
+                                  {detailErrorAt(errors as Record<string, unknown>, index, "taskId")}
+                                </p>
+                              </div>
+
+                              <div className="grid gap-2 min-[420px]:grid-cols-2">
                                 <div className="space-y-1">
                                   <label className="text-xs font-medium text-slate-700 dark:text-slate-300">
-                                    Task <span className="text-destructive">*</span>
+                                    Execution date <span className="text-destructive">*</span>
                                   </label>
-                                  <AppCombobox
-                                    value={taskComboboxOptions.find((task) => task.value === taskField.value) ?? null}
-                                    onValueChange={(task) => taskField.onChange(task?.value ?? "")}
-                                    items={taskComboboxOptions}
-                                    placeholder="Select task"
-                                    loadingMessage="Loading tasks..."
-                                    emptyMessage="No tasks match your search."
-                                    disabled={taskOptionsLoading}
-                                    showClear={Boolean(taskField.value)}
-                                    inputClassName="h-8 rounded-md px-1.5 text-[11px]"
-                                    contentClassName="overflow-hidden rounded-lg border border-slate-200 bg-white/95 shadow-[0_18px_45px_rgba(15,23,42,0.14)] ring-1 ring-slate-950/5 backdrop-blur dark:border-white/10 dark:bg-slate-950/95"
+                                  <ExecutionDateInputCell
+                                    className="h-8 rounded-md px-1.5 text-[11px]"
+                                    control={control}
+                                    gridCell={appGridCell(DETAILS_GRID, index, 1)}
+                                    index={index}
+                                    register={register}
+                                    onValueChange={(value) => handleExecutionDateChange(index, value)}
+                                    ariaInvalid={Boolean(detailErrorAt(errors as Record<string, unknown>, index, "executionDate"))}
                                   />
                                   <p className="min-h-3.5 text-[10px] leading-4 text-red-600 dark:text-red-300">
-                                    {detailErrorAt(errors as Record<string, unknown>, index, "taskId")}
+                                    {detailErrorAt(errors as Record<string, unknown>, index, "executionDate")}
                                   </p>
                                 </div>
-                              )}
-                            />
 
-                            <div className="grid gap-2 min-[420px]:grid-cols-2">
+                                <div className="space-y-1">
+                                  <label className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                                    Days <span className="text-destructive">*</span>
+                                  </label>
+                                  <DaysInputCell
+                                    className="h-8 rounded-md px-1.5 text-[11px]"
+                                    control={control}
+                                    gridCell={appGridCell(DETAILS_GRID, index, 2)}
+                                    index={index}
+                                    register={register}
+                                    onValueChange={(value) => handleDaysChange(index, value)}
+                                    ariaInvalid={Boolean(detailErrorAt(errors as Record<string, unknown>, index, "days"))}
+                                  />
+                                  <p className="min-h-3.5 text-[10px] leading-3.5 text-red-600 dark:text-red-300">
+                                    {detailErrorAt(errors as Record<string, unknown>, index, "days")}
+                                  </p>
+                                </div>
+                              </div>
+
                               <div className="space-y-1">
                                 <label className="text-xs font-medium text-slate-700 dark:text-slate-300">
-                                  Execution date <span className="text-destructive">*</span>
+                                  Formula
                                 </label>
-                                <ExecutionDateInputCell
-                                  className="h-8 rounded-md px-1.5 text-[11px]"
+                                <FormulaButtonCell
+                                  className="h-8"
                                   control={control}
                                   index={index}
-                                  register={register}
-                                  onValueChange={(value) => handleExecutionDateChange(index, value)}
-                                  ariaInvalid={Boolean(detailErrorAt(errors as Record<string, unknown>, index, "executionDate"))}
+                                  renderFormulaLabel={getRenderedFormulaLabel}
+                                  onClearFormula={handleClearRelationFormula}
+                                  onOpenFormula={handleRelationFormulaButtonClick}
                                 />
                                 <p className="min-h-3.5 text-[10px] leading-4 text-red-600 dark:text-red-300">
-                                  {detailErrorAt(errors as Record<string, unknown>, index, "executionDate")}
+                                  {detailErrorAt(errors as Record<string, unknown>, index, "relationFormula")}
                                 </p>
                               </div>
-
-                              <div className="space-y-1">
-                                <label className="text-xs font-medium text-slate-700 dark:text-slate-300">
-                                  Days <span className="text-destructive">*</span>
-                                </label>
-                                <DaysInputCell
-                                  className="h-8 rounded-md px-1.5 text-[11px]"
-                                  control={control}
-                                  index={index}
-                                  register={register}
-                                  onValueChange={(value) => handleDaysChange(index, value)}
-                                  ariaInvalid={Boolean(detailErrorAt(errors as Record<string, unknown>, index, "days"))}
-                                />
-                                <p className="min-h-3.5 text-[10px] leading-3.5 text-red-600 dark:text-red-300">
-                                  {detailErrorAt(errors as Record<string, unknown>, index, "days")}
-                                </p>
-                              </div>
-                            </div>
-
-                            <div className="space-y-1">
-                              <label className="text-xs font-medium text-slate-700 dark:text-slate-300">
-                                Formula
-                              </label>
-                              <FormulaButtonCell
-                                className="h-8"
-                                control={control}
-                                index={index}
-                                renderFormulaLabel={getRenderedFormulaLabel}
-                                onClearFormula={handleClearRelationFormula}
-                                onOpenFormula={handleRelationFormulaButtonClick}
-                              />
-                              <p className="min-h-3.5 text-[10px] leading-4 text-red-600 dark:text-red-300">
-                                {detailErrorAt(errors as Record<string, unknown>, index, "relationFormula")}
-                              </p>
                             </div>
                           </div>
-                        </div>
-                      ))}
-                    </div>
+                        ))}
+                      </div>
 
-                    <div className="hidden w-full max-w-full min-w-0 overflow-auto overscroll-contain rounded-md border border-slate-200/70 bg-white pb-2 [scrollbar-gutter:stable] lg:block lg:min-h-0 lg:flex-1 dark:border-white/10 dark:bg-slate-950/40">
-                      <table className="w-full min-w-230 border-collapse text-xs">
-                        <thead>
-                          {detailTable.getHeaderGroups().map((headerGroup) => (
-                            <tr key={headerGroup.id} className="h-9 border-b align-middle hover:bg-transparent">
-                              {headerGroup.headers.map((header) => (
-                                <th key={header.id} className={`${getDetailHeaderClass(header.column.id)} sticky top-0 z-20 bg-white shadow-[inset_0_-1px_0_rgba(226,232,240,0.9)] dark:bg-slate-950`}>
-                                  {header.isPlaceholder ? null : flexRender(header.column.columnDef.header, header.getContext())}
-                                </th>
-                              ))}
+                      <div className="hidden w-full max-w-full min-w-0 overflow-auto overscroll-contain rounded-md border border-slate-200/70 bg-white pb-2 [scrollbar-gutter:stable] lg:block lg:min-h-0 lg:flex-1 dark:border-white/10 dark:bg-slate-950/40">
+                        <table className="w-full min-w-230 border-collapse text-xs">
+                          <thead>
+                            <tr className="h-9 border-b align-middle hover:bg-transparent">
+                              <th className={`${DETAIL_HEADER_CLASS} w-12`}>#</th>
+                              <th className={`${DETAIL_HEADER_CLASS} min-w-56`}>Task <span className="text-destructive">*</span></th>
+                              <th className={`${DETAIL_HEADER_CLASS} min-w-40`}>
+                                <button
+                                  type="button"
+                                  className="inline-flex items-center gap-1 rounded-md text-left font-medium transition-colors hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                                  onClick={handleExecutionDateSort}
+                                  aria-label="Sort execution date ascending"
+                                >
+                                  <span>Execution date <span className="text-destructive">*</span></span>
+                                  <ArrowDownNarrowWide className="size-3.5" aria-hidden="true" />
+                                </button>
+                              </th>
+                              <th className={`${DETAIL_HEADER_CLASS} w-28`}>Days <span className="text-destructive">*</span></th>
+                              <th className={`${DETAIL_HEADER_CLASS} min-w-64`}>Formula</th>
+                              <th className={PINNED_ACTIONS_HEADER_CLASS}><span className="sr-only">Actions</span></th>
                             </tr>
-                          ))}
-                        </thead>
-                        <tbody>
-                          {detailTable.getRowModel().rows.map((row) => (
-                            <tr
-                              key={row.id}
-                              onDragOver={handleDetailDragOver}
-                              onDrop={(event) => handleDetailDrop(event, row.original.id)}
-                              className={`h-9 border-b align-middle transition-colors hover:bg-muted/50 ${draggingDetailId === row.original.id ? "opacity-60" : ""}`}
-                            >
-                              {row.getVisibleCells().map((cell) => (
-                                <td key={cell.id} className={getDetailCellClass(cell.column.id)}>
-                                  {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                          </thead>
+                          <tbody>
+                            {fields.map((field, index) => (
+                              <tr
+                                key={field.id}
+                                onDragOver={handleDetailDragOver}
+                                onDrop={(event) => handleDetailDrop(event, field.id)}
+                                className={`h-9 border-b align-middle transition-colors hover:bg-muted/50 ${draggingDetailId === field.id ? "opacity-60" : ""}`}
+                              >
+                                <td className={`${DETAIL_CELL_CLASS} text-xs whitespace-nowrap`}>
+                                  <div className="flex items-center gap-1.5">
+                                    <button
+                                      type="button"
+                                      draggable
+                                      onDragStart={(event) => handleDetailDragStart(event, field.id)}
+                                      onDragEnd={() => setDraggingDetailId("")}
+                                      className="flex size-6 cursor-grab items-center justify-center rounded-md text-slate-400 hover:bg-slate-900/5 hover:text-slate-600 active:cursor-grabbing dark:hover:bg-white/[0.04] dark:hover:text-slate-200"
+                                      aria-label={`Drag row ${index + 1}`}
+                                    >
+                                      <GripVertical className="size-3.5" />
+                                    </button>
+                                    <span>{index + 1}</span>
+                                  </div>
                                 </td>
-                              ))}
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
+                                <td className={`${DETAIL_CELL_CLASS} min-w-56`}>
+                                  <div className="flex h-full flex-col justify-center gap-0.5">
+                                    {taskCombobox(index, DETAIL_TABLE_INPUT_CLASS)}
+                                    <DetailTableFieldError control={control} index={index} field="taskId" />
+                                  </div>
+                                </td>
+                                <td className={`${DETAIL_CELL_CLASS} min-w-40`}>
+                                  <div className="flex h-full flex-col justify-center gap-0.5">
+                                    <ExecutionDateInputCell
+                                      className={DETAIL_TABLE_INPUT_CLASS}
+                                      control={control}
+                                      gridCell={appGridCell(DETAILS_GRID, index, 1)}
+                                      index={index}
+                                      register={register}
+                                      onValueChange={(value) => handleExecutionDateChange(index, value)}
+                                    />
+                                    <DetailTableFieldError control={control} index={index} field="executionDate" />
+                                  </div>
+                                </td>
+                                <td className={`${DETAIL_CELL_CLASS} w-28`}>
+                                  <div className="flex h-full flex-col justify-center gap-0.5">
+                                    <DaysInputCell
+                                      className={DETAIL_TABLE_INPUT_CLASS}
+                                      control={control}
+                                      gridCell={appGridCell(DETAILS_GRID, index, 2)}
+                                      index={index}
+                                      register={register}
+                                      onValueChange={(value) => handleDaysChange(index, value)}
+                                    />
+                                    <DetailTableFieldError control={control} index={index} field="days" />
+                                  </div>
+                                </td>
+                                <td className={`${DETAIL_CELL_CLASS} min-w-64`}>
+                                  <div className="flex h-full flex-col justify-center gap-0.5">
+                                    <FormulaButtonCell
+                                      control={control}
+                                      index={index}
+                                      renderFormulaLabel={getRenderedFormulaLabel}
+                                      onClearFormula={handleClearRelationFormula}
+                                      onOpenFormula={handleRelationFormulaButtonClick}
+                                    />
+                                    <DetailTableFieldError control={control} index={index} field="relationFormula" />
+                                  </div>
+                                </td>
+                                <td className={PINNED_ACTIONS_CELL_CLASS}>
+                                  <DetailActionsCell
+                                    control={control}
+                                    fieldsLength={fields.length}
+                                    index={index}
+                                    onOpenRevision={handleOpenRevisionDialog}
+                                    onRemove={remove}
+                                  />
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
                     </div>
-                  </div>
+                  </Card>
                 </div>
               )}
             </div>
           </div>
 
-          <div className="border-t border-slate-200/70 px-4 py-4 sm:px-6 dark:border-white/10">
+          <div className="border-t border-slate-200/70 px-6 py-2 dark:border-white/10">
             <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => onOpenChange(false)} className="rounded-xl">
+              <Button type="button" variant="outline" onClick={() => onOpenChange(false)} className={CANCEL_BUTTON_CLASS}>
                 Cancel
               </Button>
-              <Button type="submit" disabled={loading || submitting} className="rounded-xl">
-                {submitting ? <Loader2 className="size-3.5 animate-spin" /> : <FileText className="size-3.5" />}
+              <Button type="submit" disabled={loading || submitting} className={SAVE_BUTTON_CLASS}>
+                {submitting ? <Loader2 className="size-4 animate-spin sm:size-3.5" /> : <FileText className="size-4 sm:size-3.5" />}
                 {mode === "create" ? "Save TNA" : "Save changes"}
               </Button>
             </DialogFooter>
           </div>
         </form>
-      </DialogContent>
       {importDialogOpen ? (
         <TnaImportDialog
           open={importDialogOpen}
@@ -1560,22 +1436,22 @@ export function TnaFormDialog({
           }
         }}
       >
-        <DialogContent className="overflow-hidden p-0 sm:max-w-[23rem]">
-          <DialogHeader className="border-b border-slate-200/70 px-4 pb-3 pt-4 text-left dark:border-white/10">
+        <DialogContent className="flex max-h-[90dvh] flex-col gap-0 overflow-hidden p-0 sm:max-w-[23rem]">
+          <DialogHeader className="gap-0.5 border-b border-slate-200/70 py-1 pr-10 pl-6 text-left dark:border-white/10">
             <div className="flex items-center gap-2.5">
               <span className="flex size-8 items-center justify-center rounded-lg bg-primary/10 text-primary">
                 <CalendarIcon className="size-4" />
               </span>
               <div>
                 <DialogTitle>Set start date</DialogTitle>
-                <DialogDescription className="mt-1">
+                <DialogDescription>
                   Other task dates will be calculated from the Days column.
                 </DialogDescription>
               </div>
             </div>
           </DialogHeader>
 
-          <div className="space-y-3 px-4 py-3">
+          <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-6 py-3">
             <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 dark:border-white/10 dark:bg-white/[0.04]">
               <p className="text-[11px] font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">Selected date</p>
               <p className="mt-0.5 text-sm font-semibold text-slate-950 dark:text-slate-50">{pendingStartDateLabel}</p>
@@ -1611,11 +1487,11 @@ export function TnaFormDialog({
             </div>
           </div>
 
-          <DialogFooter className="border-t border-slate-200/70 bg-slate-50/80 px-4 py-3 dark:border-white/10 dark:bg-white/[0.03]">
-            <Button type="button" variant="outline" className="rounded-xl" onClick={() => setStartDateDialogOpen(false)}>
+          <DialogFooter className="border-t border-slate-200/70 bg-slate-50/80 px-6 py-2 dark:border-white/10 dark:bg-white/[0.03]">
+            <Button type="button" variant="outline" className={CANCEL_BUTTON_CLASS} onClick={() => setStartDateDialogOpen(false)}>
               Cancel
             </Button>
-            <Button type="button" className="rounded-xl" disabled={!pendingStartDate} onClick={handleApplyStartDate}>
+            <Button type="button" className={SAVE_BUTTON_CLASS} disabled={!pendingStartDate} onClick={handleApplyStartDate}>
               Apply
             </Button>
           </DialogFooter>
@@ -1681,6 +1557,6 @@ export function TnaFormDialog({
           setFormulaInitialValue("")
         }}
       />
-    </Dialog>
+    </>
   )
 }

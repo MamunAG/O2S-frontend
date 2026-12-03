@@ -93,14 +93,33 @@ export type OrderPlacementRecord = {
   deleted_at?: string | null
 }
 
+/** Every filter is an `OrderPlacementParams` property (the adapter turns `placementDate` into a from / to pair and `pono` into `poNo`). */
 export type OrderPlacementFilterValues = {
   buyerId: string
   jobId: string
   currencyId: string
+  /** The supplier the order is placed with (O2S's `factoryId` on a placement is a supplier). */
   factoryId: string
   placementDate: string
   isPlaced: string
   pono: string
+}
+
+export const EMPTY_FILTERS: OrderPlacementFilterValues = {
+  buyerId: "",
+  jobId: "",
+  currencyId: "",
+  factoryId: "",
+  placementDate: "",
+  isPlaced: "",
+  pono: "",
+}
+
+export type OrderPlacementAccessRules = {
+  canView: boolean
+  canCreate: boolean
+  canUpdate: boolean
+  canDelete: boolean
 }
 
 export type OrderPlacementDetailFormValues = {

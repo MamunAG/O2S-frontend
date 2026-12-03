@@ -155,110 +155,87 @@ export function TnaImportDialog({
   const [importBuyer, setImportBuyer] = useState<BuyerOption | null>(null)
   const [importJob, setImportJob] = useState<JobOption | null>(null)
   const [importLeadTime, setImportLeadTime] = useState("")
-  const [tnaItems, setTnaItems] = useState<ImportTnaOption[]>([])
   const [selectedTna, setSelectedTna] = useState<ImportTnaOption | null>(null)
   const [selectedRecord, setSelectedRecord] = useState<TnaRecord | null>(null)
-  const [tnaPage, setTnaPage] = useState(1)
-  const [tnaHasNextPage, setTnaHasNextPage] = useState(false)
-  const [tnaListLoading, setTnaListLoading] = useState(false)
-  const [tnaListLoadingMore, setTnaListLoadingMore] = useState(false)
   const [previewLoading, setPreviewLoading] = useState(false)
   const [importError, setImportError] = useState("")
   const [importingDetails, setImportingDetails] = useState(false)
   const [pendingImportRows, setPendingImportRows] = useState<TnaDetailFormValues[] | null>(null)
   const [replaceImportConfirmOpen, setReplaceImportConfirmOpen] = useState(false)
-  const listRequestIdRef = useRef(0)
+  const [loadingMore, setLoadingMore] = useState(false)
   const previewRequestIdRef = useRef(0)
   const importBuyerId = importBuyer?.value?.trim() ?? ""
   const importJobId = importJob?.value?.trim() ?? ""
   const importLeadTimeFilter = importLeadTime.trim()
   const selectedTaskLabelsById = useMemo(() => getTaskLabelsById(selectedRecord), [selectedRecord])
 
-  const resetImportState = useCallback(() => {
-    setImportBuyer(null)
-    setImportJob(null)
-    setImportLeadTime("")
-    setTnaItems([])
-    setSelectedTna(null)
-    setSelectedRecord(null)
-    setTnaPage(1)
-    setTnaHasNextPage(false)
-    setTnaListLoading(false)
-    setTnaListLoadingMore(false)
-    setPreviewLoading(false)
-    setImportingDetails(false)
-    setImportError("")
-    setPendingImportRows(null)
-    setReplaceImportConfirmOpen(false)
-  }, [])
+  // The source list for the current filters. Its first page is read whenever the filters change; "loading" and the
+  // list's error are derived from which filters last finished, not set inside the effect (R2). Scrolling appends.
+  const listKey = JSON.stringify([importBuyerId, importJobId, importLeadTimeFilter])
+  const [list, setList] = useState<{ key: string; items: ImportTnaOption[]; page: number; hasNextPage: boolean; error: string } | null>(null)
+  const tnaListLoading = list?.key !== listKey
+  const tnaItems = useMemo(() => (tnaListLoading ? [] : list?.items ?? []), [list, tnaListLoading])
+  const listError = tnaListLoading ? "" : list?.error ?? ""
 
-  function handleOpenChange(nextOpen: boolean) {
-    if (!nextOpen) {
-      resetImportState()
+  const readPage = useCallback(async (page: number, limit: number) => {
+    const result = await loadImportTnaOptions({
+      query: "",
+      page,
+      limit,
+      buyerId: importBuyerId || undefined,
+      jobId: importJobId || undefined,
+      leadTime: importLeadTimeFilter || undefined,
+    })
+    const items = Array.isArray(result) ? result : result.items
+    return {
+      items: currentTnaId ? items.filter((item) => item.value !== currentTnaId) : items,
+      hasNextPage: Array.isArray(result) ? false : Boolean(result.hasNextPage),
     }
+  }, [currentTnaId, importBuyerId, importJobId, importLeadTimeFilter, loadImportTnaOptions])
+
+  useEffect(() => {
+    let cancelled = false
+
+    readPage(1, 20)
+      .then(({ items, hasNextPage }) => {
+        if (!cancelled) setList({ key: listKey, items, page: 1, hasNextPage, error: "" })
+      })
+      .catch((caught: unknown) => {
+        if (cancelled) return
+        const message = caught instanceof Error ? caught.message : "Unable to load TNA records right now."
+        setList({ key: listKey, items: [], page: 1, hasNextPage: false, error: message })
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [listKey, readPage])
+
+  async function loadMore() {
+    if (!list || list.key !== listKey || !list.hasNextPage || loadingMore) return
+    const key = listKey
+    const nextPage = list.page + 1
+    setLoadingMore(true)
+    try {
+      const { items, hasNextPage } = await readPage(nextPage, 10)
+      // only while the filters are still the ones this page belongs to
+      setList((current) => (current?.key === key ? { ...current, items: [...current.items, ...items], page: nextPage, hasNextPage } : current))
+    } catch (caught) {
+      setImportError(caught instanceof Error ? caught.message : "Unable to load more TNA records right now.")
+    } finally {
+      setLoadingMore(false)
+    }
+  }
+
+  // The parent mounts this dialog only while it is open, so closing it drops everything here.
+  function handleOpenChange(nextOpen: boolean) {
     onOpenChange(nextOpen)
   }
 
   function applyImportedRows(rows: TnaDetailFormValues[]) {
     onImportRows(rows)
-    resetImportState()
     onOpenChange(false)
   }
-
-  const loadTnaList = useCallback(async (page: number, limit: number, mode: "replace" | "append") => {
-    const requestId = listRequestIdRef.current + 1
-    listRequestIdRef.current = requestId
-    setImportError("")
-    if (mode === "replace") {
-      setTnaListLoading(true)
-    } else {
-      setTnaListLoadingMore(true)
-    }
-
-    try {
-      const result = await loadImportTnaOptions({
-        query: "",
-        page,
-        limit,
-        buyerId: importBuyerId || undefined,
-        jobId: importJobId || undefined,
-        leadTime: importLeadTimeFilter || undefined,
-      })
-
-      if (requestId !== listRequestIdRef.current) return
-
-      const nextItems = Array.isArray(result) ? result : result.items
-      const filteredItems = currentTnaId ? nextItems.filter((item) => item.value !== currentTnaId) : nextItems
-
-      setTnaItems((currentItems) => mode === "replace" ? filteredItems : [...currentItems, ...filteredItems])
-      setTnaPage(page)
-      setTnaHasNextPage(Array.isArray(result) ? false : Boolean(result.hasNextPage))
-
-      if (mode === "replace") {
-        setSelectedTna(null)
-        setSelectedRecord(null)
-      }
-    } catch (caughtError) {
-      if (requestId === listRequestIdRef.current) {
-        setImportError(caughtError instanceof Error ? caughtError.message : "Unable to load TNA records right now.")
-      }
-    } finally {
-      if (requestId === listRequestIdRef.current) {
-        setTnaListLoading(false)
-        setTnaListLoadingMore(false)
-      }
-    }
-  }, [currentTnaId, importBuyerId, importJobId, importLeadTimeFilter, loadImportTnaOptions])
-
-  useEffect(() => {
-    if (!open) return
-
-    const timeout = window.setTimeout(() => {
-      void loadTnaList(1, 20, "replace")
-    }, 0)
-
-    return () => window.clearTimeout(timeout)
-  }, [importBuyerId, importJobId, importLeadTimeFilter, loadTnaList, open])
 
   async function handleSelectTna(item: ImportTnaOption) {
     setSelectedTna(item)
@@ -288,12 +265,8 @@ export function TnaImportDialog({
   function handleTnaListScroll(event: UIEvent<HTMLDivElement>) {
     const target = event.currentTarget
     const distanceFromBottom = target.scrollHeight - target.scrollTop - target.clientHeight
-
-    if (distanceFromBottom > 80 || !tnaHasNextPage || tnaListLoadingMore || tnaListLoading) {
-      return
-    }
-
-    void loadTnaList(tnaPage + 1, 10, "append")
+    if (distanceFromBottom > 80) return
+    void loadMore()
   }
 
   async function handleImportDetails() {
@@ -332,13 +305,20 @@ export function TnaImportDialog({
   return (
     <>
       <Dialog open={open} onOpenChange={handleOpenChange}>
-        <DialogContent className="max-h-[90dvh] sm:max-h-[calc(100vh-2rem)] overflow-hidden sm:max-w-6xl">
-          <DialogHeader>
-            <DialogTitle>Import TNA Details</DialogTitle>
-            <DialogDescription>Select a source TNA and import its detail rows into this form.</DialogDescription>
-          </DialogHeader>
+        <DialogContent className="flex max-h-[90dvh] flex-col gap-0 overflow-hidden p-0 sm:max-h-[calc(100vh-2rem)] sm:max-w-6xl">
+          <div className="border-b border-slate-200/70 py-1 pr-10 pl-6 dark:border-white/10">
+            <DialogHeader className="gap-0.5">
+              <DialogTitle>Import TNA Details</DialogTitle>
+              <DialogDescription>Select a source TNA and import its detail rows into this form.</DialogDescription>
+            </DialogHeader>
+            {importError || listError ? (
+              <div className="mt-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs leading-5 text-red-800 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-200">
+                {importError || listError}
+              </div>
+            ) : null}
+          </div>
 
-          <div className="grid min-h-0 gap-4">
+          <div className="grid min-h-0 flex-1 gap-4 overflow-y-auto px-6 py-3">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
               <div className="grid w-full gap-1.5 sm:max-w-72">
                 <div className="flex items-center gap-1">
@@ -456,7 +436,7 @@ export function TnaImportDialog({
                           </button>
                         )
                       })}
-                      {tnaListLoadingMore ? (
+                      {loadingMore ? (
                         <div className="flex items-center justify-center gap-2 px-3 py-3 text-xs text-slate-500 dark:text-slate-400">
                           <Loader2 className="size-3.5 animate-spin" />
                           Loading more...
@@ -524,23 +504,29 @@ export function TnaImportDialog({
                 )}
               </div>
             </div>
-
-            {importError ? (
-              <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs leading-5 text-red-800 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-200">
-                {importError}
-              </div>
-            ) : null}
           </div>
 
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => handleOpenChange(false)} className="rounded-xl">
-              Cancel
-            </Button>
-            <Button type="button" onClick={handleImportDetails} disabled={!selectedTna || importingDetails} className="rounded-xl">
-              {importingDetails ? <Loader2 className="size-3.5 animate-spin" /> : <Download className="size-3.5" />}
-              Import details
-            </Button>
-          </DialogFooter>
+          <div className="border-t border-slate-200/70 px-6 py-2 dark:border-white/10">
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => handleOpenChange(false)}
+                className="h-9 min-w-24 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed"
+              >
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                onClick={handleImportDetails}
+                disabled={!selectedTna || importingDetails}
+                className="h-9 min-w-28 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed"
+              >
+                {importingDetails ? <Loader2 className="size-4 animate-spin sm:size-3.5" /> : <Download className="size-4 sm:size-3.5" />}
+                Import details
+              </Button>
+            </DialogFooter>
+          </div>
         </DialogContent>
       </Dialog>
 

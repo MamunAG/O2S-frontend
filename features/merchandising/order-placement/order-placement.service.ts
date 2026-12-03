@@ -56,9 +56,10 @@ function appendFilterParams(url: URL, filters: Partial<OrderPlacementFilterValue
   if (filters.pono?.trim()) url.searchParams.set("pono", filters.pono.trim())
 }
 
+// null, not undefined: an update is merged into the stored record, so a dropped key would keep the old value (R7).
 function optionalString(value: string) {
   const trimmedValue = value.trim()
-  return trimmedValue || undefined
+  return trimmedValue || null
 }
 
 function normalizeNumber(value: string) {
@@ -81,7 +82,7 @@ function buildOrderPlacementPayload(values: OrderPlacementFormValues) {
     factoryId: values.factoryId.trim(),
     isPlaced: values.isPlaced,
     orderPlacementDetails: values.orderPlacementDetails.map((detail) => ({
-      id: detail.id.length === 36 ? detail.id : undefined,
+      id: detail.id.length === 36 ? detail.id : null,
       jobDetailId: optionalString(detail.jobDetailId),
       jobId: detail.jobId.trim(),
       poId: detail.poId.trim(),
