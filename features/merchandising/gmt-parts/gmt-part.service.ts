@@ -60,12 +60,13 @@ function appendFilterParams(url: URL, filters: Partial<GmtPartFilterValues>) {
   if (partName) url.searchParams.set("partName", partName)
 }
 
-function buildGmtPartPayload({ partName, description, sortOrder, isConsiderAsRib, isActive }: GmtPartFormValues) {
+function buildGmtPartPayload({ partName, description, sortOrder, isConsiderAsRib, isCollarCuffPart, isActive }: GmtPartFormValues) {
   return {
     partName: partName.trim(),
     description: description.trim() || null,
     sortOrder: Number(sortOrder.trim()),
     isConsiderAsRib,
+    isCollarCuffPart,
     isActive,
   }
 }

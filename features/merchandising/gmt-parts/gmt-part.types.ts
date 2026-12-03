@@ -32,6 +32,7 @@ export type GmtPartRecord = {
   description?: string | null
   sortOrder?: number | null
   isConsiderAsRib?: boolean
+  isCollarCuffPart?: boolean
   isActive?: boolean
   created_by_id?: string | null
   updated_by_id?: string | null
@@ -50,8 +51,10 @@ export type GmtPartFormValues = {
   partName: string
   description: string
   sortOrder: string
-  /** ClickERP's "Consider as rib" flag (a collar / cuff part); stored with the part. */
+  /** "Rib Part": ClickERP's "Consider as rib" flag; stored with the part. */
   isConsiderAsRib: boolean
+  /** "Collar-Cuff Part"; stored with the part. */
+  isCollarCuffPart: boolean
   isActive: boolean
 }
 
@@ -72,5 +75,6 @@ export const EMPTY_FORM_VALUES: GmtPartFormValues = {
   description: "",
   sortOrder: "0",
   isConsiderAsRib: false,
+  isCollarCuffPart: false,
   isActive: true,
 }
