@@ -20,7 +20,24 @@ const asList: NonNullable<O2sRule["response"]> = (data) =>
 
 export const hrRules: O2sRule[] = [
   // --- employees ---
-  ...crudRules("hr/employee", "/hr/employee", { label: "This employee" }),
+  ...crudRules("hr/employee", "/hr/employee", {
+    label: "This employee",
+    extra: [
+      // The bulk upload (add-on C): the API generates the .xlsx template; verify checks the file, save adds every row
+      // to the factory selected in the top bar (organization admins only).
+      {
+        methods: ["GET"],
+        match: /^\/api\/v1\/hr\/employee\/template\/upload$/,
+        to: (_m, ctx) => organizationPath(ctx, "/hr/employee/upload/template"),
+        file: true,
+      },
+      {
+        methods: ["POST"],
+        match: /^\/api\/v1\/hr\/employee\/upload(\/verify)?$/,
+        to: (m, ctx) => organizationPath(ctx, `/hr/employee/upload${m[1] ?? ""}`),
+      },
+    ],
+  }),
 
   // --- shifts and rosters (O2S: /hr/shift, /hr/roster) ---
   {

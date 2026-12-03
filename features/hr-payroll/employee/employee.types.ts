@@ -169,17 +169,133 @@ export type EmployeeFormValues = {
   isActive: boolean
 }
 
+export type EmployeeAccessRules = {
+  canView: boolean
+  canCreate: boolean
+  canUpdate: boolean
+  canDelete: boolean
+}
+
+/** A problem in the uploaded file; `row` is the file's row number (header = 1). */
+export type EmployeeUploadError = {
+  row: number
+  column: string
+  value?: string | null
+  message: string
+}
+
+/** A record the file names: not in the organization ("missing"), or there but inactive (`existingId`). */
+export type EmployeeUploadMissingItem = {
+  value: string
+  reason: "missing" | "inactive"
+  rows: number[]
+  existingId?: string | null
+}
+
+/** `canCreate` / `canUpdate`: what the user may do on that record's own menu. */
+export type EmployeeUploadMissingGroup = {
+  kind: "department" | "designation"
+  label: string
+  menuName: string
+  canCreate: boolean
+  canUpdate: boolean
+  items: EmployeeUploadMissingItem[]
+}
+
 export type EmployeeUploadReport = {
+  rowCount: number
+  missing: EmployeeUploadMissingGroup[]
+  errors: EmployeeUploadError[]
+}
+
+export type EmployeeUploadRow = {
+  row: number
+  employeeCode: string
+  employeeName: string
+  designation?: string | null
+  department?: string | null
+  gender?: string | null
+  joiningDate?: string | null
+  isActive: boolean
+}
+
+export type EmployeeUploadVerified = {
+  valid: true
+  rowCount: number
+  rows: EmployeeUploadRow[]
+}
+
+export type EmployeeUploadSaved = {
   inserted: number
+  updated: number
   skipped: number
-  skippedReasons?: {
-    duplicateEmployees?: string[]
-    missingRequiredRows?: number
-    invalidJoiningDateRows?: number
-  }
-  missing?: {
-    factories?: string[]
-    departments?: string[]
-    designations?: string[]
-  }
+}
+
+/** Adding (or activating) one missing record from the report. */
+export type EmployeeUploadQuickAdd = { status: "saving" } | { status: "saved" } | { status: "failed"; message: string }
+
+/** The key of a missing record in the report's `quickAdds`. */
+export function quickAddKey(kind: string, value: string) {
+  return `${kind}:${value}`
+}
+
+/** The upload dialog: step 1 (verify), its answer, then step 2 (save). */
+export type EmployeeUploadState =
+  | { phase: "verifying"; file: File }
+  | { phase: "failed"; file: File; message: string }
+  | { phase: "report"; file: File; report: EmployeeUploadReport; quickAdds: Record<string, EmployeeUploadQuickAdd> }
+  | { phase: "verified"; file: File; verified: EmployeeUploadVerified; forbidden?: boolean }
+  | { phase: "saving"; file: File; verified: EmployeeUploadVerified }
+
+/** The form's HR master data choices (employment type, grade, pay group, work location). */
+export type EmployeeSetupOptions = {
+  employmentTypes: Array<{ value: string; label: string }>
+  grades: Array<{ value: string; label: string }>
+  payGroups: Array<{ value: string; label: string }>
+  workLocations: Array<{ value: string; label: string }>
+}
+
+export const EMPTY_SETUP_OPTIONS: EmployeeSetupOptions = { employmentTypes: [], grades: [], payGroups: [], workLocations: [] }
+
+export const EMPTY_FILTERS: EmployeeFilterValues = {
+  factoryId: "",
+  employeeCode: "",
+  employeeName: "",
+  designationId: "",
+  departmentId: "",
+  gender: "",
+  isActive: "",
+}
+
+export const EMPTY_FORM_VALUES: EmployeeFormValues = {
+  factoryId: "",
+  imageId: "",
+  employeeCode: "",
+  employeeName: "",
+  designationId: "",
+  departmentId: "",
+  phoneNo: "",
+  email: "",
+  gender: "",
+  joiningDate: "",
+  nidNo: "",
+  address: "",
+  remarks: "",
+  employmentTypeId: "",
+  gradeId: "",
+  payGroupId: "",
+  workLocationId: "",
+  supervisorId: "",
+  dateOfBirth: "",
+  maritalStatus: "",
+  taxStatus: "",
+  taxIdentifier: "",
+  bankDetails: "",
+  emergencyContact: "",
+  probationEndDate: "",
+  confirmationDate: "",
+  contractEndDate: "",
+  separationDate: "",
+  profile: {},
+  isActive: true,
 }
