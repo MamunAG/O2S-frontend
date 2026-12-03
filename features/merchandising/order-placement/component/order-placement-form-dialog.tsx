@@ -2,7 +2,7 @@
 
 import type { KeyboardEvent } from "react"
 import { useRef, useState } from "react"
-import { ClipboardCheck, Info, Loader2, PackageCheck, Settings } from "lucide-react"
+import { ClipboardCheck, Info, Loader2, PackageCheck, Settings, FileText } from "lucide-react"
 
 import { AppCombobox, type AppComboboxLoadParams, type AppComboboxLoadResult, type AppComboboxOption } from "@/components/app-combobox"
 import { AppListPageLink } from "@/components/app-list-page-link"
@@ -527,7 +527,7 @@ export function OrderPlacementFormDialog({
             <DialogFooter className="flex-col gap-2 sm:flex-row sm:gap-2">
               <Button type="button" variant="outline" onClick={() => onOpenChange(false)} className="rounded-xl">Cancel</Button>
               <Button type="submit" disabled={loading || submitting || loadingJobDetails} className="rounded-xl">
-                {submitting ? <Loader2 className="size-3.5 animate-spin" /> : null}
+                {submitting ? <Loader2 className="size-3.5 animate-spin" /> : <FileText className="size-3.5" />}
                 {mode === "create" ? "Save Placement" : "Save Changes"}
               </Button>
             </DialogFooter>

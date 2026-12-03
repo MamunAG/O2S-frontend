@@ -949,7 +949,7 @@ The dialog is **controlled**: the workspace owns the values (`values` / `onValue
 "use client"
 
 import type { ReactNode } from "react"
-import { Loader2 } from "lucide-react"
+import { FileText, Loader2 } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import {
@@ -1090,7 +1090,7 @@ export function __Thing__FormDialog({
                 Cancel
               </Button>
               <Button type="submit" disabled={disabled} className="h-9 min-w-28 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed">
-                {submitting ? <Loader2 className="size-4 animate-spin sm:size-3.5" /> : null}
+                {submitting ? <Loader2 className="size-4 animate-spin sm:size-3.5" /> : <FileText className="size-4 sm:size-3.5" />}
                 {mode === "create" ? "Save __label__" : "Save changes"}
               </Button>
             </DialogFooter>

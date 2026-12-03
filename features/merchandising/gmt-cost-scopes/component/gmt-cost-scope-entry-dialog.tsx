@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react"
 
 import { flexRender, getCoreRowModel, useReactTable, type ColumnDef } from "@tanstack/react-table"
-import { Loader2, Pencil, RefreshCcw, Save, Trash2, X } from "lucide-react"
+import { Loader2, Pencil, RefreshCcw, Trash2, X, FileText } from "lucide-react"
 import { toast } from "sonner"
 
 import {
@@ -307,7 +307,7 @@ export function GmtCostScopeEntryDialog({
 
                   <div className="flex flex-col gap-2 sm:flex-row">
                     <Button type="submit" disabled={saving} className="rounded-md">
-                      {saving ? <Loader2 className="size-3.5 animate-spin" /> : <Save className="size-3.5" />}
+                      {saving ? <Loader2 className="size-3.5 animate-spin" /> : <FileText className="size-3.5" />}
                       {editingId == null ? "Save" : "Update"}
                     </Button>
                     {editingId != null ? (

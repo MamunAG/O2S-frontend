@@ -1,7 +1,7 @@
 "use client"
 
 import type { ReactNode } from "react"
-import { Loader2 } from "lucide-react"
+import { Loader2, FileText } from "lucide-react"
 
 import { AppSelect } from "@/components/app-select"
 import { Button } from "@/components/ui/button"
@@ -227,7 +227,9 @@ export function HrFormDialog({
             <Button type="submit" className="rounded-xl" disabled={submitting}>
               {submitting ? (
                 <Loader2 className="size-3.5 animate-spin" />
-              ) : null}
+              ) : (
+                <FileText className="size-3.5" />
+              )}
               {submitLabel}
             </Button>
           </DialogFooter>

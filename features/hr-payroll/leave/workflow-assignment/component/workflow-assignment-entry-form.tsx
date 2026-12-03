@@ -1,6 +1,6 @@
 "use client"
 
-import { Loader2 } from "lucide-react"
+import { Loader2, FileText } from "lucide-react"
 
 import { AppSelect } from "@/components/app-select"
 import { Alert, AlertDescription } from "@/components/ui/alert"
@@ -158,7 +158,7 @@ export function WorkflowAssignmentEntryForm({
             Cancel
           </Button>
           <Button disabled={submitting} onClick={onSubmit}>
-            {submitting ? <Loader2 className="animate-spin" /> : null}
+            {submitting ? <Loader2 className="animate-spin" /> : <FileText className="size-3.5" />}
             Save assignment
           </Button>
         </DialogFooter>
