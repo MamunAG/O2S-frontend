@@ -2,7 +2,12 @@
 
 import { useRef, useState, type DragEvent, type ReactNode } from "react"
 import {
+  CalendarDays,
+  Copy,
   GripVertical,
+  Hash,
+  Layers,
+  X,
   Info,
   Loader2,
   PackageCheck,
@@ -32,6 +37,7 @@ import { AppSelect } from "@/components/app-select"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Checkbox } from "@/components/ui/checkbox"
 import {
   Dialog,
   DialogContent,
@@ -47,6 +53,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
 import { cn } from "@/lib/utils"
+import { toast } from "sonner"
 
 import type {
   JobAiAssistRow,
@@ -63,7 +70,13 @@ import {
   useJobAiAssistStore,
 } from "./job-ai-assist.store"
 import { JobPoSummaryDialog } from "./job-po-summary-dialog"
+import {
+  JobStyleSizesDialog,
+  type JobStyleSizesSelection,
+  type JobStyleSizesSource,
+} from "./job-style-sizes-dialog"
 import { AppDatePicker } from "@/components/app-date-picker"
+import { appGridCell } from "@/components/app-grid-keyboard"
 
 type SelectOption = AppComboboxOption
 type JobFormDialogProps = {
@@ -96,6 +109,8 @@ type JobFormDialogProps = {
   loadColorOptions: (
     params: AppComboboxLoadParams
   ) => Promise<{ items: SelectOption[]; hasNextPage: boolean }>
+  /** A style's sizes and colors, for PO Details' "Add by style". */
+  loadStyleSizes: (styleId: string) => Promise<JobStyleSizesSource>
   onFactoryOptionChange: (option: SelectOption | null) => void
   onBuyerOptionChange: (option: SelectOption | null) => void
   onMerchandiserOptionChange: (option: SelectOption | null) => void
@@ -140,13 +155,8 @@ const JOB_HEADER_BUTTON_COLOR_CLASS = "border-blue-500/60 text-blue-600 dark:tex
 const JOB_HEADER_BUTTON_CLASS = `${APP_FORM_SECTION_BUTTON_CLASS} ${JOB_HEADER_BUTTON_COLOR_CLASS}`
 const JOB_DIALOG_TABLE_INPUT_CLASS = "h-7 rounded-sm px-1.5 text-xs"
 
-type DetailFocusColumn =
-  | "quantity"
-  | "fob"
-  | "cm"
-  | "deliveryDate"
-  | "cuttingLimitPercentage"
-  | "remarks"
+/** The PO Details grid's cells (desktop table and mobile cards): Enter / Shift+Enter / Tab / Shift+Tab (R24). */
+const JOB_DETAILS_GRID = "job-details"
 const JOB_DIALOG_SECTIONS: Array<{
   id: JobDialogSectionId
   label: string
@@ -395,6 +405,7 @@ export function JobFormDialog({
   loadStyleOptions,
   loadSizeOptions,
   loadColorOptions,
+  loadStyleSizes,
   onFactoryOptionChange,
   onBuyerOptionChange,
   onMerchandiserOptionChange,
@@ -423,6 +434,12 @@ export function JobFormDialog({
   const [poSummaryOpen, setPoSummaryOpen] = useState(false)
   const [openRowControl, setOpenRowControl] = useState("")
   const [draggingDetailId, setDraggingDetailId] = useState("")
+  const [selectedDetailIds, setSelectedDetailIds] = useState<string[]>([])
+  const [bulkEdit, setBulkEdit] = useState<"pono" | "deliveryDate" | null>(null)
+  const [bulkValue, setBulkValue] = useState("")
+  const [styleSizesOpen, setStyleSizesOpen] = useState(false)
+  // A new key per open, so the "Add by style" dialog starts empty each time.
+  const [styleSizesKey, setStyleSizesKey] = useState(0)
   const aiAssistFile = useJobAiAssistStore((state) => state.file)
   const aiAssistRows = useJobAiAssistStore((state) => state.rows)
   const aiAssistWorking = useJobAiAssistStore((state) => state.working)
@@ -607,6 +624,133 @@ export function JobFormDialog({
     )
   }
 
+  /** A copy of the row (a new line: no saved id), right below it. */
+  function duplicateDetail(id: string) {
+    const index = values.jobDetails.findIndex((detail) => detail.id === id)
+    if (index < 0) return
+    const nextDetails = [...values.jobDetails]
+    nextDetails.splice(index + 1, 0, {
+      ...values.jobDetails[index],
+      id: crypto.randomUUID(),
+    })
+    update("jobDetails", nextDetails)
+  }
+
+  // Selection: only ids still in the grid count (a removed row drops out by itself).
+  const detailIdSet = new Set(values.jobDetails.map((detail) => detail.id))
+  const selectedIds = selectedDetailIds.filter((id) => detailIdSet.has(id))
+  const selectedIdSet = new Set(selectedIds)
+  const allDetailsSelected =
+    values.jobDetails.length > 0 &&
+    selectedIds.length === values.jobDetails.length
+
+  function toggleDetailSelected(id: string, checked: boolean) {
+    setSelectedDetailIds((current) =>
+      checked
+        ? [...current.filter((value) => value !== id), id]
+        : current.filter((value) => value !== id)
+    )
+  }
+
+  function toggleAllDetailsSelected(checked: boolean) {
+    setSelectedDetailIds(
+      checked ? values.jobDetails.map((detail) => detail.id) : []
+    )
+  }
+
+  function duplicateSelectedDetails() {
+    const nextDetails: JobDetailFormValues[] = []
+    for (const detail of values.jobDetails) {
+      nextDetails.push(detail)
+      if (selectedIdSet.has(detail.id)) {
+        nextDetails.push({ ...detail, id: crypto.randomUUID() })
+      }
+    }
+    update("jobDetails", nextDetails)
+  }
+
+  function removeSelectedDetails() {
+    update(
+      "jobDetails",
+      values.jobDetails.filter((detail) => !selectedIdSet.has(detail.id))
+    )
+    setSelectedDetailIds([])
+  }
+
+  function openBulkEdit(field: "pono" | "deliveryDate") {
+    const first = values.jobDetails.find((detail) =>
+      selectedIdSet.has(detail.id)
+    )
+    setBulkValue(first?.[field] ?? "")
+    setBulkEdit(field)
+  }
+
+  function applyBulkEdit() {
+    if (!bulkEdit) return
+    const value = bulkEdit === "pono" ? bulkValue.trim() : bulkValue
+    if (bulkEdit === "pono" && !value) return
+    update(
+      "jobDetails",
+      values.jobDetails.map((detail) =>
+        selectedIdSet.has(detail.id) ? { ...detail, [bulkEdit]: value } : detail
+      )
+    )
+    setBulkEdit(null)
+  }
+
+  function openStyleSizes() {
+    if (!values.buyerId.trim()) {
+      toast.error("Select the job's buyer first: the styles are that buyer's.")
+      return
+    }
+    setStyleSizesKey((current) => current + 1)
+    setStyleSizesOpen(true)
+  }
+
+  /** A row per size; a size already in the grid for that PO, style and color is left out (a job line is unique). */
+  function addStyleSizes(selection: JobStyleSizesSelection) {
+    const lineKey = (pono: string, styleId: string, colorId: string, sizeId: string) =>
+      [pono.trim().toLowerCase(), styleId, colorId, sizeId].join("|")
+    const existing = new Set(
+      values.jobDetails.map((detail) =>
+        lineKey(detail.pono, detail.styleId, detail.colorId, detail.sizeId)
+      )
+    )
+    const previousDetail = values.jobDetails[values.jobDetails.length - 1]
+    const colorId = selection.color?.value ?? ""
+    const added: JobDetailFormValues[] = []
+    let skipped = 0
+    for (const line of selection.sizes) {
+      const key = lineKey(selection.pono, selection.style.value, colorId, line.size.value)
+      if (existing.has(key)) {
+        skipped += 1
+        continue
+      }
+      existing.add(key)
+      added.push({
+        ...newDetailRow(previousDetail),
+        pono: selection.pono,
+        deliveryDate: selection.deliveryDate,
+        styleId: selection.style.value,
+        styleLabel: selection.style.label,
+        colorId,
+        colorLabel: selection.color?.label ?? "",
+        sizeId: line.size.value,
+        sizeLabel: line.size.label,
+        quantity: line.quantity,
+      })
+    }
+    if (added.length > 0) {
+      update("jobDetails", [...values.jobDetails, ...added])
+    }
+    setStyleSizesOpen(false)
+    if (skipped > 0) {
+      toast.warning(
+        `${skipped} size${skipped === 1 ? " is" : "s are"} already in PO Details for this PO, style and color, so ${skipped === 1 ? "it was" : "they were"} left out.`
+      )
+    }
+  }
+
   function reorderDetail(sourceId: string, targetId: string) {
     if (!sourceId || sourceId === targetId) {
       return
@@ -652,19 +796,6 @@ export function JobFormDialog({
     setDraggingDetailId("")
   }
 
-  function getDetailFocusAttribute(column: DetailFocusColumn) {
-    const attributes: Record<DetailFocusColumn, string> = {
-      quantity: "data-job-detail-quantity",
-      fob: "data-job-detail-fob",
-      cm: "data-job-detail-cm",
-      deliveryDate: "data-job-detail-deliverydate",
-      cuttingLimitPercentage: "data-job-detail-cutting-limit-percentage",
-      remarks: "data-job-detail-remarks",
-    }
-
-    return attributes[column]
-  }
-
   function getAiAssistFocusAttribute(column: AiAssistFocusColumn) {
     const attributes: Record<AiAssistFocusColumn, string> = {
       poNumber: "data-ai-assist-po-number",
@@ -678,42 +809,6 @@ export function JobFormDialog({
     }
 
     return attributes[column]
-  }
-
-  function focusNextDetailField(
-    currentIndex: number,
-    column: DetailFocusColumn
-  ) {
-    const nextDetail = values.jobDetails[currentIndex + 1]
-
-    if (!nextDetail) {
-      return
-    }
-
-    window.requestAnimationFrame(() => {
-      const attribute = getDetailFocusAttribute(column)
-      const nextInput = Array.from(
-        document.querySelectorAll<HTMLElement>(
-          `[${attribute}="${nextDetail.id}"]`
-        )
-      ).find((input) => input.offsetParent !== null)
-      nextInput?.focus()
-      // the delivery date cell is the shared date picker's button, which has nothing to select
-      if (nextInput instanceof HTMLInputElement || nextInput instanceof HTMLTextAreaElement) nextInput.select()
-    })
-  }
-
-  function handleDetailFieldKeyDown(
-    event: React.KeyboardEvent<HTMLElement>,
-    currentIndex: number,
-    column: DetailFocusColumn
-  ) {
-    if (event.key !== "Enter") {
-      return
-    }
-
-    event.preventDefault()
-    focusNextDetailField(currentIndex, column)
   }
 
   function focusAiAssistField(rowIndex: number, column: AiAssistFocusColumn) {
@@ -1055,18 +1150,89 @@ export function JobFormDialog({
                       >
                         <CardHeader className={APP_FORM_SECTION_HEADER_BORDERED_CLASS}>
                           <CardTitle className="text-sm">PO Details</CardTitle>
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            className={JOB_HEADER_BUTTON_CLASS}
-                            onClick={addDetail}
-                          >
-                            <Plus className="size-3" />
-                            Add row
-                          </Button>
+                          <div className="flex flex-wrap items-center justify-end gap-2">
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              className={JOB_HEADER_BUTTON_CLASS}
+                              onClick={openStyleSizes}
+                            >
+                              <Layers className="size-3" />
+                              Add by style
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              className={JOB_HEADER_BUTTON_CLASS}
+                              onClick={addDetail}
+                            >
+                              <Plus className="size-3" />
+                              Add row
+                            </Button>
+                          </div>
                         </CardHeader>
                         <CardContent className="max-w-full min-w-0 space-y-3 p-3">
+                          {selectedIds.length > 0 ? (
+                            <div className="flex flex-wrap items-center gap-2 rounded-md border border-blue-500/30 bg-blue-500/5 px-3 py-1.5 text-xs">
+                              <span className="font-medium text-blue-700 dark:text-blue-300">
+                                {selectedIds.length} row{selectedIds.length === 1 ? "" : "s"} selected
+                              </span>
+                              <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
+                                <Button
+                                  type="button"
+                                  variant="outline"
+                                  size="sm"
+                                  className={JOB_HEADER_BUTTON_CLASS}
+                                  onClick={() => openBulkEdit("pono")}
+                                >
+                                  <Hash className="size-3" />
+                                  Change PO number
+                                </Button>
+                                <Button
+                                  type="button"
+                                  variant="outline"
+                                  size="sm"
+                                  className={JOB_HEADER_BUTTON_CLASS}
+                                  onClick={() => openBulkEdit("deliveryDate")}
+                                >
+                                  <CalendarDays className="size-3" />
+                                  Change delivery date
+                                </Button>
+                                <Button
+                                  type="button"
+                                  variant="outline"
+                                  size="sm"
+                                  className={JOB_HEADER_BUTTON_CLASS}
+                                  onClick={duplicateSelectedDetails}
+                                >
+                                  <Copy className="size-3" />
+                                  Duplicate
+                                </Button>
+                                <Button
+                                  type="button"
+                                  variant="outline"
+                                  size="sm"
+                                  className={cn(APP_FORM_SECTION_BUTTON_CLASS, "border-red-500/50 text-red-600 dark:text-red-300")}
+                                  onClick={removeSelectedDetails}
+                                >
+                                  <Trash2 className="size-3" />
+                                  Remove
+                                </Button>
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="sm"
+                                  className={APP_FORM_SECTION_BUTTON_CLASS}
+                                  onClick={() => setSelectedDetailIds([])}
+                                >
+                                  <X className="size-3" />
+                                  Clear
+                                </Button>
+                              </div>
+                            </div>
+                          ) : null}
                           {values.jobDetails.length === 0 ? (
                             <div className="rounded-md border border-dashed border-slate-200/70 px-3 py-8 text-center text-xs text-slate-500 dark:border-white/10 dark:text-slate-400">
                               No PO detail rows added yet.
@@ -1090,6 +1256,16 @@ export function JobFormDialog({
                                   >
                                     <div className="mb-3 flex items-center justify-between gap-3">
                                       <div className="flex items-center gap-2">
+                                        <Checkbox
+                                          aria-label={`Select row ${index + 1}`}
+                                          checked={selectedIdSet.has(detail.id)}
+                                          onCheckedChange={(checked) =>
+                                            toggleDetailSelected(
+                                              detail.id,
+                                              checked === true
+                                            )
+                                          }
+                                        />
                                         <button
                                           type="button"
                                           draggable
@@ -1114,15 +1290,31 @@ export function JobFormDialog({
                                           Row {index + 1}
                                         </Badge>
                                       </div>
-                                      <Button
-                                        type="button"
-                                        variant="ghost"
-                                        size="icon"
-                                        className="size-7 rounded-md text-red-500 hover:text-red-600"
-                                        onClick={() => removeDetail(detail.id)}
-                                      >
-                                        <Trash2 className="size-3.5" />
-                                      </Button>
+                                      <div className="flex items-center gap-1">
+                                        <Button
+                                          type="button"
+                                          variant="ghost"
+                                          size="icon"
+                                          className="size-7 rounded-md text-blue-600 hover:text-blue-700 dark:text-blue-300"
+                                          onClick={() =>
+                                            duplicateDetail(detail.id)
+                                          }
+                                          aria-label={`Duplicate row ${index + 1}`}
+                                          title="Duplicate row"
+                                        >
+                                          <Copy className="size-3.5" />
+                                        </Button>
+                                        <Button
+                                          type="button"
+                                          variant="ghost"
+                                          size="icon"
+                                          className="size-7 rounded-md text-red-500 hover:text-red-600"
+                                          onClick={() => removeDetail(detail.id)}
+                                          aria-label={`Remove row ${index + 1}`}
+                                        >
+                                          <Trash2 className="size-3.5" />
+                                        </Button>
+                                      </div>
                                     </div>
                                     <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
                                       <div className={JOB_DIALOG_FIELD_CLASS}>
@@ -1138,6 +1330,7 @@ export function JobFormDialog({
                                             })
                                           }
                                           placeholder="Input PO number"
+                                          {...appGridCell(JOB_DETAILS_GRID, index, 0)}
                                         />
                                       </div>
                                       <div className={JOB_DIALOG_FIELD_CLASS}>
@@ -1173,6 +1366,7 @@ export function JobFormDialog({
                                             setOpenRowControl("")
                                           }}
                                           loadItems={loadStyleOptions}
+                                          inputProps={appGridCell(JOB_DETAILS_GRID, index, 1)}
                                           placeholder="Search style"
                                           showClear={Boolean(detail.styleId)}
                                           inputClassName={
@@ -1212,6 +1406,7 @@ export function JobFormDialog({
                                             setOpenRowControl("")
                                           }}
                                           loadItems={loadSizeOptions}
+                                          inputProps={appGridCell(JOB_DETAILS_GRID, index, 2)}
                                           placeholder="Search size"
                                           showClear={Boolean(detail.sizeId)}
                                           inputClassName={
@@ -1251,6 +1446,7 @@ export function JobFormDialog({
                                             setOpenRowControl("")
                                           }}
                                           loadItems={loadColorOptions}
+                                          inputProps={appGridCell(JOB_DETAILS_GRID, index, 3)}
                                           placeholder="Search color"
                                           showClear={Boolean(detail.colorId)}
                                           inputClassName={
@@ -1267,16 +1463,9 @@ export function JobFormDialog({
                                             quantity: event.target.value,
                                           })
                                         }
-                                        onKeyDown={(event) =>
-                                          handleDetailFieldKeyDown(
-                                            event,
-                                            index,
-                                            "quantity"
-                                          )
-                                        }
+                                        {...appGridCell(JOB_DETAILS_GRID, index, 4)}
                                         inputMode="decimal"
                                         placeholder="Quantity"
-                                        data-job-detail-quantity={detail.id}
                                       />
                                       <Input
                                         className={JOB_DIALOG_INPUT_CLASS}
@@ -1286,16 +1475,9 @@ export function JobFormDialog({
                                             fob: event.target.value,
                                           })
                                         }
-                                        onKeyDown={(event) =>
-                                          handleDetailFieldKeyDown(
-                                            event,
-                                            index,
-                                            "fob"
-                                          )
-                                        }
+                                        {...appGridCell(JOB_DETAILS_GRID, index, 5)}
                                         inputMode="decimal"
                                         placeholder="FOB"
-                                        data-job-detail-fob={detail.id}
                                       />
                                       <Input
                                         className={JOB_DIALOG_INPUT_CLASS}
@@ -1316,16 +1498,9 @@ export function JobFormDialog({
                                             cm: event.target.value,
                                           })
                                         }
-                                        onKeyDown={(event) =>
-                                          handleDetailFieldKeyDown(
-                                            event,
-                                            index,
-                                            "cm"
-                                          )
-                                        }
+                                        {...appGridCell(JOB_DETAILS_GRID, index, 6)}
                                         inputMode="decimal"
                                         placeholder="CM/Dzn"
-                                        data-job-detail-cm={detail.id}
                                       />
                                       <AppDatePicker
                                         className={JOB_DIALOG_INPUT_CLASS}
@@ -1335,14 +1510,7 @@ export function JobFormDialog({
                                             deliveryDate: value,
                                           })
                                         }
-                                        onKeyDown={(event) =>
-                                          handleDetailFieldKeyDown(
-                                            event,
-                                            index,
-                                            "deliveryDate"
-                                          )
-                                        }
-                                        data-job-detail-deliverydate={detail.id}
+                                        {...appGridCell(JOB_DETAILS_GRID, index, 7)}
                                       />
                                       <Input
                                         className={JOB_DIALOG_INPUT_CLASS}
@@ -1355,18 +1523,9 @@ export function JobFormDialog({
                                               event.target.value,
                                           })
                                         }
-                                        onKeyDown={(event) =>
-                                          handleDetailFieldKeyDown(
-                                            event,
-                                            index,
-                                            "cuttingLimitPercentage"
-                                          )
-                                        }
+                                        {...appGridCell(JOB_DETAILS_GRID, index, 8)}
                                         inputMode="decimal"
                                         placeholder="Cutting Limit %"
-                                        data-job-detail-cutting-limit-percentage={
-                                          detail.id
-                                        }
                                       />
                                       <Textarea
                                         className="w-full min-w-0 rounded-md text-sm md:col-span-2 xl:col-span-4"
@@ -1376,16 +1535,9 @@ export function JobFormDialog({
                                             remarks: event.target.value,
                                           })
                                         }
-                                        onKeyDown={(event) =>
-                                          handleDetailFieldKeyDown(
-                                            event,
-                                            index,
-                                            "remarks"
-                                          )
-                                        }
+                                        {...appGridCell(JOB_DETAILS_GRID, index, 9)}
                                         placeholder="Remarks"
                                         rows={2}
-                                        data-job-detail-remarks={detail.id}
                                       />
                                     </div>
                                   </div>
@@ -1396,6 +1548,23 @@ export function JobFormDialog({
                                 <table className="w-full min-w-[1300px] border-collapse text-xs">
                                   <thead>
                                     <tr className="h-9 border-b hover:bg-transparent">
+                                      <th className="w-8 px-1.5 py-2 text-left">
+                                        <Checkbox
+                                          aria-label="Select every row"
+                                          checked={
+                                            allDetailsSelected
+                                              ? true
+                                              : selectedIds.length > 0
+                                                ? "indeterminate"
+                                                : false
+                                          }
+                                          onCheckedChange={(checked) =>
+                                            toggleAllDetailsSelected(
+                                              checked === true
+                                            )
+                                          }
+                                        />
+                                      </th>
                                       <th className="w-12 px-1.5 py-2 text-left font-medium whitespace-nowrap text-foreground">
                                         #
                                       </th>
@@ -1432,7 +1601,7 @@ export function JobFormDialog({
                                       <th className="min-w-56 px-1.5 py-2 text-left font-medium whitespace-nowrap text-foreground">
                                         Remarks
                                       </th>
-                                      <th className="w-12 px-1.5 py-2 text-right font-medium whitespace-nowrap text-foreground">
+                                      <th className="w-20 px-1.5 py-2 text-right font-medium whitespace-nowrap text-foreground">
                                         Action
                                       </th>
                                     </tr>
@@ -1452,6 +1621,22 @@ export function JobFormDialog({
                                             : ""
                                         )}
                                       >
+                                        <td className="px-1.5 py-2 align-top">
+                                          <div className="flex h-7 items-center">
+                                            <Checkbox
+                                              aria-label={`Select row ${index + 1}`}
+                                              checked={selectedIdSet.has(
+                                                detail.id
+                                              )}
+                                              onCheckedChange={(checked) =>
+                                                toggleDetailSelected(
+                                                  detail.id,
+                                                  checked === true
+                                                )
+                                              }
+                                            />
+                                          </div>
+                                        </td>
                                         <td className="px-1.5 py-2 align-top text-xs whitespace-nowrap">
                                           <div className="flex items-center gap-1.5">
                                             <button
@@ -1483,6 +1668,7 @@ export function JobFormDialog({
                                               })
                                             }
                                             placeholder="Input PO number"
+                                            {...appGridCell(JOB_DETAILS_GRID, index, 0)}
                                             className={
                                               JOB_DIALOG_TABLE_INPUT_CLASS
                                             }
@@ -1517,6 +1703,7 @@ export function JobFormDialog({
                                               setOpenRowControl("")
                                             }}
                                             loadItems={loadStyleOptions}
+                                            inputProps={appGridCell(JOB_DETAILS_GRID, index, 1)}
                                             placeholder="Search style"
                                             showClear={Boolean(detail.styleId)}
                                             inputClassName={
@@ -1552,6 +1739,7 @@ export function JobFormDialog({
                                               setOpenRowControl("")
                                             }}
                                             loadItems={loadSizeOptions}
+                                            inputProps={appGridCell(JOB_DETAILS_GRID, index, 2)}
                                             placeholder="Search size"
                                             showClear={Boolean(detail.sizeId)}
                                             inputClassName={
@@ -1587,6 +1775,7 @@ export function JobFormDialog({
                                               setOpenRowControl("")
                                             }}
                                             loadItems={loadColorOptions}
+                                            inputProps={appGridCell(JOB_DETAILS_GRID, index, 3)}
                                             placeholder="Search color"
                                             showClear={Boolean(detail.colorId)}
                                             inputClassName={
@@ -1605,20 +1794,13 @@ export function JobFormDialog({
                                                 quantity: event.target.value,
                                               })
                                             }
-                                            onKeyDown={(event) =>
-                                              handleDetailFieldKeyDown(
-                                                event,
-                                                index,
-                                                "quantity"
-                                              )
-                                            }
+                                            {...appGridCell(JOB_DETAILS_GRID, index, 4)}
                                             inputMode="decimal"
                                             placeholder="Quantity"
                                             className={cn(
                                               JOB_DIALOG_TABLE_INPUT_CLASS,
                                               "min-w-16"
                                             )}
-                                            data-job-detail-quantity={detail.id}
                                           />
                                         </td>
                                         <td className="w-16 min-w-16 px-1.5 py-2 align-top">
@@ -1629,20 +1811,13 @@ export function JobFormDialog({
                                                 fob: event.target.value,
                                               })
                                             }
-                                            onKeyDown={(event) =>
-                                              handleDetailFieldKeyDown(
-                                                event,
-                                                index,
-                                                "fob"
-                                              )
-                                            }
+                                            {...appGridCell(JOB_DETAILS_GRID, index, 5)}
                                             inputMode="decimal"
                                             placeholder="FOB"
                                             className={cn(
                                               JOB_DIALOG_TABLE_INPUT_CLASS,
                                               "min-w-16"
                                             )}
-                                            data-job-detail-fob={detail.id}
                                           />
                                         </td>
                                         <td className="px-1.5 py-2 align-top">
@@ -1668,19 +1843,12 @@ export function JobFormDialog({
                                                 cm: event.target.value,
                                               })
                                             }
-                                            onKeyDown={(event) =>
-                                              handleDetailFieldKeyDown(
-                                                event,
-                                                index,
-                                                "cm"
-                                              )
-                                            }
+                                            {...appGridCell(JOB_DETAILS_GRID, index, 6)}
                                             inputMode="decimal"
                                             placeholder="CM/Dzn"
                                             className={
                                               JOB_DIALOG_TABLE_INPUT_CLASS
                                             }
-                                            data-job-detail-cm={detail.id}
                                           />
                                         </td>
                                         <td className="px-1.5 py-2 align-top">
@@ -1692,18 +1860,9 @@ export function JobFormDialog({
                                                   value,
                                               })
                                             }
-                                            onKeyDown={(event) =>
-                                              handleDetailFieldKeyDown(
-                                                event,
-                                                index,
-                                                "deliveryDate"
-                                              )
-                                            }
+                                            {...appGridCell(JOB_DETAILS_GRID, index, 7)}
                                             className={
                                               JOB_DIALOG_TABLE_INPUT_CLASS
-                                            }
-                                            data-job-detail-deliverydate={
-                                              detail.id
                                             }
                                           />
                                         </td>
@@ -1720,20 +1879,11 @@ export function JobFormDialog({
                                                   event.target.value,
                                               })
                                             }
-                                            onKeyDown={(event) =>
-                                              handleDetailFieldKeyDown(
-                                                event,
-                                                index,
-                                                "cuttingLimitPercentage"
-                                              )
-                                            }
+                                            {...appGridCell(JOB_DETAILS_GRID, index, 8)}
                                             inputMode="decimal"
                                             placeholder="Cutting Limit %"
                                             className={
                                               JOB_DIALOG_TABLE_INPUT_CLASS
-                                            }
-                                            data-job-detail-cutting-limit-percentage={
-                                              detail.id
                                             }
                                           />
                                         </td>
@@ -1746,32 +1896,41 @@ export function JobFormDialog({
                                                 remarks: event.target.value,
                                               })
                                             }
-                                            onKeyDown={(event) =>
-                                              handleDetailFieldKeyDown(
-                                                event,
-                                                index,
-                                                "remarks"
-                                              )
-                                            }
+                                            {...appGridCell(JOB_DETAILS_GRID, index, 9)}
                                             placeholder="Remarks"
                                             className={
                                               JOB_DIALOG_TABLE_INPUT_CLASS
                                             }
-                                            data-job-detail-remarks={detail.id}
                                           />
                                         </td>
                                         <td className="px-1.5 py-2 text-right align-top">
-                                          <Button
-                                            type="button"
-                                            variant="ghost"
-                                            size="icon"
-                                            className="size-7 rounded-md text-red-500 hover:text-red-600"
-                                            onClick={() =>
-                                              removeDetail(detail.id)
-                                            }
-                                          >
-                                            <Trash2 className="size-3.5" />
-                                          </Button>
+                                          <div className="flex items-center justify-end gap-0.5">
+                                            <Button
+                                              type="button"
+                                              variant="ghost"
+                                              size="icon"
+                                              className="size-7 rounded-md text-blue-600 hover:text-blue-700 dark:text-blue-300"
+                                              onClick={() =>
+                                                duplicateDetail(detail.id)
+                                              }
+                                              aria-label={`Duplicate row ${index + 1}`}
+                                              title="Duplicate row"
+                                            >
+                                              <Copy className="size-3.5" />
+                                            </Button>
+                                            <Button
+                                              type="button"
+                                              variant="ghost"
+                                              size="icon"
+                                              className="size-7 rounded-md text-red-500 hover:text-red-600"
+                                              onClick={() =>
+                                                removeDetail(detail.id)
+                                              }
+                                              aria-label={`Remove row ${index + 1}`}
+                                            >
+                                              <Trash2 className="size-3.5" />
+                                            </Button>
+                                          </div>
                                         </td>
                                       </tr>
                                     ))}
@@ -1882,6 +2041,84 @@ export function JobFormDialog({
         />
       ) : null}
       {poUploadDialog}
+      <JobStyleSizesDialog
+        key={styleSizesKey}
+        open={styleSizesOpen}
+        defaultPono={values.jobDetails[values.jobDetails.length - 1]?.pono ?? ""}
+        defaultDeliveryDate={
+          values.jobDetails[values.jobDetails.length - 1]?.deliveryDate ?? ""
+        }
+        loadStyleOptions={loadStyleOptions}
+        loadColorOptions={loadColorOptions}
+        loadStyleSizes={loadStyleSizes}
+        onOpenChange={setStyleSizesOpen}
+        onAdd={addStyleSizes}
+      />
+      <Dialog
+        open={bulkEdit !== null}
+        onOpenChange={(nextOpen) => {
+          if (!nextOpen) setBulkEdit(null)
+        }}
+      >
+        <DialogContent className="w-[calc(100vw-1rem)] max-w-sm rounded-xl">
+          <form
+            className="space-y-4"
+            onSubmit={(event) => {
+              event.preventDefault()
+              applyBulkEdit()
+            }}
+          >
+            <DialogHeader>
+              <DialogTitle className="text-base">
+                {bulkEdit === "pono"
+                  ? "Change PO number"
+                  : "Change delivery date"}
+              </DialogTitle>
+              <DialogDescription className="text-xs">
+                Applies to the {selectedIds.length} selected row
+                {selectedIds.length === 1 ? "" : "s"}.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-1">
+              <Label className="text-xs font-semibold">
+                {bulkEdit === "pono" ? "PO Number" : "Delivery date"}
+              </Label>
+              {bulkEdit === "pono" ? (
+                <Input
+                  autoFocus
+                  className="h-8 text-xs"
+                  value={bulkValue}
+                  onChange={(event) => setBulkValue(event.target.value)}
+                  placeholder="Input PO number"
+                />
+              ) : (
+                <AppDatePicker
+                  className="h-8 text-xs"
+                  value={bulkValue}
+                  onValueChange={setBulkValue}
+                />
+              )}
+            </div>
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                className="rounded-xl"
+                onClick={() => setBulkEdit(null)}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                className="rounded-xl"
+                disabled={bulkEdit === "pono" && !bulkValue.trim()}
+              >
+                Apply
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </Dialog>
   )
 }

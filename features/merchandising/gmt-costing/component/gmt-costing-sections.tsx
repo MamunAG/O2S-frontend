@@ -38,6 +38,7 @@ import type {
   GmtOtherCost,
   StyleInfo,
 } from "../gmt-costing.types"
+import { appGridCell } from "@/components/app-grid-keyboard"
 import { CELL_INPUT_CLASS, COMBO_CONTENT_CLASS, FIELD_CLASS, FieldLabel, LookupCombobox, NumInput, TD_CLASS, TH_CLASS, formatNumber } from "./gmt-ui"
 
 type Load = (params: AppComboboxLoadParams) => Promise<{ items: AppComboboxOption[]; hasNextPage: boolean }>
@@ -159,6 +160,7 @@ export function OtherCostSection({
                 loadItems={loadCosts}
                 disabled={readOnly}
                 placeholder="Cost"
+                gridCell={appGridCell("gmt-other-cost", i, 0)}
                 onChange={(o) => patch(row.clientId, { costId: o ? String(o.value) : "", costName: o?.label ?? "" })}
               />
             </td>
@@ -166,12 +168,14 @@ export function OtherCostSection({
               <NumInput
                 value={row.costPerPcsGmt}
                 onValueChange={readOnly ? undefined : (v) => patch(row.clientId, { costPerPcsGmt: v, costPerDznGmt: Number((v * 12).toFixed(2)) })}
+                gridCell={appGridCell("gmt-other-cost", i, 1)}
               />
             </td>
             <td className={TD_CLASS}>
               <NumInput
                 value={row.costPerDznGmt}
                 onValueChange={readOnly ? undefined : (v) => patch(row.clientId, { costPerDznGmt: v, costPerPcsGmt: Number((v / 12).toFixed(4)) })}
+                gridCell={appGridCell("gmt-other-cost", i, 2)}
               />
             </td>
             <td className={TD_CLASS}>
@@ -285,6 +289,7 @@ export function CommissionSection({
                 loadItems={loadCommissions}
                 disabled={readOnly}
                 placeholder="Commission"
+                gridCell={appGridCell("gmt-commission", i, 0)}
                 onChange={(o) => patch(row.clientId, { commissionId: o ? String(o.value) : "", commissionName: o?.label ?? "" })}
               />
             </td>
@@ -292,12 +297,14 @@ export function CommissionSection({
               <NumInput
                 value={row.commissionPercentage}
                 onValueChange={readOnly ? undefined : (v) => patch(row.clientId, { commissionPercentage: v, ...(v ? { commissionValue: 0 } : {}) })}
+                gridCell={appGridCell("gmt-commission", i, 1)}
               />
             </td>
             <td className={TD_CLASS}>
               <NumInput
                 value={row.commissionValue}
                 onValueChange={readOnly ? undefined : (v) => patch(row.clientId, { commissionValue: v, ...(v ? { commissionPercentage: 0 } : {}) })}
+                gridCell={appGridCell("gmt-commission", i, 2)}
               />
             </td>
             <td className={cn(TD_CLASS, "text-right")}>
@@ -421,7 +428,7 @@ export function WastageSection({
           }
         >
           {processes.length === 0 ? <EmptyRow span={2} text="No cost scope is marked as a GMT process." /> : null}
-          {processes.map((process) => {
+          {processes.map((process, processIndex) => {
             const line = sample?.lstGMTWastage.find((w) => w.gmtProcessId === process.id)
             return (
               <tr key={process.id} className="border-b">
@@ -430,6 +437,7 @@ export function WastageSection({
                   <NumInput
                     value={line?.gmtWastagePercentage ?? 0}
                     onValueChange={readOnly ? undefined : (v) => setPercent(process.id, process.name, v)}
+                    gridCell={appGridCell("gmt-wastage", processIndex, 0)}
                   />
                 </td>
               </tr>
@@ -468,7 +476,7 @@ export function PriceSection({
         }
       >
         {perPcs.length === 0 ? <EmptyRow span={4} text="Add details rows to see the price." /> : null}
-        {perPcs.map((row) => {
+        {perPcs.map((row, rowIndex) => {
           const live = prices.find((p) => p.colorGroupName === row.colorGroupName && p.sizeGroupName === row.sizeGroupName)
           return (
             <tr key={row.clientId} className="border-b">
@@ -481,6 +489,7 @@ export function PriceSection({
                   onValueChange={
                     readOnly ? undefined : (v) => onChange(perPcs.map((p) => (p.clientId === row.clientId ? { ...p, confirmPricePerPcs: v } : p)))
                   }
+                  gridCell={appGridCell("gmt-price", rowIndex, 0)}
                 />
               </td>
             </tr>

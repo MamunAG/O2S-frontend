@@ -6,6 +6,7 @@ import { useState, type ReactNode } from "react"
 
 import { APP_FORM_SECTION_BODY_CLASS, APP_FORM_SECTION_CARD_CLASS, APP_FORM_SECTION_HEADER_CLASS } from "@/components/app-form-section"
 import { AppCombobox, type AppComboboxLoadParams, type AppComboboxOption } from "@/components/app-combobox"
+import type { AppGridCellProps } from "@/components/app-grid-keyboard"
 import { Input } from "@/components/ui/input"
 import { cn } from "@/lib/utils"
 
@@ -49,6 +50,7 @@ export function NumInput({
   readOnly,
   id,
   title,
+  gridCell,
 }: {
   value: number
   onValueChange?: (value: number) => void
@@ -58,12 +60,15 @@ export function NumInput({
   readOnly?: boolean
   id?: string
   title?: string
+  /** A cell of a keyboard grid (R24): `appGridCell(...)`. Only an editable box joins the grid. */
+  gridCell?: AppGridCellProps
 }) {
   // what is typed, kept while it still reads as the value (a value written from outside replaces it)
   const [draft, setDraft] = useState<string | null>(null)
   const shown = draft !== null && Number(draft || 0) === value ? draft : display(value)
   return (
     <Input
+      {...(readOnly || !onValueChange || disabled ? {} : gridCell)}
       id={id}
       title={title}
       inputMode="decimal"
@@ -99,6 +104,7 @@ export function LookupCombobox({
   className,
   inputClassName = CELL_INPUT_CLASS,
   id,
+  gridCell,
 }: {
   value: string | null | undefined
   label: string
@@ -109,6 +115,8 @@ export function LookupCombobox({
   className?: string
   inputClassName?: string
   id?: string
+  /** A cell of a keyboard grid (R24): `appGridCell(...)`. */
+  gridCell?: AppGridCellProps
 }) {
   const selected = value ? { value: String(value), label: label || String(value) } : null
   return (
@@ -123,7 +131,7 @@ export function LookupCombobox({
       className={className}
       inputClassName={inputClassName}
       contentClassName={COMBO_CONTENT_CLASS}
-      inputProps={id ? { id } : undefined}
+      inputProps={id || gridCell ? { ...(disabled ? {} : gridCell), ...(id ? { id } : {}) } : undefined}
       showClear={Boolean(value) && !disabled}
     />
   )
