@@ -35,7 +35,6 @@ type DeletedEmployeesSectionProps = {
   loading: boolean
   filters: EmployeeFilterValues
   access: EmployeeAccessRules
-  loadFactoryOptions: EmployeeOptionLoader
   loadDesignationOptions: EmployeeOptionLoader
   loadDepartmentOptions: EmployeeOptionLoader
   onFilterChange: (nextValues: EmployeeFilterValues) => void
@@ -102,7 +101,6 @@ export function DeletedEmployeesSection({
   loading,
   filters,
   access,
-  loadFactoryOptions,
   loadDesignationOptions,
   loadDepartmentOptions,
   onFilterChange,
@@ -234,7 +232,6 @@ export function DeletedEmployeesSection({
         <EmployeeFilters
           idPrefix="deletedEmployee"
           filters={filters}
-          loadFactoryOptions={loadFactoryOptions}
           loadDesignationOptions={loadDesignationOptions}
           loadDepartmentOptions={loadDepartmentOptions}
           onFilterChange={onFilterChange}

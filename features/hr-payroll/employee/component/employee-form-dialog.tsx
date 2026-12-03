@@ -43,9 +43,8 @@ type EmployeeFormDialogProps = {
   values: EmployeeFormValues
   onValuesChange: (values: EmployeeFormValues) => void
   setupOptions: EmployeeSetupOptions
+  /** The employee's factory: the one selected in the top bar (shown, not picked here). */
   factory: FactoryOption | null
-  onFactoryChange: (factory: FactoryOption | null) => void
-  loadFactoryOptions: (params: AppComboboxLoadParams) => Promise<AppComboboxLoadResult<FactoryOption>>
   designation: DesignationOption | null
   onDesignationChange: (designation: DesignationOption | null) => void
   loadDesignationOptions: (params: AppComboboxLoadParams) => Promise<AppComboboxLoadResult<DesignationOption>>
@@ -104,8 +103,6 @@ export function EmployeeFormDialog({
   onValuesChange,
   setupOptions,
   factory: selectedFactory,
-  onFactoryChange,
-  loadFactoryOptions,
   designation: selectedDesignation,
   onDesignationChange,
   loadDesignationOptions,
@@ -118,7 +115,6 @@ export function EmployeeFormDialog({
   onImageUpload,
   onSubmit,
 }: EmployeeFormDialogProps) {
-  const [factoryComboboxOpen, setFactoryComboboxOpen] = useState(false)
   const [designationComboboxOpen, setDesignationComboboxOpen] = useState(false)
   const [departmentComboboxOpen, setDepartmentComboboxOpen] = useState(false)
   const [genderComboboxOpen, setGenderComboboxOpen] = useState(false)
@@ -215,40 +211,19 @@ export function EmployeeFormDialog({
 
               <div className="grid gap-4 md:grid-cols-2">
                 <div className="space-y-2">
-                  <div className="flex items-center gap-1">
-                    <label htmlFor="employee-factory-combobox" className="text-sm font-medium">
-                      Factory <span className="text-destructive">*</span>
-                    </label>
-                    <AppListPageLink href="/app-config/core/factory" label="factory" />
-                  </div>
-                  <AppCombobox
-                    open={factoryComboboxOpen}
-                    onOpenChange={setFactoryComboboxOpen}
-                    value={selectedFactory}
-                    onValueChange={(factory) => {
-                      onFactoryChange(factory)
-                      update("factoryId", factory?.value ?? "")
-                      setFactoryComboboxOpen(false)
-                    }}
-                    loadItems={loadFactoryOptions}
-                    initialLimit={10}
-                    searchLimit={10}
-                    inputProps={{
-                      id: "employee-factory-combobox",
-                    }}
-                    placeholder="Search factory"
-                    loadingMessage="Loading factories..."
-                    emptyMessage="No factories match your search."
-                    showClear={Boolean(draft.factoryId)}
-                    disabled={loading || submitting}
-                    contentClassName={COMBOBOX_CONTENT_CLASS}
-                    header={
-                      <ComboboxHeader
-                        title="Factory"
-                        description="Search and select the employee factory."
-                      />
-                    }
+                  <label htmlFor="employee-factory" className="text-sm font-medium">
+                    Factory <span className="text-destructive">*</span>
+                  </label>
+                  <Input
+                    id="employee-factory"
+                    value={selectedFactory?.label ?? ""}
+                    readOnly
+                    placeholder="No factory selected"
+                    className="bg-slate-100 dark:bg-white/[0.04]"
                   />
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                    The factory selected in the top bar. Switch it there to work on another factory&apos;s employees.
+                  </p>
                 </div>
 
                 <div className="space-y-2">

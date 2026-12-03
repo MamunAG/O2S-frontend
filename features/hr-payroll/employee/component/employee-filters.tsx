@@ -14,19 +14,19 @@ import type { EmployeeFilterValues } from "../employee.types"
 
 export type EmployeeOptionLoader = (params: AppComboboxLoadParams) => Promise<AppComboboxLoadResult<AppComboboxOption>>
 
-type LookupKey = "factoryId" | "designationId" | "departmentId"
+type LookupKey = "designationId" | "departmentId"
 
 const ALL_VALUE = "__all__"
 const COMBOBOX_INPUT_CLASS = "h-7 w-full min-w-0 rounded-md text-xs"
 
 /**
  * The Employee lists' filter row (active and deleted): every filter is an `EmployeeParams` property. Text applies once
- * typing pauses, a select or a picker at once; Reset clears them all.
+ * typing pauses, a select or a picker at once; Reset clears them all. No Factory filter: both lists show the factory
+ * selected in the top bar only.
  */
 export function EmployeeFilters({
   idPrefix,
   filters,
-  loadFactoryOptions,
   loadDesignationOptions,
   loadDepartmentOptions,
   onFilterChange,
@@ -34,14 +34,12 @@ export function EmployeeFilters({
 }: {
   idPrefix: string
   filters: EmployeeFilterValues
-  loadFactoryOptions: EmployeeOptionLoader
   loadDesignationOptions: EmployeeOptionLoader
   loadDepartmentOptions: EmployeeOptionLoader
   onFilterChange: (next: EmployeeFilterValues) => void
   onReset: () => void
 }) {
   const [picked, setPicked] = useState<Record<LookupKey, AppComboboxOption | null>>({
-    factoryId: null,
     designationId: null,
     departmentId: null,
   })
@@ -95,7 +93,6 @@ export function EmployeeFilters({
           placeholder: "Input employee name",
           onValueChange: (employeeName) => onFilterChange({ ...filters, employeeName }),
         },
-        lookup("factoryId", "Factory", "All factories", loadFactoryOptions, "factories"),
         lookup("designationId", "Designation", "All designations", loadDesignationOptions, "designations"),
         lookup("departmentId", "Department", "All departments", loadDepartmentOptions, "departments"),
         {

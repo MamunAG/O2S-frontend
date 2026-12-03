@@ -112,7 +112,6 @@ async function readJsonResponse<T>(response: Response) {
 }
 
 function appendFilterParams(url: URL, filters: Partial<EmployeeFilterValues>) {
-  if (filters.factoryId?.trim()) url.searchParams.set("factoryId", filters.factoryId.trim())
   if (filters.employeeCode?.trim()) url.searchParams.set("employeeCode", filters.employeeCode.trim())
   if (filters.employeeName?.trim()) url.searchParams.set("employeeName", filters.employeeName.trim())
   if (filters.designationId?.trim()) url.searchParams.set("designationId", filters.designationId.trim())

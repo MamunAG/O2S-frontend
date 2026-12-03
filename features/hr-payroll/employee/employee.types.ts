@@ -126,8 +126,8 @@ export type EmployeeRecord = {
   deleted_by_user?: UserSummary | null
 }
 
+// No factory filter: the list shows the factory selected in the top bar only (the API's FactoryScope).
 export type EmployeeFilterValues = {
-  factoryId: string
   employeeCode: string
   employeeName: string
   designationId: string
@@ -258,7 +258,6 @@ export type EmployeeSetupOptions = {
 export const EMPTY_SETUP_OPTIONS: EmployeeSetupOptions = { employmentTypes: [], grades: [], payGroups: [], workLocations: [] }
 
 export const EMPTY_FILTERS: EmployeeFilterValues = {
-  factoryId: "",
   employeeCode: "",
   employeeName: "",
   designationId: "",
