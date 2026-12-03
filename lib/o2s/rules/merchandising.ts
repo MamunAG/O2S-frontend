@@ -280,11 +280,14 @@ export const merchandisingRules: O2sRule[] = [
     toO2s: placementToO2s,
     extra: [
       {
-        // code-crafter filtered by one day; O2S takes a from / to pair.
+        // code-crafter filtered by one day; O2S takes a from / to pair. Its PO filter is `poNo`.
         methods: ["GET"],
         match: /^\/api\/v1\/order-placement$/,
         handle: async (_m, ctx: O2sContext) => {
           const q = new URLSearchParams(ctx.query)
+          const poNo = q.get("pono")
+          q.delete("pono")
+          if (poNo) q.set("poNo", poNo)
           const date = q.get("placementDate")
           q.delete("placementDate")
           if (date) {

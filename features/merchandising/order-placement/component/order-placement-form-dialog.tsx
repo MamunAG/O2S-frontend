@@ -2,15 +2,22 @@
 
 import type { KeyboardEvent } from "react"
 import { useRef, useState } from "react"
-import { ClipboardCheck, Info, Loader2, PackageCheck, Settings, FileText } from "lucide-react"
+import { ArrowDownToLine, FileText, Info, Loader2, PackageCheck, Settings } from "lucide-react"
 
-import { APP_FORM_SECTION_CARD_CLASS, APP_FORM_SECTION_HEADER_CLASS } from "@/components/app-form-section"
+import {
+  APP_FORM_SECTION_BUTTON_CLASS,
+  APP_FORM_SECTION_CARD_CLASS,
+  APP_FORM_SECTION_HEADER_BORDERED_CLASS,
+  APP_FORM_SECTION_HEADER_CLASS,
+} from "@/components/app-form-section"
 import { AppCombobox, type AppComboboxLoadParams, type AppComboboxLoadResult, type AppComboboxOption } from "@/components/app-combobox"
+import { AppDatePicker } from "@/components/app-date-picker"
+import { appGridCell, handleAppGridKeyDown } from "@/components/app-grid-keyboard"
 import { AppListPageLink } from "@/components/app-list-page-link"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { ScrollArea } from "@/components/ui/scroll-area"
@@ -19,7 +26,6 @@ import { Switch } from "@/components/ui/switch"
 import { cn } from "@/lib/utils"
 
 import type { OrderPlacementDetailFormValues, OrderPlacementDialogSectionId, OrderPlacementFormError, OrderPlacementFormValues } from "../order-placement.types"
-import { AppDatePicker } from "@/components/app-date-picker"
 
 type SelectOption = AppComboboxOption
 type FactoryEditableField = "factoryCmPerDzn" | "factoryFob" | "factoryShipmentDate"
@@ -52,8 +58,13 @@ type OrderPlacementFormDialogProps = {
 }
 
 const INPUT_CLASS = "h-7 rounded-sm px-1.5 text-xs"
+// Basic Info: label right on its input, every input h-7 (R22).
+const FIELD_INPUT_CLASS = "h-7 w-full min-w-0 rounded-md text-xs"
 const TABLE_CELL_CLASS = "px-2 py-2 align-top text-xs text-slate-700 dark:text-slate-200"
-const FIELD_CLASS = "min-w-0 space-y-2"
+const FIELD_CLASS = "min-w-0 space-y-0.5"
+// The factory columns are a keyboard grid (R24): Enter / Shift+Enter move down / up, Tab / Shift+Tab across.
+const GRID_ID = "order-placement-details"
+const GRID_COLUMNS: Record<FactoryEditableField, number> = { factoryCmPerDzn: 0, factoryFob: 1, factoryShipmentDate: 2 }
 const SECTIONS: Array<{ id: OrderPlacementDialogSectionId; label: string; icon: typeof Info }> = [
   { id: "basic-info", label: "Basic Info", icon: Info },
   { id: "details", label: "Placement Details", icon: PackageCheck },
@@ -184,21 +195,11 @@ export function OrderPlacementFormDialog({
   onOpenChange,
   onSubmit,
 }: OrderPlacementFormDialogProps) {
-  const [buyerOpen, setBuyerOpen] = useState(false)
-  const [jobOpen, setJobOpen] = useState(false)
-  const [currencyOpen, setCurrencyOpen] = useState(false)
-  const [supplierOpen, setSupplierOpen] = useState(false)
   const [activeSection, setActiveSection] = useState<OrderPlacementDialogSectionId>("basic-info")
   const [activeFillDownRowIndex, setActiveFillDownRowIndex] = useState<number | null>(null)
   const [activeFillDownField, setActiveFillDownField] = useState<FactoryEditableField | null>(null)
   const [jobDetailsError, setJobDetailsError] = useState("")
   const sectionRefs = useRef<Record<OrderPlacementDialogSectionId, HTMLDivElement | null>>({ "basic-info": null, details: null, status: null })
-  // A cell is an input, or the shared date picker's button (factoryShipmentDate).
-  const factoryInputRefs = useRef<Record<FactoryEditableField, Array<HTMLInputElement | HTMLButtonElement | null>>>({
-    factoryCmPerDzn: [],
-    factoryFob: [],
-    factoryShipmentDate: [],
-  })
   const isEditMode = mode === "edit"
   const totalQuantity = formatNumber(sumDetails(values.orderPlacementDetails, "quantity"))
   const totalFactoryCm = formatNumber(sumDetails(values.orderPlacementDetails, "totalFactoryCm"))
@@ -252,31 +253,21 @@ export function OrderPlacementFormDialog({
     onValuesChange({ ...values, orderPlacementDetails: nextOrderPlacementDetails })
   }
 
-  function focusNextFactoryCell(rowIndex: number, field: FactoryEditableField) {
-    const nextInput = factoryInputRefs.current[field][rowIndex + 1]
-    if (!nextInput) return
-
-    nextInput.focus()
-    if (nextInput instanceof HTMLInputElement) {
-      try {
-        nextInput.select()
-      } catch {
-        // Some inputs may not support selection in every browser.
-      }
+  // A factory cell: the keyboard grid's attributes, Ctrl / Cmd+D fills its value down, and its focus marks the
+  // row and column Fill Down copies from.
+  function factoryCell(rowIndex: number, field: FactoryEditableField) {
+    return {
+      ...appGridCell(GRID_ID, rowIndex, GRID_COLUMNS[field]),
+      onFocus: () => handleFactoryInputFocus(rowIndex, field),
+      onKeyDown: (event: KeyboardEvent<HTMLElement>) => {
+        if (isFillDownShortcut(event)) {
+          event.preventDefault()
+          fillDownFromRow(rowIndex, field)
+          return
+        }
+        handleAppGridKeyDown(event)
+      },
     }
-  }
-
-  function handleEditableKeyDown(event: KeyboardEvent<HTMLElement>, rowIndex: number, field: FactoryEditableField) {
-    if (isFillDownShortcut(event)) {
-      event.preventDefault()
-      fillDownFromRow(rowIndex, field)
-      return
-    }
-
-    if (event.key !== "Enter") return
-
-    event.preventDefault()
-    focusNextFactoryCell(rowIndex, field)
   }
 
   async function handleJobChange(option: SelectOption | null) {
@@ -317,23 +308,29 @@ export function OrderPlacementFormDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="h-[95dvh] max-h-[95dvh] w-[calc(100vw-1rem)] max-w-[calc(100vw-1rem)] gap-0 overflow-hidden rounded-xl border-slate-200/70 bg-slate-50 p-0 shadow-2xl sm:left-1/2 sm:top-1/2 sm:h-[calc(100vh-2rem)] sm:max-h-[calc(100vh-2rem)] sm:w-[calc(100vw-2rem)] sm:max-w-[calc(100vw-2rem)] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-lg 2xl:w-[min(1400px,calc(100vw-4rem))] 2xl:max-w-[min(1400px,calc(100vw-4rem))] dark:border-white/10 dark:bg-[#080a14]">
         <form
-          className="grid h-full min-h-0 w-full max-w-full min-w-0 grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden sm:max-h-[calc(100vh-2rem)]"
+          className="grid h-full max-h-[95dvh] min-h-0 w-full max-w-full min-w-0 grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden sm:max-h-[calc(100vh-2rem)]"
           onSubmit={(event) => {
             event.preventDefault()
             onSubmit()
           }}
         >
-          <DialogHeader className="min-w-0 border-b border-slate-200/70 px-4 py-3 text-left dark:border-white/10">
-            <div className="flex items-center gap-3">
-              <div className="flex size-10 items-center justify-center rounded-xl bg-slate-900 text-white dark:bg-white dark:text-slate-900">
-                <ClipboardCheck className="size-4" />
+          {/* Header bar: stays put while the body scrolls (R16). */}
+          <div className="border-b border-slate-200/70 bg-white/80 py-1 pr-10 pl-6 dark:border-white/10 dark:bg-[#0a0d19]/95">
+            <DialogHeader className="gap-0.5">
+              <DialogTitle>{mode === "create" ? "New order placement" : "Edit order placement"}</DialogTitle>
+              <DialogDescription>Place job detail rows with supplier factory pricing and shipment dates.</DialogDescription>
+            </DialogHeader>
+            {errors.length > 0 ? (
+              <div className="mt-2 mb-1 max-h-28 overflow-y-auto rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs leading-5 text-red-800 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-200">
+                <p className="font-medium">Please fix the following:</p>
+                <ul className="mt-1 space-y-1">
+                  {errors.map((error) => (
+                    <li key={`${error.section}-${error.message}`}>{error.message}</li>
+                  ))}
+                </ul>
               </div>
-              <div>
-                <DialogTitle>{mode === "create" ? "New order placement" : "Edit order placement"}</DialogTitle>
-                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Place job detail rows with supplier factory pricing and shipment dates.</p>
-              </div>
-            </div>
-          </DialogHeader>
+            ) : null}
+          </div>
 
           <div className="grid min-h-0 min-w-0 grid-cols-1 overflow-hidden md:grid-cols-[220px_minmax(0,1fr)]">
             <aside className="hidden border-r border-slate-200/70 bg-slate-50/70 p-3 dark:border-white/10 dark:bg-white/[0.03] md:block">
@@ -342,11 +339,6 @@ export function OrderPlacementFormDialog({
                   <RailItem key={section.id} section={section} active={activeSection === section.id} count={section.id === "details" ? values.orderPlacementDetails.length : undefined} hasError={errorBySection.has(section.id)} onClick={() => scrollToSection(section.id)} />
                 ))}
               </div>
-              {errors.length ? (
-                <div className="mt-4 rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-200">
-                  {errors[0]?.message}
-                </div>
-              ) : null}
             </aside>
 
             <div className="min-h-0 min-w-0 overflow-hidden">
@@ -354,7 +346,7 @@ export function OrderPlacementFormDialog({
                 className="h-full min-h-0 min-w-0 max-w-full overflow-hidden"
                 viewportClassName="overflow-x-hidden [&>div]:!block [&>div]:!w-full [&>div]:!min-w-0 [&>div]:!max-w-full"
               >
-                <div className="w-full max-w-full min-w-0 space-y-4 overflow-x-hidden p-3 sm:p-4">
+                <div className="w-full max-w-full min-w-0 space-y-2.5 overflow-x-hidden p-2 sm:p-3">
                   {loading ? (
                     <div className="space-y-3">
                       <Skeleton className="h-36 rounded-lg" />
@@ -366,38 +358,38 @@ export function OrderPlacementFormDialog({
                         <CardHeader className={APP_FORM_SECTION_HEADER_CLASS}>
                           <CardTitle className="text-sm">Basic Info</CardTitle>
                         </CardHeader>
-                        <CardContent className="grid max-w-full min-w-0 gap-3 px-3 pb-3 sm:px-4 md:grid-cols-2 xl:grid-cols-3">
+                        <CardContent className="grid max-w-full min-w-0 gap-x-3 gap-y-1.5 px-3 pb-2 sm:px-4 md:grid-cols-2 xl:grid-cols-3">
                           <div className={FIELD_CLASS}>
                             <div className="flex items-center gap-1">
                               <FieldLabel required>Buyer</FieldLabel>
                               <AppListPageLink href="/merchandising/masters/buyers" label="buyer" className="size-3.5 [&>svg]:size-3" />
                             </div>
-                            <AppCombobox open={buyerOpen} onOpenChange={setBuyerOpen} value={selectedBuyer} onValueChange={(option) => { setActiveFillDownRowIndex(null); setActiveFillDownField(null); onBuyerOptionChange(option); onJobOptionChange(null); onValuesChange({ ...values, buyerId: option?.value ?? "", jobId: "", orderPlacementDetails: [] }) }} loadItems={loadBuyerOptions} placeholder="Search buyer" disabled={isEditMode} showClear={Boolean(values.buyerId) && !isEditMode} />
+                            <AppCombobox value={selectedBuyer} onValueChange={(option) => { setActiveFillDownRowIndex(null); setActiveFillDownField(null); onBuyerOptionChange(option); onJobOptionChange(null); onValuesChange({ ...values, buyerId: option?.value ?? "", jobId: "", orderPlacementDetails: [] }) }} loadItems={loadBuyerOptions} placeholder="Search buyer" disabled={isEditMode} showClear={Boolean(values.buyerId) && !isEditMode} inputClassName={FIELD_INPUT_CLASS} />
                           </div>
                           <div className={FIELD_CLASS}>
                             <div className="flex items-center gap-1">
                               <FieldLabel required>Job</FieldLabel>
                               <AppListPageLink href="/merchandising/production/orders/purchase-order" label="job" className="size-3.5 [&>svg]:size-3" />
                             </div>
-                            <AppCombobox open={jobOpen} onOpenChange={setJobOpen} value={selectedJob} onValueChange={(option) => void handleJobChange(option)} loadItems={loadJobOptions} placeholder={values.buyerId ? "Search job" : "Select buyer first"} disabled={isEditMode || !values.buyerId || loadingJobDetails} loading={loadingJobDetails} showClear={Boolean(values.jobId) && !isEditMode} />
+                            <AppCombobox value={selectedJob} onValueChange={(option) => void handleJobChange(option)} loadItems={loadJobOptions} placeholder={values.buyerId ? "Search job" : "Select buyer first"} disabled={isEditMode || !values.buyerId || loadingJobDetails} loading={loadingJobDetails} showClear={Boolean(values.jobId) && !isEditMode} emptyMessage="No job of this buyer in the selected factory." inputClassName={FIELD_INPUT_CLASS} />
                           </div>
                           <div className={FIELD_CLASS}>
                             <div className="flex items-center gap-1">
                               <FieldLabel required>Currency</FieldLabel>
                               <AppListPageLink href="/app-config/data/currencies" label="currency" className="size-3.5 [&>svg]:size-3" />
                             </div>
-                            <AppCombobox open={currencyOpen} onOpenChange={setCurrencyOpen} value={selectedCurrency} onValueChange={handleCurrencyChange} loadItems={loadCurrencyOptions} placeholder="Search currency" showClear={Boolean(values.currencyId)} />
+                            <AppCombobox value={selectedCurrency} onValueChange={handleCurrencyChange} loadItems={loadCurrencyOptions} placeholder="Search currency" showClear={Boolean(values.currencyId)} inputClassName={FIELD_INPUT_CLASS} />
                           </div>
                           <div className={FIELD_CLASS}>
                             <div className="flex items-center gap-1">
                               <FieldLabel required>Factory</FieldLabel>
                               <AppListPageLink href="/app-config/core/factory" label="factory" className="size-3.5 [&>svg]:size-3" />
                             </div>
-                            <AppCombobox open={supplierOpen} onOpenChange={setSupplierOpen} value={selectedSupplier} onValueChange={(option) => { onSupplierOptionChange(option); update("factoryId", option?.value ?? "") }} loadItems={loadSupplierOptions} placeholder="Search supplier factory" showClear={Boolean(values.factoryId)} />
+                            <AppCombobox value={selectedSupplier} onValueChange={(option) => { onSupplierOptionChange(option); update("factoryId", option?.value ?? "") }} loadItems={loadSupplierOptions} placeholder="Search supplier factory" showClear={Boolean(values.factoryId)} inputClassName={FIELD_INPUT_CLASS} />
                           </div>
                           <div className={FIELD_CLASS}>
                             <FieldLabel required>Placement Date</FieldLabel>
-                            <AppDatePicker value={values.placementDate} onValueChange={(value) => handlePlacementDateChange(value)} />
+                            <AppDatePicker value={values.placementDate} onValueChange={(value) => handlePlacementDateChange(value)} required className={FIELD_INPUT_CLASS} />
                           </div>
                           <div className={FIELD_CLASS}>
                             <FieldLabel>Exchange Rate BDT</FieldLabel>
@@ -410,35 +402,37 @@ export function OrderPlacementFormDialog({
                               }}
                               onBlur={(event) => update("exchangeRateBDT", normalizeExchangeRateOnBlur(event.target.value))}
                               inputMode="decimal"
+                              className={FIELD_INPUT_CLASS}
                             />
                           </div>
                         </CardContent>
                       </Card>
 
                       <Card ref={(element) => { sectionRefs.current.details = element }} id="details" className={APP_FORM_SECTION_CARD_CLASS}>
-                        <CardHeader className={APP_FORM_SECTION_HEADER_CLASS}>
+                        <CardHeader className={APP_FORM_SECTION_HEADER_BORDERED_CLASS}>
                           <div className="flex items-center gap-3">
                             <CardTitle className="text-sm">Placement Details</CardTitle>
                             <Badge variant="outline" className="rounded-full px-2.5 py-0.5 text-[11px]">{values.orderPlacementDetails.length} rows</Badge>
                           </div>
                           <div className="flex flex-wrap items-center gap-2">
-                            <p className="text-xs text-slate-500 dark:text-slate-400">Ctrl/Cmd+D fills down the factory columns from the active row.</p>
+                            <p className="text-xs text-slate-500 dark:text-slate-400">Enter moves down a row, Tab across; Ctrl/Cmd+D fills the active cell down.</p>
                             <Button
                               type="button"
                               variant="outline"
                               size="sm"
-                              className="h-7 rounded-md px-2 text-xs"
+                              className={APP_FORM_SECTION_BUTTON_CLASS}
                               disabled={activeFillDownRowIndex == null || activeFillDownField == null || activeFillDownRowIndex >= values.orderPlacementDetails.length - 1}
                               onClick={() => {
                                 if (activeFillDownRowIndex == null) return
                                 fillDownFromRow(activeFillDownRowIndex, activeFillDownField)
                               }}
                             >
+                              <ArrowDownToLine className="size-3" />
                               Fill Down
                             </Button>
                           </div>
                         </CardHeader>
-                        <CardContent className="space-y-3 px-3 pb-3 sm:px-4">
+                        <CardContent className="space-y-3 px-3 py-3 sm:px-4">
                           {jobDetailsError ? <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-200">{jobDetailsError}</div> : null}
                           {loadingJobDetails ? (
                             <Skeleton className="h-48 rounded-lg" />
@@ -476,9 +470,9 @@ export function OrderPlacementFormDialog({
                                         <td className={TABLE_CELL_CLASS}><span className="block min-w-0 truncate">{hideZeroValue(detail.fob)}</span></td>
                                         <td className={TABLE_CELL_CLASS}><span className="block min-w-0 truncate">{hideZeroValue(detail.cm)}</span></td>
                                         <td className={TABLE_CELL_CLASS}><span className="block min-w-0 truncate">{detail.deliveryDate}</span></td>
-                                        <td className="px-1.5 py-2 align-top"><Input ref={(element) => { factoryInputRefs.current.factoryCmPerDzn[index] = element }} value={hideZeroValue(detail.factoryCmPerDzn)} onFocus={() => handleFactoryInputFocus(index, "factoryCmPerDzn")} onKeyDown={(event) => handleEditableKeyDown(event, index, "factoryCmPerDzn")} onChange={(event) => updateDetail(detail.id, { factoryCmPerDzn: event.target.value })} inputMode="decimal" className={INPUT_CLASS} /></td>
-                                        <td className="px-1.5 py-2 align-top"><Input ref={(element) => { factoryInputRefs.current.factoryFob[index] = element }} value={hideZeroValue(detail.factoryFob)} onFocus={() => handleFactoryInputFocus(index, "factoryFob")} onKeyDown={(event) => handleEditableKeyDown(event, index, "factoryFob")} onChange={(event) => updateDetail(detail.id, { factoryFob: event.target.value })} inputMode="decimal" className={INPUT_CLASS} /></td>
-                                        <td className="px-1.5 py-2 align-top"><AppDatePicker ref={(element) => { factoryInputRefs.current.factoryShipmentDate[index] = element }} value={detail.factoryShipmentDate} onFocus={() => handleFactoryInputFocus(index, "factoryShipmentDate")} onKeyDown={(event) => handleEditableKeyDown(event, index, "factoryShipmentDate")} onValueChange={(value) => updateDetail(detail.id, { factoryShipmentDate: value })} className={INPUT_CLASS} /></td>
+                                        <td className="px-1.5 py-2 align-top"><Input value={hideZeroValue(detail.factoryCmPerDzn)} {...factoryCell(index, "factoryCmPerDzn")} onChange={(event) => updateDetail(detail.id, { factoryCmPerDzn: event.target.value })} inputMode="decimal" className={INPUT_CLASS} /></td>
+                                        <td className="px-1.5 py-2 align-top"><Input value={hideZeroValue(detail.factoryFob)} {...factoryCell(index, "factoryFob")} onChange={(event) => updateDetail(detail.id, { factoryFob: event.target.value })} inputMode="decimal" className={INPUT_CLASS} /></td>
+                                        <td className="px-1.5 py-2 align-top"><AppDatePicker value={detail.factoryShipmentDate} {...factoryCell(index, "factoryShipmentDate")} onValueChange={(value) => updateDetail(detail.id, { factoryShipmentDate: value })} className={INPUT_CLASS} /></td>
                                         <td className={TABLE_CELL_CLASS}><span className="block min-w-0 truncate">{hideZeroValue(detail.totalFactoryCm)}</span></td>
                                         <td className={TABLE_CELL_CLASS}><span className="block min-w-0 truncate">{hideZeroValue(detail.totalFactoryFob)}</span></td>
                                       </tr>
@@ -524,12 +518,23 @@ export function OrderPlacementFormDialog({
             </div>
           </div>
 
-          <div className="border-t border-slate-200/70 bg-white/80 px-3 py-3 sm:px-4 dark:border-white/10 dark:bg-[#0a0d19]/95">
-            <DialogFooter className="flex-col gap-2 sm:flex-row sm:gap-2">
-              <Button type="button" variant="outline" onClick={() => onOpenChange(false)} className="rounded-xl">Cancel</Button>
-              <Button type="submit" disabled={loading || submitting || loadingJobDetails} className="rounded-xl">
-                {submitting ? <Loader2 className="size-3.5 animate-spin" /> : <FileText className="size-3.5" />}
-                {mode === "create" ? "Save Placement" : "Save Changes"}
+          <div className="border-t border-slate-200/70 bg-white/80 px-6 py-2 dark:border-white/10 dark:bg-[#0a0d19]/95">
+            <DialogFooter className="flex-col-reverse gap-2 sm:flex-row sm:justify-end sm:gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => onOpenChange(false)}
+                className="h-9 min-w-24 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed"
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                disabled={loading || submitting || loadingJobDetails}
+                className="h-9 min-w-28 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed"
+              >
+                {submitting ? <Loader2 className="size-4 animate-spin sm:size-3.5" /> : <FileText className="size-4 sm:size-3.5" />}
+                {mode === "create" ? "Save placement" : "Save changes"}
               </Button>
             </DialogFooter>
           </div>

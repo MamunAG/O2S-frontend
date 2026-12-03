@@ -164,15 +164,19 @@ export async function fetchJobNumbersByBuyer({
   apiUrl,
   accessToken,
   buyerId,
+  factoryId,
   organizationId,
 }: {
   apiUrl: string
   accessToken: string
   buyerId: string
+  /** Only this factory's jobs (Order Placement: the factory selected in the top bar). */
+  factoryId?: string
   organizationId?: string
 }): Promise<JobNumberSummary[]> {
   const url = buildApiUrl(apiUrl, "/api/v1/job/numbers-by-buyer")
   url.searchParams.set("buyerId", buyerId.trim())
+  if (factoryId?.trim()) url.searchParams.set("factoryId", factoryId.trim())
 
   const response = await fetch(url, {
     method: "GET",
