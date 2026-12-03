@@ -20,7 +20,12 @@ import {
   type AppComboboxLoadParams,
   type AppComboboxOption,
 } from "@/components/app-combobox"
-import { APP_FORM_SECTION_CARD_CLASS, APP_FORM_SECTION_HEADER_BORDERED_CLASS, APP_FORM_SECTION_HEADER_CLASS } from "@/components/app-form-section"
+import {
+  APP_FORM_SECTION_BUTTON_CLASS,
+  APP_FORM_SECTION_CARD_CLASS,
+  APP_FORM_SECTION_HEADER_BORDERED_CLASS,
+  APP_FORM_SECTION_HEADER_CLASS,
+} from "@/components/app-form-section"
 import { AppBulkUploadMenu } from "@/components/app-bulk-upload-menu"
 import { AppListPageLink } from "@/components/app-list-page-link"
 import { AppSelect } from "@/components/app-select"
@@ -130,8 +135,9 @@ const JOB_DIALOG_INPUT_CLASS = "w-full min-w-0"
 const JOB_DIALOG_FIELD_CLASS = "min-w-0 space-y-2"
 /** Basic Info's fields: label and input close together, to keep the section compact. */
 const JOB_BASIC_FIELD_CLASS = "min-w-0 space-y-0.5"
-/** The buttons in a section header. */
-const JOB_HEADER_BUTTON_CLASS = "h-7 rounded-md border-blue-500/60 px-2 text-xs text-blue-600 dark:text-blue-300"
+/** The buttons in a section header: GMT costing's size (outline, size="sm", APP_FORM_SECTION_BUTTON_CLASS), in blue. */
+const JOB_HEADER_BUTTON_COLOR_CLASS = "border-blue-500/60 text-blue-600 dark:text-blue-300"
+const JOB_HEADER_BUTTON_CLASS = `${APP_FORM_SECTION_BUTTON_CLASS} ${JOB_HEADER_BUTTON_COLOR_CLASS}`
 const JOB_DIALOG_TABLE_INPUT_CLASS = "h-7 rounded-sm px-1.5 text-xs"
 
 type DetailFocusColumn =
@@ -865,7 +871,7 @@ export function JobFormDialog({
                                 title="This job's lines as saved, as an Excel file"
                                 onClick={onExport}
                               >
-                                {exporting ? <Loader2 className="size-3.5 animate-spin" /> : <Download className="size-3.5" />}
+                                {exporting ? <Loader2 className="size-3 animate-spin" /> : <Download className="size-3" />}
                                 Export
                               </Button>
                             ) : null}
@@ -875,6 +881,8 @@ export function JobFormDialog({
                               uploading={poUploadChecking}
                               onDownload={onPoTemplateDownload}
                               onUpload={onPoUploadPick}
+                              compact
+                              triggerClassName={JOB_HEADER_BUTTON_COLOR_CLASS}
                             />
                             <Button
                               type="button"
@@ -883,7 +891,7 @@ export function JobFormDialog({
                               className={JOB_HEADER_BUTTON_CLASS}
                               onClick={() => setPoSummaryOpen(true)}
                             >
-                              <Search className="size-3.5" />
+                              <Search className="size-3" />
                               PO Summary
                             </Button>
                             <Button
@@ -893,18 +901,8 @@ export function JobFormDialog({
                               className={JOB_HEADER_BUTTON_CLASS}
                               onClick={openAiAssistDialog}
                             >
-                              <Sparkles className="size-3.5" />
+                              <Sparkles className="size-3" />
                               AI Assist
-                            </Button>
-                            <Button
-                              type="button"
-                              variant="outline"
-                              size="sm"
-                              className={JOB_HEADER_BUTTON_CLASS}
-                              onClick={addDetail}
-                            >
-                              <Plus className="size-3.5" />
-                              Add row
                             </Button>
                           </div>
                         </CardHeader>
@@ -1057,6 +1055,16 @@ export function JobFormDialog({
                       >
                         <CardHeader className={APP_FORM_SECTION_HEADER_BORDERED_CLASS}>
                           <CardTitle className="text-sm">PO Details</CardTitle>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            className={JOB_HEADER_BUTTON_CLASS}
+                            onClick={addDetail}
+                          >
+                            <Plus className="size-3" />
+                            Add row
+                          </Button>
                         </CardHeader>
                         <CardContent className="max-w-full min-w-0 space-y-3 p-3">
                           {values.jobDetails.length === 0 ? (

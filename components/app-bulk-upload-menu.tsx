@@ -4,6 +4,7 @@ import { useRef } from "react"
 import { Download, Loader2, MoreHorizontal, Upload } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
+import { cn } from "@/lib/utils"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -18,18 +19,31 @@ type AppBulkUploadMenuProps = {
   uploading: boolean
   onDownload: () => void
   onUpload: (file: File) => void
+  /** In a form section's header: the trigger is sized as the section's other buttons (rounded-lg, size-3 icon). */
+  compact?: boolean
+  /** Extra classes for the trigger (e.g. the section buttons' colour). */
+  triggerClassName?: string
 }
 
 /** "Download template" / "Upload <records>" for the page header's `leadingActions` (before Refresh). */
-export function AppBulkUploadMenu({ recordsLabel, downloading, uploading, onDownload, onUpload }: AppBulkUploadMenuProps) {
+export function AppBulkUploadMenu({
+  recordsLabel,
+  downloading,
+  uploading,
+  onDownload,
+  onUpload,
+  compact = false,
+  triggerClassName,
+}: AppBulkUploadMenuProps) {
+  const iconClass = compact ? "size-3" : "size-3.5"
   const inputRef = useRef<HTMLInputElement | null>(null)
 
   return (
     <>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button type="button" variant="outline" size="icon-sm" className="rounded-xl">
-            {downloading || uploading ? <Loader2 className="size-3.5 animate-spin" /> : <MoreHorizontal className="size-3.5" />}
+          <Button type="button" variant="outline" size="icon-sm" className={cn(compact ? "rounded-lg" : "rounded-xl", triggerClassName)}>
+            {downloading || uploading ? <Loader2 className={cn(iconClass, "animate-spin")} /> : <MoreHorizontal className={iconClass} />}
             <span className="sr-only">Open bulk actions for {recordsLabel}</span>
           </Button>
         </DropdownMenuTrigger>
