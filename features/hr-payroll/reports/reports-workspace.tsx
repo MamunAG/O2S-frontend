@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react"
 import { toast } from "sonner"
+import { AppReportToolbar } from "@/components/app-report-toolbar"
 import { Button } from "@/components/ui/button"
 import {
   ActiveReportsSection,
@@ -53,6 +54,10 @@ export function ReportsWorkspace({ apiUrl }: { apiUrl: string }) {
   const [open, setOpen] = useState(false)
   const [values, setValues] = useState<ReportFormValues>(DEFAULT_VALUES)
   const [error, setError] = useState("")
+  // The report the preview shows (type + filters, no paging), so Export Excel downloads that one even after the
+  // form's values change.
+  const [preview, setPreview] = useState<{ type: string; query: Record<string, string | number | boolean | undefined> } | null>(null)
+  const [exporting, setExporting] = useState(false)
   const loadLookups = useCallback(async () => {
     if (!organizationId) return
     try {
@@ -107,6 +112,10 @@ export function ReportsWorkspace({ apiUrl }: { apiUrl: string }) {
         )
         setTotalPages(result.meta.totalPages || 1)
         setTitle(`${values.type.replaceAll("-", " ")} report`)
+        const filters: Record<string, string | number | boolean | undefined> = { ...query() }
+        delete filters.page
+        delete filters.limit
+        setPreview({ type: values.type, query: filters })
         if (closeDialog) setOpen(false)
       } catch (caught) {
         setError(handleError(caught, "Unable to generate the report.", !open))
@@ -117,12 +126,12 @@ export function ReportsWorkspace({ apiUrl }: { apiUrl: string }) {
     [context, handleError, open, query, values.type]
   )
   // Report filters are intentionally applied only when the user submits the form; pagination reuses that submitted query.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => {
     const pending = window.setTimeout(() => {
       if (title) void runReport(false)
     }, 0)
     return () => window.clearTimeout(pending)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [page, pageSize])
   const submit = async () => {
     setLoading(true)
@@ -176,6 +185,29 @@ export function ReportsWorkspace({ apiUrl }: { apiUrl: string }) {
       setLoading(false)
     }
   }
+  // R20: the previewed report as an .xlsx (every row, not only the page shown).
+  const exportPreview = async () => {
+    if (!preview) return
+    setExporting(true)
+    try {
+      const blob = await downloadReport(context(), preview.type, { ...preview.query, format: "xlsx" })
+      saveBlob(blob, `hr-${preview.type}.xlsx`)
+      setDownloads((current) => [
+        {
+          id: crypto.randomUUID(),
+          name: preview.type.replaceAll("-", " "),
+          format: "xlsx",
+          createdAt: new Date().toISOString(),
+        },
+        ...current,
+      ])
+      toast.success("Report downloaded successfully.")
+    } catch (caught) {
+      handleError(caught, "Unable to export the report.")
+    } finally {
+      setExporting(false)
+    }
+  }
   const openMode = (next: ReportMode) => {
     setMode(next)
     setValues(DEFAULT_VALUES)
@@ -203,6 +235,19 @@ export function ReportsWorkspace({ apiUrl }: { apiUrl: string }) {
           </Button>
         }
       />
+      {/* R20: Export Excel and Print for the previewed report, sticky while it scrolls. */}
+      <AppReportToolbar
+        className="rounded-xl border"
+        summary={
+          preview
+            ? `${title} · page ${page} of ${totalPages} (Print prints this page; Export Excel has every row)`
+            : "Run a report to export or print it."
+        }
+        disabled={!preview || loading || rows.length === 0}
+        exporting={exporting}
+        onExportExcel={() => void exportPreview()}
+      />
+      <div className="app-print-area">
       <ActiveReportsSection
         title={title}
         data={rows}
@@ -216,6 +261,7 @@ export function ReportsWorkspace({ apiUrl }: { apiUrl: string }) {
           setPage(1)
         }}
       />
+      </div>
       <DeletedReportsSection data={downloads} />
       <ReportFormDialog
         open={open}

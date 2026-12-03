@@ -8,7 +8,8 @@ description: >
   the user asks to add, scaffold, create or wire up a new page, screen, setup page, entry
   page, master-data page, list/table page, or CRUD UI for an entity in O2S-frontend — even if
   they only say "make a page for X", "frontend for the new X endpoints" or "add X setup to
-  the sidebar". Also use for ANY change to an existing CRUD page in O2S-frontend (Factory,
+  the sidebar". Also use for an Excel export of a list, and for ANY report screen or report dialog (TNA
+  Report, HR Reports, PO Summary, …: R20's Export Excel + Print toolbar). Also use for ANY change to an existing CRUD page in O2S-frontend (Factory,
   Designation, Materials, Units, Buyers, HR masters, …) — adding filters, columns, form
   fields, a lookup combobox or an image upload, restyling, fixing a bug, or refactoring —
   because one set of rules applies to every page, new or existing, on every request to create or modify it.
@@ -18,7 +19,7 @@ description: >
 
 A new page is **1 route file + 6 feature files**, and **2–3 edits** to shared files.
 
-**One set of rules, every page, every time.** All of "Rules (R1–R18)" below apply to every page, new or existing,
+**One set of rules, every page, every time.** All of "Rules (R1–R20)" below apply to every page, new or existing,
 whenever the user asks to create **or** modify it — there are no separate rules for new pages and existing ones,
 no rule that only some pages follow, and no "later". Whatever the request (a new page, a field, a column, a
 bug fix, a restyle), the page comes out of it meeting all of them (see "Applying the rules").
@@ -139,7 +140,7 @@ upload, Excel upload) are in **`references/add-ons.md`**. Write each file from i
     to `MENU_NAME_TO_O2S` in `lib/o2s/menus.ts`. Without it, non-admin users with the O2S permission
     still don't see the item.
 
-## Rules (R1–R18) — one set for every page
+## Rules (R1–R20) — one set for every page
 
 Every CRUD page follows all of these, new or existing, on every request to create or modify it. The templates
 already meet them; a page built another way is brought to them in the same change — see "Applying the rules".
@@ -153,6 +154,7 @@ already meet them; a page built another way is brought to them in the same chang
 | Filter fields + **Reset** button | `AppDataFilterForm` (`components/app-data-filter-form.tsx`), passed as `AppDataSection`'s `filters`, with `debounceMs={FILTER_DEBOUNCE_MS}` |
 | Selects, lookups | `AppSelect`, `AppCombobox` |
 | Template download / upload dropdown (only when asked for, R4) | `AppBulkUploadMenu` (`components/app-bulk-upload-menu.tsx`) |
+| A report's Export Excel / Print toolbar (R20) | `AppReportToolbar` (`components/app-report-toolbar.tsx`) |
 | Dates (form fields, filters, grid cells) | `AppDatePicker` (`components/app-date-picker.tsx`) — never `<Input type="date">` |
 
 `AppDatePicker` is shadcn's Date Picker (outline Button + Popover + Calendar, `captionLayout="dropdown"`): `value` /
@@ -365,13 +367,63 @@ when open, `aria-expanded`); clicking anywhere on the header or the chevron open
   reloaded too, and the first page once it is cleared). A page needs nothing for it; its `loadItems` must not cache.
 - Reference: `features/app-config/materials/component/material-form-dialog.tsx` (unit, material group; 2026-12-01).
 
+**R19 — Excel export of a list: on request, from the API, the list's own filters.** A list page gets an Export
+button only when the user asks for one (unlike R20, where a report always has it). Reference: Job Entry (2026-12-03).
+- **API first** (`production-feature` in `O2S-backend`): `GET .../<thing>/export`, `[AsParameters] <Thing>Params`,
+  `PermissionFilter(menuName, CrudOperations.Read)`, the route's organization as the list's, and the selected factory
+  (`FactoryScope.Of(http)`) on a factory-based screen, as the list. The filters are **the list's own**: move the
+  paginated list's filter building into one static `<Thing>ListFilter.Build(p)` that both handlers call, so the two
+  can never disagree. A row per record, or per detail line for a master / detail record (the master's columns
+  repeated; a master without lines is one row with the line columns empty); a filter on a detail column (a PO number)
+  keeps only the matching lines. Columns have the screen's labels, names instead of ids, real numbers and dates (no
+  formatted text), in the screen's order. The file is `ReportFiles.Excel(sheet, rows, fileName)` (`Lib/ReportFiles.cs`,
+  ClosedXML; several sheets: `ReportFiles.Excel([(name, rows), …], fileName)`). Nothing matches, or more rows than a
+  cap (Job: 100 000 lines): an `ArgumentException` → 400 with a sentence that says what to do.
+- **Adapter rule** (R6): `{ methods: ["GET"], match: /^\/api\/v1\/<resource>\/export$/, to: …/export, query: <the
+  list's queryNames renames>, file: true }`, beside the resource's other rules.
+- **Service** (R8, R11): `download<Things>Export({ apiUrl, accessToken, filters, organizationId })` builds the URL with
+  the list's own `appendFilterParams`, sends `cache: "no-store"`, treats a JSON answer as the failure it is
+  (`readJsonResponse` throws its message) and returns the `Blob`.
+- **Workspace**: an outline `size="sm"` `rounded-xl` **Export** button (lucide `Download`, a `Loader2` while it runs) in
+  `ModulePageHeader`'s `actions` (R15), exporting **the active list's current filters**; the file is named by the page
+  (`<things>-yyyy-MM-dd.xlsx`, the device's date), because a cross-origin answer's `Content-Disposition` is not readable
+  (the API sends no `Access-Control-Expose-Headers`). `toast.success` when saved, the API's message on failure (R12).
+- Deleted rows are not exported. Say in the summary what the file holds (rows, columns, which filters apply).
+
+**R20 — Every report has Export Excel and Print in a sticky toolbar.** A report is any screen or dialog that shows
+computed, read-only data rather than records to edit: today the TNA Report page, HR Reports and Job Entry's PO
+Summary dialog, and every report added later. All of them, new or existing, always — not only on request.
+- **One shared toolbar**: `AppReportToolbar` (`components/app-report-toolbar.tsx`; never a hand-written one, R1):
+  `summary` (left: what is shown — "3 POs · 5 jobs · 42 lines", or what to do first), **Export Excel**
+  (`onExportExcel`, `exporting`), **Print** (`onPrint`, default `window.print()`), `disabled` while there is nothing to
+  export or print (no search yet, no rows, loading), and `children` for the report's other actions after Print (PDF,
+  Email draft — in a "More" dropdown when there are several).
+- **Sticky**: on a page it is the first child of the report's scroll area (`sticky top-0 z-20` is built in), so it stays
+  at the top while the report scrolls; in a dialog it is its own row between the search / filters and the scrolling
+  body (`grid-rows-[auto_auto_auto_minmax(0,1fr)_auto]`), so it never scrolls away. It is `print:hidden`.
+- **Export Excel is a real .xlsx from the API** (`ReportFiles.Excel`, or ClosedXML for a laid-out report as
+  `Tna.ReportExcel.cs`), never an HTML table saved as `.xls` (Excel warns that the format does not match), and holds
+  exactly what the report shows: the same query (the backend handler calls the report's own query, e.g.
+  `GetJobPoSummaryQuery`, `GetTnaReportQuery`) — every row, not only the page on screen. A report with a PDF keeps it
+  beside Excel in `children`.
+- **Print** prints only the report: its printable part carries `app-print-area` (rules in `app/globals.css`: everything
+  that neither holds the area nor is inside it is not printed, so no blank pages; the elements around it lose their fixed
+  heights, scrolling, transforms and dialog centring, and its own scroll areas open up, so a long report runs over as
+  many pages as it needs, inside a dialog too; one `app-print-area` per screen). Things that only make sense on screen (filters, the dialog footer, row menus) are
+  `print:hidden`; a title the screen shows elsewhere gets a `hidden print:block` heading inside the area. A wide
+  report adds `@page { size: landscape }` in its own print style. A paged preview prints the page shown, and the
+  toolbar's summary says so ("Print prints this page; Export Excel has every row").
+- References: `features/merchandising/jobs/component/job-po-summary-dialog.tsx` (dialog),
+  `features/merchandising/tna/tna-report-workspace.tsx` (page, with PDF and Email in "More"),
+  `features/hr-payroll/reports/reports-workspace.tsx` (paged preview) — all 2026-12-03.
+
 ## Applying the rules
 
 The same steps for every request, whether it creates a page or modifies one (a new field, a filter, a column,
 a bug fix, a restyle):
 
 1. **Do the requested change** (a new page: the Steps above, from the templates).
-2. **Audit the whole page against R1–R18**, not only the lines the request touched — its route, feature
+2. **Audit the whole page against R1–R20**, not only the lines the request touched — its route, feature
    folder, adapter rule, sidebar item and menu-name entry. Run `npx eslint <feature folder>` and read the
    backend `<Thing>Params` / DTO.
 3. **Fix every rule the page breaks**, in the same change, using the templates as the target shape. Keep the
@@ -380,7 +432,7 @@ a bug fix, a restyle):
 4. **Ask before removing anything users can see.** R3 (a filter the backend ignores) and R4 (a bulk-upload
    menu that always errors) remove visible controls: list them and get a yes before deleting them. If the
    user says keep, leave them and note it in the summary.
-5. **Report** a short R1–R18 table for the page: ✅ already met / 🔧 fixed / ⏸ left as is (and why).
+5. **Report** a short R1–R20 table for the page: ✅ already met / 🔧 fixed / ⏸ left as is (and why).
 
 Known state of the reference pages (update this list when you fix one):
 
@@ -401,12 +453,14 @@ Known state of the reference pages (update this list when you fix one):
 | Suppliers, Materials (`features/app-config/suppliers/`, `materials/`) | None. R4: both meet U1–U15 (Supplier since 2026-12-01, Material since 2026-12-02): the API generates the .xlsx template and verifies, and only an organization admin saves (`component/supplier-upload-dialog.tsx`, `component/material-upload-dialog.tsx`). A supplier has no lookups, so no quick add; a material's unit and material group are quick added / activated from the report. The rest brought to R1–R18 on 2026-12-01 (Supplier's Contact and Email and Material's Description filters removed, at the user's request). Known gap: existing material images have no URL (Pitfalls, Images). |
 | Material Groups (`features/app-config/material-groups/`) | None. Brought to R1–R17 on 2026-12-01 (Description filter removed, at the user's request). |
 | Modules, Menus (`features/app-config/module-entry/`, `menu/`) | R5: the sidebar items have no `permissionMenuName` on purpose (the user's decision, 2026-12-01): only global admins see them, as both tables are shared by every organization. The rest brought to R1–R18 on 2026-12-01 (Module's Module key filter, and the fields O2S does not store — Module key and Description, Menu's Description — removed, at the user's request). |
+| Job Entry (`features/merchandising/jobs/`) | None that apply. Brought to R1–R18 on 2026-12-03: `ModulePageHeader` (PO Summary in `actions`), `accessKey` / `requestKey` loader as Buyers, `AppDataSection` sections with `job-filters.tsx` (PO Number, Factory, Buyer, Merchandiser — `JobParams.merchandiserId` added to the API for it, at the user's request — Order Type, Status), deleted section collapsible and collapsed, compact fixed header / footer bars on the big editor, the PO summary dialog mounted only while open (no reset effect). R4 / add-on C: the PO details upload fills the form, so it stays in the form's PO Details card (`AppBulkUploadMenu`), needs Read and no organization-admin save (U1 / U2 / U5 / U12 do not apply); the API generates the .xlsx template, `component/job-po-upload-dialog.tsx` shows the U3 report with quick add / Activate through the Style, Color and Size services under their own grants, then "Add N lines". The upload sends the form's buyer (picked first): a style of another buyer and a repeated PO + style + color + size row are row errors, and a line the form already has (`jobLineKey`) is updated in place, not added again. Export (2026-12-03, at the user's request): an Export button in the header's `actions` downloads the active list's filters as an .xlsx, a row per job line (`GET .../job/export`); the PO Summary dialog is a report (R20: `AppReportToolbar` under its search, Export Excel = `GET .../job/po-summary/export`, totals + lines sheets; Print = its results), and its header / footer bars are R16's. |
+| Reports: TNA Report, HR Reports, PO Summary | R20 met since 2026-12-03 (`AppReportToolbar`; TNA Report's Excel is the API's `GET .../tna/report/excel`, no longer the browser's HTML `.xls`; HR Reports exports the previewed report with `format=xlsx`). TNA Report and HR Reports are not otherwise audited against R1–R18 (their own headers and forms). |
 | Other CRUD pages | not yet audited (R18, new on 2026-12-01, is met by every form with a labelled lookup combobox: Material, Menu, Buyer, Employee, Style, Job, Order Placement, TNA and its import dialog, GMT costing / budget / booking. R17, new on 2026-11-27, comes from the shared `AppDataFilterForm`, so every page whose filters go through it already meets it. R15 is new on 2026-11-27: every other page still has the active section's header bar). R16 (new on 2026-11-27): the entry / edit form dialogs have the 95% mobile cap, the big editors (Job, Employee, TNA, Order Placement, GMT costing / budget / booking, GMT Cost Scope, TNA Task, Attendance pull) are centered 95% dialogs on mobile since 2026-11-27; their header / footer bars are still the older `px-6 pb-4 pt-6` / `px-6 py-4` and their footer buttons the default size on mobile too (2026-11-28 R16: compact bars, full-size buttons on mobile only — done on Factory, Buyers, Styles, Colors, Sizes, Embellishments, GMT Cost Scopes and the App Config pages, and per its row GMT Costing). The GMT Budget fabric-cost dialog and the TNA formula dialog are still full-screen on mobile. |
 
 ## Verify
 
 1. R10: `npm run typecheck` and `npx eslint <the new and touched files>` — no errors and no warnings.
-2. Re-check R1–R18 against the finished files: this is the report in step 5 of "Applying the rules".
+2. Re-check R1–R20 against the finished files: this is the report in step 5 of "Applying the rules".
 3. If the dev server is running (`npm run dev`, port 3000) and the backend is up, open
    `http://localhost:3000<route>` and walk through: list loads → filter → create → edit → delete →
    restore from the banner → delete → expand the deleted card (collapsed at first, R14) → permanently delete from it.

@@ -225,6 +225,32 @@ export const merchandisingRules: O2sRule[] = [
         },
       },
       {
+        // The PO summary's search as an .xlsx (per-PO totals, then the lines).
+        methods: ["GET"],
+        match: /^\/api\/v1\/job\/po-summary\/export$/,
+        to: (_m, ctx) => organizationPath(ctx, `${MERCH}/job/po-summary/export`),
+        query: (q) => {
+          const pono = q.get("pono")
+          q.delete("pono")
+          if (pono) q.set("poNo", pono)
+        },
+        file: true,
+      },
+      {
+        // The list's filters as an .xlsx (a row per job line).
+        methods: ["GET"],
+        match: /^\/api\/v1\/job\/export$/,
+        to: (_m, ctx) => organizationPath(ctx, `${MERCH}/job/export`),
+        query: (q) => {
+          for (const [from, to] of Object.entries(jobQuery)) {
+            const value = q.get(from)
+            q.delete(from)
+            if (value) q.set(to, value)
+          }
+        },
+        file: true,
+      },
+      {
         methods: ["GET"],
         match: /^\/api\/v1\/job\/po-details\/template\/upload$/,
         to: (_m, ctx) => organizationPath(ctx, `${MERCH}/job/po-details/template/upload`),
@@ -289,6 +315,12 @@ export const merchandisingRules: O2sRule[] = [
         methods: ["GET"],
         match: /^\/api\/v1\/tna\/report\/pdf$/,
         to: (_m, ctx) => organizationPath(ctx, `${MERCH}/tna/report/pdf`),
+        file: true,
+      },
+      {
+        methods: ["GET"],
+        match: /^\/api\/v1\/tna\/report\/excel$/,
+        to: (_m, ctx) => organizationPath(ctx, `${MERCH}/tna/report/excel`),
         file: true,
       },
       {

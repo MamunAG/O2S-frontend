@@ -223,28 +223,91 @@ export type JobPoSummaryResult = {
 
 export type JobPoDetailsUploadRow = Omit<JobDetailFormValues, "id">
 
-export type JobPoDetailsUploadReport = {
-  inserted: number
-  skipped: number
+/** A problem in the uploaded PO file; `row` is the file's row number (header = 1). */
+export type JobPoUploadError = {
+  row: number
+  column: string
+  value?: string | null
+  message: string
+}
+
+/**
+ * A style, color or size the file names: not in the organization ("missing"), or there but inactive (`existingId`).
+ * `fields`: what a quick add needs beyond the value (a style's `styleName` and the organization's default `currencyId`).
+ */
+export type JobPoUploadMissingItem = {
+  value: string
+  reason: "missing" | "inactive"
+  rows: number[]
+  existingId?: string | null
+  fields?: Record<string, string | null>
+}
+
+/** `canCreate` / `canUpdate`: what the user may do on that record's own menu (Style, Color, Size). */
+export type JobPoUploadMissingGroup = {
+  kind: "style" | "color" | "size"
+  label: string
+  menuName: string
+  canCreate: boolean
+  canUpdate: boolean
+  items: JobPoUploadMissingItem[]
+}
+
+export type JobPoUploadReport = {
+  rowCount: number
+  missing: JobPoUploadMissingGroup[]
+  errors: JobPoUploadError[]
+}
+
+/** Every row matched: the job lines for the form (nothing is saved until the job is). */
+export type JobPoUploadVerified = {
+  valid: true
+  rowCount: number
   rows: JobPoDetailsUploadRow[]
-  missing?: {
-    styles?: string[]
-    styleRows?: Array<{
-      poNumber: string
-      styleNo: string
-      styleName: string
-      color: string
-      size: string
-      quantity: number
-      deliveryDate: string | null
-      fob: number
-    }>
-    colors?: string[]
-    sizes?: string[]
-  }
 }
 
 export type NextJobNumber = {
   jobNo: string
   jobSerial: number
+}
+
+/** Adding (or activating) one missing record from the report. */
+export type JobPoUploadQuickAdd = { status: "saving" } | { status: "saved" } | { status: "failed"; message: string }
+
+/** The key of a missing record in the report's `quickAdds`. */
+export function quickAddKey(kind: string, value: string) {
+  return `${kind}:${value}`
+}
+
+/**
+ * What makes a job line one line: its PO (case and spacing ignored), style, color and size. The upload refuses a file
+ * that repeats one, and a line of the file already in the form updates that line instead of adding it again.
+ */
+export function jobLineKey(line: Pick<JobDetailFormValues, "pono" | "styleId" | "colorId" | "sizeId">) {
+  const po = line.pono.trim().replace(/\s+/g, " ").toUpperCase()
+  return [po, line.styleId, line.colorId, line.sizeId].join("|")
+}
+
+/** The PO upload dialog: the check, its answer, then adding the lines to the form. */
+export type JobPoUploadState =
+  | { phase: "verifying"; file: File }
+  | { phase: "failed"; file: File; message: string }
+  | { phase: "report"; file: File; report: JobPoUploadReport; quickAdds: Record<string, JobPoUploadQuickAdd> }
+  | { phase: "verified"; file: File; verified: JobPoUploadVerified }
+
+/** What the user may do on the Job Entry menu. */
+export type JobAccessRules = {
+  canView: boolean
+  canCreate: boolean
+  canUpdate: boolean
+  canDelete: boolean
+}
+
+export const EMPTY_FILTERS: JobFilterValues = {
+  factoryId: "",
+  buyerId: "",
+  merchandiserId: "",
+  ordertype: "",
+  pono: "",
+  isActive: "",
 }

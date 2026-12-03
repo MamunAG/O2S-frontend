@@ -1,67 +1,84 @@
 "use client"
 
-import { useCallback, useEffect, useMemo, useState } from "react"
-import { Loader2, Plus, RefreshCcw, Search, Trash2, Undo2 } from "lucide-react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { Download, Loader2, Search, Trash2, Undo2 } from "lucide-react"
 import { toast } from "sonner"
 
 import type { AppComboboxLoadParams, AppComboboxOption } from "@/components/app-combobox"
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
-import { Badge } from "@/components/ui/badge"
+import { ModulePageHeader } from "@/components/module-page-header"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { ScrollArea } from "@/components/ui/scroll-area"
-import { Skeleton } from "@/components/ui/skeleton"
 import { fetchFactories } from "@/features/app-config/factory/factory.service"
+import { fetchEmployee, fetchEmployees } from "@/features/hr-payroll/employee/employee.service"
 import { fetchCurrentMenuPermission } from "@/features/iam/menu-permissions/menu-permission.service"
 import { fetchBuyers } from "@/features/merchandising/buyers/buyer.service"
-import { createColor, fetchColors } from "@/features/merchandising/colors/color.service"
-import { fetchEmployee, fetchEmployees } from "@/features/hr-payroll/employee/employee.service"
-import { createSize, fetchSizes } from "@/features/merchandising/sizes/size.service"
-import { fetchStyles } from "@/features/merchandising/styles/style.service"
+import { createColor, fetchColor, fetchColors, updateColor } from "@/features/merchandising/colors/color.service"
+import { createSize, fetchSize, fetchSizes, updateSize } from "@/features/merchandising/sizes/size.service"
+import { createStyle, fetchStyle, fetchStyles, updateStyle } from "@/features/merchandising/styles/style.service"
+import { EMPTY_FORM_VALUES as EMPTY_STYLE_FORM_VALUES, styleFormValuesFromRecord } from "@/features/merchandising/styles/style.types"
 import { endSession, parseStoredAuthUser } from "@/lib/auth-session"
 import { readSelectedOrganizationId, SELECTED_ORGANIZATION_CHANGED_EVENT } from "@/lib/organization-selection"
 
-import { ActiveJobsSection } from "./component/active-jobs-section"
-import { DeletedJobsSection } from "./component/deleted-jobs-section"
-import { JobPoSummaryDialog } from "./component/job-po-summary-dialog"
+import { ActiveJobsSection, EmptyState } from "./component/active-jobs-section"
+import { DeletedJobsSection, type DeletedJobActionMode } from "./component/deleted-jobs-section"
 import { JobFormDialog } from "./component/job-form-dialog"
+import { JobPoSummaryDialog } from "./component/job-po-summary-dialog"
+import { JobPoUploadDialog } from "./component/job-po-upload-dialog"
 import {
   analyzeJobAiAssistFile,
   createJob,
   downloadJobPoDetailsUploadTemplate,
+  downloadJobPoSummaryExport,
+  downloadJobsExport,
   fetchJob,
   fetchJobPoSummary,
   fetchJobs,
   fetchNextJobNumber,
+  JobPoUploadReportError,
   permanentlyDeleteJob,
+  resolveJobAiAssistRow,
   restoreJob,
   softDeleteJob,
-  resolveJobAiAssistRow,
-  uploadJobPoDetailsTemplate,
   updateJob,
+  verifyJobPoDetailsUpload,
 } from "./job.service"
-import type { JobAiAssistRow, JobDetailFormValues, JobDetailRecord, JobFilterValues, JobFormError, JobFormValues, JobPoDetailsUploadReport, JobPoSummaryResult, JobRecord, PaginationMeta } from "./job.types"
+import {
+  EMPTY_FILTERS,
+  jobLineKey,
+  quickAddKey,
+  type JobAccessRules,
+  type JobAiAssistRow,
+  type JobDetailFormValues,
+  type JobDetailRecord,
+  type JobFilterValues,
+  type JobFormError,
+  type JobFormValues,
+  type JobPoSummaryResult,
+  type JobPoUploadMissingGroup,
+  type JobPoUploadMissingItem,
+  type JobPoUploadQuickAdd,
+  type JobPoUploadState,
+  type JobRecord,
+  type PaginationMeta,
+} from "./job.types"
 
-type JobEditorMode = "create" | "edit"
-type PendingDeleteMode = "restore" | "permanent"
-type JobAccessRules = {
-  canView: boolean
-  canCreate: boolean
-  canUpdate: boolean
-  canDelete: boolean
-}
+type EditorMode = "create" | "edit"
 
 const MENU_NAME = "Job Entry"
-const EMPTY_ACCESS_RULES: JobAccessRules = { canView: false, canCreate: false, canUpdate: false, canDelete: false }
 
-const DEFAULT_FILTERS: JobFilterValues = {
-  factoryId: "",
-  buyerId: "",
-  merchandiserId: "",
-  ordertype: "",
-  pono: "",
-  isActive: "",
-}
+const NO_ACCESS: JobAccessRules = { canView: false, canCreate: false, canUpdate: false, canDelete: false }
+const FULL_ACCESS: JobAccessRules = { canView: true, canCreate: true, canUpdate: true, canDelete: true }
 
 const DEFAULT_FORM_VALUES: JobFormValues = {
   jobNo: "",
@@ -75,6 +92,21 @@ const DEFAULT_FORM_VALUES: JobFormValues = {
   jobDetails: [],
 }
 
+const CARD_CLASS =
+  "overflow-hidden border-white/60 bg-white/85 shadow-[0_20px_80px_rgba(15,23,42,0.08)] backdrop-blur dark:border-white/10 dark:bg-slate-950/75"
+
+// Inline-size containment: one-line text and the table never widen the page on a phone.
+const PAGE_CLASS = "min-w-0 space-y-4 p-2 [contain:inline-size] sm:p-3 lg:p-4"
+
+function isAuthFailure(message: string) {
+  const lower = message.toLowerCase()
+  return lower.includes("session expired") || lower.includes("unauthorized")
+}
+
+function errorMessage(caught: unknown, fallback: string) {
+  return caught instanceof Error ? caught.message : fallback
+}
+
 function getJobPoNumbers(job?: JobRecord | null) {
   const values = (job?.jobDetails ?? [])
     .map((detail) => detail.purchaseOrder?.pono?.trim())
@@ -82,26 +114,22 @@ function getJobPoNumbers(job?: JobRecord | null) {
   return [...new Set(values)]
 }
 
-function normalizeAuthFailure(message: string) {
-  return message.toLowerCase().includes("session expired") || message.toLowerCase().includes("unauthorized")
-}
-
+/** The name shown in dialogs and the recently-deleted banner. */
 function getJobLabel(job?: JobRecord | null) {
-  const po = job?.jobDetails?.[0]?.purchaseOrder?.pono
-  return po?.trim() || "this job entry"
+  return job?.jobNo?.trim() || job?.jobDetails?.[0]?.purchaseOrder?.pono?.trim() || "this job"
 }
 
 function formatDetailNumberForInput(value: string | number | null | undefined) {
-  if (value == null || value === "") {
-    return "0"
-  }
-
+  if (value == null || value === "") return "0"
   const numericValue = Number(value)
-  if (!Number.isFinite(numericValue)) {
-    return String(value)
-  }
+  return Number.isFinite(numericValue) ? String(numericValue) : String(value)
+}
 
-  return String(numericValue)
+function formatStyleLabel(styleNo?: string | null, styleName?: string | null) {
+  const normalizedStyleNo = styleNo?.trim() ?? ""
+  const normalizedStyleName = styleName?.trim() ?? ""
+  if (normalizedStyleNo && normalizedStyleName) return `${normalizedStyleNo} - ${normalizedStyleName}`
+  return normalizedStyleNo || normalizedStyleName
 }
 
 function detailToFormValue(detail: JobDetailRecord): JobDetailFormValues {
@@ -123,6 +151,28 @@ function detailToFormValue(detail: JobDetailRecord): JobDetailFormValues {
   }
 }
 
+function totalQuantity(details: JobDetailFormValues[]) {
+  return String(details.reduce((total, detail) => total + (Number(detail.quantity) || 0), 0))
+}
+
+/** Hands a downloaded file to the browser to save. */
+function saveFile(blob: Blob, fileName: string) {
+  const url = window.URL.createObjectURL(blob)
+  const link = document.createElement("a")
+  link.href = url
+  link.download = fileName
+  document.body.appendChild(link)
+  link.click()
+  link.remove()
+  window.URL.revokeObjectURL(url)
+}
+
+/** Today's date on this device, yyyy-MM-dd. */
+function localDay() {
+  const now = new Date()
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`
+}
+
 function normalizeJobFormErrors(values: JobFormValues): JobFormError[] {
   const errors: JobFormError[] = []
   if (!values.factoryId.trim()) errors.push({ section: "basic-info", message: "Factory is required." })
@@ -142,25 +192,8 @@ function getSuggestedJobNoFromMessage(message: string) {
   return match?.[1] ?? ""
 }
 
-function formatStyleLabel(styleNo?: string | null, styleName?: string | null) {
-  const normalizedStyleNo = styleNo?.trim() ?? ""
-  const normalizedStyleName = styleName?.trim() ?? ""
-
-  if (normalizedStyleNo && normalizedStyleName) {
-    return `${normalizedStyleNo} - ${normalizedStyleName}`
-  }
-
-  return normalizedStyleNo || normalizedStyleName
-}
-
-function WorkspaceSkeleton() {
-  return (
-    <div className="space-y-6 p-4 sm:p-6 lg:p-8">
-      <Skeleton className="h-36 rounded-3xl" />
-      <Skeleton className="h-96 rounded-3xl" />
-      <Skeleton className="h-72 rounded-3xl" />
-    </div>
-  )
+function isSuggestedJobNoError(error: JobFormError) {
+  return error.message.includes("next available job number")
 }
 
 function DeleteConfirmDialog({
@@ -180,9 +213,10 @@ function DeleteConfirmDialog({
     <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>Delete purchase order</AlertDialogTitle>
+          <AlertDialogTitle>Delete job</AlertDialogTitle>
           <AlertDialogDescription>
-            This will soft delete <span className="font-medium">{getJobLabel(job)}</span>. You can restore it before removing it permanently.
+            This will soft delete <span className="font-medium text-slate-900 dark:text-slate-100">{getJobLabel(job)}</span>. You can
+            restore it from the deleted list before removing it permanently.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
@@ -197,7 +231,7 @@ function DeleteConfirmDialog({
   )
 }
 
-function RecentlyDeletedDialog({
+function DeletedActionDialog({
   open,
   action,
   job,
@@ -206,22 +240,22 @@ function RecentlyDeletedDialog({
   onConfirm,
 }: {
   open: boolean
-  action: PendingDeleteMode
+  action: DeletedJobActionMode
   job: JobRecord | null
   working: boolean
   onOpenChange: (open: boolean) => void
   onConfirm: () => void
 }) {
-  const title = action === "restore" ? "Restore purchase order" : "Delete purchase order permanently"
-
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>{title}</AlertDialogTitle>
+          <AlertDialogTitle>{action === "restore" ? "Restore job" : "Delete job permanently"}</AlertDialogTitle>
           <AlertDialogDescription>
-            {action === "restore" ? "Bring this purchase order back into the active list." : "This will permanently remove the purchase order and cannot be undone."}{" "}
-            <span className="font-medium">{getJobLabel(job)}</span>.
+            {action === "restore"
+              ? "Bring this job back into the active list."
+              : "This will permanently remove the job and its PO lines and cannot be undone."}{" "}
+            <span className="font-medium text-slate-900 dark:text-slate-100">{getJobLabel(job)}</span>.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
@@ -236,32 +270,59 @@ function RecentlyDeletedDialog({
   )
 }
 
+function PageSkeleton() {
+  return (
+    <>
+      <Card className={CARD_CLASS}>
+        <CardContent className="px-3 py-2 sm:px-4">
+          <div className="space-y-2">
+            <div className="h-6 w-56 rounded-full bg-slate-200 dark:bg-slate-800" />
+            <div className="h-4 w-full max-w-md rounded-full bg-slate-200 dark:bg-slate-800" />
+          </div>
+        </CardContent>
+      </Card>
+      <Card className={CARD_CLASS}>
+        <CardContent className="p-6">
+          <div className="space-y-3">
+            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+              <div className="h-9 rounded-xl bg-slate-200 dark:bg-slate-800" />
+              <div className="h-9 rounded-xl bg-slate-200 dark:bg-slate-800" />
+              <div className="h-9 rounded-xl bg-slate-200 dark:bg-slate-800" />
+              <div className="h-9 rounded-xl bg-slate-200 dark:bg-slate-800" />
+            </div>
+            <div className="h-72 rounded-2xl bg-slate-100 dark:bg-slate-900" />
+          </div>
+        </CardContent>
+      </Card>
+      <Card className={CARD_CLASS}>
+        <CardContent className="px-3 py-2 sm:px-4">
+          <div className="h-5 w-44 rounded-full bg-slate-200 dark:bg-slate-800" />
+        </CardContent>
+      </Card>
+    </>
+  )
+}
+
 export function JobWorkspace({ apiUrl }: { apiUrl: string }) {
-  const [selectedOrganizationId, setSelectedOrganizationId] = useState(() => (typeof window === "undefined" ? "" : readSelectedOrganizationId()))
   const [refreshVersion, setRefreshVersion] = useState(0)
-  const [accessRules, setAccessRules] = useState<JobAccessRules | null>(null)
-  const [loadingAccessRules, setLoadingAccessRules] = useState(true)
-  const [accessError, setAccessError] = useState("")
+  const [selectedOrganizationId, setSelectedOrganizationId] = useState(() =>
+    typeof window === "undefined" ? "" : readSelectedOrganizationId(),
+  )
+
   const [jobs, setJobs] = useState<JobRecord[]>([])
-  const [deletedJobs, setDeletedJobs] = useState<JobRecord[]>([])
   const [meta, setMeta] = useState<PaginationMeta | null>(null)
-  const [deletedMeta, setDeletedMeta] = useState<PaginationMeta | null>(null)
   const [page, setPage] = useState(1)
   const [limit, setLimit] = useState(10)
+  const [activeFilters, setActiveFilters] = useState<JobFilterValues>(EMPTY_FILTERS)
+
+  const [deletedJobs, setDeletedJobs] = useState<JobRecord[]>([])
+  const [deletedMeta, setDeletedMeta] = useState<PaginationMeta | null>(null)
   const [deletedPage, setDeletedPage] = useState(1)
   const [deletedLimit, setDeletedLimit] = useState(5)
-  const [loadingJobs, setLoadingJobs] = useState(true)
-  const [loadingDeletedJobs, setLoadingDeletedJobs] = useState(true)
-  const [error, setError] = useState("")
-  const [deletedError, setDeletedError] = useState("")
-  const [draftFilters, setDraftFilters] = useState<JobFilterValues>(DEFAULT_FILTERS)
-  const [activeFilters, setActiveFilters] = useState<JobFilterValues>(DEFAULT_FILTERS)
-  const [deletedDraftFilters, setDeletedDraftFilters] = useState<JobFilterValues>(DEFAULT_FILTERS)
-  const [deletedActiveFilters, setDeletedActiveFilters] = useState<JobFilterValues>(DEFAULT_FILTERS)
+  const [deletedFilters, setDeletedFilters] = useState<JobFilterValues>(EMPTY_FILTERS)
+
   const [editorOpen, setEditorOpen] = useState(false)
-  const [poSummaryOpen, setPoSummaryOpen] = useState(false)
-  const [poSummaryInitialPoNumbers, setPoSummaryInitialPoNumbers] = useState<string[]>([])
-  const [editorMode, setEditorMode] = useState<JobEditorMode>("create")
+  const [editorMode, setEditorMode] = useState<EditorMode>("create")
   const [editorLoading, setEditorLoading] = useState(false)
   const [editorSubmitting, setEditorSubmitting] = useState(false)
   const [editorErrors, setEditorErrors] = useState<JobFormError[]>([])
@@ -272,187 +333,213 @@ export function JobWorkspace({ apiUrl }: { apiUrl: string }) {
   const [selectedBuyer, setSelectedBuyer] = useState<AppComboboxOption | null>(null)
   const [selectedMerchandiser, setSelectedMerchandiser] = useState<AppComboboxOption | null>(null)
   const [editingId, setEditingId] = useState<string | null>(null)
+  // Goes up whenever the editor opens or closes, so a slow answer for an earlier one is dropped.
+  const editorSessionRef = useRef(0)
+
+  // The PO details upload of the open editor: the check's answer, then its lines added to the form.
+  const [poUpload, setPoUpload] = useState<JobPoUploadState | null>(null)
+  const [poTemplateDownloading, setPoTemplateDownloading] = useState(false)
+  // Goes up for every file checked and when the dialog closes, so a slow answer for an earlier file is dropped.
+  const uploadSessionRef = useRef(0)
+
+  const [exporting, setExporting] = useState(false)
+
+  const [poSummaryOpen, setPoSummaryOpen] = useState(false)
+  const [poSummaryInitialPoNumbers, setPoSummaryInitialPoNumbers] = useState<string[]>([])
+
   const [deleteTarget, setDeleteTarget] = useState<JobRecord | null>(null)
   const [deleteWorking, setDeleteWorking] = useState(false)
-  const [recentlyDeletedJob, setRecentlyDeletedJob] = useState<JobRecord | null>(null)
-  const [pendingActionTarget, setPendingActionTarget] = useState<JobRecord | null>(null)
-  const [pendingActionMode, setPendingActionMode] = useState<PendingDeleteMode | null>(null)
-  const [pendingActionWorking, setPendingActionWorking] = useState(false)
+  const [recentlyDeleted, setRecentlyDeleted] = useState<JobRecord | null>(null)
+  const [pendingTarget, setPendingTarget] = useState<JobRecord | null>(null)
+  const [pendingMode, setPendingMode] = useState<DeletedJobActionMode | null>(null)
+  const [pendingWorking, setPendingWorking] = useState(false)
 
-  const handleAuthFailure = useCallback(
-    (message: string) => {
-      if (!normalizeAuthFailure(message)) return false
-      endSession()
-      return true
-    },
-    [],
-  )
+  const organizationId = selectedOrganizationId || undefined
 
-  const triggerRefresh = useCallback(() => setRefreshVersion((current) => current + 1), [])
+  // Which organization's access was last read, and which list request last finished: "loading" and "error" are
+  // derived from these instead of set inside the effects (react-hooks/set-state-in-effect).
+  const accessKey = JSON.stringify([organizationId, refreshVersion])
+  const [loadedAccess, setLoadedAccess] = useState<{ key: string; rules: JobAccessRules; error: string } | null>(null)
+  const access = loadedAccess?.rules ?? null
+
+  const requestKey = JSON.stringify([
+    page, limit, activeFilters, deletedPage, deletedLimit, deletedFilters, organizationId, refreshVersion,
+  ])
+  const [loaded, setLoaded] = useState<{ key: string; organizationId: string | undefined; error: string } | null>(null)
+  const loading = loaded?.key !== requestKey
+  const error = !loading && loaded ? loaded.error : ""
+
+  const handleAuthFailure = useCallback((message: string) => {
+    if (!isAuthFailure(message)) return false
+    endSession()
+    return true
+  }, [])
+
+  /** The stored token, or null after sending the user to sign in. */
+  const readToken = useCallback(() => {
+    const token = window.localStorage.getItem("access_token")
+    if (!token) handleAuthFailure("Your session expired. Please sign in again.")
+    return token
+  }, [handleAuthFailure])
+
+  const closePoUpload = useCallback(() => {
+    uploadSessionRef.current += 1
+    setPoUpload(null)
+  }, [])
+
+  const closeEditor = useCallback(() => {
+    editorSessionRef.current += 1
+    closePoUpload()
+    setEditorOpen(false)
+    setEditorValues(DEFAULT_FORM_VALUES)
+    setSelectedFactory(null)
+    setSelectedBuyer(null)
+    setSelectedMerchandiser(null)
+    setEditorJobNo("")
+    setEditorSuggestedJobNo("")
+    setEditorErrors([])
+    setEditorLoading(false)
+    setEditorSubmitting(false)
+    setEditingId(null)
+  }, [closePoUpload])
 
   useEffect(() => {
     function handleOrganizationChange(event: Event) {
-      const nextOrganizationId = event instanceof CustomEvent ? event.detail?.organizationId : readSelectedOrganizationId()
-      setSelectedOrganizationId(nextOrganizationId || "")
+      const next = (event instanceof CustomEvent ? event.detail?.organizationId : readSelectedOrganizationId()) || ""
+      if (next === selectedOrganizationId) return
+      setSelectedOrganizationId(next)
+      // the filters, the pages and anything open belong to the organization just left
+      setPage(1)
+      setActiveFilters(EMPTY_FILTERS)
+      setDeletedPage(1)
+      setDeletedFilters(EMPTY_FILTERS)
+      closeEditor()
+      setPoSummaryOpen(false)
+      setDeleteTarget(null)
+      setRecentlyDeleted(null)
+      setPendingTarget(null)
+      setPendingMode(null)
     }
+
     window.addEventListener(SELECTED_ORGANIZATION_CHANGED_EVENT, handleOrganizationChange)
     return () => window.removeEventListener(SELECTED_ORGANIZATION_CHANGED_EVENT, handleOrganizationChange)
-  }, [])
+  }, [closeEditor, selectedOrganizationId])
 
-  useEffect(() => {
-    let active = true
-    async function loadAccessRules() {
-      setLoadingAccessRules(true)
-      setAccessError("")
-      try {
-        const token = window.localStorage.getItem("access_token")
-        if (!token) {
-          handleAuthFailure("Your session expired. Please sign in again.")
-          return
-        }
-        const storedUser = parseStoredAuthUser(window.localStorage.getItem("auth_user"))
-        if (storedUser?.role === "admin") {
-          if (active) setAccessRules({ canView: true, canCreate: true, canUpdate: true, canDelete: true })
-          return
-        }
-        const permission = await fetchCurrentMenuPermission({
-          apiUrl,
-          accessToken: token,
-          organizationId: selectedOrganizationId || undefined,
-          menuName: MENU_NAME,
-        })
-        if (active) setAccessRules(permission)
-      } catch (caughtError) {
-        const message = caughtError instanceof Error ? caughtError.message : "Unable to load purchase order access right now."
-        if (!handleAuthFailure(message) && active) {
-          setAccessRules(EMPTY_ACCESS_RULES)
-          setAccessError(message)
-        }
-      } finally {
-        if (active) setLoadingAccessRules(false)
-      }
-    }
-    void loadAccessRules()
-    return () => {
-      active = false
-    }
-  }, [apiUrl, handleAuthFailure, refreshVersion, selectedOrganizationId])
+  const triggerRefresh = useCallback(() => setRefreshVersion((current) => current + 1), [])
 
+  // What the user may do here; a global admin skips the menu check.
   useEffect(() => {
-    let active = true
-    async function loadJobs() {
-      if (loadingAccessRules) return
-      if (!accessRules?.canView) {
-        setJobs([])
-        setMeta(null)
-        setLoadingJobs(false)
-        return
-      }
-      setLoadingJobs(true)
-      setError("")
-      try {
-        const token = window.localStorage.getItem("access_token")
-        if (!token) {
-          handleAuthFailure("Your session expired. Please sign in again.")
-          return
-        }
-        const response = await fetchJobs({ apiUrl, accessToken: token, page, limit, filters: activeFilters, organizationId: selectedOrganizationId || undefined })
-        if (active) {
-          setJobs(response.items)
-          setMeta(response.meta)
-        }
-      } catch (caughtError) {
-        const message = caughtError instanceof Error ? caughtError.message : "Unable to load purchase orders right now."
-        if (!handleAuthFailure(message) && active) setError(message)
-      } finally {
-        if (active) setLoadingJobs(false)
-      }
-    }
-    void loadJobs()
-    return () => {
-      active = false
-    }
-  }, [accessRules?.canView, activeFilters, apiUrl, handleAuthFailure, limit, loadingAccessRules, page, refreshVersion, selectedOrganizationId])
+    const token = readToken()
+    if (!token) return
 
-  useEffect(() => {
-    let active = true
-    async function loadDeletedJobs() {
-      if (loadingAccessRules) return
-      if (!accessRules?.canView) {
-        setDeletedJobs([])
-        setDeletedMeta(null)
-        setLoadingDeletedJobs(false)
-        return
-      }
-      setLoadingDeletedJobs(true)
-      setDeletedError("")
-      try {
-        const token = window.localStorage.getItem("access_token")
-        if (!token) {
-          handleAuthFailure("Your session expired. Please sign in again.")
-          return
-        }
-        const response = await fetchJobs({
-          apiUrl,
-          accessToken: token,
-          page: deletedPage,
-          limit: deletedLimit,
-          filters: deletedActiveFilters,
-          deletedOnly: true,
-          organizationId: selectedOrganizationId || undefined,
-        })
-        if (active) {
-          setDeletedJobs(response.items)
-          setDeletedMeta(response.meta)
-        }
-      } catch (caughtError) {
-        const message = caughtError instanceof Error ? caughtError.message : "Unable to load deleted purchase orders right now."
-        if (!handleAuthFailure(message) && active) setDeletedError(message)
-      } finally {
-        if (active) setLoadingDeletedJobs(false)
-      }
-    }
-    void loadDeletedJobs()
+    let cancelled = false
+    const isAdmin = parseStoredAuthUser(window.localStorage.getItem("auth_user"))?.role === "admin"
+    const request: Promise<JobAccessRules> = isAdmin
+      ? Promise.resolve(FULL_ACCESS)
+      : fetchCurrentMenuPermission({ apiUrl, accessToken: token, organizationId, menuName: MENU_NAME })
+
+    request
+      .then((rules) => {
+        if (!cancelled) setLoadedAccess({ key: accessKey, rules, error: "" })
+      })
+      .catch((caught: unknown) => {
+        if (cancelled) return
+        const message = errorMessage(caught, "Unable to load your Job Entry access right now.")
+        if (handleAuthFailure(message)) return
+        toast.error(message)
+        setLoadedAccess({ key: accessKey, rules: NO_ACCESS, error: message })
+      })
+
     return () => {
-      active = false
+      cancelled = true
     }
-  }, [accessRules?.canView, apiUrl, deletedActiveFilters, deletedLimit, deletedPage, handleAuthFailure, loadingAccessRules, refreshVersion, selectedOrganizationId])
+  }, [accessKey, apiUrl, handleAuthFailure, organizationId, readToken])
+
+  const canLoad = loadedAccess?.key === accessKey && loadedAccess.rules.canView
+
+  // Loads the active and the deleted page together; a newer request cancels the older one's result.
+  useEffect(() => {
+    if (!canLoad) return
+
+    const token = readToken()
+    if (!token) return
+
+    let cancelled = false
+
+    Promise.all([
+      fetchJobs({ apiUrl, accessToken: token, page, limit, filters: activeFilters, organizationId }),
+      fetchJobs({
+        apiUrl,
+        accessToken: token,
+        page: deletedPage,
+        limit: deletedLimit,
+        filters: deletedFilters,
+        deletedOnly: true,
+        organizationId,
+      }),
+    ])
+      .then(([active, deleted]) => {
+        if (cancelled) return
+        setJobs(active.items)
+        setMeta(active.meta)
+        setDeletedJobs(deleted.items)
+        setDeletedMeta(deleted.meta)
+        setLoaded({ key: requestKey, organizationId, error: "" })
+      })
+      .catch((caught: unknown) => {
+        if (cancelled) return
+        const message = errorMessage(caught, "Unable to load jobs right now.")
+        if (handleAuthFailure(message)) return
+        toast.error(message)
+        setLoaded({ key: requestKey, organizationId, error: message })
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [activeFilters, apiUrl, canLoad, deletedFilters, deletedLimit, deletedPage, handleAuthFailure, limit, organizationId, page, readToken, requestKey])
+
+  // ---------- lookups ----------
 
   const loadFactoryOptions = useCallback(
-    async ({ query, page: pageNumber, limit: pageLimit }: AppComboboxLoadParams) => {
-      const token = window.localStorage.getItem("access_token")
-      if (!token) throw new Error("Your session expired. Please sign in again.")
-      const response = await fetchFactories({ apiUrl, accessToken: token, page: pageNumber, limit: pageLimit, filters: { name: query, isActive: "true" }, organizationId: selectedOrganizationId || undefined })
+    async ({ query, page: lookupPage, limit: lookupLimit }: AppComboboxLoadParams) => {
+      const token = readToken()
+      if (!token) return { items: [], hasNextPage: false }
+      const response = await fetchFactories({
+        apiUrl, accessToken: token, page: lookupPage, limit: lookupLimit, filters: { name: query, isActive: "true" }, organizationId,
+      })
       return {
         items: response.items.map((factory) => ({ value: factory.id, label: factory.displayName?.trim() || factory.name })),
         hasNextPage: response.meta.hasNextPage,
       }
     },
-    [apiUrl, selectedOrganizationId],
+    [apiUrl, organizationId, readToken],
   )
 
   const loadBuyerOptions = useCallback(
-    async ({ query, page: pageNumber, limit: pageLimit }: AppComboboxLoadParams) => {
-      const token = window.localStorage.getItem("access_token")
-      if (!token) throw new Error("Your session expired. Please sign in again.")
-      const response = await fetchBuyers({ apiUrl, accessToken: token, page: pageNumber, limit: pageLimit, filters: { name: query, isActive: "true" }, organizationId: selectedOrganizationId || undefined })
+    async ({ query, page: lookupPage, limit: lookupLimit }: AppComboboxLoadParams) => {
+      const token = readToken()
+      if (!token) return { items: [], hasNextPage: false }
+      const response = await fetchBuyers({
+        apiUrl, accessToken: token, page: lookupPage, limit: lookupLimit, filters: { name: query, isActive: "true" }, organizationId,
+      })
       return {
         items: response.items.map((buyer) => ({ value: buyer.id, label: buyer.displayName?.trim() || buyer.name })),
         hasNextPage: response.meta.hasNextPage,
       }
     },
-    [apiUrl, selectedOrganizationId],
+    [apiUrl, organizationId, readToken],
   )
 
   const loadEmployeeOptions = useCallback(
-    async ({ query, page: pageNumber, limit: pageLimit }: AppComboboxLoadParams) => {
-      const token = window.localStorage.getItem("access_token")
-      if (!token) throw new Error("Your session expired. Please sign in again.")
+    async ({ query, page: lookupPage, limit: lookupLimit }: AppComboboxLoadParams) => {
+      const token = readToken()
+      if (!token) return { items: [], hasNextPage: false }
       const response = await fetchEmployees({
         apiUrl,
         accessToken: token,
-        page: pageNumber,
-        limit: pageLimit,
+        page: lookupPage,
+        limit: lookupLimit,
         filters: { employeeName: query, isActive: "true" },
         organizationId: selectedOrganizationId,
       })
@@ -464,212 +551,81 @@ export function JobWorkspace({ apiUrl }: { apiUrl: string }) {
         hasNextPage: response.meta.hasNextPage,
       }
     },
-    [apiUrl, selectedOrganizationId],
+    [apiUrl, readToken, selectedOrganizationId],
   )
 
-  const loadStyleOptions = useCallback(
-    async ({ query, page: pageNumber, limit: pageLimit }: AppComboboxLoadParams) => {
-      const buyerId = editorValues.buyerId.trim()
-      if (!buyerId) {
-        return {
-          items: [],
-          hasNextPage: false,
-        }
-      }
+  const editorBuyerId = editorValues.buyerId.trim()
 
-      const token = window.localStorage.getItem("access_token")
-      if (!token) throw new Error("Your session expired. Please sign in again.")
+  const loadStyleOptions = useCallback(
+    async ({ query, page: lookupPage, limit: lookupLimit }: AppComboboxLoadParams) => {
+      if (!editorBuyerId) return { items: [], hasNextPage: false }
+      const token = readToken()
+      if (!token) return { items: [], hasNextPage: false }
       const response = await fetchStyles({
         apiUrl,
         accessToken: token,
-        page: pageNumber,
-        limit: pageLimit,
-        filters: {
-          styleNo: query,
-          buyerId,
-          isActive: "true",
-        },
-        organizationId: selectedOrganizationId || undefined,
+        page: lookupPage,
+        limit: lookupLimit,
+        filters: { styleNo: query, buyerId: editorBuyerId, isActive: "true" },
+        organizationId,
       })
       return {
         items: response.items.map((style) => ({ value: style.id, label: formatStyleLabel(style.styleNo, style.styleName) || style.id })),
         hasNextPage: response.meta.hasNextPage,
       }
     },
-    [apiUrl, editorValues.buyerId, selectedOrganizationId],
+    [apiUrl, editorBuyerId, organizationId, readToken],
   )
 
   const loadSizeOptions = useCallback(
-    async ({ query, page: pageNumber, limit: pageLimit }: AppComboboxLoadParams) => {
-      const token = window.localStorage.getItem("access_token")
-      if (!token) throw new Error("Your session expired. Please sign in again.")
-      const response = await fetchSizes({ apiUrl, accessToken: token, page: pageNumber, limit: pageLimit, filters: { sizeName: query }, organizationId: selectedOrganizationId || undefined })
+    async ({ query, page: lookupPage, limit: lookupLimit }: AppComboboxLoadParams) => {
+      const token = readToken()
+      if (!token) return { items: [], hasNextPage: false }
+      const response = await fetchSizes({
+        apiUrl, accessToken: token, page: lookupPage, limit: lookupLimit, filters: { sizeName: query }, organizationId,
+      })
       return {
-        items: response.items.filter((size) => size.deleted_at == null && size.isActive !== false).map((size) => ({ value: String(size.id), label: size.sizeName })),
+        items: response.items
+          .filter((size) => size.deleted_at == null && size.isActive !== false)
+          .map((size) => ({ value: String(size.id), label: size.sizeName })),
         hasNextPage: response.meta.hasNextPage,
       }
     },
-    [apiUrl, selectedOrganizationId],
+    [apiUrl, organizationId, readToken],
   )
 
   const loadColorOptions = useCallback(
-    async ({ query, page: pageNumber, limit: pageLimit }: AppComboboxLoadParams) => {
-      const token = window.localStorage.getItem("access_token")
-      if (!token) throw new Error("Your session expired. Please sign in again.")
-      const response = await fetchColors({ apiUrl, accessToken: token, page: pageNumber, limit: pageLimit, filters: { colorName: query }, organizationId: selectedOrganizationId || undefined })
+    async ({ query, page: lookupPage, limit: lookupLimit }: AppComboboxLoadParams) => {
+      const token = readToken()
+      if (!token) return { items: [], hasNextPage: false }
+      const response = await fetchColors({
+        apiUrl, accessToken: token, page: lookupPage, limit: lookupLimit, filters: { colorName: query }, organizationId,
+      })
       return {
-        items: response.items.filter((color) => color.deleted_at == null && color.isActive !== false).map((color) => ({ value: String(color.id), label: color.colorDisplayName?.trim() || color.colorName })),
+        items: response.items
+          .filter((color) => color.deleted_at == null && color.isActive !== false)
+          .map((color) => ({ value: String(color.id), label: color.colorDisplayName?.trim() || color.colorName })),
         hasNextPage: response.meta.hasNextPage,
       }
     },
-    [apiUrl, selectedOrganizationId],
+    [apiUrl, organizationId, readToken],
   )
 
-  const downloadPoDetailsTemplate = useCallback(async () => {
-    if (!accessRules?.canCreate) {
-      throw new Error("You do not have permission to download the PO details template.")
+  // ---------- editor ----------
+
+  const updateEditorValues = useCallback((values: JobFormValues) => {
+    if (editorSuggestedJobNo && values.jobNo !== editorValues.jobNo) {
+      setEditorSuggestedJobNo("")
+      setEditorErrors((current) => current.filter((error) => !isSuggestedJobNoError(error)))
     }
-
-    const token = window.localStorage.getItem("access_token")
-    if (!token) {
-      throw new Error("Your session expired. Please sign in again.")
-    }
-
-    try {
-      return await downloadJobPoDetailsUploadTemplate({
-        apiUrl,
-        accessToken: token,
-        organizationId: selectedOrganizationId || undefined,
-      })
-    } catch (caughtError) {
-      const message = caughtError instanceof Error ? caughtError.message : "Unable to download the PO details template right now."
-      if (handleAuthFailure(message)) {
-        throw new Error("Your session expired. Please sign in again.")
-      }
-      throw caughtError
-    }
-  }, [accessRules?.canCreate, apiUrl, handleAuthFailure, selectedOrganizationId])
-
-  const uploadPoDetailsTemplate = useCallback(
-    async (file: File, buyerId?: string): Promise<JobPoDetailsUploadReport> => {
-      if (!accessRules?.canCreate) {
-        throw new Error("You do not have permission to upload PO details.")
-      }
-
-      const token = window.localStorage.getItem("access_token")
-      if (!token) {
-        throw new Error("Your session expired. Please sign in again.")
-      }
-
-      try {
-        return await uploadJobPoDetailsTemplate({
-          apiUrl,
-          accessToken: token,
-          file,
-          buyerId,
-          organizationId: selectedOrganizationId || undefined,
-        })
-      } catch (caughtError) {
-        const message = caughtError instanceof Error ? caughtError.message : "Unable to upload the PO details template right now."
-        if (handleAuthFailure(message)) {
-          throw new Error("Your session expired. Please sign in again.")
-        }
-        throw caughtError
-      }
-    },
-    [accessRules?.canCreate, apiUrl, handleAuthFailure, selectedOrganizationId],
-  )
-
-  const savePoDetailsMissingSetup = useCallback(
-    async (item: {
-      kind: "style" | "color" | "size"
-      value: string
-      row?: {
-        poNumber: string
-        styleNo: string
-        styleName: string
-        color: string
-        size: string
-        quantity: number
-        deliveryDate: string | null
-        fob: number
-      }
-    }) => {
-      if (!accessRules?.canCreate) {
-        throw new Error("You do not have permission to save setup records.")
-      }
-
-      const token = window.localStorage.getItem("access_token")
-      if (!token) {
-        throw new Error("Your session expired. Please sign in again.")
-      }
-
-      try {
-        if (item.kind === "style") {
-          if (!item.row?.styleName?.trim()) {
-            throw new Error(`Unable to add style "${item.value}" because style name was not returned. Please upload the template again.`)
-          }
-
-          await resolveJobAiAssistRow({
-            apiUrl,
-            accessToken: token,
-            organizationId: selectedOrganizationId || undefined,
-            buyerId: editorValues.buyerId.trim() || undefined,
-            row: {
-              poNumber: item.row.poNumber,
-              styleNo: item.row.styleNo,
-              styleName: item.row.styleName,
-              color: item.row.color,
-              size: item.row.size,
-              quantity: item.row.quantity,
-              deliveryDate: item.row.deliveryDate,
-              fob: item.row.fob,
-            },
-          })
-          return
-        }
-
-        if (item.kind === "color") {
-          await createColor({
-            apiUrl,
-            accessToken: token,
-            organizationId: selectedOrganizationId || undefined,
-            payload: {
-              colorName: item.value,
-              colorDisplayName: item.value,
-              colorDescription: "",
-              colorHexCode: "",
-              isActive: true,
-            },
-          })
-          return
-        }
-
-        await createSize({
-          apiUrl,
-          accessToken: token,
-          organizationId: selectedOrganizationId || undefined,
-          payload: {
-            sizeName: item.value,
-            isActive: true,
-          },
-        })
-      } catch (caughtError) {
-        const message = caughtError instanceof Error ? caughtError.message : `Unable to save ${item.kind} "${item.value}" right now.`
-        if (handleAuthFailure(message)) {
-          throw new Error("Your session expired. Please sign in again.")
-        }
-        throw caughtError
-      }
-    },
-    [accessRules?.canCreate, apiUrl, editorValues.buyerId, handleAuthFailure, selectedOrganizationId],
-  )
+    setEditorValues({ ...values, totalPoQty: totalQuantity(values.jobDetails) })
+  }, [editorSuggestedJobNo, editorValues.jobNo])
 
   function openCreateDialog() {
-    if (!accessRules?.canCreate) {
-      toast.error("You do not have permission to create purchase orders.")
-      return
-    }
+    const session = ++editorSessionRef.current
+    const isCurrent = () => editorSessionRef.current === session
+
+    closePoUpload()
     setEditorMode("create")
     setEditingId(null)
     setEditorValues(DEFAULT_FORM_VALUES)
@@ -682,72 +638,64 @@ export function JobWorkspace({ apiUrl }: { apiUrl: string }) {
     setEditorLoading(false)
     setEditorOpen(true)
 
-    async function loadNextJobNumber() {
-      try {
-        const token = window.localStorage.getItem("access_token")
-        if (!token) {
-          handleAuthFailure("Your session expired. Please sign in again.")
-          return
-        }
-        const nextJobNumber = await fetchNextJobNumber({
-          apiUrl,
-          accessToken: token,
-          organizationId: selectedOrganizationId || undefined,
-        })
-        setEditorJobNo(nextJobNumber.jobNo)
-        setEditorValues((currentValues) => (currentValues.jobNo.trim() ? currentValues : { ...currentValues, jobNo: nextJobNumber.jobNo }))
-      } catch (caughtError) {
-        const message = caughtError instanceof Error ? caughtError.message : "Unable to load the next job number right now."
-        if (!handleAuthFailure(message)) {
-          setEditorJobNo("Unavailable")
-          toast.error(message)
-        }
-      }
-    }
+    const token = readToken()
+    if (!token) return
 
-    void loadNextJobNumber()
+    // The number a new job would get now (a preview; the save gives the real one).
+    fetchNextJobNumber({ apiUrl, accessToken: token, organizationId })
+      .then((next) => {
+        if (!isCurrent()) return
+        setEditorJobNo(next.jobNo)
+        setEditorValues((current) => (current.jobNo.trim() ? current : { ...current, jobNo: next.jobNo }))
+      })
+      .catch((caught: unknown) => {
+        if (!isCurrent()) return
+        const message = errorMessage(caught, "Unable to load the next job number right now.")
+        if (handleAuthFailure(message)) return
+        setEditorJobNo("Unavailable")
+        toast.error(message)
+      })
   }
 
-  async function openEditDialog(id: string) {
-    if (!accessRules?.canUpdate) {
-      toast.error("You do not have permission to update purchase orders.")
-      return
-    }
+  const openEditDialog = useCallback(async (id: string) => {
+    const session = ++editorSessionRef.current
+    const isCurrent = () => editorSessionRef.current === session
+
+    closePoUpload()
     setEditorMode("edit")
     setEditingId(id)
-    setEditorLoading(true)
-    setEditorOpen(true)
-    setEditorErrors([])
-    setEditorSuggestedJobNo("")
-    setEditorJobNo("")
+    setEditorValues(DEFAULT_FORM_VALUES)
+    setSelectedFactory(null)
+    setSelectedBuyer(null)
     setSelectedMerchandiser(null)
+    setEditorJobNo("")
+    setEditorSuggestedJobNo("")
+    setEditorErrors([])
+    setEditorOpen(true)
+    setEditorLoading(true)
+
     try {
-      const token = window.localStorage.getItem("access_token")
-      if (!token) {
-        handleAuthFailure("Your session expired. Please sign in again.")
-        return
-      }
-      const record = await fetchJob({ apiUrl, accessToken: token, id, organizationId: selectedOrganizationId || undefined })
-      let nextMerchandiser: AppComboboxOption | null = null
+      const token = readToken()
+      if (!token) return
+
+      const record = await fetchJob({ apiUrl, accessToken: token, id, organizationId })
+      let merchandiser: AppComboboxOption | null = null
       if (record.merchandiserId) {
         try {
-          const employee = await fetchEmployee({
-            apiUrl,
-            accessToken: token,
-            id: record.merchandiserId,
-            organizationId: selectedOrganizationId ?? "",
-          })
-          nextMerchandiser = {
+          const employee = await fetchEmployee({ apiUrl, accessToken: token, id: record.merchandiserId, organizationId: selectedOrganizationId })
+          merchandiser = {
             value: employee.id,
             label: [employee.employeeCode?.trim(), employee.employeeName?.trim()].filter(Boolean).join(" - ") || employee.id,
           }
         } catch {
-          nextMerchandiser = {
+          merchandiser = {
             value: record.merchandiserId,
             label: record.merchandiser?.employeeName?.trim() || record.merchandiser?.employeeCode?.trim() || record.merchandiserId,
           }
         }
       }
+      if (!isCurrent()) return
+
       setEditorValues({
         jobNo: record.jobNo ?? "",
         factoryId: record.factoryId ?? "",
@@ -762,187 +710,350 @@ export function JobWorkspace({ apiUrl }: { apiUrl: string }) {
       setEditorJobNo(record.jobNo ?? "")
       setSelectedFactory({ value: record.factoryId, label: record.factory?.displayName?.trim() || record.factory?.name?.trim() || record.factoryId })
       setSelectedBuyer({ value: record.buyerId, label: record.buyer?.displayName?.trim() || record.buyer?.name?.trim() || record.buyerId })
-      setSelectedMerchandiser(nextMerchandiser)
-    } catch (caughtError) {
-      const message = caughtError instanceof Error ? caughtError.message : "Unable to load purchase order right now."
-      if (!handleAuthFailure(message)) toast.error(message)
-    } finally {
-      setEditorLoading(false)
-    }
-  }
-
-  async function submitEditor(values: JobFormValues) {
-    const nextValues = {
-      ...values,
-      totalPoQty: String(values.jobDetails.reduce((total, detail) => total + (Number(detail.quantity) || 0), 0)),
-    }
-    const validationErrors = normalizeJobFormErrors(nextValues)
-    if (validationErrors.length) {
-      setEditorErrors(validationErrors)
-      toast.error("Please complete the required purchase order fields.")
-      return
-    }
-    setEditorSubmitting(true)
-    setEditorErrors([])
-    try {
-      const token = window.localStorage.getItem("access_token")
-      if (!token) {
-        handleAuthFailure("Your session expired. Please sign in again.")
-        return
-      }
-      if (editorMode === "create") {
-        const createdJob = await createJob({ apiUrl, accessToken: token, payload: nextValues, organizationId: selectedOrganizationId || undefined })
-        toast.success(`Job ${createdJob.jobNo || "record"} has been created successfully.`)
-      } else if (editingId) {
-        await updateJob({ apiUrl, accessToken: token, id: editingId, payload: nextValues, organizationId: selectedOrganizationId || undefined })
-        toast.success("Purchase order updated successfully.")
-      }
-      setEditorOpen(false)
-      triggerRefresh()
-    } catch (caughtError) {
-      const message = caughtError instanceof Error ? caughtError.message : "Unable to save purchase order right now."
+      setSelectedMerchandiser(merchandiser)
+    } catch (caught) {
+      if (!isCurrent()) return
+      const message = errorMessage(caught, "Unable to load the job right now.")
       if (!handleAuthFailure(message)) {
-        setEditorSuggestedJobNo(getSuggestedJobNoFromMessage(message))
         setEditorErrors([{ section: "basic-info", message }])
         toast.error(message)
       }
     } finally {
-      setEditorSubmitting(false)
+      if (isCurrent()) setEditorLoading(false)
+    }
+  }, [apiUrl, closePoUpload, handleAuthFailure, organizationId, readToken, selectedOrganizationId])
+
+  async function submitEditor(values: JobFormValues) {
+    const session = editorSessionRef.current
+    const isCurrent = () => editorSessionRef.current === session
+
+    const nextValues = { ...values, totalPoQty: totalQuantity(values.jobDetails) }
+    const validationErrors = normalizeJobFormErrors(nextValues)
+    if (validationErrors.length) {
+      setEditorErrors(validationErrors)
+      toast.error("Please complete the required job fields.")
+      return
+    }
+
+    setEditorSubmitting(true)
+    setEditorErrors([])
+    try {
+      const token = readToken()
+      if (!token) return
+
+      if (editorMode === "create") {
+        const created = await createJob({ apiUrl, accessToken: token, payload: nextValues, organizationId })
+        toast.success(`Job ${created.jobNo || "record"} has been created successfully.`)
+      } else if (editingId) {
+        await updateJob({ apiUrl, accessToken: token, id: editingId, payload: nextValues, organizationId })
+        toast.success("Job updated successfully.")
+      }
+      if (isCurrent()) closeEditor()
+      triggerRefresh()
+    } catch (caught) {
+      const message = errorMessage(caught, "Unable to save the job right now.")
+      if (handleAuthFailure(message)) return
+      if (isCurrent()) {
+        setEditorSuggestedJobNo(getSuggestedJobNoFromMessage(message))
+        setEditorErrors([{ section: "basic-info", message }])
+      }
+      toast.error(message)
+    } finally {
+      if (isCurrent()) setEditorSubmitting(false)
     }
   }
 
   async function analyzeAiAssistFile(file: File): Promise<JobAiAssistRow[]> {
-    const token = window.localStorage.getItem("access_token")
-    if (!token) {
-      handleAuthFailure("Your session expired. Please sign in again.")
-      return []
-    }
+    const token = readToken()
+    if (!token) return []
 
     try {
-      const result = await analyzeJobAiAssistFile({
-        apiUrl,
-        accessToken: token,
-        file,
-        organizationId: selectedOrganizationId || undefined,
-      })
+      const result = await analyzeJobAiAssistFile({ apiUrl, accessToken: token, file, organizationId })
       toast.success(`AI Assist extracted ${result.rows.length} row${result.rows.length === 1 ? "" : "s"}.`)
       return result.rows
-    } catch (caughtError) {
-      const message = caughtError instanceof Error ? caughtError.message : "Unable to analyze this file right now."
+    } catch (caught) {
+      const message = errorMessage(caught, "Unable to analyze this file right now.")
       if (!handleAuthFailure(message)) toast.error(message)
-      throw caughtError
+      throw caught
     }
   }
 
-  async function resolveAiAssistRowMasterData({
-    row,
-    buyerId,
-  }: {
-    row: JobAiAssistRow
-    buyerId?: string
-  }): Promise<{ styleOption: AppComboboxOption | null; sizeOption: AppComboboxOption | null; colorOption: AppComboboxOption | null }> {
-    const token = window.localStorage.getItem("access_token")
-    if (!token) {
-      handleAuthFailure("Your session expired. Please sign in again.")
-      return { styleOption: null, sizeOption: null, colorOption: null }
-    }
+  async function resolveAiAssistRowMasterData({ row, buyerId }: { row: JobAiAssistRow; buyerId?: string }) {
+    const token = readToken()
+    if (!token) return { styleOption: null, sizeOption: null, colorOption: null }
 
     try {
-      const resolved = await resolveJobAiAssistRow({
-        apiUrl,
-        accessToken: token,
-        row,
-        buyerId,
-        organizationId: selectedOrganizationId || undefined,
-      })
-      return {
-        styleOption: resolved.styleOption,
-        sizeOption: resolved.sizeOption,
-        colorOption: resolved.colorOption,
-      }
-    } catch (caughtError) {
-      const message = caughtError instanceof Error ? caughtError.message : "Unable to resolve this AI Assist row right now."
+      const resolved = await resolveJobAiAssistRow({ apiUrl, accessToken: token, row, buyerId, organizationId })
+      return { styleOption: resolved.styleOption, sizeOption: resolved.sizeOption, colorOption: resolved.colorOption }
+    } catch (caught) {
+      const message = errorMessage(caught, "Unable to resolve this AI Assist row right now.")
       if (!handleAuthFailure(message)) toast.error(message)
-      throw caughtError
+      throw caught
     }
   }
+
+  // ---------- PO details upload ----------
+
+  const downloadPoTemplate = useCallback(async () => {
+    const token = readToken()
+    if (!token) return
+
+    setPoTemplateDownloading(true)
+    try {
+      const blob = await downloadJobPoDetailsUploadTemplate({ apiUrl, accessToken: token, organizationId })
+      saveFile(blob, "job-po-details-upload-template.xlsx")
+    } catch (caught) {
+      const message = errorMessage(caught, "Unable to download the PO details template right now.")
+      if (!handleAuthFailure(message)) toast.error(message)
+    } finally {
+      setPoTemplateDownloading(false)
+    }
+  }, [apiUrl, handleAuthFailure, organizationId, readToken])
+
+  /** The API checks the file and saves nothing; the dialog shows its answer. */
+  const verifyPoUpload = useCallback(async (file: File) => {
+    const session = ++uploadSessionRef.current
+    const isCurrent = () => uploadSessionRef.current === session
+
+    setPoUpload({ phase: "verifying", file })
+    try {
+      const token = readToken()
+      if (!token) return
+
+      const verified = await verifyJobPoDetailsUpload({ apiUrl, accessToken: token, file, buyerId: editorBuyerId, organizationId })
+      if (isCurrent()) setPoUpload({ phase: "verified", file, verified })
+    } catch (caught) {
+      if (!isCurrent()) return
+      if (caught instanceof JobPoUploadReportError) {
+        setPoUpload({ phase: "report", file, report: caught.report, quickAdds: {} })
+        return
+      }
+      const message = errorMessage(caught, "Unable to check the PO details file right now.")
+      if (!handleAuthFailure(message)) setPoUpload({ phase: "failed", file, message })
+    }
+  }, [apiUrl, editorBuyerId, handleAuthFailure, organizationId, readToken])
+
+  /** A picked file. Its bytes are copied, so editing it on disk does not break Verify again. */
+  const pickPoUpload = useCallback(async (file: File) => {
+    // The file's styles are checked against the job's buyer (and a new one is added for it).
+    if (!editorBuyerId) {
+      toast.error("Select the job's buyer first: the file's styles must be that buyer's.")
+      return
+    }
+    try {
+      await verifyPoUpload(new File([await file.arrayBuffer()], file.name, { type: file.type }))
+    } catch {
+      toast.error("The file could not be read. Pick it again.")
+    }
+  }, [editorBuyerId, verifyPoUpload])
+
+  /** Adds (or activates) a record the file names, through that record's own service; Verify again then finds it. */
+  const quickAddPoSetup = useCallback(async (group: JobPoUploadMissingGroup, item: JobPoUploadMissingItem) => {
+    const session = uploadSessionRef.current
+    const mark = (state: JobPoUploadQuickAdd) => {
+      if (uploadSessionRef.current !== session) return
+      setPoUpload((current) =>
+        current?.phase === "report"
+          ? { ...current, quickAdds: { ...current.quickAdds, [quickAddKey(group.kind, item.value)]: state } }
+          : current,
+      )
+    }
+
+    mark({ status: "saving" })
+    try {
+      const token = readToken()
+      if (!token) return
+
+      const call = { apiUrl, accessToken: token, organizationId }
+      const id = item.existingId
+      if (item.reason === "inactive" && id) {
+        // The record keeps its own values; only its active flag changes.
+        if (group.kind === "style") {
+          const style = await fetchStyle({ ...call, id })
+          await updateStyle({ ...call, id, payload: { ...styleFormValuesFromRecord(style), isActive: true } })
+        } else if (group.kind === "color") {
+          const color = await fetchColor({ ...call, id })
+          await updateColor({
+            ...call,
+            id,
+            payload: {
+              colorName: color.colorName,
+              colorDisplayName: color.colorDisplayName ?? "",
+              colorDescription: color.colorDescription ?? "",
+              colorHexCode: color.colorHexCode ?? "",
+              isActive: true,
+            },
+          })
+        } else {
+          const size = await fetchSize({ ...call, id })
+          await updateSize({
+            ...call,
+            id,
+            payload: { sizeName: size.sizeName, serialNo: size.serialNo == null ? "" : String(size.serialNo), isActive: true },
+          })
+        }
+      } else if (group.kind === "style") {
+        // A new style belongs to the job's buyer and the organization's default currency.
+        if (!editorBuyerId) throw new Error("Select the job's buyer first: a new style belongs to it.")
+        const currencyId = item.fields?.currencyId
+        if (!currencyId) throw new Error("This organization has no default currency; a new style needs one.")
+        await createStyle({
+          ...call,
+          payload: {
+            ...EMPTY_STYLE_FORM_VALUES,
+            buyerId: editorBuyerId,
+            styleNo: item.value,
+            styleName: item.fields?.styleName ?? "",
+            currencyId,
+            isActive: true,
+          },
+        })
+      } else if (group.kind === "color") {
+        await createColor({
+          ...call,
+          payload: { colorName: item.value, colorDisplayName: item.value, colorDescription: "", colorHexCode: "", isActive: true },
+        })
+      } else {
+        await createSize({ ...call, payload: { sizeName: item.value, isActive: true } })
+      }
+      mark({ status: "saved" })
+    } catch (caught) {
+      const message = errorMessage(caught, `Unable to save the ${group.label.toLowerCase()} right now.`)
+      if (handleAuthFailure(message)) return
+      mark({ status: "failed", message })
+    }
+  }, [apiUrl, editorBuyerId, handleAuthFailure, organizationId, readToken])
+
+  // The checked lines the form already has (same PO, style, color and size): adding updates them.
+  const existingUploadLineCount = useMemo(() => {
+    if (poUpload?.phase !== "verified") return 0
+    const keys = new Set(editorValues.jobDetails.map(jobLineKey))
+    return poUpload.verified.rows.filter((row) => keys.has(jobLineKey(row))).length
+  }, [editorValues.jobDetails, poUpload])
+
+  /**
+   * Puts the checked lines into the form; the job's own Save saves them. A line the form already has is updated in
+   * place (keeping its id, so the save updates it), so uploading the same file again repeats nothing.
+   */
+  const addPoUploadLines = useCallback(() => {
+    if (poUpload?.phase !== "verified") return
+    const jobDetails = [...editorValues.jobDetails]
+    const indexByKey = new Map<string, number>()
+    jobDetails.forEach((line, index) => {
+      const key = jobLineKey(line)
+      if (!indexByKey.has(key)) indexByKey.set(key, index)
+    })
+
+    let added = 0
+    let updated = 0
+    for (const row of poUpload.verified.rows) {
+      const key = jobLineKey(row)
+      const index = indexByKey.get(key)
+      if (index === undefined) {
+        indexByKey.set(key, jobDetails.length)
+        jobDetails.push({ ...row, id: crypto.randomUUID() })
+        added += 1
+      } else {
+        jobDetails[index] = { ...row, id: jobDetails[index].id }
+        updated += 1
+      }
+    }
+
+    setEditorValues({ ...editorValues, jobDetails, totalPoQty: totalQuantity(jobDetails) })
+    const parts = [
+      added ? `${added} ${added === 1 ? "line" : "lines"} added` : "",
+      updated ? `${updated} ${updated === 1 ? "line" : "lines"} updated` : "",
+    ].filter(Boolean)
+    toast.success(`${parts.join(", ")}. Save the job to keep them.`)
+    closePoUpload()
+  }, [closePoUpload, editorValues, poUpload])
+
+  // ---------- export ----------
+
+  /** The jobs the active list's filters match, a row per job line, as an .xlsx. */
+  const exportJobs = useCallback(async () => {
+    const token = readToken()
+    if (!token) return
+
+    setExporting(true)
+    try {
+      const blob = await downloadJobsExport({ apiUrl, accessToken: token, filters: activeFilters, organizationId })
+      saveFile(blob, `jobs-${localDay()}.xlsx`)
+      toast.success("Job export downloaded.")
+    } catch (caught) {
+      const message = errorMessage(caught, "Unable to export the jobs right now.")
+      if (!handleAuthFailure(message)) toast.error(message)
+    } finally {
+      setExporting(false)
+    }
+  }, [activeFilters, apiUrl, handleAuthFailure, organizationId, readToken])
+
+  // ---------- PO summary ----------
 
   async function searchPoSummary(poNumber: string): Promise<JobPoSummaryResult> {
-    const token = window.localStorage.getItem("access_token")
-    if (!token) {
-      handleAuthFailure("Your session expired. Please sign in again.")
-      throw new Error("Your session expired. Please sign in again.")
-    }
+    const token = readToken()
+    if (!token) throw new Error("Your session expired. Please sign in again.")
 
     try {
-      return await fetchJobPoSummary({
-        apiUrl,
-        accessToken: token,
-        pono: poNumber,
-        organizationId: selectedOrganizationId || undefined,
-      })
-    } catch (caughtError) {
-      const message = caughtError instanceof Error ? caughtError.message : "Unable to load PO summary right now."
-      handleAuthFailure(message)
-      throw caughtError
+      return await fetchJobPoSummary({ apiUrl, accessToken: token, pono: poNumber, organizationId })
+    } catch (caught) {
+      handleAuthFailure(errorMessage(caught, "Unable to load PO summary right now."))
+      throw caught
     }
   }
 
+  /** The PO summary's search as an .xlsx (the dialog shows its spinner while this runs). */
+  const exportPoSummary = useCallback(async (poNumber: string) => {
+    const token = readToken()
+    if (!token) return
+
+    try {
+      const blob = await downloadJobPoSummaryExport({ apiUrl, accessToken: token, pono: poNumber, organizationId })
+      const name = poNumber.replace(/[^A-Za-z0-9_-]+/g, "-")
+      saveFile(blob, `po-summary-${name}-${localDay()}.xlsx`)
+      toast.success("PO summary export downloaded.")
+    } catch (caught) {
+      const message = errorMessage(caught, "Unable to export the PO summary right now.")
+      if (!handleAuthFailure(message)) toast.error(message)
+    }
+  }, [apiUrl, handleAuthFailure, organizationId, readToken])
+
   const loadRecentPoSummaryOptions = useCallback(
-    async (limit: number) => {
-      const token = window.localStorage.getItem("access_token")
-      if (!token) {
-        handleAuthFailure("Your session expired. Please sign in again.")
-        throw new Error("Your session expired. Please sign in again.")
-      }
+    async (optionLimit: number) => {
+      const token = readToken()
+      if (!token) throw new Error("Your session expired. Please sign in again.")
 
       try {
         const response = await fetchJobs({
           apiUrl,
           accessToken: token,
           page: 1,
-          limit: Math.max(limit * 5, 50),
+          limit: Math.max(optionLimit * 5, 50),
           filters: {},
-          organizationId: selectedOrganizationId || undefined,
+          organizationId,
         })
 
-        const recentOptions = new Map<
-          string,
-          { label: string; value: string; jobIds: Set<string>; rowCount: number }
-        >()
-
+        const recentOptions = new Map<string, { label: string; value: string; jobIds: Set<string>; rowCount: number }>()
         for (const job of response.items) {
           for (const detail of job.jobDetails ?? []) {
             const poNumber = detail.purchaseOrder?.pono?.trim()
             if (!poNumber) continue
-
-            const currentOption = recentOptions.get(poNumber) ?? {
-              label: poNumber,
-              value: poNumber,
-              jobIds: new Set<string>(),
-              rowCount: 0,
-            }
-
-            currentOption.jobIds.add(job.id)
-            currentOption.rowCount += 1
-            recentOptions.set(poNumber, currentOption)
+            const option = recentOptions.get(poNumber) ?? { label: poNumber, value: poNumber, jobIds: new Set<string>(), rowCount: 0 }
+            option.jobIds.add(job.id)
+            option.rowCount += 1
+            recentOptions.set(poNumber, option)
           }
         }
 
         return Array.from(recentOptions.values())
-          .slice(0, limit)
-          .map(({ jobIds, rowCount, ...option }) => ({
-            ...option,
-            jobCount: jobIds.size,
-            rowCount,
-          }))
-      } catch (caughtError) {
-        const message = caughtError instanceof Error ? caughtError.message : "Unable to load recent PO numbers right now."
-        if (!handleAuthFailure(message)) throw caughtError
-        throw caughtError
+          .slice(0, optionLimit)
+          .map(({ jobIds, rowCount, ...option }) => ({ ...option, jobCount: jobIds.size, rowCount }))
+      } catch (caught) {
+        handleAuthFailure(errorMessage(caught, "Unable to load recent PO numbers right now."))
+        throw caught
       }
     },
-    [apiUrl, handleAuthFailure, selectedOrganizationId]
+    [apiUrl, handleAuthFailure, organizationId, readToken],
   )
 
   const openPoSummaryDialog = useCallback((job?: JobRecord | null) => {
@@ -950,172 +1061,226 @@ export function JobWorkspace({ apiUrl }: { apiUrl: string }) {
     setPoSummaryOpen(true)
   }, [])
 
-  function requestSoftDelete(job: JobRecord) {
-    if (!accessRules?.canDelete) {
-      toast.error("You do not have permission to delete purchase orders.")
-      return
-    }
-    setDeleteTarget(job)
-  }
+  // ---------- delete / restore ----------
 
-  async function confirmSoftDelete() {
+  const confirmSoftDelete = useCallback(async () => {
     if (!deleteTarget || deleteWorking) return
     setDeleteWorking(true)
+
     try {
-      const token = window.localStorage.getItem("access_token")
-      if (!token) {
-        handleAuthFailure("Your session expired. Please sign in again.")
-        return
-      }
-      await softDeleteJob({ apiUrl, accessToken: token, id: deleteTarget.id, organizationId: selectedOrganizationId || undefined })
-      setRecentlyDeletedJob(deleteTarget)
+      const token = readToken()
+      if (!token) return
+
+      await softDeleteJob({ apiUrl, accessToken: token, id: deleteTarget.id, organizationId })
+      setRecentlyDeleted(deleteTarget)
       setDeleteTarget(null)
-      toast.success("Purchase order moved to recently deleted.")
+      toast.success("Job moved to recently deleted.")
       triggerRefresh()
-    } catch (caughtError) {
-      const message = caughtError instanceof Error ? caughtError.message : "Unable to delete purchase order right now."
+    } catch (caught) {
+      const message = errorMessage(caught, "Unable to delete the job right now.")
       if (!handleAuthFailure(message)) toast.error(message)
     } finally {
       setDeleteWorking(false)
     }
-  }
+  }, [apiUrl, deleteTarget, deleteWorking, handleAuthFailure, organizationId, readToken, triggerRefresh])
 
-  function openPendingActionDialog(job: JobRecord, mode: PendingDeleteMode) {
-    setPendingActionTarget(job)
-    setPendingActionMode(mode)
-  }
+  const openPendingAction = useCallback((job: JobRecord, mode: DeletedJobActionMode) => {
+    setPendingTarget(job)
+    setPendingMode(mode)
+  }, [])
 
-  async function confirmPendingAction() {
-    if (!pendingActionTarget || !pendingActionMode || pendingActionWorking) return
-    setPendingActionWorking(true)
+  const confirmPendingAction = useCallback(async () => {
+    if (!pendingTarget || !pendingMode || pendingWorking) return
+    setPendingWorking(true)
+
     try {
-      const token = window.localStorage.getItem("access_token")
-      if (!token) {
-        handleAuthFailure("Your session expired. Please sign in again.")
-        return
-      }
-      if (pendingActionMode === "restore") {
-        await restoreJob({ apiUrl, accessToken: token, id: pendingActionTarget.id, organizationId: selectedOrganizationId || undefined })
-        toast.success("Purchase order restored successfully.")
+      const token = readToken()
+      if (!token) return
+
+      if (pendingMode === "restore") {
+        await restoreJob({ apiUrl, accessToken: token, id: pendingTarget.id, organizationId })
+        toast.success("Job restored successfully.")
       } else {
-        await permanentlyDeleteJob({ apiUrl, accessToken: token, id: pendingActionTarget.id, organizationId: selectedOrganizationId || undefined })
-        toast.success("Purchase order deleted permanently.")
+        await permanentlyDeleteJob({ apiUrl, accessToken: token, id: pendingTarget.id, organizationId })
+        toast.success("Job deleted permanently.")
       }
-      setPendingActionTarget(null)
-      setPendingActionMode(null)
+
+      if (recentlyDeleted?.id === pendingTarget.id) setRecentlyDeleted(null)
+      setPendingTarget(null)
+      setPendingMode(null)
       triggerRefresh()
-    } catch (caughtError) {
-      const message = caughtError instanceof Error ? caughtError.message : "Unable to complete delete action right now."
+    } catch (caught) {
+      const message = errorMessage(caught, "Unable to complete the delete action right now.")
       if (!handleAuthFailure(message)) toast.error(message)
     } finally {
-      setPendingActionWorking(false)
+      setPendingWorking(false)
     }
-  }
+  }, [apiUrl, handleAuthFailure, organizationId, pendingMode, pendingTarget, pendingWorking, readToken, recentlyDeleted, triggerRefresh])
 
   const activeTotal = meta?.total ?? jobs.length
   const deletedTotal = deletedMeta?.total ?? deletedJobs.length
-  const activeCount = useMemo(() => jobs.filter((job) => job.isActive !== false && !job.deleted_at).length, [jobs])
+  const activeOnPage = jobs.filter((job) => job.isActive !== false).length
 
-  if ((loadingAccessRules || loadingJobs) && jobs.length === 0 && (loadingAccessRules || loadingDeletedJobs) && deletedJobs.length === 0 && !error && !deletedError && !accessError) {
-    return <WorkspaceSkeleton />
-  }
+  // The state shown instead of the tables, if any.
+  const problem =
+    access && !access.canView
+      ? {
+          title: "Job Entry access unavailable",
+          description: loadedAccess?.error || "You do not have permission to view the Job Entry menu for the selected organization.",
+          actionLabel: "Retry",
+        }
+      : error
+        ? { title: "Unable to load jobs", description: error, actionLabel: "Try again" }
+        : null
+
+  // Nothing of this organization has finished loading yet (also while redirecting to sign-in).
+  const starting = !problem && (!access || !loaded || loaded.organizationId !== organizationId)
+
+  const header = (
+    <ModulePageHeader
+      eyebrow="Merchandising orders"
+      title="Job Entry"
+      description="Create, review, and maintain job entry records for the selected organization."
+      badges={
+        problem
+          ? []
+          : [
+              { label: `Total ${activeTotal}`, variant: "secondary" },
+              { label: `Active ${activeOnPage}` },
+              { label: `Deleted ${deletedTotal}` },
+              ...(recentlyDeleted ? [{ label: "Recently deleted", variant: "destructive" as const }] : []),
+            ]
+      }
+      onRefresh={triggerRefresh}
+      actions={
+        problem ? null : (
+          <>
+            <Button type="button" variant="outline" size="sm" className="rounded-xl" onClick={() => openPoSummaryDialog()}>
+              <Search className="size-3.5" />
+              PO Summary
+            </Button>
+            {/* The jobs the filters below match, a row per job line. */}
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="rounded-xl"
+              disabled={exporting}
+              onClick={() => void exportJobs()}
+            >
+              {exporting ? <Loader2 className="size-3.5 animate-spin" /> : <Download className="size-3.5" />}
+              Export
+            </Button>
+          </>
+        )
+      }
+      onCreate={!problem && access?.canCreate ? openCreateDialog : undefined}
+      createLabel="New job"
+    />
+  )
 
   return (
     <div className="flex h-full min-h-0 flex-col overflow-hidden">
       <ScrollArea className="h-full">
-        <div className="space-y-6 p-4 sm:p-6 lg:p-8">
-          <Card className="overflow-hidden border-white/60 bg-white/85 shadow-[0_20px_80px_rgba(15,23,42,0.08)] backdrop-blur dark:border-white/10 dark:bg-slate-950/75">
-            <CardContent className="p-4 sm:p-8 sm:py-2">
-              <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-                <div className="space-y-1.5">
-                  <p className="text-sm font-medium uppercase tracking-[0.18em] text-slate-500 dark:text-slate-400">Merchandising orders</p>
-                  <h1 className="text-2xl font-semibold tracking-tight text-slate-950 dark:text-white sm:text-4xl">Job Entry</h1>
-                  <p className="max-w-2xl text-sm leading-6 text-slate-600 dark:text-slate-300">Create, review, and maintain job entry records.</p>
-                  <div className="flex flex-wrap gap-2 pt-2">
-                    <Badge variant="secondary" className="rounded-full px-3 py-1">Total {activeTotal}</Badge>
-                    <Badge variant="outline" className="rounded-full px-3 py-1">Active {activeCount}</Badge>
-                    <Badge variant="outline" className="rounded-full px-3 py-1">Deleted {deletedTotal}</Badge>
-                    {recentlyDeletedJob ? <Badge variant="destructive" className="rounded-full px-3 py-1">Recently deleted</Badge> : null}
-                  </div>
-                </div>
-            <div className="flex flex-col gap-3 sm:flex-row">
-              <Button type="button" variant="outline" onClick={triggerRefresh} className="rounded-xl"><RefreshCcw className="size-3.5" /> Refresh</Button>
-                  <Button type="button" variant="outline" onClick={() => openPoSummaryDialog()} className="rounded-xl"><Search className="size-3.5" /> PO Summary</Button>
-                  {accessRules?.canCreate ? <Button type="button" onClick={openCreateDialog} className="rounded-xl"><Plus className="size-3.5" /> New job</Button> : null}
-                </div>
-              </div>
-            </CardContent>
-          </Card>
+        <div className={PAGE_CLASS}>
+          {starting ? (
+            <PageSkeleton />
+          ) : problem ? (
+            <>
+              {header}
+              <EmptyState
+                title={problem.title}
+                description={problem.description}
+                actionLabel={problem.actionLabel}
+                onAction={triggerRefresh}
+              />
+            </>
+          ) : (
+            <>
+              {header}
 
-          {accessError && !accessRules?.canView ? (
-            <Card><CardContent className="p-6 text-sm text-destructive">{accessError}</CardContent></Card>
-          ) : null}
+              {recentlyDeleted ? (
+                <Card className="border-amber-200 bg-amber-50/80 shadow-sm dark:border-amber-500/30 dark:bg-amber-500/10">
+                  <CardContent className="p-4 sm:p-5">
+                    <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+                      <div className="space-y-1">
+                        <p className="text-sm font-semibold text-amber-950 dark:text-amber-50">Recently deleted job</p>
+                        <p className="text-sm text-amber-900/80 dark:text-amber-100/85">
+                          {getJobLabel(recentlyDeleted)} was soft deleted and can still be restored.
+                        </p>
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        {access?.canUpdate ? (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            className="rounded-xl border-amber-300 bg-white/70 text-amber-950 hover:bg-white dark:border-amber-400/40 dark:bg-transparent dark:text-amber-50"
+                            onClick={() => openPendingAction(recentlyDeleted, "restore")}
+                          >
+                            <Undo2 className="size-3.5" />
+                            Restore
+                          </Button>
+                        ) : null}
+                        {access?.canDelete ? (
+                          <Button
+                            type="button"
+                            variant="destructive"
+                            className="rounded-xl"
+                            onClick={() => openPendingAction(recentlyDeleted, "permanent")}
+                          >
+                            <Trash2 className="size-3.5" />
+                            Delete permanently
+                          </Button>
+                        ) : null}
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+              ) : null}
 
-          {recentlyDeletedJob ? (
-            <Card className="border-amber-200 bg-amber-50/80 shadow-sm dark:border-amber-500/30 dark:bg-amber-500/10">
-              <CardContent className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between">
-                <p className="text-sm text-amber-900 dark:text-amber-100">{getJobLabel(recentlyDeletedJob)} was soft deleted and can still be restored.</p>
-                <div className="flex gap-2">
-                  <Button type="button" variant="outline" className="rounded-xl" onClick={() => openPendingActionDialog(recentlyDeletedJob, "restore")}><Undo2 className="size-3.5" /> Restore</Button>
-                  <Button type="button" variant="destructive" className="rounded-xl" onClick={() => openPendingActionDialog(recentlyDeletedJob, "permanent")}><Trash2 className="size-3.5" /> Delete permanently</Button>
-                </div>
-              </CardContent>
-            </Card>
-          ) : null}
+              <ActiveJobsSection
+                data={jobs}
+                meta={meta}
+                loading={loading}
+                page={page}
+                limit={limit}
+                filters={activeFilters}
+                access={access ?? NO_ACCESS}
+                loadFactoryOptions={loadFactoryOptions}
+                loadBuyerOptions={loadBuyerOptions}
+                loadEmployeeOptions={loadEmployeeOptions}
+                onFilterChange={(next) => {
+                  setActiveFilters(next)
+                  setPage(1)
+                }}
+                onPageChange={setPage}
+                onLimitChange={setLimit}
+                onEdit={openEditDialog}
+                onDelete={setDeleteTarget}
+                onOpenPoSummary={openPoSummaryDialog}
+              />
 
-          {error ? <Card><CardContent className="p-6 text-sm text-destructive">{error}</CardContent></Card> : null}
-
-          <ActiveJobsSection
-            jobs={jobs}
-            meta={meta}
-            page={page}
-            limit={limit}
-            loadingJobs={loadingJobs}
-            draftFilters={draftFilters}
-            activeFilters={activeFilters}
-            loadFactoryOptions={loadFactoryOptions}
-            loadBuyerOptions={loadBuyerOptions}
-            loadEmployeeOptions={loadEmployeeOptions}
-            onDraftFiltersChange={setDraftFilters}
-            onActiveFiltersChange={setActiveFilters}
-            onPageChange={setPage}
-            onLimitChange={setLimit}
-            onCreateJob={openCreateDialog}
-            onEditJob={openEditDialog}
-            onDeleteJob={requestSoftDelete}
-            onOpenPoSummary={openPoSummaryDialog}
-            onResetFilters={() => {
-              setDraftFilters(DEFAULT_FILTERS)
-              setActiveFilters(DEFAULT_FILTERS)
-              setPage(1)
-            }}
-            canCreateJob={Boolean(accessRules?.canCreate)}
-            canUpdateJob={Boolean(accessRules?.canUpdate)}
-            canDeleteJob={Boolean(accessRules?.canDelete)}
-          />
-
-          {accessRules?.canView ? (
-            <DeletedJobsSection
-              deletedJobs={deletedJobs}
-              deletedMeta={deletedMeta}
-              deletedPage={deletedPage}
-              deletedLimit={deletedLimit}
-              loadingDeletedJobs={loadingDeletedJobs}
-              deletedError={deletedError}
-              deletedDraftFilters={deletedDraftFilters}
-              deletedActiveFilters={deletedActiveFilters}
-              loadFactoryOptions={loadFactoryOptions}
-              loadBuyerOptions={loadBuyerOptions}
-              loadEmployeeOptions={loadEmployeeOptions}
-              onDeletedDraftFiltersChange={setDeletedDraftFilters}
-              onDeletedActiveFiltersChange={setDeletedActiveFilters}
-              onDeletedPageChange={setDeletedPage}
-              onDeletedLimitChange={setDeletedLimit}
-              onOpenAction={openPendingActionDialog}
-              canRestoreJob={Boolean(accessRules?.canUpdate)}
-              canPermanentlyDeleteJob={Boolean(accessRules?.canDelete)}
-            />
-          ) : null}
+              <DeletedJobsSection
+                data={deletedJobs}
+                meta={deletedMeta}
+                loading={loading}
+                page={deletedPage}
+                limit={deletedLimit}
+                filters={deletedFilters}
+                access={access ?? NO_ACCESS}
+                loadFactoryOptions={loadFactoryOptions}
+                loadBuyerOptions={loadBuyerOptions}
+                loadEmployeeOptions={loadEmployeeOptions}
+                onFilterChange={(next) => {
+                  setDeletedFilters(next)
+                  setDeletedPage(1)
+                }}
+                onPageChange={setDeletedPage}
+                onLimitChange={setDeletedLimit}
+                onOpenAction={openPendingAction}
+              />
+            </>
+          )}
         </div>
       </ScrollArea>
 
@@ -1141,40 +1306,36 @@ export function JobWorkspace({ apiUrl }: { apiUrl: string }) {
         onFactoryOptionChange={setSelectedFactory}
         onBuyerOptionChange={setSelectedBuyer}
         onMerchandiserOptionChange={setSelectedMerchandiser}
-        onValuesChange={(values) => {
-          const totalPoQty = values.jobDetails.reduce((total, detail) => total + (Number(detail.quantity) || 0), 0)
-          if (editorSuggestedJobNo && values.jobNo !== editorValues.jobNo) {
-            setEditorSuggestedJobNo("")
-            setEditorErrors((currentErrors) => currentErrors.filter((error) => !error.message.includes("next available job number")))
-          }
-          setEditorValues({ ...values, totalPoQty: String(totalPoQty) })
-        }}
+        onValuesChange={updateEditorValues}
         onAiAssistFileAnalyze={analyzeAiAssistFile}
         onAiAssistRowResolve={({ row, buyerId }) => resolveAiAssistRowMasterData({ row, buyerId })}
-        onPoDetailsTemplateDownload={downloadPoDetailsTemplate}
-        onPoDetailsTemplateUpload={uploadPoDetailsTemplate}
-        onPoDetailsMissingSetupSave={savePoDetailsMissingSetup}
+        poTemplateDownloading={poTemplateDownloading}
+        poUploadChecking={poUpload?.phase === "verifying"}
+        onPoTemplateDownload={() => void downloadPoTemplate()}
+        onPoUploadPick={(file) => void pickPoUpload(file)}
+        poUploadDialog={
+          <JobPoUploadDialog
+            upload={poUpload}
+            onQuickAdd={(group, item) => void quickAddPoSetup(group, item)}
+            onPick={(file) => void pickPoUpload(file)}
+            onVerify={() => {
+              if (poUpload) void verifyPoUpload(poUpload.file)
+            }}
+            onAddLines={addPoUploadLines}
+            existingLineCount={existingUploadLineCount}
+            onClose={closePoUpload}
+          />
+        }
         loadRecentPoOptions={loadRecentPoSummaryOptions}
         onPoSummarySearch={searchPoSummary}
+        onPoSummaryExport={exportPoSummary}
         onUseSuggestedJobNo={(nextJobNo) => {
-          setEditorValues((currentValues) => ({ ...currentValues, jobNo: nextJobNo }))
+          setEditorValues((current) => ({ ...current, jobNo: nextJobNo }))
           setEditorSuggestedJobNo("")
-          setEditorErrors((currentErrors) => currentErrors.filter((error) => !error.message.includes("next available job number")))
+          setEditorErrors((current) => current.filter((error) => !isSuggestedJobNoError(error)))
         }}
         onOpenChange={(open) => {
-          setEditorOpen(open)
-          if (!open) {
-            setEditorValues(DEFAULT_FORM_VALUES)
-            setSelectedFactory(null)
-            setSelectedBuyer(null)
-            setSelectedMerchandiser(null)
-            setEditorJobNo("")
-            setEditorSuggestedJobNo("")
-            setEditorErrors([])
-            setEditorLoading(false)
-            setEditorSubmitting(false)
-            setEditingId(null)
-          }
+          if (!open) closeEditor()
         }}
         onSubmit={() => void submitEditor(editorValues)}
       />
@@ -1184,13 +1345,12 @@ export function JobWorkspace({ apiUrl }: { apiUrl: string }) {
           open={poSummaryOpen}
           onOpenChange={(open) => {
             setPoSummaryOpen(open)
-            if (!open) {
-              setPoSummaryInitialPoNumbers([])
-            }
+            if (!open) setPoSummaryInitialPoNumbers([])
           }}
           loadRecentPoOptions={loadRecentPoSummaryOptions}
           initialPoNumbers={poSummaryInitialPoNumbers}
           onSearch={searchPoSummary}
+          onExport={exportPoSummary}
         />
       ) : null}
 
@@ -1204,15 +1364,15 @@ export function JobWorkspace({ apiUrl }: { apiUrl: string }) {
         onConfirm={confirmSoftDelete}
       />
 
-      <RecentlyDeletedDialog
-        open={Boolean(pendingActionTarget && pendingActionMode)}
-        action={pendingActionMode ?? "restore"}
-        job={pendingActionTarget}
-        working={pendingActionWorking}
+      <DeletedActionDialog
+        open={Boolean(pendingTarget && pendingMode)}
+        action={pendingMode ?? "restore"}
+        job={pendingTarget}
+        working={pendingWorking}
         onOpenChange={(open) => {
           if (!open) {
-            setPendingActionTarget(null)
-            setPendingActionMode(null)
+            setPendingTarget(null)
+            setPendingMode(null)
           }
         }}
         onConfirm={confirmPendingAction}
