@@ -1,7 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
-import { Download, Loader2, Search, Trash2, Undo2 } from "lucide-react"
+import { Loader2, Search, Trash2, Undo2 } from "lucide-react"
 import { toast } from "sonner"
 
 import type { AppComboboxLoadParams, AppComboboxOption } from "@/components/app-combobox"
@@ -970,23 +970,24 @@ export function JobWorkspace({ apiUrl }: { apiUrl: string }) {
 
   // ---------- export ----------
 
-  /** The jobs the active list's filters match, a row per job line, as an .xlsx. */
-  const exportJobs = useCallback(async () => {
+  /** The job open in the editor (edit mode), a row per job line as saved, as an .xlsx. */
+  const exportJob = useCallback(async (jobId: string, jobNo: string) => {
     const token = readToken()
     if (!token) return
 
     setExporting(true)
     try {
-      const blob = await downloadJobsExport({ apiUrl, accessToken: token, filters: activeFilters, organizationId })
-      saveFile(blob, `jobs-${localDay()}.xlsx`)
+      const blob = await downloadJobsExport({ apiUrl, accessToken: token, filters: {}, jobId, organizationId })
+      const name = jobNo.trim().replace(/[^A-Za-z0-9._-]+/g, "-") || "job"
+      saveFile(blob, `job-${name}-${localDay()}.xlsx`)
       toast.success("Job export downloaded.")
     } catch (caught) {
-      const message = errorMessage(caught, "Unable to export the jobs right now.")
+      const message = errorMessage(caught, "Unable to export the job right now.")
       if (!handleAuthFailure(message)) toast.error(message)
     } finally {
       setExporting(false)
     }
-  }, [activeFilters, apiUrl, handleAuthFailure, organizationId, readToken])
+  }, [apiUrl, handleAuthFailure, organizationId, readToken])
 
   // ---------- PO summary ----------
 
@@ -1159,18 +1160,6 @@ export function JobWorkspace({ apiUrl }: { apiUrl: string }) {
               <Search className="size-3.5" />
               PO Summary
             </Button>
-            {/* The jobs the filters below match, a row per job line. */}
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="rounded-xl"
-              disabled={exporting}
-              onClick={() => void exportJobs()}
-            >
-              {exporting ? <Loader2 className="size-3.5 animate-spin" /> : <Download className="size-3.5" />}
-              Export
-            </Button>
           </>
         )
       }
@@ -1329,6 +1318,8 @@ export function JobWorkspace({ apiUrl }: { apiUrl: string }) {
         loadRecentPoOptions={loadRecentPoSummaryOptions}
         onPoSummarySearch={searchPoSummary}
         onPoSummaryExport={exportPoSummary}
+        onExport={editorMode === "edit" && editingId ? () => void exportJob(editingId, editorValues.jobNo || editorJobNo || "") : undefined}
+        exporting={exporting}
         onUseSuggestedJobNo={(nextJobNo) => {
           setEditorValues((current) => ({ ...current, jobNo: nextJobNo }))
           setEditorSuggestedJobNo("")

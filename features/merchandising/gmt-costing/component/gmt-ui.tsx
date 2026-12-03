@@ -4,6 +4,7 @@
 
 import { useState, type ReactNode } from "react"
 
+import { APP_FORM_SECTION_BODY_CLASS, APP_FORM_SECTION_CARD_CLASS, APP_FORM_SECTION_HEADER_CLASS } from "@/components/app-form-section"
 import { AppCombobox, type AppComboboxLoadParams, type AppComboboxOption } from "@/components/app-combobox"
 import { Input } from "@/components/ui/input"
 import { cn } from "@/lib/utils"
@@ -13,8 +14,10 @@ export const INPUT_CLASS = "h-7 w-full min-w-0 rounded-md px-2 text-xs"
 export const CELL_INPUT_CLASS = "h-7 w-full min-w-0 rounded-sm px-1.5 text-xs"
 export const COMBO_CONTENT_CLASS =
   "overflow-hidden rounded-2xl border border-slate-200 bg-white/95 shadow-[0_18px_45px_rgba(15,23,42,0.14)] ring-1 ring-slate-950/5 backdrop-blur dark:border-white/10 dark:bg-slate-950/95"
-export const SECTION_CARD_CLASS =
-  "max-w-full min-w-0 scroll-mt-3 overflow-hidden rounded-lg border-slate-200/70 bg-white/75 shadow-none dark:border-white/10 dark:bg-[#17131d]/80"
+/** A section card and its header / body: the shared compact ones (components/app-form-section.ts). */
+export const SECTION_CARD_CLASS = APP_FORM_SECTION_CARD_CLASS
+export const SECTION_HEADER_CLASS = APP_FORM_SECTION_HEADER_CLASS
+export const SECTION_BODY_CLASS = APP_FORM_SECTION_BODY_CLASS
 export const TH_CLASS = "px-1.5 py-2 text-left font-medium whitespace-nowrap text-foreground"
 export const TD_CLASS = "px-1.5 py-1 align-middle"
 /** A dialog's header and footer bars, and its footer buttons (full size on mobile, compact from sm up). */

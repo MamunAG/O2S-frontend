@@ -5,6 +5,7 @@ import "./globals.css"
 import { Toaster } from "@/components/ui/sonner"
 import { ThemeProvider } from "@/components/theme-provider"
 import { O2sApiBridge } from "@/components/o2s-api-bridge"
+import { QueryProvider } from "@/components/query-provider"
 import { cn } from "@/lib/utils";
 
 const figtree = Figtree({ subsets: ['latin'], variable: '--font-sans' })
@@ -37,7 +38,9 @@ export default function RootLayout({
     >
       <body suppressHydrationWarning>
         <O2sApiBridge />
-        <ThemeProvider>{children}</ThemeProvider>
+        <ThemeProvider>
+          <QueryProvider>{children}</QueryProvider>
+        </ThemeProvider>
         <Toaster richColors closeButton />
       </body>
     </html>

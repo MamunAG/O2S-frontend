@@ -9,6 +9,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { BadgeDollarSign, Calculator, FileText, History, Info, Layers, Loader2, MessageSquare, Paperclip, Percent, Users } from "lucide-react"
 import { toast } from "sonner"
 
+import { APP_FORM_SECTION_BODY_CLASS, APP_FORM_SECTION_HEADER_CLASS } from "@/components/app-form-section"
 import type { AppComboboxLoadParams, AppComboboxOption } from "@/components/app-combobox"
 import { AppListPageLink } from "@/components/app-list-page-link"
 import { AppConfirmDialog } from "@/components/app-confirm-dialog"
@@ -38,7 +39,8 @@ import {
   uploadFile,
   type ApiContext,
 } from "../../gmt-costing/gmt-costing.api"
-import { costingFromDto, isFabricGroup, processGroupsOf, readSettings } from "../../gmt-costing/gmt-costing.calc"
+import { costingFromDto, isFabricGroup, processGroupsOf } from "../../gmt-costing/gmt-costing.calc"
+import { useGmtCostingSettings } from "../../gmt-costing/gmt-costing.settings"
 import type { AccessRules, CostScope } from "../../gmt-costing/gmt-costing.types"
 import {
   createGmtBudget,
@@ -137,7 +139,8 @@ export function GmtBudgetFormDialog({
   const [confirmClose, setConfirmClose] = useState(false)
   const [activeSection, setActiveSection] = useState<SectionId>("master")
   const sectionRefs = useRef<Partial<Record<SectionId, HTMLElement | null>>>({})
-  const settings = useMemo(() => readSettings(), [])
+  // the GMT costing screen's calculation settings (page settings in the database)
+  const { settings } = useGmtCostingSettings(ctx)
 
   const fail = useCallback(
     (caught: unknown, fallback: string) => {
@@ -370,10 +373,10 @@ export function GmtBudgetFormDialog({
   function section(id: SectionId, heading: string, body: React.ReactNode) {
     return (
       <Card ref={(el) => { sectionRefs.current[id] = el }} id={`gmt-budget-${id}`} className={SECTION_CARD_CLASS}>
-        <CardHeader className="px-4 pt-3 pb-2">
+        <CardHeader className={APP_FORM_SECTION_HEADER_CLASS}>
           <CardTitle className="text-sm">{heading}</CardTitle>
         </CardHeader>
-        <CardContent className="max-w-full min-w-0 px-3 pb-3 sm:px-4">{body}</CardContent>
+        <CardContent className={APP_FORM_SECTION_BODY_CLASS}>{body}</CardContent>
       </Card>
     )
   }

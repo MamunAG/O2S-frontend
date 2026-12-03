@@ -10,6 +10,8 @@ import { toast } from "sonner"
 
 import type { AppComboboxLoadParams, AppComboboxOption } from "@/components/app-combobox"
 import { AppCombobox } from "@/components/app-combobox"
+import { AppListPageLink } from "@/components/app-list-page-link"
+import { AppRowDragHandle, moveItem, useRowReorder } from "@/components/app-row-reorder"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -89,6 +91,18 @@ export function EmptyRow({ span, text }: { span: number; text: string }) {
   )
 }
 
+/** A row's SL cell: the drag grip (hidden while read-only) and the row number. */
+function SlCell({ index, handle }: { index: number; handle: ReturnType<ReturnType<typeof useRowReorder>["handleProps"]> }) {
+  return (
+    <td className={TD_CLASS}>
+      <div className="flex items-center gap-1">
+        <AppRowDragHandle {...handle} />
+        <span className="tabular-nums">{index + 1}</span>
+      </div>
+    </td>
+  )
+}
+
 export function RemoveButton({ onClick, label }: { onClick: () => void; label: string }) {
   return (
     <Button type="button" variant="ghost" size="icon-sm" aria-label={label} onClick={onClick}>
@@ -118,13 +132,14 @@ export function OtherCostSection({
   const hasCostScopes = useMemo(() => scopes.some((s) => s.isOtherTypeCost), [scopes])
   const patch = (id: string, change: Partial<GmtOtherCost>) => onChange(rows.map((r) => (r.clientId === id ? { ...r, ...change } : r)))
   const total = rows.reduce((s, r) => s + num(r.costPerPcsGmt), 0)
+  const reorder = useRowReorder({ ids: rows.map((r) => r.clientId), disabled: readOnly, onReorder: (from, to) => onChange(moveItem(rows, from, to)) })
   return (
     <div className="space-y-2">
       <Table
         minWidth="min-w-[560px]"
         head={
           <>
-            <th className={cn(TH_CLASS, "w-8")}>SL</th>
+            <th className={cn(TH_CLASS, readOnly ? "w-8" : "w-14 pl-7")}>SL</th>
             <th className={cn(TH_CLASS, "min-w-40")}>Cost</th>
             <th className={cn(TH_CLASS, "w-24")}>Cost/Pcs ($)</th>
             <th className={cn(TH_CLASS, "w-24")}>Cost/Dzn ($)</th>
@@ -135,8 +150,8 @@ export function OtherCostSection({
       >
         {rows.length === 0 ? <EmptyRow span={6} text="No other cost." /> : null}
         {rows.map((row, i) => (
-          <tr key={row.clientId} className="border-b">
-            <td className={TD_CLASS}>{i + 1}</td>
+          <tr key={row.clientId} {...reorder.rowProps(row.clientId)} className={cn("border-b", reorder.rowClassName(row.clientId))}>
+            <SlCell index={i} handle={reorder.handleProps(row.clientId, `Move cost ${i + 1}`)} />
             <td className={TD_CLASS}>
               <LookupCombobox
                 value={row.costId}
@@ -244,13 +259,14 @@ export function CommissionSection({
   onChange: (rows: GmtCommission[]) => void
 }) {
   const patch = (id: string, change: Partial<GmtCommission>) => onChange(rows.map((r) => (r.clientId === id ? { ...r, ...change } : r)))
+  const reorder = useRowReorder({ ids: rows.map((r) => r.clientId), disabled: readOnly, onReorder: (from, to) => onChange(moveItem(rows, from, to)) })
   return (
     <div className="space-y-2">
       <Table
         minWidth="min-w-[420px]"
         head={
           <>
-            <th className={cn(TH_CLASS, "w-8")}>SL</th>
+            <th className={cn(TH_CLASS, readOnly ? "w-8" : "w-14 pl-7")}>SL</th>
             <th className={cn(TH_CLASS, "min-w-40")}>Commission</th>
             <th className={cn(TH_CLASS, "w-24")}>Commission %</th>
             <th className={cn(TH_CLASS, "w-24")}>Value / Pcs ($)</th>
@@ -260,8 +276,8 @@ export function CommissionSection({
       >
         {rows.length === 0 ? <EmptyRow span={5} text="No commission." /> : null}
         {rows.map((row, i) => (
-          <tr key={row.clientId} className="border-b">
-            <td className={TD_CLASS}>{i + 1}</td>
+          <tr key={row.clientId} {...reorder.rowProps(row.clientId)} className={cn("border-b", reorder.rowClassName(row.clientId))}>
+            <SlCell index={i} handle={reorder.handleProps(row.clientId, `Move commission ${i + 1}`)} />
             <td className={TD_CLASS}>
               <LookupCombobox
                 value={row.commissionId}
@@ -541,7 +557,12 @@ export function SupplierSection({
           <>
             <th className={cn(TH_CLASS, "w-10")}>SL</th>
             <th className={cn(TH_CLASS, "min-w-56")}>Item / Yarn</th>
-            <th className={TH_CLASS}>Suppliers</th>
+            <th className={TH_CLASS}>
+              <span className="inline-flex items-center gap-1">
+                Suppliers
+                <AppListPageLink href="/app-config/data/suppliers" label="Supplier" className="size-3.5 [&>svg]:size-3" />
+              </span>
+            </th>
           </>
         }
       >

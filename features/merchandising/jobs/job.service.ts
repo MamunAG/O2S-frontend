@@ -289,15 +289,19 @@ export async function downloadJobsExport({
   apiUrl,
   accessToken,
   filters,
+  jobId,
   organizationId,
 }: {
   apiUrl: string
   accessToken: string
   filters: Partial<JobFilterValues>
+  /** One job only (the editor's Export). */
+  jobId?: string
   organizationId?: string
 }): Promise<Blob> {
   const url = buildApiUrl(apiUrl, "/api/v1/job/export")
   appendFilterParams(url, filters)
+  if (jobId) url.searchParams.set("jobId", jobId)
 
   const response = await fetch(url, {
     method: "GET",

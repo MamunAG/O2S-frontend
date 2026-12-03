@@ -9,6 +9,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { Boxes, Calculator, Database, FileText, History, Info, Layers, Loader2, MessageSquare, RefreshCcw, Scissors, Spool } from "lucide-react"
 import { toast } from "sonner"
 
+import { APP_FORM_SECTION_BODY_CLASS, APP_FORM_SECTION_HEADER_CLASS } from "@/components/app-form-section"
 import { AppCombobox, type AppComboboxLoadParams } from "@/components/app-combobox"
 import { AppListPageLink } from "@/components/app-list-page-link"
 import { AppConfirmDialog } from "@/components/app-confirm-dialog"
@@ -24,7 +25,7 @@ import { cn } from "@/lib/utils"
 
 import { COMBO_CONTENT_CLASS, FIELD_CLASS, FieldLabel, INPUT_CLASS, LookupCombobox, SECTION_CARD_CLASS, TD_CLASS, TH_CLASS, formatDate, formatNumber } from "../../gmt-costing/component/gmt-ui"
 import { loadBuyerOptions, type ApiContext } from "../../gmt-costing/gmt-costing.api"
-import { readSettings } from "../../gmt-costing/gmt-costing.calc"
+import { useGmtCostingSettings } from "../../gmt-costing/gmt-costing.settings"
 import type { AccessRules } from "../../gmt-costing/gmt-costing.types"
 import { loadFabricSourceOptions, loadSpecialTreatmentOptions } from "../../gmt-budget/gmt-budget.api"
 import { CommentsSection, RevisionSection, SpecialTreatmentSection } from "../../gmt-budget/component/gmt-budget-sections"
@@ -219,8 +220,12 @@ export function GmtBookingFormDialog({
   const [activeSection, setActiveSection] = useState<SectionId>("master")
   const sectionRefs = useRef<Partial<Record<SectionId, HTMLElement | null>>>({})
   const yarnRef = useRef<HTMLDivElement>(null)
-  // a fabric row's material group decides the grid; the GMT costing screen's names (default "Fabric")
-  const groupNames = useMemo(() => readSettings().fabricMaterialGroupNames.split(",").map((x) => x.trim().toUpperCase()).filter(Boolean), [])
+  // a fabric row's material group decides the grid; the GMT costing screen's names (default "Fabric", page settings)
+  const { settings } = useGmtCostingSettings(ctx)
+  const groupNames = useMemo(
+    () => settings.fabricMaterialGroupNames.split(",").map((x) => x.trim().toUpperCase()).filter(Boolean),
+    [settings.fabricMaterialGroupNames],
+  )
 
   const fail = useCallback(
     (caught: unknown, fallback: string) => {
@@ -381,11 +386,11 @@ export function GmtBookingFormDialog({
   function section(id: SectionId, heading: string, body: ReactNode, actions?: ReactNode) {
     return (
       <Card ref={(el) => { sectionRefs.current[id] = el }} id={`gmt-booking-${id}`} className={SECTION_CARD_CLASS}>
-        <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 px-4 pt-3 pb-2">
+        <CardHeader className={APP_FORM_SECTION_HEADER_CLASS}>
           <CardTitle className="text-sm">{heading}</CardTitle>
           {actions}
         </CardHeader>
-        <CardContent className="max-w-full min-w-0 px-3 pb-3 sm:px-4">{body}</CardContent>
+        <CardContent className={APP_FORM_SECTION_BODY_CLASS}>{body}</CardContent>
       </Card>
     )
   }

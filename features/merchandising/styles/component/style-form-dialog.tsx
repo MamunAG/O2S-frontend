@@ -15,6 +15,7 @@ import {
   FileText,
 } from "lucide-react"
 
+import { APP_FORM_SECTION_CARD_CLASS, APP_FORM_SECTION_HEADER_BORDERED_CLASS, APP_FORM_SECTION_HEADER_CLASS } from "@/components/app-form-section"
 import { AppCombobox, type AppComboboxLoadParams, type AppComboboxOption } from "@/components/app-combobox"
 import { AppListPageLink } from "@/components/app-list-page-link"
 import { AppSelect } from "@/components/app-select"
@@ -148,12 +149,12 @@ function ChildMappingCard({
     <Card
       id={sectionId}
       ref={sectionRef}
-      className="scroll-mt-3 overflow-hidden rounded-lg border-slate-200/70 bg-white/75 shadow-none dark:border-white/10 dark:bg-[#17131d]/80"
+      className={APP_FORM_SECTION_CARD_CLASS}
     >
-      <CardHeader className="border-b border-slate-200/70 px-4 py-2.5 dark:border-white/10">
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+      <CardHeader className={APP_FORM_SECTION_HEADER_BORDERED_CLASS}>
+        <div className="flex w-full flex-wrap items-center justify-between gap-2">
           <CardTitle className="text-sm">{title}</CardTitle>
-          <Button type="button" variant="outline" size="sm" className="h-8 w-full rounded-md border-blue-500/60 px-2 text-xs text-blue-600 dark:text-blue-300 sm:h-7 sm:w-auto" onClick={addRow}>
+          <Button type="button" variant="outline" size="sm" className="h-7 rounded-md border-blue-500/60 px-2 text-xs text-blue-600 dark:text-blue-300" onClick={addRow}>
             <Plus className="size-3.5" />
             {addLabel}
           </Button>
@@ -526,9 +527,9 @@ function StyleForm({
                 <Card
                   id="basic-info"
                   ref={setSectionRef("basic-info")}
-                  className="scroll-mt-3 overflow-hidden rounded-lg border-slate-200/70 bg-white/75 shadow-none dark:border-white/10 dark:bg-[#17131d]/80"
+                  className={APP_FORM_SECTION_CARD_CLASS}
                 >
-                  <CardHeader className="px-4 pb-2 pt-3">
+                  <CardHeader className={APP_FORM_SECTION_HEADER_CLASS}>
                     <CardTitle className="text-sm">Basic Info</CardTitle>
                   </CardHeader>
                   <CardContent className="px-3 pb-3 sm:px-4">
@@ -682,9 +683,9 @@ function StyleForm({
                 <Card
                   id="production-smv"
                   ref={setSectionRef("production-smv")}
-                  className="scroll-mt-3 overflow-hidden rounded-lg border-slate-200/70 bg-white/75 shadow-none dark:border-white/10 dark:bg-[#17131d]/80"
+                  className={APP_FORM_SECTION_CARD_CLASS}
                 >
-                  <CardHeader className="px-4 pb-2 pt-3">
+                  <CardHeader className={APP_FORM_SECTION_HEADER_CLASS}>
                     <CardTitle className="text-sm">Production / SMV</CardTitle>
                   </CardHeader>
                   <CardContent className="grid min-w-0 grid-cols-2 gap-3 px-3 pb-3 sm:gap-4 sm:px-4 xl:grid-cols-3">
@@ -723,9 +724,9 @@ function StyleForm({
                 <Card
                   id="remarks-status"
                   ref={setSectionRef("remarks-status")}
-                  className="scroll-mt-3 overflow-hidden rounded-lg border-slate-200/70 bg-white/75 shadow-none dark:border-white/10 dark:bg-[#17131d]/80"
+                  className={APP_FORM_SECTION_CARD_CLASS}
                 >
-                  <CardHeader className="px-4 pb-2 pt-3">
+                  <CardHeader className={APP_FORM_SECTION_HEADER_CLASS}>
                     <CardTitle className="text-sm">Remarks / Status</CardTitle>
                   </CardHeader>
                   <CardContent className="grid gap-4 px-3 pb-3 sm:px-4 lg:grid-cols-[minmax(0,1fr)_18rem]">

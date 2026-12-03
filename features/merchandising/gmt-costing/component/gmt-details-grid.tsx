@@ -21,6 +21,7 @@ import { toast } from "sonner"
 
 import type { AppComboboxLoadParams, AppComboboxOption } from "@/components/app-combobox"
 import { AppListPageLink } from "@/components/app-list-page-link"
+import { AppRowDragHandle, moveItem, useRowReorder } from "@/components/app-row-reorder"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -115,6 +116,13 @@ export function GmtDetailsGrid({
     next.splice(index, 0, ...newRows)
     onRowsChange(next)
   }
+
+  // rows are dragged by the grip in the SL column; they are saved (and the sheet prints them) in this order
+  const reorder = useRowReorder({
+    ids: rows.map((r) => r.clientId),
+    disabled: readOnly,
+    onReorder: (from, to) => onRowsChange(moveItem(rows, from, to)),
+  })
 
   const removeRows = (ids: Set<string>) => {
     onRowsChange(rows.filter((r) => !ids.has(r.clientId)))
@@ -284,8 +292,8 @@ export function GmtDetailsGrid({
         <table className="w-full min-w-[2900px] border-collapse text-xs">
           <thead className="bg-slate-50/80 dark:bg-white/5">
             <tr className="border-b">
-              <th rowSpan={2} className={cn(TH_CLASS, "w-16 sm:sticky sm:left-0 sm:z-10 bg-slate-50 dark:bg-[#17131d]")}>
-                <div className="flex items-center gap-1.5">
+              <th rowSpan={2} className={cn(TH_CLASS, "w-20 min-w-20 sm:sticky sm:left-0 sm:z-10 bg-slate-50 dark:bg-[#17131d]")}>
+                <div className={cn("flex items-center gap-1.5", !readOnly && "pl-6")}>
                   <Checkbox
                     checked={allSelected ? true : selected.size ? "indeterminate" : false}
                     onCheckedChange={(checked) => setSelected(checked ? new Set(rows.map((r) => r.clientId)) : new Set())}
@@ -294,7 +302,7 @@ export function GmtDetailsGrid({
                   SL
                 </div>
               </th>
-              <th rowSpan={2} className={cn(TH_CLASS, "min-w-56 sm:sticky sm:left-16 sm:z-10 bg-slate-50 dark:bg-[#17131d]")}>Fabric / Item</th>
+              <th rowSpan={2} className={cn(TH_CLASS, "min-w-56 sm:sticky sm:left-20 sm:z-10 bg-slate-50 dark:bg-[#17131d]")}>Fabric / Item</th>
               <th rowSpan={2} className={cn(TH_CLASS, "min-w-32")}>Size</th>
               <th rowSpan={2} className={cn(TH_CLASS, "min-w-32")}>Color</th>
               <th rowSpan={2} className={cn(TH_CLASS, "min-w-40")}>Fabric Color</th>
@@ -348,9 +356,18 @@ export function GmtDetailsGrid({
               const checked = selected.has(row.clientId)
               const stickyBg = checked ? "bg-blue-50 dark:bg-[#1a2140]" : "bg-white dark:bg-[#17131d]"
               return (
-                <tr key={row.clientId} className={cn("border-b align-middle transition-colors", checked ? "bg-blue-50/70 dark:bg-blue-500/10" : "hover:bg-muted/40")}>
+                <tr
+                  key={row.clientId}
+                  {...reorder.rowProps(row.clientId)}
+                  className={cn(
+                    "border-b align-middle transition-colors",
+                    checked ? "bg-blue-50/70 dark:bg-blue-500/10" : "hover:bg-muted/40",
+                    reorder.rowClassName(row.clientId),
+                  )}
+                >
                   <td className={cn(TD_CLASS, "sm:sticky sm:left-0 sm:z-[1]", stickyBg)}>
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex items-center gap-1">
+                      <AppRowDragHandle {...reorder.handleProps(row.clientId, `Move row ${index + 1}`)} />
                       <Checkbox
                         checked={checked}
                         onCheckedChange={(value) => {
@@ -364,7 +381,7 @@ export function GmtDetailsGrid({
                       <span className="tabular-nums">{index + 1}</span>
                     </div>
                   </td>
-                  <td className={cn(TD_CLASS, "sm:sticky sm:left-16 sm:z-[1]", stickyBg)}>
+                  <td className={cn(TD_CLASS, "sm:sticky sm:left-20 sm:z-[1]", stickyBg)}>
                     <LookupCombobox
                       value={row.fabricItemId}
                       label={row.fabricItemName}
