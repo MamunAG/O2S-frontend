@@ -16,3 +16,10 @@ export const APP_FORM_SECTION_HEADER_BORDERED_CLASS = `${APP_FORM_SECTION_HEADER
 
 /** A section's body under a plain header: no top padding (the header's bottom padding is the gap). */
 export const APP_FORM_SECTION_BODY_CLASS = "max-w-full min-w-0 px-3 pb-3 sm:px-4"
+
+/**
+ * A button in a section header (Add row, Bulk actions, Export, PO Summary, AI Assist, Calculation …): use it with
+ * `variant="outline" size="sm"` (h-6, px-2, text-xs) and a `size-3` icon, as GMT costing's Add row / Bulk actions.
+ * The upload menu takes the same size with `AppBulkUploadMenu compact`.
+ */
+export const APP_FORM_SECTION_BUTTON_CLASS = "rounded-lg"

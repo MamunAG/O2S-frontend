@@ -20,6 +20,7 @@ import {
 import { toast } from "sonner"
 
 import type { AppComboboxLoadParams, AppComboboxOption } from "@/components/app-combobox"
+import { APP_FORM_SECTION_BUTTON_CLASS } from "@/components/app-form-section"
 import { AppListPageLink } from "@/components/app-list-page-link"
 import { AppRowDragHandle, moveItem, useRowReorder } from "@/components/app-row-reorder"
 import { Badge } from "@/components/ui/badge"
@@ -251,12 +252,12 @@ export function GmtDetailsGrid({
         </div>
         {!readOnly ? (
           <div className="flex flex-wrap gap-2">
-            <Button type="button" variant="outline" size="sm" className="rounded-lg" onClick={() => onRowsChange([...rows, emptyDetail()])}>
+            <Button type="button" variant="outline" size="sm" className={APP_FORM_SECTION_BUTTON_CLASS} onClick={() => onRowsChange([...rows, emptyDetail()])}>
               <Plus className="size-3" /> Add row
             </Button>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button type="button" variant="outline" size="sm" className="rounded-lg">
+                <Button type="button" variant="outline" size="sm" className={APP_FORM_SECTION_BUTTON_CLASS}>
                   <MoreHorizontal className="size-3" /> Bulk actions
                 </Button>
               </DropdownMenuTrigger>
