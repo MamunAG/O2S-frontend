@@ -163,9 +163,9 @@ export function ActiveGmtPartsSection({
       id: "partType",
       header: "Part type",
       cell: ({ row }) =>
-        row.original.isConsiderAsRib || row.original.isCollarCuffPart ? (
+        row.original.isRibPart || row.original.isCollarCuffPart ? (
           <div className="flex flex-wrap gap-1">
-            {row.original.isConsiderAsRib ? (
+            {row.original.isRibPart ? (
               <Badge variant="secondary" className="rounded-full px-2 py-0">Rib Part</Badge>
             ) : null}
             {row.original.isCollarCuffPart ? (
@@ -317,7 +317,7 @@ export function ActiveGmtPartsSection({
 
           <div className="mt-3 flex flex-wrap gap-2">
             <Badge variant={getStatusTone(gmtPart)} className="rounded-full px-3 py-1">{getStatusLabel(gmtPart)}</Badge>
-            {gmtPart.isConsiderAsRib ? <Badge variant="secondary" className="rounded-full px-3 py-1">Rib Part</Badge> : null}
+            {gmtPart.isRibPart ? <Badge variant="secondary" className="rounded-full px-3 py-1">Rib Part</Badge> : null}
             {gmtPart.isCollarCuffPart ? <Badge variant="secondary" className="rounded-full px-3 py-1">Collar-Cuff Part</Badge> : null}
             <Badge variant="outline" className="rounded-full px-3 py-1">Sort {gmtPart.sortOrder ?? 0}</Badge>
           </div>

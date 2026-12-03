@@ -255,12 +255,12 @@ function GmtPartForm({
 
               <div className="space-y-4 rounded-xl border border-slate-200 bg-slate-50/80 p-4 dark:border-white/10 dark:bg-white/3">
                 <SwitchRow
-                  id={fieldId("isConsiderAsRib")}
+                  id={fieldId("isRibPart")}
                   label="Rib Part"
                   hint="Reported as rib fabric."
-                  checked={draft.isConsiderAsRib}
+                  checked={draft.isRibPart}
                   disabled={disabled}
-                  onCheckedChange={(checked) => update("isConsiderAsRib", checked)}
+                  onCheckedChange={(checked) => update("isRibPart", checked)}
                 />
                 <SwitchRow
                   id={fieldId("isCollarCuffPart")}
