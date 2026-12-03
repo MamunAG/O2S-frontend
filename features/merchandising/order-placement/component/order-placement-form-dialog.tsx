@@ -4,6 +4,7 @@ import type { KeyboardEvent } from "react"
 import { useRef, useState } from "react"
 import { ClipboardCheck, Info, Loader2, PackageCheck, Settings, FileText } from "lucide-react"
 
+import { APP_FORM_SECTION_CARD_CLASS, APP_FORM_SECTION_HEADER_CLASS } from "@/components/app-form-section"
 import { AppCombobox, type AppComboboxLoadParams, type AppComboboxLoadResult, type AppComboboxOption } from "@/components/app-combobox"
 import { AppListPageLink } from "@/components/app-list-page-link"
 import { Badge } from "@/components/ui/badge"
@@ -361,8 +362,8 @@ export function OrderPlacementFormDialog({
                     </div>
                   ) : (
                     <>
-                      <Card ref={(element) => { sectionRefs.current["basic-info"] = element }} id="basic-info" className="max-w-full min-w-0 scroll-mt-3 overflow-hidden rounded-lg border-slate-200/70 bg-white/75 shadow-none dark:border-white/10 dark:bg-[#17131d]/80">
-                        <CardHeader className="px-4 pt-3 pb-2">
+                      <Card ref={(element) => { sectionRefs.current["basic-info"] = element }} id="basic-info" className={APP_FORM_SECTION_CARD_CLASS}>
+                        <CardHeader className={APP_FORM_SECTION_HEADER_CLASS}>
                           <CardTitle className="text-sm">Basic Info</CardTitle>
                         </CardHeader>
                         <CardContent className="grid max-w-full min-w-0 gap-3 px-3 pb-3 sm:px-4 md:grid-cols-2 xl:grid-cols-3">
@@ -414,8 +415,8 @@ export function OrderPlacementFormDialog({
                         </CardContent>
                       </Card>
 
-                      <Card ref={(element) => { sectionRefs.current.details = element }} id="details" className="max-w-full min-w-0 scroll-mt-3 overflow-hidden rounded-lg border-slate-200/70 bg-white/75 shadow-none dark:border-white/10 dark:bg-[#17131d]/80">
-                        <CardHeader className="flex flex-col gap-3 px-4 pt-3 pb-2 sm:flex-row sm:items-center sm:justify-between">
+                      <Card ref={(element) => { sectionRefs.current.details = element }} id="details" className={APP_FORM_SECTION_CARD_CLASS}>
+                        <CardHeader className={APP_FORM_SECTION_HEADER_CLASS}>
                           <div className="flex items-center gap-3">
                             <CardTitle className="text-sm">Placement Details</CardTitle>
                             <Badge variant="outline" className="rounded-full px-2.5 py-0.5 text-[11px]">{values.orderPlacementDetails.length} rows</Badge>
@@ -500,8 +501,8 @@ export function OrderPlacementFormDialog({
                         </CardContent>
                       </Card>
 
-                      <Card ref={(element) => { sectionRefs.current.status = element }} id="status" className="max-w-full min-w-0 scroll-mt-3 overflow-hidden rounded-lg border-slate-200/70 bg-white/75 shadow-none dark:border-white/10 dark:bg-[#17131d]/80">
-                        <CardHeader className="px-4 pt-3 pb-2">
+                      <Card ref={(element) => { sectionRefs.current.status = element }} id="status" className={APP_FORM_SECTION_CARD_CLASS}>
+                        <CardHeader className={APP_FORM_SECTION_HEADER_CLASS}>
                           <CardTitle className="text-sm">Status</CardTitle>
                         </CardHeader>
                         <CardContent className="px-3 pb-3 sm:px-4">

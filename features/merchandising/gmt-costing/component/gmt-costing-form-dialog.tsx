@@ -102,7 +102,9 @@ import {
   LookupCombobox,
   NumInput,
   SAVE_BUTTON_CLASS,
+  SECTION_BODY_CLASS,
   SECTION_CARD_CLASS,
+  SECTION_HEADER_CLASS,
   formatNumber,
 } from "./gmt-ui"
 import { AppDatePicker } from "@/components/app-date-picker"
@@ -411,11 +413,11 @@ export function GmtCostingFormDialog({
         id={`gmt-${id}`}
         className={SECTION_CARD_CLASS}
       >
-        <CardHeader className="flex flex-row items-center justify-between gap-2 px-4 pt-3 pb-2">
+        <CardHeader className={SECTION_HEADER_CLASS}>
           <CardTitle className="text-sm">{heading}</CardTitle>
           {actions}
         </CardHeader>
-        <CardContent className="max-w-full min-w-0 px-3 pb-3 sm:px-4">{body}</CardContent>
+        <CardContent className={SECTION_BODY_CLASS}>{body}</CardContent>
       </Card>
     )
   }

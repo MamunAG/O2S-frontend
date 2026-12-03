@@ -19,7 +19,7 @@ description: >
 
 A new page is **1 route file + 6 feature files**, and **2–3 edits** to shared files.
 
-**One set of rules, every page, every time.** All of "Rules (R1–R21)" below apply to every page, new or existing,
+**One set of rules, every page, every time.** All of "Rules (R1–R22)" below apply to every page, new or existing,
 whenever the user asks to create **or** modify it — there are no separate rules for new pages and existing ones,
 no rule that only some pages follow, and no "later". Whatever the request (a new page, a field, a column, a
 bug fix, a restyle), the page comes out of it meeting all of them (see "Applying the rules").
@@ -140,7 +140,7 @@ upload, Excel upload) are in **`references/add-ons.md`**. Write each file from i
     to `MENU_NAME_TO_O2S` in `lib/o2s/menus.ts`. Without it, non-admin users with the O2S permission
     still don't see the item.
 
-## Rules (R1–R21) — one set for every page
+## Rules (R1–R22) — one set for every page
 
 Every CRUD page follows all of these, new or existing, on every request to create or modify it. The templates
 already meet them; a page built another way is brought to them in the same change — see "Applying the rules".
@@ -430,13 +430,38 @@ an upload's "Save suppliers") shows lucide **`FileText`** before its label, size
 - Not on buttons that do something else: Cancel, Search, Apply, a quick add's "Add" / "Activate".
 - Reference: `features/merchandising/gmt-costing/component/gmt-costing-form-dialog.tsx` (2026-12-03).
 
+**R22 — Big editors are compact: small section headers, tight field rows, row actions narrow and pinned.** A big
+entry / edit dialog built from section cards (Job, Order Placement, Style, GMT costing / budget / booking, and every
+new one) spends its height on fields, not on headers and gaps. Set 2026-12-03 at the user's request.
+- **Section cards come from `components/app-form-section.ts`** (R1; never hand-written equivalents):
+  `APP_FORM_SECTION_CARD_CLASS` on the `Card`, `APP_FORM_SECTION_HEADER_CLASS` on its `CardHeader` (or
+  `APP_FORM_SECTION_HEADER_BORDERED_CLASS` for a header with a line under it), `APP_FORM_SECTION_BODY_CLASS` on a plain
+  body. The card class carries `gap-0 py-0`: the shared `Card`'s own `gap-4 py-4` would add 16px above the title and
+  16px under the header. Never `pt-3 pb-2` / `py-2.5` headers, never a card without `gap-0 py-0`.
+- **One header row: the title on the left, the section's buttons level with it on the right** (`flex-wrap`, so on a
+  phone they wrap under the title). Header buttons are `h-7 px-2 text-xs` at every width — not full-width on mobile —
+  and the Calculation / settings popover, Export, template / upload menu, AI Assist, Add row … of a section live there,
+  not in the dialog's top bar. When the user asks, a lower section's buttons move up to the first section's header
+  (Job: PO Details' buttons are in Basic Info's header; its Export too, edit mode only).
+- **Basic Info is a tight grid**: `gap-x-3 gap-y-1.5`, each field `min-w-0 space-y-0.5` (label right on its input),
+  every input `h-7` (read-only totals too). No extra line under a field repeating what it holds (a style's name under
+  Style), no field the user said to hide (GMT costing's Technical Sheet and FOB).
+- **Row actions are narrow and pinned**: a grid's or list table's `…` column has no heading text (`sr-only`
+  "Actions"), is as narrow as its button (`w-8 px-0.5` in a grid), and is pinned to the right at every width
+  (`sticky right-0 z-10` + the row background + `border-l`). The identity column (Cost Name, Style) is not pinned
+  unless the user asks.
+- **Related small tables sit side by side on wide screens** when the user asks (GMT costing: Other Cost and
+  Commission from `xl`), with their columns narrowed so each fits half the width.
+- References: `components/app-form-section.ts`, `features/merchandising/gmt-costing/component/gmt-costing-form-dialog.tsx`,
+  `features/merchandising/jobs/component/job-form-dialog.tsx` (2026-12-03).
+
 ## Applying the rules
 
 The same steps for every request, whether it creates a page or modifies one (a new field, a filter, a column,
 a bug fix, a restyle):
 
 1. **Do the requested change** (a new page: the Steps above, from the templates).
-2. **Audit the whole page against R1–R21**, not only the lines the request touched — its route, feature
+2. **Audit the whole page against R1–R22**, not only the lines the request touched — its route, feature
    folder, adapter rule, sidebar item and menu-name entry. Run `npx eslint <feature folder>` and read the
    backend `<Thing>Params` / DTO.
 3. **Fix every rule the page breaks**, in the same change, using the templates as the target shape. Keep the
@@ -445,7 +470,7 @@ a bug fix, a restyle):
 4. **Ask before removing anything users can see.** R3 (a filter the backend ignores) and R4 (a bulk-upload
    menu that always errors) remove visible controls: list them and get a yes before deleting them. If the
    user says keep, leave them and note it in the summary.
-5. **Report** a short R1–R21 table for the page: ✅ already met / 🔧 fixed / ⏸ left as is (and why).
+5. **Report** a short R1–R22 table for the page: ✅ already met / 🔧 fixed / ⏸ left as is (and why).
 
 Known state of the reference pages (update this list when you fix one):
 
@@ -468,12 +493,12 @@ Known state of the reference pages (update this list when you fix one):
 | Modules, Menus (`features/app-config/module-entry/`, `menu/`) | R5: the sidebar items have no `permissionMenuName` on purpose (the user's decision, 2026-12-01): only global admins see them, as both tables are shared by every organization. The rest brought to R1–R18 on 2026-12-01 (Module's Module key filter, and the fields O2S does not store — Module key and Description, Menu's Description — removed, at the user's request). |
 | Job Entry (`features/merchandising/jobs/`) | None that apply. Brought to R1–R18 on 2026-12-03: `ModulePageHeader` (PO Summary in `actions`), `accessKey` / `requestKey` loader as Buyers, `AppDataSection` sections with `job-filters.tsx` (PO Number, Factory, Buyer, Merchandiser — `JobParams.merchandiserId` added to the API for it, at the user's request — Order Type, Status), deleted section collapsible and collapsed, compact fixed header / footer bars on the big editor, the PO summary dialog mounted only while open (no reset effect). R4 / add-on C: the PO details upload fills the form, so it stays in the form's PO Details card (`AppBulkUploadMenu`), needs Read and no organization-admin save (U1 / U2 / U5 / U12 do not apply); the API generates the .xlsx template, `component/job-po-upload-dialog.tsx` shows the U3 report with quick add / Activate through the Style, Color and Size services under their own grants, then "Add N lines". The upload sends the form's buyer (picked first): a style of another buyer and a repeated PO + style + color + size row are row errors, and a line the form already has (`jobLineKey`) is updated in place, not added again. Export (2026-12-03, at the user's request): not on the list page; in the editor, edit mode only, an Export button in the Basic Info header downloads that job's lines as saved (`GET .../job/export?jobId=`, a row per job line). The Basic Info header (compact, title left, buttons level with it on the right) also holds the PO details buttons: template / upload menu, PO Summary, AI Assist, Add row; the PO Details header is the title only; Basic Info's fields are compact (`gap-y-1.5`, label close to its input); the PO Summary dialog is a report (R20: `AppReportToolbar` under its search, Export Excel = `GET .../job/po-summary/export`, totals + lines sheets; Print = its results), and its header / footer bars are R16's. |
 | Reports: TNA Report, HR Reports, PO Summary | R20 met since 2026-12-03 (`AppReportToolbar`; TNA Report's Excel is the API's `GET .../tna/report/excel`, no longer the browser's HTML `.xls`; HR Reports exports the previewed report with `format=xlsx`). TNA Report and HR Reports are not otherwise audited against R1–R18 (their own headers and forms). |
-| Other CRUD pages | R21 (new on 2026-12-03) is met by every entry / edit dialog and save button in `features/` (the HR master-data, leave, attendance pull, IAM, upload and organization dialogs included). Otherwise not yet audited (R18, new on 2026-12-01, is met by every form with a labelled lookup combobox: Material, Menu, Buyer, Employee, Style, Job, Order Placement, TNA and its import dialog, GMT costing / budget / booking. R17, new on 2026-11-27, comes from the shared `AppDataFilterForm`, so every page whose filters go through it already meets it. R15 is new on 2026-11-27: every other page still has the active section's header bar). R16 (new on 2026-11-27): the entry / edit form dialogs have the 95% mobile cap, the big editors (Job, Employee, TNA, Order Placement, GMT costing / budget / booking, GMT Cost Scope, TNA Task, Attendance pull) are centered 95% dialogs on mobile since 2026-11-27; their header / footer bars are still the older `px-6 pb-4 pt-6` / `px-6 py-4` and their footer buttons the default size on mobile too (2026-11-28 R16: compact bars, full-size buttons on mobile only — done on Factory, Buyers, Styles, Colors, Sizes, Embellishments, GMT Cost Scopes and the App Config pages, and per its row GMT Costing). The GMT Budget fabric-cost dialog and the TNA formula dialog are still full-screen on mobile. |
+| Other CRUD pages | R22 (new on 2026-12-03) is met by the section editors that have section cards: GMT costing / budget / booking, Job, Order Placement and Style (shared `components/app-form-section.ts`); Employee and TNA editors are not yet audited for it. R21 (new on 2026-12-03) is met by every entry / edit dialog and save button in `features/` (the HR master-data, leave, attendance pull, IAM, upload and organization dialogs included). Otherwise not yet audited (R18, new on 2026-12-01, is met by every form with a labelled lookup combobox: Material, Menu, Buyer, Employee, Style, Job, Order Placement, TNA and its import dialog, GMT costing / budget / booking. R17, new on 2026-11-27, comes from the shared `AppDataFilterForm`, so every page whose filters go through it already meets it. R15 is new on 2026-11-27: every other page still has the active section's header bar). R16 (new on 2026-11-27): the entry / edit form dialogs have the 95% mobile cap, the big editors (Job, Employee, TNA, Order Placement, GMT costing / budget / booking, GMT Cost Scope, TNA Task, Attendance pull) are centered 95% dialogs on mobile since 2026-11-27; their header / footer bars are still the older `px-6 pb-4 pt-6` / `px-6 py-4` and their footer buttons the default size on mobile too (2026-11-28 R16: compact bars, full-size buttons on mobile only — done on Factory, Buyers, Styles, Colors, Sizes, Embellishments, GMT Cost Scopes and the App Config pages, and per its row GMT Costing). The GMT Budget fabric-cost dialog and the TNA formula dialog are still full-screen on mobile. |
 
 ## Verify
 
 1. R10: `npm run typecheck` and `npx eslint <the new and touched files>` — no errors and no warnings.
-2. Re-check R1–R21 against the finished files: this is the report in step 5 of "Applying the rules".
+2. Re-check R1–R22 against the finished files: this is the report in step 5 of "Applying the rules".
 3. If the dev server is running (`npm run dev`, port 3000) and the backend is up, open
    `http://localhost:3000<route>` and walk through: list loads → filter → create → edit → delete →
    restore from the banner → delete → expand the deleted card (collapsed at first, R14) → permanently delete from it.

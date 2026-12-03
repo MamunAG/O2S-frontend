@@ -20,6 +20,7 @@ import {
   type AppComboboxLoadParams,
   type AppComboboxOption,
 } from "@/components/app-combobox"
+import { APP_FORM_SECTION_CARD_CLASS, APP_FORM_SECTION_HEADER_BORDERED_CLASS, APP_FORM_SECTION_HEADER_CLASS } from "@/components/app-form-section"
 import { AppBulkUploadMenu } from "@/components/app-bulk-upload-menu"
 import { AppListPageLink } from "@/components/app-list-page-link"
 import { AppSelect } from "@/components/app-select"
@@ -129,8 +130,6 @@ const JOB_DIALOG_INPUT_CLASS = "w-full min-w-0"
 const JOB_DIALOG_FIELD_CLASS = "min-w-0 space-y-2"
 /** Basic Info's fields: label and input close together, to keep the section compact. */
 const JOB_BASIC_FIELD_CLASS = "min-w-0 space-y-0.5"
-/** A section card's header bar: compact, the title on the left and its buttons level with it on the right. */
-const JOB_SECTION_HEADER_CLASS = "flex flex-row flex-wrap items-center justify-between gap-2 px-4 py-1.5"
 /** The buttons in a section header. */
 const JOB_HEADER_BUTTON_CLASS = "h-7 rounded-md border-blue-500/60 px-2 text-xs text-blue-600 dark:text-blue-300"
 const JOB_DIALOG_TABLE_INPUT_CLASS = "h-7 rounded-sm px-1.5 text-xs"
@@ -851,9 +850,9 @@ export function JobFormDialog({
                           sectionRefs.current["basic-info"] = element
                         }}
                         id="basic-info"
-                        className="max-w-full min-w-0 scroll-mt-3 overflow-hidden rounded-lg border-slate-200/70 bg-white/75 shadow-none dark:border-white/10 dark:bg-[#17131d]/80"
+                        className={APP_FORM_SECTION_CARD_CLASS}
                       >
-                        <CardHeader className={JOB_SECTION_HEADER_CLASS}>
+                        <CardHeader className={APP_FORM_SECTION_HEADER_CLASS}>
                           <CardTitle className="text-sm">Basic Info</CardTitle>
                           <div className="flex flex-wrap items-center justify-end gap-1.5">
                             {mode === "edit" && onExport ? (
@@ -1054,9 +1053,9 @@ export function JobFormDialog({
                           sectionRefs.current.details = element
                         }}
                         id="details"
-                        className="max-w-full min-w-0 scroll-mt-3 overflow-hidden rounded-lg border-slate-200/70 bg-white/75 shadow-none dark:border-white/10 dark:bg-[#17131d]/80"
+                        className={APP_FORM_SECTION_CARD_CLASS}
                       >
-                        <CardHeader className={cn(JOB_SECTION_HEADER_CLASS, "border-b border-slate-200/70 dark:border-white/10 [.border-b]:pb-1.5")}>
+                        <CardHeader className={APP_FORM_SECTION_HEADER_BORDERED_CLASS}>
                           <CardTitle className="text-sm">PO Details</CardTitle>
                         </CardHeader>
                         <CardContent className="max-w-full min-w-0 space-y-3 p-3">
@@ -1802,9 +1801,9 @@ export function JobFormDialog({
                           sectionRefs.current.status = element
                         }}
                         id="status"
-                        className="max-w-full min-w-0 scroll-mt-3 overflow-hidden rounded-lg border-slate-200/70 bg-white/75 shadow-none dark:border-white/10 dark:bg-[#17131d]/80"
+                        className={APP_FORM_SECTION_CARD_CLASS}
                       >
-                        <CardHeader className={JOB_SECTION_HEADER_CLASS}>
+                        <CardHeader className={APP_FORM_SECTION_HEADER_CLASS}>
                           <CardTitle className="text-sm">Status</CardTitle>
                         </CardHeader>
                         <CardContent className="px-3 pb-3 sm:px-4">
