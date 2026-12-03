@@ -1,6 +1,6 @@
 "use client"
 
-import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react"
+import { useCallback, useMemo, useState, type FormEvent, type ReactNode } from "react"
 import { Loader2, Search } from "lucide-react"
 
 import {
@@ -68,7 +68,6 @@ export function JobPoSummaryDialog({
   initialPoNumber,
   onSearch,
 }: JobPoSummaryDialogProps) {
-  const [selectedPoOption, setSelectedPoOption] = useState<PoSummaryOption | null>(null)
   const [poComboboxOpen, setPoComboboxOpen] = useState(false)
   const [result, setResult] = useState<JobPoSummaryResult | null>(null)
   const [error, setError] = useState("")
@@ -83,26 +82,12 @@ export function JobPoSummaryDialog({
     return [...new Set(source)]
   }, [initialPoNumber, initialPoNumbers])
 
-  useEffect(() => {
-    if (!open) {
-      return
-    }
-
-    if (initialPoChoices.length === 1) {
-      setSelectedPoOption({
-        label: initialPoChoices[0],
-        value: initialPoChoices[0],
-        jobCount: 0,
-        rowCount: 0,
-      })
-    } else {
-      setSelectedPoOption(null)
-    }
-
-    setError("")
-    setResult(null)
-    setSearched(false)
-  }, [initialPoChoices, open])
+  // Mounted only while open (both callers), so the picked PO starts from the props: no reset in an effect.
+  const [selectedPoOption, setSelectedPoOption] = useState<PoSummaryOption | null>(() =>
+    initialPoChoices.length === 1
+      ? { label: initialPoChoices[0], value: initialPoChoices[0], jobCount: 0, rowCount: 0 }
+      : null,
+  )
 
   const loadPoOptions = useCallback(
     async ({
@@ -495,7 +480,7 @@ function SummaryTile({ label, value }: { label: string; value: ReactNode }) {
 function EmptySummary({ search }: { search: string }) {
   return (
     <div className="rounded-lg border border-dashed border-slate-200/70 px-4 py-10 text-center text-sm text-slate-500 dark:border-white/10 dark:text-slate-400">
-      No saved PO details found for "{search.trim()}".
+      No saved PO details found for &ldquo;{search.trim()}&rdquo;.
     </div>
   )
 }

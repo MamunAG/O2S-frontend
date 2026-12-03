@@ -1,4 +1,4 @@
-import type { ApiResponse, JobAiAssistResult, JobFilterValues, JobFormValues, JobNumberSummary, JobPoDetailsUploadReport, JobPoSummaryResult, JobRecord, NextJobNumber, PaginatedResponse } from "./job.types"
+import type { ApiResponse, JobAiAssistResult, JobFilterValues, JobFormValues, JobNumberSummary, JobPoSummaryResult, JobPoUploadReport, JobPoUploadVerified, JobRecord, NextJobNumber, PaginatedResponse } from "./job.types"
 import type { AiAssistMasterDataMatches } from "./component/job-ai-assist.store"
 
 function buildApiUrl(apiUrl: string, path: string) {
@@ -25,13 +25,14 @@ function buildRequestHeaders({
   return headers
 }
 
-export class JobPoDetailsUploadReportError extends Error {
-  report: JobPoDetailsUploadReport
-
-  constructor(message: string, report: JobPoDetailsUploadReport) {
+/** A 400 whose data is the upload report: the missing styles / colors / sizes and the problems, by row. */
+export class JobPoUploadReportError extends Error {
+  constructor(
+    message: string,
+    readonly report: JobPoUploadReport,
+  ) {
     super(message)
-    this.name = "JobPoDetailsUploadReportError"
-    this.report = report
+    this.name = "JobPoUploadReportError"
   }
 }
 
@@ -39,48 +40,8 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value != null
 }
 
-function isStringArray(value: unknown): value is string[] {
-  return Array.isArray(value) && value.every((item) => typeof item === "string")
-}
-
-function isJobPoDetailsUploadReport(value: unknown): value is JobPoDetailsUploadReport {
-  if (!isRecord(value)) return false
-  const missing = value.missing
-  return (
-    typeof value.inserted === "number" &&
-    typeof value.skipped === "number" &&
-    Array.isArray(value.rows) &&
-    (!isRecord(missing) ||
-      ((!missing.styles || isStringArray(missing.styles)) &&
-        (!missing.colors || isStringArray(missing.colors)) &&
-        (!missing.sizes || isStringArray(missing.sizes))))
-  )
-}
-
-function extractJobPoDetailsUploadReport(payload: unknown, depth = 0): JobPoDetailsUploadReport | null {
-  if (depth > 3) return null
-  if (isJobPoDetailsUploadReport(payload)) return payload
-  if (!isRecord(payload)) return null
-  return (
-    extractJobPoDetailsUploadReport(payload.uploadReport, depth + 1) ||
-    extractJobPoDetailsUploadReport(payload.data, depth + 1) ||
-    extractJobPoDetailsUploadReport(payload.response, depth + 1) ||
-    extractJobPoDetailsUploadReport(payload.message, depth + 1)
-  )
-}
-
-function extractErrorMessage(payload: unknown, fallback: string): string {
-  if (typeof payload === "string" && payload.trim()) return payload
-  if (Array.isArray(payload)) {
-    const messages = payload.filter((item): item is string => typeof item === "string" && item.trim().length > 0)
-    return messages.length ? messages.join(" ") : fallback
-  }
-  if (!isRecord(payload)) return fallback
-  if (typeof payload.message === "string" && payload.message.trim()) return payload.message
-  if (Array.isArray(payload.message) || isRecord(payload.message)) return extractErrorMessage(payload.message, fallback)
-  if (isRecord(payload.response)) return extractErrorMessage(payload.response, fallback)
-  if (typeof payload.error === "string" && payload.error.trim()) return payload.error
-  return fallback
+function isUploadReport(data: unknown): data is JobPoUploadReport {
+  return isRecord(data) && Array.isArray(data.missing) && Array.isArray(data.errors)
 }
 
 async function readJsonResponse<T>(response: Response) {
@@ -281,63 +242,49 @@ export async function downloadJobPoDetailsUploadTemplate({
   const response = await fetch(buildApiUrl(apiUrl, "/api/v1/job/po-details/template/upload"), {
     method: "GET",
     headers: buildRequestHeaders({ accessToken, organizationId }),
+    cache: "no-store",
   })
 
-  if (response.status === 401) throw new Error("Your session expired. Please sign in again.")
-  if (response.status === 403) throw new Error("You do not have permission to download the PO details template.")
-  if (!response.ok) throw new Error("Unable to download the PO details upload template right now.")
+  // The API generates the .xlsx per request; a JSON answer is a failure, with its message.
+  if (!response.ok || response.headers.get("Content-Type")?.includes("json")) {
+    await readJsonResponse(response)
+    throw new Error("The PO details template was returned without a file.")
+  }
 
   return response.blob()
 }
 
-export async function uploadJobPoDetailsTemplate({
+/** Checks every row of a PO file and saves nothing: the job lines, or a JobPoUploadReportError with the report. */
+export async function verifyJobPoDetailsUpload({
   apiUrl,
   accessToken,
   file,
-  buyerId,
   organizationId,
 }: {
   apiUrl: string
   accessToken: string
   file: File
-  buyerId?: string
   organizationId?: string
-}): Promise<JobPoDetailsUploadReport> {
-  const formData = new FormData()
-  formData.append("file", file)
-  if (buyerId?.trim()) formData.append("buyerId", buyerId.trim())
+}): Promise<JobPoUploadVerified> {
+  const body = new FormData()
+  body.append("file", file)
 
   const response = await fetch(buildApiUrl(apiUrl, "/api/v1/job/po-details/upload"), {
     method: "POST",
     headers: buildRequestHeaders({ accessToken, organizationId }),
-    body: formData,
+    body,
   })
 
-  let payload: unknown = null
-  try {
-    payload = await response.json()
-  } catch {
-    payload = null
+  if (response.status === 400) {
+    const failure = (await response.clone().json().catch(() => null)) as ApiResponse | null
+    if (isUploadReport(failure?.data)) {
+      throw new JobPoUploadReportError(failure?.message || "The file has problems.", failure.data)
+    }
   }
 
-  if (response.status === 401) throw new Error("Your session expired. Please sign in again.")
-  if (response.status === 403) throw new Error(extractErrorMessage(payload, "You do not have permission to upload PO details."))
-
-  if (!response.ok) {
-    const uploadReport = extractJobPoDetailsUploadReport(payload)
-    const message = extractErrorMessage(payload, "PO details upload could not be completed.")
-    if (uploadReport) throw new JobPoDetailsUploadReportError(message, uploadReport)
-    throw new Error(message)
-  }
-
-  if (!isRecord(payload) || payload.success !== true) {
-    throw new Error(extractErrorMessage(payload, "Unable to upload the PO details template right now."))
-  }
-
-  const uploadReport = extractJobPoDetailsUploadReport(payload.data)
-  if (!uploadReport) throw new Error("The PO details upload completed without a summary.")
-
-  return uploadReport
+  const payload = await readJsonResponse<JobPoUploadVerified>(response)
+  if (!payload.data) throw new Error("The PO details check completed without a summary.")
+  return payload.data
 }
 
 export async function createJob({

@@ -1,28 +1,24 @@
 "use client"
 
-import { useRef, useState, type DragEvent } from "react"
+import { useRef, useState, type DragEvent, type ReactNode } from "react"
 import {
-  Check,
-  Download,
   GripVertical,
   Info,
   Loader2,
-  MoreHorizontal,
   PackageCheck,
   Plus,
   Search,
   Settings,
   Sparkles,
   Trash2,
-  Upload,
 } from "lucide-react"
-import { toast } from "sonner"
 
 import {
   AppCombobox,
   type AppComboboxLoadParams,
   type AppComboboxOption,
 } from "@/components/app-combobox"
+import { AppBulkUploadMenu } from "@/components/app-bulk-upload-menu"
 import { AppListPageLink } from "@/components/app-list-page-link"
 import { AppSelect } from "@/components/app-select"
 import { Badge } from "@/components/ui/badge"
@@ -36,12 +32,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { ScrollArea } from "@/components/ui/scroll-area"
@@ -56,10 +46,8 @@ import type {
   JobDialogSectionId,
   JobFormError,
   JobFormValues,
-  JobPoDetailsUploadReport,
   JobPoSummaryResult,
 } from "../job.types"
-import { JobPoDetailsUploadReportError } from "../job.service"
 import { JobAiAssistDialog } from "./job-ai-assist-dialog"
 import {
   type AiAssistFocusColumn,
@@ -70,24 +58,6 @@ import { JobPoSummaryDialog } from "./job-po-summary-dialog"
 import { AppDatePicker } from "@/components/app-date-picker"
 
 type SelectOption = AppComboboxOption
-type MissingPoDetailsSetupItem = {
-  kind: "style" | "color" | "size"
-  label: string
-  value: string
-  canSave: boolean
-  note?: string
-  row?: {
-    poNumber: string
-    styleNo: string
-    styleName: string
-    color: string
-    size: string
-    quantity: number
-    deliveryDate: string | null
-    fob: number
-  }
-}
-
 type JobFormDialogProps = {
   open: boolean
   mode: "create" | "edit"
@@ -127,14 +97,13 @@ type JobFormDialogProps = {
     row: JobAiAssistRow
     buyerId?: string
   }) => Promise<AiAssistMasterDataMatches>
-  onPoDetailsTemplateDownload: () => Promise<Blob>
-  onPoDetailsTemplateUpload: (
-    file: File,
-    buyerId?: string
-  ) => Promise<JobPoDetailsUploadReport>
-  onPoDetailsMissingSetupSave: (
-    item: Pick<MissingPoDetailsSetupItem, "kind" | "value" | "row">
-  ) => Promise<void>
+  /** The PO details template download / upload ("Upload PO details" checks a file; the workspace shows the report). */
+  poTemplateDownloading: boolean
+  poUploadChecking: boolean
+  onPoTemplateDownload: () => void
+  onPoUploadPick: (file: File) => void
+  /** The PO upload report dialog, kept inside this dialog so it stacks above it. */
+  poUploadDialog: ReactNode
   loadRecentPoOptions: (
     limit: number
   ) => Promise<Array<AppComboboxOption & { jobCount: number; rowCount: number }>>
@@ -391,248 +360,6 @@ function RailItem({
   )
 }
 
-function MissingPoDetailsSetupList({
-  title,
-  items,
-  savingKeys,
-  savedKeys,
-  errors,
-  onSave,
-}: {
-  title: string
-  items: MissingPoDetailsSetupItem[]
-  savingKeys: Set<string>
-  savedKeys: Set<string>
-  errors: Record<string, string>
-  onSave: (item: MissingPoDetailsSetupItem) => void
-}) {
-  if (!items.length) {
-    return null
-  }
-
-  return (
-    <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-3 dark:border-white/10 dark:bg-white/[0.03]">
-      <div className="flex items-center justify-between gap-3">
-        <p className="text-sm font-semibold text-slate-950 dark:text-slate-50">
-          {title}
-        </p>
-        <Badge variant="outline" className="rounded-full px-2.5 py-0.5 text-[11px]">
-          {items.length} missing
-        </Badge>
-      </div>
-      <div className="mt-3 space-y-2">
-        {items.map((item) => (
-          <div
-            key={`${item.kind}:${item.value}`}
-            className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm dark:border-white/10 dark:bg-slate-950/40"
-          >
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-2">
-                  <p className="truncate text-sm font-medium text-slate-950 dark:text-slate-50">
-                    {item.value}
-                  </p>
-                  {item.kind === "style" && item.row?.styleName?.trim() ? (
-                    <p className="truncate text-sm text-slate-500 dark:text-slate-400">
-                      {item.row.styleName.trim()}
-                    </p>
-                  ) : null}
-                  <Badge variant="secondary" className="rounded-full px-2.5 py-0.5 text-[11px]">
-                    {item.label}
-                  </Badge>
-                </div>
-                {item.note ? (
-                  <p className="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-400">
-                    {item.note}
-                  </p>
-                ) : null}
-                {errors[`${item.kind}:${item.value}`] ? (
-                  <p className="mt-1 text-xs leading-5 text-destructive">
-                    {errors[`${item.kind}:${item.value}`]}
-                  </p>
-                ) : null}
-              </div>
-
-              {item.canSave ? (
-                <Button
-                  type="button"
-                  size="sm"
-                  variant={savedKeys.has(`${item.kind}:${item.value}`) ? "outline" : "default"}
-                  className="h-8 rounded-xl"
-                  disabled={
-                    savingKeys.has(`${item.kind}:${item.value}`) ||
-                    savedKeys.has(`${item.kind}:${item.value}`)
-                  }
-                  onClick={() => onSave(item)}
-                >
-                  {savingKeys.has(`${item.kind}:${item.value}`) ? (
-                    <Loader2 className="size-3.5 animate-spin" />
-                  ) : null}
-                  {savedKeys.has(`${item.kind}:${item.value}`) ? (
-                    <Check className="size-3.5" />
-                  ) : null}
-                  {savedKeys.has(`${item.kind}:${item.value}`)
-                    ? "Saved"
-                    : item.kind === "style"
-                      ? "Add"
-                      : "Save"}
-                </Button>
-              ) : null}
-            </div>
-          </div>
-        ))}
-      </div>
-    </div>
-  )
-}
-
-function JobPoDetailsUploadReportDialog({
-  open,
-  report,
-  savingKeys,
-  savedKeys,
-  errors,
-  onOpenChange,
-  onSaveMissingSetup,
-}: {
-  open: boolean
-  report: JobPoDetailsUploadReport | null
-  savingKeys: Set<string>
-  savedKeys: Set<string>
-  errors: Record<string, string>
-  onOpenChange: (open: boolean) => void
-  onSaveMissingSetup: (item: MissingPoDetailsSetupItem) => void
-}) {
-  const missingStyleRows = report?.missing?.styleRows ?? []
-  const missingStyles = (report?.missing?.styles ?? []).map((value) => {
-    const row = missingStyleRows.find(
-      (styleRow) =>
-        styleRow.styleNo.trim().toLowerCase() === value.trim().toLowerCase()
-    )
-
-    return {
-      kind: "style" as const,
-      label: "Style",
-      value,
-      canSave: true,
-      row,
-    }
-  })
-  const missingColors = (report?.missing?.colors ?? []).map((value) => ({
-    kind: "color" as const,
-    label: "Color",
-    value,
-    canSave: true,
-  }))
-  const missingSizes = (report?.missing?.sizes ?? []).map((value) => ({
-    kind: "size" as const,
-    label: "Size",
-    value,
-    canSave: true,
-  }))
-  const inactiveItems = (
-    [
-      ["style", "Style", "Style Setup", report?.inactive?.styles],
-      ["color", "Color", "Color Setup", report?.inactive?.colors],
-      ["size", "Size", "Size Setup", report?.inactive?.sizes],
-    ] as const
-  ).flatMap(([kind, label, page, values]) =>
-    (values ?? []).map((value) => ({
-      kind,
-      label: `Inactive ${label.toLowerCase()}`,
-      value,
-      canSave: false,
-      note: `It exists but is inactive. Activate it on ${page}, then upload again.`,
-    }))
-  )
-  const missingCount =
-    missingStyles.length +
-    missingColors.length +
-    missingSizes.length +
-    inactiveItems.length
-
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-2xl">
-        <DialogHeader>
-          <DialogTitle>PO details upload report</DialogTitle>
-          <DialogDescription>
-            The upload was stopped because setup data is missing or inactive.
-            Add the missing styles, colors, or sizes, activate the inactive
-            ones on their setup pages, then upload the template again.
-          </DialogDescription>
-        </DialogHeader>
-
-        <div className="space-y-4">
-          <div className="grid gap-3 sm:grid-cols-3">
-            <div className="rounded-xl border border-slate-200 p-3 dark:border-white/10">
-              <p className="text-[11px] uppercase tracking-[0.18em] text-slate-500 dark:text-slate-400">
-                Ready rows
-              </p>
-              <p className="mt-1 text-xl font-semibold">
-                {report?.inserted ?? 0}
-              </p>
-            </div>
-            <div className="rounded-xl border border-slate-200 p-3 dark:border-white/10">
-              <p className="text-[11px] uppercase tracking-[0.18em] text-slate-500 dark:text-slate-400">
-                Skipped
-              </p>
-              <p className="mt-1 text-xl font-semibold">
-                {report?.skipped ?? 0}
-              </p>
-            </div>
-            <div className="rounded-xl border border-slate-200 p-3 dark:border-white/10">
-              <p className="text-[11px] uppercase tracking-[0.18em] text-slate-500 dark:text-slate-400">
-                Missing / inactive
-              </p>
-              <p className="mt-1 text-xl font-semibold">{missingCount}</p>
-            </div>
-          </div>
-
-          <MissingPoDetailsSetupList
-            title="Styles to add first"
-            items={missingStyles}
-            savingKeys={savingKeys}
-            savedKeys={savedKeys}
-            errors={errors}
-            onSave={onSaveMissingSetup}
-          />
-          <MissingPoDetailsSetupList
-            title="Colors to add first"
-            items={missingColors}
-            savingKeys={savingKeys}
-            savedKeys={savedKeys}
-            errors={errors}
-            onSave={onSaveMissingSetup}
-          />
-          <MissingPoDetailsSetupList
-            title="Sizes to add first"
-            items={missingSizes}
-            savingKeys={savingKeys}
-            savedKeys={savedKeys}
-            errors={errors}
-            onSave={onSaveMissingSetup}
-          />
-          <MissingPoDetailsSetupList
-            title="Inactive setup to activate"
-            items={inactiveItems}
-            savingKeys={savingKeys}
-            savedKeys={savedKeys}
-            errors={errors}
-            onSave={onSaveMissingSetup}
-          />
-        </div>
-
-        <DialogFooter>
-          <Button type="button" className="rounded-xl" onClick={() => onOpenChange(false)}>
-            Close
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  )
-}
-
 export function JobFormDialog({
   open,
   mode,
@@ -657,9 +384,11 @@ export function JobFormDialog({
   onValuesChange,
   onAiAssistFileAnalyze,
   onAiAssistRowResolve,
-  onPoDetailsTemplateDownload,
-  onPoDetailsTemplateUpload,
-  onPoDetailsMissingSetupSave,
+  poTemplateDownloading,
+  poUploadChecking,
+  onPoTemplateDownload,
+  onPoUploadPick,
+  poUploadDialog,
   loadRecentPoOptions,
   onPoSummarySearch,
   onUseSuggestedJobNo,
@@ -673,20 +402,6 @@ export function JobFormDialog({
     useState<JobDialogSectionId>("basic-info")
   const [poSummaryOpen, setPoSummaryOpen] = useState(false)
   const [openRowControl, setOpenRowControl] = useState("")
-  const [downloadingTemplate, setDownloadingTemplate] = useState(false)
-  const [uploadingTemplate, setUploadingTemplate] = useState(false)
-  const [uploadReport, setUploadReport] =
-    useState<JobPoDetailsUploadReport | null>(null)
-  const [uploadReportOpen, setUploadReportOpen] = useState(false)
-  const [savingMissingSetupKeys, setSavingMissingSetupKeys] = useState<
-    Set<string>
-  >(() => new Set())
-  const [savedMissingSetupKeys, setSavedMissingSetupKeys] = useState<
-    Set<string>
-  >(() => new Set())
-  const [missingSetupErrors, setMissingSetupErrors] = useState<
-    Record<string, string>
-  >({})
   const [draggingDetailId, setDraggingDetailId] = useState("")
   const aiAssistFile = useJobAiAssistStore((state) => state.file)
   const aiAssistRows = useJobAiAssistStore((state) => state.rows)
@@ -715,7 +430,6 @@ export function JobFormDialog({
     (state) => state.completeAnalyze
   )
   const contentViewportRef = useRef<HTMLDivElement | null>(null)
-  const templateUploadInputRef = useRef<HTMLInputElement | null>(null)
   const sectionRefs = useRef<Record<JobDialogSectionId, HTMLElement | null>>({
     "basic-info": null,
     details: null,
@@ -754,142 +468,6 @@ export function JobFormDialog({
   function addDetail() {
     const previousDetail = values.jobDetails[values.jobDetails.length - 1]
     update("jobDetails", [...values.jobDetails, newDetailRow(previousDetail)])
-  }
-
-  async function downloadPoDetailsTemplate() {
-    if (downloadingTemplate) {
-      return
-    }
-
-    setDownloadingTemplate(true)
-    try {
-      const blob = await onPoDetailsTemplateDownload()
-      const url = window.URL.createObjectURL(blob)
-      const link = document.createElement("a")
-      link.href = url
-      link.download = "job-po-details-template.csv"
-      document.body.appendChild(link)
-      link.click()
-      link.remove()
-      window.URL.revokeObjectURL(url)
-    } catch (caughtError) {
-      const message =
-        caughtError instanceof Error
-          ? caughtError.message
-          : "Unable to download the PO details template right now."
-      toast.error(message)
-    } finally {
-      setDownloadingTemplate(false)
-    }
-  }
-
-  async function uploadPoDetailsTemplate(file: File | null | undefined) {
-    if (!file || uploadingTemplate) {
-      return
-    }
-
-    if (!values.buyerId.trim()) {
-      toast.error("Please select a buyer before uploading the PO details template.")
-
-      if (templateUploadInputRef.current) {
-        templateUploadInputRef.current.value = ""
-      }
-
-      return
-    }
-
-    setUploadingTemplate(true)
-    try {
-      const report = await onPoDetailsTemplateUpload(
-        file,
-        values.buyerId.trim() || undefined
-      )
-      const nextDetails: JobDetailFormValues[] = report.rows.map((row) => ({
-        ...row,
-        id: crypto.randomUUID(),
-      }))
-
-      if (nextDetails.length) {
-        update("jobDetails", [...values.jobDetails, ...nextDetails])
-      }
-
-      toast.success(
-        `PO details template loaded. ${nextDetails.length} rows added to the table.`
-      )
-    } catch (caughtError) {
-      if (caughtError instanceof JobPoDetailsUploadReportError) {
-        setSavingMissingSetupKeys(new Set())
-        setSavedMissingSetupKeys(new Set())
-        setMissingSetupErrors({})
-        setUploadReport(caughtError.report)
-        setUploadReportOpen(true)
-        toast.error(caughtError.message)
-        return
-      }
-
-      const message =
-        caughtError instanceof Error
-          ? caughtError.message
-          : "Unable to upload the PO details template right now."
-      toast.error(message)
-    } finally {
-      setUploadingTemplate(false)
-
-      if (templateUploadInputRef.current) {
-        templateUploadInputRef.current.value = ""
-      }
-    }
-  }
-
-  async function saveMissingPoDetailsSetup(item: MissingPoDetailsSetupItem) {
-    if (!item.canSave) {
-      return
-    }
-
-    const key = `${item.kind}:${item.value}`
-    setSavingMissingSetupKeys((current) => new Set(current).add(key))
-    setMissingSetupErrors((current) => {
-      const next = { ...current }
-      delete next[key]
-      return next
-    })
-
-    try {
-      await onPoDetailsMissingSetupSave({
-        kind: item.kind,
-        value: item.value,
-        row: item.row,
-      })
-      setSavedMissingSetupKeys((current) => {
-        const next = new Set(current).add(key)
-        // Adding a style also finds or creates the color and size of its row, so those are done too.
-        if (item.kind === "style" && item.row) {
-          const same = (a: string, b: string) =>
-            a.trim().toLowerCase() === b.trim().toLowerCase()
-          for (const color of uploadReport?.missing?.colors ?? []) {
-            if (same(color, item.row.color)) next.add(`color:${color}`)
-          }
-          for (const size of uploadReport?.missing?.sizes ?? []) {
-            if (same(size, item.row.size)) next.add(`size:${size}`)
-          }
-        }
-        return next
-      })
-      toast.success(`${item.label} "${item.value}" saved successfully.`)
-    } catch (caughtError) {
-      const message =
-        caughtError instanceof Error
-          ? caughtError.message
-          : `Unable to save ${item.label.toLowerCase()} "${item.value}" right now.`
-      setMissingSetupErrors((current) => ({ ...current, [key]: message }))
-      toast.error(message)
-    } finally {
-      setSavingMissingSetupKeys((current) => {
-        const next = new Set(current)
-        next.delete(key)
-        return next
-      })
-    }
   }
 
   function openAiAssistDialog() {
@@ -1192,12 +770,32 @@ export function JobFormDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="h-[95dvh] max-h-[95dvh] w-[calc(100vw-1rem)] max-w-[calc(100vw-1rem)] gap-0 overflow-hidden rounded-xl border-slate-200/70 bg-slate-50 p-0 shadow-2xl sm:top-1/2 sm:left-1/2 sm:h-auto sm:max-h-[calc(100vh-2rem)] sm:w-[calc(100vw-2rem)] sm:max-w-[calc(100vw-2rem)] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-lg 2xl:w-[min(1600px,calc(100vw-2rem))] 2xl:max-w-[min(1600px,calc(100vw-2rem))] dark:border-white/10 dark:bg-[#080a14]">
         <form
-          className="grid h-full min-h-0 w-full max-w-full min-w-0 grid-rows-[minmax(0,1fr)_auto] overflow-hidden sm:max-h-[calc(100vh-2rem)] sm:min-h-[78vh]"
+          className="grid h-full max-h-[95dvh] min-h-0 w-full max-w-full min-w-0 grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden sm:max-h-[calc(100vh-2rem)] sm:min-h-[78vh]"
           onSubmit={(event) => {
             event.preventDefault()
             onSubmit()
           }}
         >
+          {/* Header bar: stays put while the body scrolls (R16). */}
+          <div className="border-b border-slate-200/70 bg-white/80 py-1 pr-10 pl-6 dark:border-white/10 dark:bg-[#0a0d19]/95">
+            <DialogHeader className="gap-0.5">
+              <DialogTitle>{mode === "create" ? "Create job entry" : "Edit job entry"}</DialogTitle>
+              <DialogDescription>
+                Manage order header data and PO detail rows. PO numbers are resolved automatically by the backend.
+              </DialogDescription>
+            </DialogHeader>
+            {errors.length > 0 ? (
+              <div className="mt-2 mb-1 max-h-28 overflow-y-auto rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs leading-5 text-red-800 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-200">
+                <p className="font-medium">Please fix the following:</p>
+                <ul className="mt-1 space-y-1">
+                  {errors.map((error) => (
+                    <li key={`${error.section}-${error.message}`}>{error.message}</li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
+          </div>
+
           <div className="flex min-h-0 w-full max-w-full min-w-0 overflow-hidden">
             <aside className="hidden w-[230px] shrink-0 border-r border-slate-200/70 bg-white/55 p-3 lg:block dark:border-white/10 dark:bg-[#0a0d19]/90">
               <nav className="space-y-2">
@@ -1225,31 +823,6 @@ export function JobFormDialog({
                 viewportClassName="overflow-x-hidden [&>div]:!block [&>div]:!w-full [&>div]:!min-w-0 [&>div]:!max-w-full"
               >
                 <div className="w-full max-w-full min-w-0 space-y-2.5 overflow-x-hidden p-2 sm:p-3">
-                  <DialogHeader className="rounded-lg border border-slate-200/70 bg-white/90 p-3 dark:border-white/10 dark:bg-[#17131d]/90">
-                    <DialogTitle>
-                      {mode === "create"
-                        ? "Create job entry"
-                        : "Edit job entry"}
-                    </DialogTitle>
-                    <DialogDescription>
-                      Manage order header data and PO detail rows. PO numbers
-                      are resolved automatically by the backend.
-                    </DialogDescription>
-                  </DialogHeader>
-
-                  {errors.length > 0 ? (
-                    <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs leading-5 text-red-800 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-200">
-                      <p className="font-medium">Please fix the following:</p>
-                      <ul className="mt-1 space-y-1">
-                        {errors.map((error) => (
-                          <li key={`${error.section}-${error.message}`}>
-                            {error.message}
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  ) : null}
-
                   {loading ? (
                     <div className="grid gap-4 md:grid-cols-2">
                       {Array.from({ length: 12 }).map((_, index) => (
@@ -1421,63 +994,13 @@ export function JobFormDialog({
                               PO Details
                             </CardTitle>
                             <div className="flex flex-col gap-2 sm:flex-row">
-                              <input
-                                ref={templateUploadInputRef}
-                                type="file"
-                                accept=".csv,.xls,.xlsx"
-                                className="hidden"
-                                onChange={(event) =>
-                                  void uploadPoDetailsTemplate(
-                                    event.target.files?.[0]
-                                  )
-                                }
+                              <AppBulkUploadMenu
+                                recordsLabel="PO details"
+                                downloading={poTemplateDownloading}
+                                uploading={poUploadChecking}
+                                onDownload={onPoTemplateDownload}
+                                onUpload={onPoUploadPick}
                               />
-                              <DropdownMenu>
-                                <DropdownMenuTrigger asChild>
-                                  <Button
-                                    type="button"
-                                    variant="outline"
-                                    size="sm"
-                                    className="h-8 w-full rounded-md border-blue-500/60 px-2 text-xs text-blue-600 sm:h-7 sm:w-auto dark:text-blue-300"
-                                    disabled={
-                                      downloadingTemplate || uploadingTemplate
-                                    }
-                                  >
-                                    {downloadingTemplate || uploadingTemplate ? (
-                                      <Loader2 className="size-3.5 animate-spin" />
-                                    ) : (
-                                      <MoreHorizontal className="size-3.5" />
-                                    )}
-                                    Template
-                                  </Button>
-                                </DropdownMenuTrigger>
-                                <DropdownMenuContent align="end" className="w-56">
-                                  <DropdownMenuItem
-                                    onSelect={(event) => {
-                                      event.preventDefault()
-                                      void downloadPoDetailsTemplate()
-                                    }}
-                                    disabled={downloadingTemplate}
-                                  >
-                                    <Download className="size-3.5" />
-                                    {downloadingTemplate
-                                      ? "Downloading template..."
-                                      : "Download template"}
-                                  </DropdownMenuItem>
-                                  <DropdownMenuItem
-                                    onSelect={(event) => {
-                                      event.preventDefault()
-                                      templateUploadInputRef.current?.click()
-                                    }}
-                                    disabled={uploadingTemplate}
-                                  >
-                                    <Upload className="size-3.5" />
-                                    {uploadingTemplate
-                                      ? "Uploading PO details..."
-                                      : "Upload PO details"}
-                                  </DropdownMenuItem>
-                                </DropdownMenuContent>
-                              </DropdownMenu>
                               <Button
                                 type="button"
                                 variant="outline"
@@ -2286,24 +1809,22 @@ export function JobFormDialog({
             </div>
           </div>
 
-          <div className="border-t border-slate-200/70 bg-white/80 px-3 py-3 sm:px-4 dark:border-white/10 dark:bg-[#0a0d19]/95">
-            <DialogFooter className="flex-col gap-2 sm:flex-row sm:gap-2">
+          <div className="border-t border-slate-200/70 bg-white/80 px-6 py-2 dark:border-white/10 dark:bg-[#0a0d19]/95">
+            <DialogFooter className="flex-col-reverse gap-2 sm:flex-row sm:justify-end sm:gap-2">
               <Button
                 type="button"
                 variant="outline"
                 onClick={() => onOpenChange(false)}
-                className="rounded-xl"
+                className="h-9 min-w-24 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed"
               >
                 Cancel
               </Button>
               <Button
                 type="submit"
                 disabled={loading || submitting}
-                className="rounded-xl"
+                className="h-9 min-w-28 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed"
               >
-                {submitting ? (
-                  <Loader2 className="size-3.5 animate-spin" />
-                ) : null}
+                {submitting ? <Loader2 className="size-4 animate-spin sm:size-3.5" /> : null}
                 {mode === "create" ? "Save Job Entry" : "Save Changes"}
               </Button>
             </DialogFooter>
@@ -2319,29 +1840,15 @@ export function JobFormDialog({
         onFillDown={() => fillAiAssistColumnDown()}
         onFormatDateForInput={formatAiAssistDateForInput}
       />
-      <JobPoSummaryDialog
-        open={poSummaryOpen}
-        onOpenChange={setPoSummaryOpen}
-        loadRecentPoOptions={loadRecentPoOptions}
-        onSearch={onPoSummarySearch}
-      />
-      <JobPoDetailsUploadReportDialog
-        open={uploadReportOpen}
-        report={uploadReport}
-        savingKeys={savingMissingSetupKeys}
-        savedKeys={savedMissingSetupKeys}
-        errors={missingSetupErrors}
-        onSaveMissingSetup={(item) => void saveMissingPoDetailsSetup(item)}
-        onOpenChange={(nextOpen) => {
-          setUploadReportOpen(nextOpen)
-          if (!nextOpen) {
-            setUploadReport(null)
-            setSavingMissingSetupKeys(new Set())
-            setSavedMissingSetupKeys(new Set())
-            setMissingSetupErrors({})
-          }
-        }}
-      />
+      {poSummaryOpen ? (
+        <JobPoSummaryDialog
+          open={poSummaryOpen}
+          onOpenChange={setPoSummaryOpen}
+          loadRecentPoOptions={loadRecentPoOptions}
+          onSearch={onPoSummarySearch}
+        />
+      ) : null}
+      {poUploadDialog}
     </Dialog>
   )
 }

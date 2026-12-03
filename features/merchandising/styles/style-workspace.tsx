@@ -50,6 +50,7 @@ import {
   type StyleFormError,
   type StyleFormValues,
   type StyleRecord,
+  styleFormValuesFromRecord,
 } from "./style.types"
 
 type EditorMode = "create" | "edit"
@@ -596,41 +597,7 @@ export function StyleWorkspace({ apiUrl }: { apiUrl: string }) {
       const rec = await fetchStyle({ apiUrl, accessToken: token, id, organizationId })
       if (!isCurrent()) return
 
-      setEditorValues({
-        productType: rec.productType ?? "",
-        buyerId: rec.buyerId ?? "",
-        styleNo: rec.styleNo ?? "",
-        styleName: rec.styleName ?? "",
-        itemType: rec.itemType ?? "",
-        productDepartment: rec.productDepartment ?? "",
-        cmSewing: String(rec.cmSewing ?? 0),
-        currencyId: rec.currencyId ?? "",
-        smvSewing: String(rec.smvSewing ?? 0),
-        smvSewingSideSeam: String(rec.smvSewingSideSeam ?? 0),
-        smvCutting: String(rec.smvCutting ?? 0),
-        smvCuttingSideSeam: String(rec.smvCuttingSideSeam ?? 0),
-        smvFinishing: String(rec.smvFinishing ?? 0),
-        imageId: rec.imageId ?? "",
-        remarks: rec.remarks ?? "",
-        isActive: rec.isActive !== false,
-        itemUom: rec.itemUom ?? "",
-        productFamily: rec.productFamily ?? "",
-        colors: (rec.styleToColorMaps ?? []).map((map) => ({
-          id: map.id ?? crypto.randomUUID(),
-          value: map.colorId,
-          label: map.color?.colorDisplayName?.trim() || map.color?.colorName?.trim() || "Unnamed color",
-        })),
-        sizes: (rec.styleToSizeMaps ?? []).map((map) => ({
-          id: map.id ?? crypto.randomUUID(),
-          value: map.sizeId,
-          label: map.size?.sizeName?.trim() || "Unnamed size",
-        })),
-        embellishments: (rec.styleToEmbellishmentMaps ?? []).map((map) => ({
-          id: map.id ?? crypto.randomUUID(),
-          value: map.embellishmentId,
-          label: map.embellishment?.name?.trim() || "Unnamed embellishment",
-        })),
-      })
+      setEditorValues(styleFormValuesFromRecord(rec))
       setEditorBuyer(
         rec.buyerId
           ? { value: rec.buyerId, label: rec.buyer?.displayName?.trim() || rec.buyer?.name?.trim() || "Unnamed buyer" }
