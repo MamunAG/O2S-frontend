@@ -39,7 +39,8 @@ import {
   uploadFile,
   type ApiContext,
 } from "../../gmt-costing/gmt-costing.api"
-import { costingFromDto, isFabricGroup, processGroupsOf, readSettings } from "../../gmt-costing/gmt-costing.calc"
+import { costingFromDto, isFabricGroup, processGroupsOf } from "../../gmt-costing/gmt-costing.calc"
+import { useGmtCostingSettings } from "../../gmt-costing/gmt-costing.settings"
 import type { AccessRules, CostScope } from "../../gmt-costing/gmt-costing.types"
 import {
   createGmtBudget,
@@ -138,7 +139,8 @@ export function GmtBudgetFormDialog({
   const [confirmClose, setConfirmClose] = useState(false)
   const [activeSection, setActiveSection] = useState<SectionId>("master")
   const sectionRefs = useRef<Partial<Record<SectionId, HTMLElement | null>>>({})
-  const settings = useMemo(() => readSettings(), [])
+  // the GMT costing screen's calculation settings (page settings in the database)
+  const { settings } = useGmtCostingSettings(ctx)
 
   const fail = useCallback(
     (caught: unknown, fallback: string) => {

@@ -19,7 +19,7 @@ description: >
 
 A new page is **1 route file + 6 feature files**, and **2–3 edits** to shared files.
 
-**One set of rules, every page, every time.** All of "Rules (R1–R22)" below apply to every page, new or existing,
+**One set of rules, every page, every time.** All of "Rules (R1–R23)" below apply to every page, new or existing,
 whenever the user asks to create **or** modify it — there are no separate rules for new pages and existing ones,
 no rule that only some pages follow, and no "later". Whatever the request (a new page, a field, a column, a
 bug fix, a restyle), the page comes out of it meeting all of them (see "Applying the rules").
@@ -140,7 +140,7 @@ upload, Excel upload) are in **`references/add-ons.md`**. Write each file from i
     to `MENU_NAME_TO_O2S` in `lib/o2s/menus.ts`. Without it, non-admin users with the O2S permission
     still don't see the item.
 
-## Rules (R1–R22) — one set for every page
+## Rules (R1–R23) — one set for every page
 
 Every CRUD page follows all of these, new or existing, on every request to create or modify it. The templates
 already meet them; a page built another way is brought to them in the same change — see "Applying the rules".
@@ -455,13 +455,29 @@ new one) spends its height on fields, not on headers and gaps. Set 2026-12-03 at
 - References: `components/app-form-section.ts`, `features/merchandising/gmt-costing/component/gmt-costing-form-dialog.tsx`,
   `features/merchandising/jobs/component/job-form-dialog.tsx` (2026-12-03).
 
+**R23 — What a page remembers lives in the database, read with React Query — never in localStorage.** A page's
+settings (GMT costing's Calculation popover, a default, a toggle that changes how the page works) are page settings:
+key / value rows in `SUP_PAGE_CONFIGURATION_INFO` (backend `/{organizationId}/support/page-configuration`, columns key,
+value, userId, factoryId). Set 2026-12-03 at the user's request.
+- Read and save them through `lib/page-configuration.ts` (`usePageConfiguration(ctx, "<page>.")`,
+  `useSavePageConfiguration`); the page's own file turns the text values into its types with defaults for missing
+  keys (model: `features/merchandising/gmt-costing/gmt-costing.settings.ts`, `useGmtCostingSettings`). Keys are
+  `<pageKey>.<setting>` in camelCase; a flag is "true" / "false".
+- The backend answers one value per key, the most specific row: the user in the selected factory > the user > the
+  factory > the organization. A page saves the caller's own rows (`scope: "user"`); rows for everyone, a factory or
+  another user are the organization admins'.
+- Wait for the settings before working out data that depends on them (the GMT costing editor's skeleton shows until
+  they are read, then loads the costing); a failed read falls back to the defaults with one toast.
+- A text setting saves on blur / Enter, never on every key. `localStorage` stays for per-browser conveniences only
+  (the selected organization / factory, a session token, a collapsed panel).
+
 ## Applying the rules
 
 The same steps for every request, whether it creates a page or modifies one (a new field, a filter, a column,
 a bug fix, a restyle):
 
 1. **Do the requested change** (a new page: the Steps above, from the templates).
-2. **Audit the whole page against R1–R22**, not only the lines the request touched — its route, feature
+2. **Audit the whole page against R1–R23**, not only the lines the request touched — its route, feature
    folder, adapter rule, sidebar item and menu-name entry. Run `npx eslint <feature folder>` and read the
    backend `<Thing>Params` / DTO.
 3. **Fix every rule the page breaks**, in the same change, using the templates as the target shape. Keep the
@@ -470,7 +486,7 @@ a bug fix, a restyle):
 4. **Ask before removing anything users can see.** R3 (a filter the backend ignores) and R4 (a bulk-upload
    menu that always errors) remove visible controls: list them and get a yes before deleting them. If the
    user says keep, leave them and note it in the summary.
-5. **Report** a short R1–R22 table for the page: ✅ already met / 🔧 fixed / ⏸ left as is (and why).
+5. **Report** a short R1–R23 table for the page: ✅ already met / 🔧 fixed / ⏸ left as is (and why).
 
 Known state of the reference pages (update this list when you fix one):
 
@@ -498,7 +514,7 @@ Known state of the reference pages (update this list when you fix one):
 ## Verify
 
 1. R10: `npm run typecheck` and `npx eslint <the new and touched files>` — no errors and no warnings.
-2. Re-check R1–R22 against the finished files: this is the report in step 5 of "Applying the rules".
+2. Re-check R1–R23 against the finished files: this is the report in step 5 of "Applying the rules".
 3. If the dev server is running (`npm run dev`, port 3000) and the backend is up, open
    `http://localhost:3000<route>` and walk through: list loads → filter → create → edit → delete →
    restore from the banner → delete → expand the deleted card (collapsed at first, R14) → permanently delete from it.

@@ -72,13 +72,12 @@ import {
   itemWiseSupplierRows,
   newClientId,
   processGroupsOf,
-  readSettings,
   recalcRow,
   withFabricCost,
-  writeSettings,
   type GmtCostingSettings,
   type GroupKind,
 } from "../gmt-costing.calc"
+import { useGmtCostingSettings } from "../gmt-costing.settings"
 import type { AccessRules, CostScope, GmtCosting, GmtCostingDetail, StyleInfo } from "../gmt-costing.types"
 import { GmtDetailsGrid } from "./gmt-details-grid"
 import { GmtFabricCostDialog } from "./gmt-fabric-cost-dialog"
@@ -200,13 +199,16 @@ export function GmtCostingFormDialog({
   const [mode, setMode] = useState<GmtCostingDialogMode>(initialMode)
   const readOnly = mode === "view"
   const [costing, setCosting] = useState<GmtCosting>(emptyCosting)
-  const [loading, setLoading] = useState(initialMode !== "create")
+  const [loadingCosting, setLoading] = useState(initialMode !== "create")
   const [saving, setSaving] = useState(false)
   const [dirty, setDirty] = useState(false)
   const [errors, setErrors] = useState<string[]>([])
   const [scopes, setScopes] = useState<CostScope[]>([])
   const [loadedStyle, setLoadedStyle] = useState<StyleInfo | null>(null)
-  const [settings, setSettings] = useState<GmtCostingSettings>(() => readSettings())
+  // the calculation settings: page settings in the database (gmt-costing.settings.ts), read once per page load
+  const { settings, ready: settingsReady, error: settingsError, save: saveSettings } = useGmtCostingSettings(ctx)
+  const settingsRef = useRef(settings)
+  const loading = loadingCosting || !settingsReady
   const [fabricFor, setFabricFor] = useState<string | null>(null)
   const [groupFor, setGroupFor] = useState<{ clientId: string; kind: GroupKind } | null>(null)
   const [confirmClose, setConfirmClose] = useState(false)
@@ -223,16 +225,26 @@ export function GmtCostingFormDialog({
     [onAuthFailure],
   )
 
-  // the costing
+  // the loader below reads the settings through this ref (declared first, so it is current when that effect runs)
   useEffect(() => {
-    if (initialMode === "create" || !costingId) return
+    settingsRef.current = settings
+  }, [settings])
+
+  // the settings could not be read: the defaults hold, say so once
+  useEffect(() => {
+    if (settingsError) fail(settingsError, "Unable to load the calculation settings; the defaults are used.")
+  }, [fail, settingsError])
+
+  // the costing, once the settings are known (its rows are worked out with them)
+  useEffect(() => {
+    if (initialMode === "create" || !costingId || !settingsReady) return
     let active = true
     fetchGmtCosting(ctx, costingId)
       .then((dto) => {
         if (!active) return
         const loaded = costingFromDto(dto)
         // a row whose GMT W% lags its wastage lines (saved by an older screen) shows their sum, and the totals on it
-        const isForward = readSettings().isGmtForwardCalculation
+        const isForward = settingsRef.current.isGmtForwardCalculation
         loaded.lstDetails = loaded.lstDetails.map((row) => {
           if (row.lstGMTWastage.length === 0) return row
           const total = gmtWastageTotalOf(row.lstGMTWastage)
@@ -249,7 +261,7 @@ export function GmtCostingFormDialog({
     return () => {
       active = false
     }
-  }, [costingId, ctx, fail, initialMode, onOpenChange])
+  }, [costingId, ctx, fail, initialMode, onOpenChange, settingsReady])
 
   // the cost scopes (process / GMT process / other cost / commission pickers)
   useEffect(() => {
@@ -318,10 +330,17 @@ export function GmtCostingFormDialog({
   )
 
   function changeSettings(next: GmtCostingSettings) {
-    setSettings(next)
-    writeSettings(next)
-    if (next.isGmtForwardCalculation !== settings.isGmtForwardCalculation && !readOnly) {
-      setCosting((current) => ({ ...current, lstDetails: current.lstDetails.map((r) => recalcRow(r, next.isGmtForwardCalculation)) }))
+    const previous = settings
+    const recalc = next.isGmtForwardCalculation !== previous.isGmtForwardCalculation && !readOnly
+    const recalcRows = (isForward: boolean) =>
+      setCosting((current) => ({ ...current, lstDetails: current.lstDetails.map((r) => recalcRow(r, isForward)) }))
+    // saved as the caller's own settings; a failed save puts the old values (and the rows worked out with them) back
+    saveSettings(next).catch((caught) => {
+      fail(caught, "Unable to save the calculation settings.")
+      if (recalc) recalcRows(previous.isGmtForwardCalculation)
+    })
+    if (recalc) {
+      recalcRows(next.isGmtForwardCalculation)
       setDirty(true)
     }
   }
@@ -818,7 +837,7 @@ function DateField({
   )
 }
 
-/** ClickERP's page configurations of this page, kept per browser here. */
+/** ClickERP's page configurations of this page: page settings in the database, saved as the caller's own. */
 function SettingsPopover({
   settings,
   disabled,
@@ -836,7 +855,7 @@ function SettingsPopover({
         </Button>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-80 space-y-3 p-3 text-xs">
-        <p className="font-semibold">Calculation settings (this browser)</p>
+        <p className="font-semibold">Calculation settings (saved for you)</p>
         <label className="flex items-start gap-2">
           <Checkbox
             checked={settings.isGmtForwardCalculation}
@@ -894,10 +913,33 @@ function SettingText({
   disabled: boolean
   onChange: (value: string) => void
 }) {
+  // typed into a draft and saved when the field is left (or Enter), not on every key
+  const [draft, setDraft] = useState(value)
+  const [shown, setShown] = useState(value)
+  if (shown !== value) {
+    setShown(value)
+    setDraft(value)
+  }
+  const commit = () => {
+    if (draft.trim() !== value.trim()) onChange(draft.trim())
+  }
   return (
     <div className="space-y-1">
       <FieldLabel>{label}</FieldLabel>
-      <Input value={value} disabled={disabled} onChange={(e) => onChange(e.target.value)} className={INPUT_CLASS} placeholder="Comma-separated" />
+      <Input
+        value={draft}
+        disabled={disabled}
+        onChange={(e) => setDraft(e.target.value)}
+        onBlur={commit}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") {
+            e.preventDefault()
+            commit()
+          }
+        }}
+        className={INPUT_CLASS}
+        placeholder="Comma-separated"
+      />
       <p className="text-[11px] text-slate-500">{hint}</p>
     </div>
   )

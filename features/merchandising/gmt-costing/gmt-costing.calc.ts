@@ -38,7 +38,7 @@ const text = (value: unknown) => (value === null || value === undefined ? "" : S
 const list = <T>(value: unknown): T[] => (Array.isArray(value) ? (value as T[]) : [])
 const optionalId = (value: unknown) => (value === null || value === undefined || value === "" || value === 0 ? null : String(value))
 
-// ---------- settings (ClickERP's page configurations; per browser here) ----------
+// ---------- settings (ClickERP's page configurations: kept in the database, gmt-costing.settings.ts) ----------
 
 export type GmtCostingSettings = {
   /** Fabric costing: qty + qty x W% (forward) or qty / (1 - W%) (backward). */
@@ -59,25 +59,6 @@ export const DEFAULT_SETTINGS: GmtCostingSettings = {
   fabricMaterialGroupNames: "Fabric",
   knittingProcessNames: "Knitting",
   yarnDyeingProcessNames: "Yarn Dyed",
-}
-
-const SETTINGS_KEY = "o2s.gmt-costing.settings"
-
-export function readSettings(): GmtCostingSettings {
-  try {
-    const stored = JSON.parse(window.localStorage.getItem(SETTINGS_KEY) ?? "null") as Partial<GmtCostingSettings> | null
-    return { ...DEFAULT_SETTINGS, ...(stored ?? {}) }
-  } catch {
-    return DEFAULT_SETTINGS
-  }
-}
-
-export function writeSettings(settings: GmtCostingSettings) {
-  try {
-    window.localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings))
-  } catch {
-    // private window: the settings last for this visit only
-  }
 }
 
 const nameList = (names: string) =>
