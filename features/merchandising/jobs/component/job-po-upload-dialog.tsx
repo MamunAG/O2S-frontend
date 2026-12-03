@@ -35,6 +35,8 @@ type JobPoUploadDialogProps = {
   onVerify: () => void
   /** Puts the checked lines into the job form (the job's own Save saves them). */
   onAddLines: () => void
+  /** How many of the checked lines the form already has (same PO, style, color and size): those are updated. */
+  existingLineCount: number
   onClose: () => void
 }
 
@@ -245,9 +247,11 @@ function RowsPreview({ rows }: { rows: JobPoDetailsUploadRow[] }) {
 function JobPoUploadBody({
   upload,
   onQuickAdd,
+  existingLineCount,
 }: {
   upload: JobPoUploadState
   onQuickAdd: JobPoUploadDialogProps["onQuickAdd"]
+  existingLineCount: number
 }) {
   if (upload.phase === "verifying") {
     return (
@@ -288,16 +292,38 @@ function JobPoUploadBody({
         <CheckCircle2 className="size-4 shrink-0" />
         {rowCount === 1 ? "The 1 row is valid." : `All ${rowCount} rows are valid.`}
       </p>
+      {existingLineCount > 0 ? (
+        <p className="rounded-sm border border-sky-200 bg-sky-50 px-3 py-2 text-xs leading-5 text-sky-900 dark:border-sky-500/30 dark:bg-sky-500/10 dark:text-sky-100">
+          {existingLineCount === 1
+            ? "1 of these lines is already in the job (same PO, style, color and size): it is updated from the file, not added again."
+            : `${existingLineCount} of these lines are already in the job (same PO, style, color and size): they are updated from the file, not added again.`}
+        </p>
+      ) : null}
       <RowsPreview rows={rows} />
     </>
   )
+}
+
+function addLabel(newCount: number, updateCount: number) {
+  const lines = (count: number) => (count === 1 ? "1 line" : `${count} lines`)
+  if (updateCount === 0) return `Add ${lines(newCount)}`
+  if (newCount === 0) return `Update ${lines(updateCount)}`
+  return `Add ${newCount}, update ${updateCount}`
 }
 
 /**
  * Job Entry's PO details upload: the check's answer (missing styles / colors / sizes with quick add, and the problems
  * by row) or, once every row is valid, a preview and "Add lines", which puts them into the job form.
  */
-export function JobPoUploadDialog({ upload, onQuickAdd, onPick, onVerify, onAddLines, onClose }: JobPoUploadDialogProps) {
+export function JobPoUploadDialog({
+  upload,
+  onQuickAdd,
+  onPick,
+  onVerify,
+  onAddLines,
+  existingLineCount,
+  onClose,
+}: JobPoUploadDialogProps) {
   const inputRef = useRef<HTMLInputElement | null>(null)
 
   const adding =
@@ -323,7 +349,7 @@ export function JobPoUploadDialog({ upload, onQuickAdd, onPick, onVerify, onAddL
 
             <ScrollArea className="min-h-0 flex-1" viewportClassName="max-h-[60dvh]">
               <div className="space-y-4 px-6 py-5">
-                <JobPoUploadBody upload={upload} onQuickAdd={onQuickAdd} />
+                <JobPoUploadBody upload={upload} onQuickAdd={onQuickAdd} existingLineCount={existingLineCount} />
               </div>
             </ScrollArea>
 
@@ -350,7 +376,7 @@ export function JobPoUploadDialog({ upload, onQuickAdd, onPick, onVerify, onAddL
                 ) : null}
                 {upload.phase === "verified" ? (
                   <Button type="button" onClick={onAddLines} className={`${BUTTON_CLASS} min-w-28`}>
-                    {lineCount === 1 ? "Add 1 line" : `Add ${lineCount} lines`}
+                    {addLabel(lineCount - existingLineCount, existingLineCount)}
                   </Button>
                 ) : null}
               </DialogFooter>

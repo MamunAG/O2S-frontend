@@ -259,15 +259,19 @@ export async function verifyJobPoDetailsUpload({
   apiUrl,
   accessToken,
   file,
+  buyerId,
   organizationId,
 }: {
   apiUrl: string
   accessToken: string
   file: File
+  /** The job's buyer: the file's styles must be this buyer's. */
+  buyerId: string
   organizationId?: string
 }): Promise<JobPoUploadVerified> {
   const body = new FormData()
   body.append("file", file)
+  body.append("buyerId", buyerId)
 
   const response = await fetch(buildApiUrl(apiUrl, "/api/v1/job/po-details/upload"), {
     method: "POST",

@@ -279,6 +279,15 @@ export function quickAddKey(kind: string, value: string) {
   return `${kind}:${value}`
 }
 
+/**
+ * What makes a job line one line: its PO (case and spacing ignored), style, color and size. The upload refuses a file
+ * that repeats one, and a line of the file already in the form updates that line instead of adding it again.
+ */
+export function jobLineKey(line: Pick<JobDetailFormValues, "pono" | "styleId" | "colorId" | "sizeId">) {
+  const po = line.pono.trim().replace(/\s+/g, " ").toUpperCase()
+  return [po, line.styleId, line.colorId, line.sizeId].join("|")
+}
+
 /** The PO upload dialog: the check, its answer, then adding the lines to the form. */
 export type JobPoUploadState =
   | { phase: "verifying"; file: File }

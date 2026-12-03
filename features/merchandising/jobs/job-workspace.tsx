@@ -1,6 +1,6 @@
 "use client"
 
-import { useCallback, useEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { Loader2, Search, Trash2, Undo2 } from "lucide-react"
 import { toast } from "sonner"
 
@@ -53,6 +53,7 @@ import {
 } from "./job.service"
 import {
   EMPTY_FILTERS,
+  jobLineKey,
   quickAddKey,
   type JobAccessRules,
   type JobAiAssistRow,
@@ -804,7 +805,7 @@ export function JobWorkspace({ apiUrl }: { apiUrl: string }) {
       const token = readToken()
       if (!token) return
 
-      const verified = await verifyJobPoDetailsUpload({ apiUrl, accessToken: token, file, organizationId })
+      const verified = await verifyJobPoDetailsUpload({ apiUrl, accessToken: token, file, buyerId: editorBuyerId, organizationId })
       if (isCurrent()) setPoUpload({ phase: "verified", file, verified })
     } catch (caught) {
       if (!isCurrent()) return
@@ -815,16 +816,21 @@ export function JobWorkspace({ apiUrl }: { apiUrl: string }) {
       const message = errorMessage(caught, "Unable to check the PO details file right now.")
       if (!handleAuthFailure(message)) setPoUpload({ phase: "failed", file, message })
     }
-  }, [apiUrl, handleAuthFailure, organizationId, readToken])
+  }, [apiUrl, editorBuyerId, handleAuthFailure, organizationId, readToken])
 
   /** A picked file. Its bytes are copied, so editing it on disk does not break Verify again. */
   const pickPoUpload = useCallback(async (file: File) => {
+    // The file's styles are checked against the job's buyer (and a new one is added for it).
+    if (!editorBuyerId) {
+      toast.error("Select the job's buyer first: the file's styles must be that buyer's.")
+      return
+    }
     try {
       await verifyPoUpload(new File([await file.arrayBuffer()], file.name, { type: file.type }))
     } catch {
       toast.error("The file could not be read. Pick it again.")
     }
-  }, [verifyPoUpload])
+  }, [editorBuyerId, verifyPoUpload])
 
   /** Adds (or activates) a record the file names, through that record's own service; Verify again then finds it. */
   const quickAddPoSetup = useCallback(async (group: JobPoUploadMissingGroup, item: JobPoUploadMissingItem) => {
@@ -903,13 +909,47 @@ export function JobWorkspace({ apiUrl }: { apiUrl: string }) {
     }
   }, [apiUrl, editorBuyerId, handleAuthFailure, organizationId, readToken])
 
-  /** Puts the checked lines into the form; the job's own Save saves them. */
+  // The checked lines the form already has (same PO, style, color and size): adding updates them.
+  const existingUploadLineCount = useMemo(() => {
+    if (poUpload?.phase !== "verified") return 0
+    const keys = new Set(editorValues.jobDetails.map(jobLineKey))
+    return poUpload.verified.rows.filter((row) => keys.has(jobLineKey(row))).length
+  }, [editorValues.jobDetails, poUpload])
+
+  /**
+   * Puts the checked lines into the form; the job's own Save saves them. A line the form already has is updated in
+   * place (keeping its id, so the save updates it), so uploading the same file again repeats nothing.
+   */
   const addPoUploadLines = useCallback(() => {
     if (poUpload?.phase !== "verified") return
-    const lines = poUpload.verified.rows.map((row) => ({ ...row, id: crypto.randomUUID() }))
-    const jobDetails = [...editorValues.jobDetails, ...lines]
+    const jobDetails = [...editorValues.jobDetails]
+    const indexByKey = new Map<string, number>()
+    jobDetails.forEach((line, index) => {
+      const key = jobLineKey(line)
+      if (!indexByKey.has(key)) indexByKey.set(key, index)
+    })
+
+    let added = 0
+    let updated = 0
+    for (const row of poUpload.verified.rows) {
+      const key = jobLineKey(row)
+      const index = indexByKey.get(key)
+      if (index === undefined) {
+        indexByKey.set(key, jobDetails.length)
+        jobDetails.push({ ...row, id: crypto.randomUUID() })
+        added += 1
+      } else {
+        jobDetails[index] = { ...row, id: jobDetails[index].id }
+        updated += 1
+      }
+    }
+
     setEditorValues({ ...editorValues, jobDetails, totalPoQty: totalQuantity(jobDetails) })
-    toast.success(`${lines.length} ${lines.length === 1 ? "line" : "lines"} added to the job. Save the job to keep them.`)
+    const parts = [
+      added ? `${added} ${added === 1 ? "line" : "lines"} added` : "",
+      updated ? `${updated} ${updated === 1 ? "line" : "lines"} updated` : "",
+    ].filter(Boolean)
+    toast.success(`${parts.join(", ")}. Save the job to keep them.`)
     closePoUpload()
   }, [closePoUpload, editorValues, poUpload])
 
@@ -1217,6 +1257,7 @@ export function JobWorkspace({ apiUrl }: { apiUrl: string }) {
               if (poUpload) void verifyPoUpload(poUpload.file)
             }}
             onAddLines={addPoUploadLines}
+            existingLineCount={existingUploadLineCount}
             onClose={closePoUpload}
           />
         }
