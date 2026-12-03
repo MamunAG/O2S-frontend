@@ -246,7 +246,8 @@ export function GmtPartWorkspace({ apiUrl }: { apiUrl: string }) {
         partName: rec.partName ?? "",
         description: rec.description ?? "",
         sortOrder: String(rec.sortOrder ?? 0),
-        isConsiderAsRib: rec.isConsiderAsRib === true,
+        isRibPart: rec.isRibPart === true,
+        isCollarCuffPart: rec.isCollarCuffPart === true,
         isActive: rec.isActive !== false,
       })
     } catch (caught) {
