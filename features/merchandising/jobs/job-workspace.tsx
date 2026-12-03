@@ -1,7 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
-import { Loader2, Search, Trash2, Undo2 } from "lucide-react"
+import { Download, Loader2, Search, Trash2, Undo2 } from "lucide-react"
 import { toast } from "sonner"
 
 import type { AppComboboxLoadParams, AppComboboxOption } from "@/components/app-combobox"
@@ -39,6 +39,7 @@ import {
   analyzeJobAiAssistFile,
   createJob,
   downloadJobPoDetailsUploadTemplate,
+  downloadJobsExport,
   fetchJob,
   fetchJobPoSummary,
   fetchJobs,
@@ -151,6 +152,24 @@ function detailToFormValue(detail: JobDetailRecord): JobDetailFormValues {
 
 function totalQuantity(details: JobDetailFormValues[]) {
   return String(details.reduce((total, detail) => total + (Number(detail.quantity) || 0), 0))
+}
+
+/** Hands a downloaded file to the browser to save. */
+function saveFile(blob: Blob, fileName: string) {
+  const url = window.URL.createObjectURL(blob)
+  const link = document.createElement("a")
+  link.href = url
+  link.download = fileName
+  document.body.appendChild(link)
+  link.click()
+  link.remove()
+  window.URL.revokeObjectURL(url)
+}
+
+/** Today's date on this device, yyyy-MM-dd. */
+function localDay() {
+  const now = new Date()
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`
 }
 
 function normalizeJobFormErrors(values: JobFormValues): JobFormError[] {
@@ -321,6 +340,8 @@ export function JobWorkspace({ apiUrl }: { apiUrl: string }) {
   const [poTemplateDownloading, setPoTemplateDownloading] = useState(false)
   // Goes up for every file checked and when the dialog closes, so a slow answer for an earlier file is dropped.
   const uploadSessionRef = useRef(0)
+
+  const [exporting, setExporting] = useState(false)
 
   const [poSummaryOpen, setPoSummaryOpen] = useState(false)
   const [poSummaryInitialPoNumbers, setPoSummaryInitialPoNumbers] = useState<string[]>([])
@@ -779,14 +800,7 @@ export function JobWorkspace({ apiUrl }: { apiUrl: string }) {
     setPoTemplateDownloading(true)
     try {
       const blob = await downloadJobPoDetailsUploadTemplate({ apiUrl, accessToken: token, organizationId })
-      const url = window.URL.createObjectURL(blob)
-      const link = document.createElement("a")
-      link.href = url
-      link.download = "job-po-details-upload-template.xlsx"
-      document.body.appendChild(link)
-      link.click()
-      link.remove()
-      window.URL.revokeObjectURL(url)
+      saveFile(blob, "job-po-details-upload-template.xlsx")
     } catch (caught) {
       const message = errorMessage(caught, "Unable to download the PO details template right now.")
       if (!handleAuthFailure(message)) toast.error(message)
@@ -953,6 +967,26 @@ export function JobWorkspace({ apiUrl }: { apiUrl: string }) {
     closePoUpload()
   }, [closePoUpload, editorValues, poUpload])
 
+  // ---------- export ----------
+
+  /** The jobs the active list's filters match, a row per job line, as an .xlsx. */
+  const exportJobs = useCallback(async () => {
+    const token = readToken()
+    if (!token) return
+
+    setExporting(true)
+    try {
+      const blob = await downloadJobsExport({ apiUrl, accessToken: token, filters: activeFilters, organizationId })
+      saveFile(blob, `jobs-${localDay()}.xlsx`)
+      toast.success("Job export downloaded.")
+    } catch (caught) {
+      const message = errorMessage(caught, "Unable to export the jobs right now.")
+      if (!handleAuthFailure(message)) toast.error(message)
+    } finally {
+      setExporting(false)
+    }
+  }, [activeFilters, apiUrl, handleAuthFailure, organizationId, readToken])
+
   // ---------- PO summary ----------
 
   async function searchPoSummary(poNumber: string): Promise<JobPoSummaryResult> {
@@ -1103,10 +1137,24 @@ export function JobWorkspace({ apiUrl }: { apiUrl: string }) {
       onRefresh={triggerRefresh}
       actions={
         problem ? null : (
-          <Button type="button" variant="outline" size="sm" className="rounded-xl" onClick={() => openPoSummaryDialog()}>
-            <Search className="size-3.5" />
-            PO Summary
-          </Button>
+          <>
+            <Button type="button" variant="outline" size="sm" className="rounded-xl" onClick={() => openPoSummaryDialog()}>
+              <Search className="size-3.5" />
+              PO Summary
+            </Button>
+            {/* The jobs the filters below match, a row per job line. */}
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="rounded-xl"
+              disabled={exporting}
+              onClick={() => void exportJobs()}
+            >
+              {exporting ? <Loader2 className="size-3.5 animate-spin" /> : <Download className="size-3.5" />}
+              Export
+            </Button>
+          </>
         )
       }
       onCreate={!problem && access?.canCreate ? openCreateDialog : undefined}

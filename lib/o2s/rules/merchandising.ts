@@ -225,6 +225,20 @@ export const merchandisingRules: O2sRule[] = [
         },
       },
       {
+        // The list's filters as an .xlsx (a row per job line).
+        methods: ["GET"],
+        match: /^\/api\/v1\/job\/export$/,
+        to: (_m, ctx) => organizationPath(ctx, `${MERCH}/job/export`),
+        query: (q) => {
+          for (const [from, to] of Object.entries(jobQuery)) {
+            const value = q.get(from)
+            q.delete(from)
+            if (value) q.set(to, value)
+          }
+        },
+        file: true,
+      },
+      {
         methods: ["GET"],
         match: /^\/api\/v1\/job\/po-details\/template\/upload$/,
         to: (_m, ctx) => organizationPath(ctx, `${MERCH}/job/po-details/template/upload`),

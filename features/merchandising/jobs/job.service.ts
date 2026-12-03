@@ -254,6 +254,36 @@ export async function downloadJobPoDetailsUploadTemplate({
   return response.blob()
 }
 
+/** The jobs the filters match as an .xlsx (a row per job line). */
+export async function downloadJobsExport({
+  apiUrl,
+  accessToken,
+  filters,
+  organizationId,
+}: {
+  apiUrl: string
+  accessToken: string
+  filters: Partial<JobFilterValues>
+  organizationId?: string
+}): Promise<Blob> {
+  const url = buildApiUrl(apiUrl, "/api/v1/job/export")
+  appendFilterParams(url, filters)
+
+  const response = await fetch(url, {
+    method: "GET",
+    headers: buildRequestHeaders({ accessToken, organizationId }),
+    cache: "no-store",
+  })
+
+  // A JSON answer is a failure (no jobs match, too many lines, ...), with its message.
+  if (!response.ok || response.headers.get("Content-Type")?.includes("json")) {
+    await readJsonResponse(response)
+    throw new Error("The job export was returned without a file.")
+  }
+
+  return response.blob()
+}
+
 /** Checks every row of a PO file and saves nothing: the job lines, or a JobPoUploadReportError with the report. */
 export async function verifyJobPoDetailsUpload({
   apiUrl,
