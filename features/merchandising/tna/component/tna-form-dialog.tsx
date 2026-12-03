@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { flexRender, getCoreRowModel, useReactTable, type ColumnDef } from "@tanstack/react-table"
 import { Controller, useController, useFieldArray, useForm, useFormState, useWatch } from "react-hook-form"
-import { ArrowDownNarrowWide, CalendarClock, CalendarIcon, Download, GripVertical, Loader2, Plus, Trash2, X } from "lucide-react"
+import { ArrowDownNarrowWide, CalendarClock, CalendarIcon, Download, GripVertical, Loader2, Plus, Trash2, X, FileText } from "lucide-react"
 import type { DragEvent } from "react"
 import { z } from "zod"
 
@@ -1531,7 +1531,7 @@ export function TnaFormDialog({
                 Cancel
               </Button>
               <Button type="submit" disabled={loading || submitting} className="rounded-xl">
-                {submitting ? <Loader2 className="size-3.5 animate-spin" /> : null}
+                {submitting ? <Loader2 className="size-3.5 animate-spin" /> : <FileText className="size-3.5" />}
                 {mode === "create" ? "Save TNA" : "Save changes"}
               </Button>
             </DialogFooter>

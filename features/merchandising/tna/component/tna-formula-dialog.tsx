@@ -1,6 +1,7 @@
 "use client"
 
 import { useMemo, useState } from "react"
+import { FileText } from "lucide-react"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -205,6 +206,7 @@ function TnaFormulaDialogContent({ activeTaskButtonId, initialFormula, taskButto
                 Cancel
               </Button>
               <Button type="button" onClick={handleSave} className="rounded-xl">
+                <FileText className="size-3.5" />
                 Save Formula
               </Button>
             </DialogFooter>

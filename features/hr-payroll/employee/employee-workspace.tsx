@@ -1,7 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
-import { Check, Edit3, Loader2, Plus, RefreshCcw, Trash2, Undo2, Users } from "lucide-react"
+import { Check, Edit3, Loader2, Plus, RefreshCcw, Trash2, Undo2, Users, FileText } from "lucide-react"
 import { toast } from "sonner"
 
 import type {
@@ -440,8 +440,7 @@ function MissingUploadSetupSection({
                   disabled={saving || saved}
                   onClick={() => onSave(item)}
                 >
-                  {saving ? <Loader2 className="size-3.5 animate-spin" /> : null}
-                  {saved ? <Check className="size-3.5" /> : null}
+                  {saving ? <Loader2 className="size-3.5 animate-spin" /> : saved ? <Check className="size-3.5" /> : <FileText className="size-3.5" />}
                   {saved ? "Saved" : "Save"}
                 </Button>
               </div>

@@ -18,6 +18,7 @@ import {
   Undo2,
   Upload,
   X,
+  FileText,
 } from "lucide-react"
 import { type ColumnDef } from "@tanstack/react-table"
 import { toast } from "sonner"
@@ -452,7 +453,7 @@ function FormDialog({
             >
               {submitting ? (
                 <Loader2 className="size-3.5 animate-spin" />
-              ) : null}
+              ) : <FileText className="size-3.5" />}
               {mode === "create" ? `Save ${config.singular}` : "Save changes"}
             </Button>
           </DialogFooter>

@@ -1,7 +1,7 @@
 "use client"
 
 import { useRef } from "react"
-import { Check, CheckCircle2, Loader2 } from "lucide-react"
+import { Check, CheckCircle2, Loader2, FileText } from "lucide-react"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -372,7 +372,7 @@ export function MaterialUploadDialog({
                 ) : null}
                 {savable ? (
                   <Button type="button" onClick={onSave} disabled={saving} className={`${BUTTON_CLASS} min-w-28`}>
-                    {saving ? <Loader2 className="size-4 animate-spin sm:size-3.5" /> : null}
+                    {saving ? <Loader2 className="size-4 animate-spin sm:size-3.5" /> : <FileText className="size-4 sm:size-3.5" />}
                     Save materials
                   </Button>
                 ) : null}

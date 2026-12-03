@@ -121,15 +121,15 @@ export function OtherCostSection({
   return (
     <div className="space-y-2">
       <Table
-        minWidth="min-w-[820px]"
+        minWidth="min-w-[560px]"
         head={
           <>
-            <th className={cn(TH_CLASS, "w-10")}>SL</th>
-            <th className={cn(TH_CLASS, "min-w-56")}>Cost</th>
-            <th className={cn(TH_CLASS, "w-32")}>Cost/Pcs GMT ($)</th>
-            <th className={cn(TH_CLASS, "w-32")}>Cost/Dzn GMT ($)</th>
-            <th className={cn(TH_CLASS, "min-w-56")} title="No color = every color">Colors</th>
-            <th className={cn(TH_CLASS, "w-10")} />
+            <th className={cn(TH_CLASS, "w-8")}>SL</th>
+            <th className={cn(TH_CLASS, "min-w-40")}>Cost</th>
+            <th className={cn(TH_CLASS, "w-24")}>Cost/Pcs ($)</th>
+            <th className={cn(TH_CLASS, "w-24")}>Cost/Dzn ($)</th>
+            <th className={cn(TH_CLASS, "min-w-32")} title="No color = every color">Colors</th>
+            <th className={cn(TH_CLASS, "w-8")} />
           </>
         }
       >
@@ -247,14 +247,14 @@ export function CommissionSection({
   return (
     <div className="space-y-2">
       <Table
-        minWidth="min-w-[640px]"
+        minWidth="min-w-[420px]"
         head={
           <>
-            <th className={cn(TH_CLASS, "w-10")}>SL</th>
-            <th className={cn(TH_CLASS, "min-w-56")}>Commission</th>
-            <th className={cn(TH_CLASS, "w-32")}>Commission %</th>
-            <th className={cn(TH_CLASS, "w-32")}>Value / Pcs ($)</th>
-            <th className={cn(TH_CLASS, "w-10")} />
+            <th className={cn(TH_CLASS, "w-8")}>SL</th>
+            <th className={cn(TH_CLASS, "min-w-40")}>Commission</th>
+            <th className={cn(TH_CLASS, "w-24")}>Commission %</th>
+            <th className={cn(TH_CLASS, "w-24")}>Value / Pcs ($)</th>
+            <th className={cn(TH_CLASS, "w-8")} />
           </>
         }
       >
@@ -326,13 +326,16 @@ export function WastageSection({
     return row ? gmtWastageTotalOf(row.lstGMTWastage) : 0
   }
 
-  function applyToCombo(change: (row: GmtCostingDetail) => GmtCostingDetail) {
+  // A process wastage typed for the current fabric / item row fills that process down: the current row and every
+  // row listed below it get the same %.
+  function applyFromCurrentDown(change: (row: GmtCostingDetail) => GmtCostingDetail) {
     if (!current) return
-    onChange(rows.map((r) => (comboKeyOf(r) === current.key ? change(r) : r)))
+    const keys = new Set(combos.slice(combos.findIndex((c) => c.key === current.key)).map((c) => c.key))
+    onChange(rows.map((r) => (keys.has(comboKeyOf(r)) ? change(r) : r)))
   }
 
   function setPercent(processId: string, processName: string, value: number) {
-    applyToCombo((row) => {
+    applyFromCurrentDown((row) => {
       const others = row.lstGMTWastage.filter((w) => w.gmtProcessId !== processId)
       const existing = row.lstGMTWastage.find((w) => w.gmtProcessId === processId)
       const lines: GmtDetailsWastage[] =
@@ -389,6 +392,7 @@ export function WastageSection({
         {current ? (
           <p className="rounded-md border border-blue-200 bg-blue-50/60 px-2 py-1 text-xs dark:border-blue-500/30 dark:bg-blue-500/10">
             {current.fabric} · {current.color} · {current.part || "no part"}
+            {!readOnly ? <span className="block text-[11px] text-slate-500">A % typed here also fills the rows below this one.</span> : null}
           </p>
         ) : null}
         <Table

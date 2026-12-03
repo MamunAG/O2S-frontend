@@ -1,7 +1,7 @@
 "use client"
 
 import { useRef, useState, type ReactNode } from "react"
-import { Loader2, Upload } from "lucide-react"
+import { Loader2, Upload, FileText } from "lucide-react"
 
 import {
   AppCombobox,
@@ -492,7 +492,7 @@ export function EmployeeFormDialog({
                 disabled={loading || submitting}
                 className="w-full rounded-xl sm:w-auto"
               >
-                {submitting ? <Loader2 className="size-3.5 animate-spin" /> : null}
+                {submitting ? <Loader2 className="size-3.5 animate-spin" /> : <FileText className="size-3.5" />}
                 {mode === "create" ? "Save employee" : "Save changes"}
               </Button>
             </DialogFooter>

@@ -1,7 +1,7 @@
 "use client"
 
 import { useState, type FormEvent, type ReactNode } from "react"
-import { Loader2 } from "lucide-react"
+import { Loader2, FileText } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import {
@@ -299,7 +299,7 @@ function GmtPartForm({
             disabled={disabled}
             className="h-9 min-w-28 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed"
           >
-            {submitting ? <Loader2 className="size-4 animate-spin sm:size-3.5" /> : null}
+            {submitting ? <Loader2 className="size-4 animate-spin sm:size-3.5" /> : <FileText className="size-4 sm:size-3.5" />}
             {mode === "create" ? "Save GMT part" : "Save changes"}
           </Button>
         </DialogFooter>

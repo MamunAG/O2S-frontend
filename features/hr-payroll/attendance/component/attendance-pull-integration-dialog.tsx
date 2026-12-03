@@ -1,7 +1,7 @@
 "use client"
 
 import { useMemo, useState } from "react"
-import { Loader2, Plus, TestTube2, Trash2 } from "lucide-react"
+import { FileText, Loader2, TestTube2, Trash2 } from "lucide-react"
 import { AppSelect } from "@/components/app-select"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
@@ -595,7 +595,7 @@ export function AttendancePullIntegrationDialog({
               Cancel
             </Button>
             <Button type="button" onClick={save} disabled={saving || testing}>
-              {saving ? <Loader2 className="animate-spin" /> : <Plus />}
+              {saving ? <Loader2 className="animate-spin" /> : <FileText />}
               {integration ? "Save changes" : "Create integration"}
             </Button>
           </DialogFooter>

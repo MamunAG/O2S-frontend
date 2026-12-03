@@ -1,6 +1,6 @@
 "use client"
 
-import { Loader2 } from "lucide-react"
+import { Loader2, FileText } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -142,7 +142,7 @@ export function UserSetupFormDialog({ open, mode, values, submitting, error, onV
               Cancel
             </Button>
             <Button type="submit" className="rounded-xl" disabled={submitting || !values.userName.trim()}>
-              {submitting ? <Loader2 className="size-3.5 animate-spin" /> : null}
+              {submitting ? <Loader2 className="size-3.5 animate-spin" /> : <FileText className="size-3.5" />}
               {isCreate ? "Create user" : "Save changes"}
             </Button>
           </DialogFooter>

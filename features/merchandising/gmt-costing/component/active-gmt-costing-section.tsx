@@ -33,7 +33,7 @@ const CELL_TEXT_CLASS = "truncate text-xs text-slate-700 dark:text-slate-200"
 // Fixed widths: the table grows to their sum and scrolls inside its card.
 const COLUMN_CLASS_NAMES: Record<string, string> = {
   sl: "h-8 w-14 py-1",
-  costName: "sticky left-0 z-10 h-8 w-56 bg-white py-1 dark:bg-slate-950",
+  costName: "h-8 w-56 py-1",
   buyer: "h-8 w-40 py-1",
   style: "h-8 w-44 py-1",
   techSheet: "h-8 w-32 py-1",
@@ -46,7 +46,8 @@ const COLUMN_CLASS_NAMES: Record<string, string> = {
   createdDate: "h-8 w-28 py-1",
   updatedBy: "h-8 w-32 py-1",
   updatedDate: "h-8 w-28 py-1",
-  actions: "h-8 w-20 py-1",
+  // pinned to the right at every width, so the row menu is always in reach
+  actions: "sticky right-0 z-10 h-8 w-20 border-l border-slate-200/70 bg-white py-1 dark:border-white/10 dark:bg-slate-950",
 }
 
 type RowHandlers = {

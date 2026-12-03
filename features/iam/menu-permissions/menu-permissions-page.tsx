@@ -1,7 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
-import { Loader2, RefreshCcw, Save, Search, ShieldCheck, UsersRound, X } from "lucide-react"
+import { Loader2, RefreshCcw, Search, ShieldCheck, UsersRound, X, FileText } from "lucide-react"
 import { toast } from "sonner"
 
 import { Badge } from "@/components/ui/badge"
@@ -560,7 +560,7 @@ export function MenuPermissionsPage() {
               disabled={saving || loading || !selectedUserId || !selectedOrganizationId}
               onClick={() => void handleSave()}
             >
-              {saving ? <Loader2 className="animate-spin" /> : <Save />}
+              {saving ? <Loader2 className="animate-spin" /> : <FileText />}
               Save access
             </Button>
           </div>

@@ -12,6 +12,7 @@ import {
   Sparkles,
   Trash2,
   Upload,
+  FileText,
 } from "lucide-react"
 
 import { AppCombobox, type AppComboboxLoadParams, type AppComboboxOption } from "@/components/app-combobox"
@@ -764,7 +765,7 @@ function StyleForm({
             disabled={loading || submitting || imageUploading}
             className="h-9 min-w-28 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed"
           >
-            {submitting ? <Loader2 className="size-4 animate-spin sm:size-3.5" /> : null}
+            {submitting ? <Loader2 className="size-4 animate-spin sm:size-3.5" /> : <FileText className="size-4 sm:size-3.5" />}
             {mode === "create" ? "Save Style" : "Save Changes"}
           </Button>
         </DialogFooter>

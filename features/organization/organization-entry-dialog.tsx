@@ -2,7 +2,7 @@
 
 import { useEffect } from "react"
 
-import { Loader2, LogOut } from "lucide-react"
+import { Loader2, LogOut, FileText } from "lucide-react"
 import { Controller, useForm } from "react-hook-form"
 import { toast } from "sonner"
 
@@ -335,7 +335,7 @@ export function OrganizationEntryDialog({
                 </Button>
               )}
               <Button type="submit" disabled={isSubmitting} className="rounded-xl">
-                {isSubmitting ? <Loader2 className="size-3.5 animate-spin" /> : null}
+                {isSubmitting ? <Loader2 className="size-3.5 animate-spin" /> : <FileText className="size-3.5" />}
                 {isEditMode ? "Save changes" : "Save organization"}
               </Button>
             </DialogFooter>

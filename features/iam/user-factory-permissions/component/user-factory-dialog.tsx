@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react"
 
-import { Info, Loader2, Search } from "lucide-react"
+import { Info, Loader2, Search, FileText } from "lucide-react"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -167,7 +167,7 @@ export function UserFactoryDialog({
             Cancel
           </Button>
           <Button type="button" className="rounded-xl" disabled={loading || saving || !record || !changed} onClick={onSave}>
-            {saving ? <Loader2 className="size-3.5 animate-spin" /> : null}
+            {saving ? <Loader2 className="size-3.5 animate-spin" /> : <FileText className="size-3.5" />}
             Save
           </Button>
         </DialogFooter>
