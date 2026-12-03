@@ -52,7 +52,6 @@ import {
   loadPartOptions,
   loadStyleOptions,
   loadSupplierOptions,
-  loadTechSheetOptions,
   saveBlob,
   updateGmtCosting,
   uploadFile,
@@ -302,8 +301,6 @@ export function GmtCostingFormDialog({
   const loadBuyers = useCallback((p: AppComboboxLoadParams) => loadBuyerOptions(ctx, p), [ctx])
   const buyerKey = costing.buyerId ? String(costing.buyerId) : undefined
   const loadStyles = useCallback((p: AppComboboxLoadParams) => loadStyleOptions(ctx, p, buyerKey), [buyerKey, ctx])
-  const styleKey = costing.styleId ? String(costing.styleId) : undefined
-  const loadTechSheets = useCallback((p: AppComboboxLoadParams) => loadTechSheetOptions(ctx, p, styleKey), [ctx, styleKey])
   const loadMaterials = useCallback((p: AppComboboxLoadParams) => loadMaterialOptions(ctx, p), [ctx])
   const loadParts = useCallback((p: AppComboboxLoadParams) => loadPartOptions(ctx, p), [ctx])
   const loadColors = useCallback((p: AppComboboxLoadParams) => loadColorOptions(ctx, p), [ctx])
@@ -362,7 +359,14 @@ export function GmtCostingFormDialog({
     setSaving(true)
     try {
       const body = costingToDto(
-        { ...costing, lstGMTCostPerPcs: perPcs, lstItemWiseSupplier: supplierRows, costName: costing.costName.trim() },
+        {
+          ...costing,
+          lstGMTCostPerPcs: perPcs,
+          lstItemWiseSupplier: supplierRows,
+          costName: costing.costName.trim(),
+          // GMT Total Cost FOB has no field on the form: it is the highest confirmed price, else the highest costing price
+          gmtTotalCostFob: prices.length ? fobOf(perPcs, prices) : costing.gmtTotalCostFob,
+        },
         settings,
       )
       if (costing.id) {
@@ -451,7 +455,6 @@ export function GmtCostingFormDialog({
                     Edit
                   </Button>
                 ) : null}
-                <SettingsPopover settings={settings} disabled={readOnly} onChange={changeSettings} />
               </div>
             </DialogHeader>
 
@@ -513,7 +516,7 @@ export function GmtCostingFormDialog({
                       {sectionCard(
                         "basic",
                         "Basic Info",
-                        <div className="grid max-w-full min-w-0 gap-4 md:grid-cols-2 xl:grid-cols-4">
+                        <div className="grid max-w-full min-w-0 gap-x-3 gap-y-1.5 md:grid-cols-2 xl:grid-cols-4 [&>div]:space-y-0.5">
                           <div className={cn(FIELD_CLASS, "xl:col-span-2")}>
                             <FieldLabel required htmlFor="gmtCostName">Cost Name</FieldLabel>
                             <Input
@@ -560,20 +563,6 @@ export function GmtCostingFormDialog({
                               inputClassName={INPUT_CLASS}
                               onChange={(o) => update({ styleId: o ? String(o.value) : "", styleNo: o?.label ?? "", styleName: "", techSheetId: null, technicalSheetNo: "" })}
                             />
-                            {style?.styleName ? <p className="truncate text-[11px] text-slate-500">{style.styleName}</p> : null}
-                          </div>
-                          <div className={FIELD_CLASS}>
-                            <FieldLabel>Technical Sheet</FieldLabel>
-                            <LookupCombobox
-                              key={`ts-${costing.styleId}`}
-                              value={costing.techSheetId}
-                              label={costing.technicalSheetNo}
-                              loadItems={loadTechSheets}
-                              placeholder={costing.styleId ? "Technical sheet" : "Pick a style first"}
-                              disabled={readOnly || !costing.styleId}
-                              inputClassName={INPUT_CLASS}
-                              onChange={(o) => update({ techSheetId: o ? String(o.value) : null, technicalSheetNo: o?.label ?? "" })}
-                            />
                           </div>
                           <DateField label="Cost Date" required value={costing.costDate} readOnly={readOnly} onChange={(v) => update({ costDate: v })} />
                           <DateField label="Ship Date" value={costing.shipDate} readOnly={readOnly} onChange={(v) => update({ shipDate: v })} />
@@ -589,28 +578,12 @@ export function GmtCostingFormDialog({
                               onValueChange={readOnly ? undefined : (v) => update({ expectedOrderQty: Math.max(0, Math.round(v)) })}
                             />
                           </div>
-                          <div className={FIELD_CLASS}>
-                            <FieldLabel>GMT Total Cost FOB ($)</FieldLabel>
-                            <div className="flex gap-1">
-                              <NumInput value={costing.gmtTotalCostFob} onValueChange={readOnly ? undefined : (v) => update({ gmtTotalCostFob: v })} />
-                              {!readOnly && prices.length ? (
-                                <Button
-                                  type="button"
-                                  size="sm"
-                                  variant="outline"
-                                  title="The highest confirmed price, else the highest costing price"
-                                  onClick={() => update({ gmtTotalCostFob: fobOf(perPcs, prices) })}
-                                >
-                                  From price
-                                </Button>
-                              ) : null}
-                            </div>
-                          </div>
                           <label className="flex items-end gap-2 pb-1 text-xs font-semibold text-slate-700 dark:text-slate-300">
                             <Checkbox checked={costing.isActive} disabled={readOnly} onCheckedChange={(v) => update({ isActive: Boolean(v) })} />
                             Active
                           </label>
                         </div>,
+                        <SettingsPopover settings={settings} disabled={readOnly} onChange={changeSettings} />,
                       )}
 
                       {sectionCard(
@@ -650,65 +623,68 @@ export function GmtCostingFormDialog({
                         />,
                       )}
 
-                      {sectionCard(
-                        "other-cost",
-                        <span className="flex items-center gap-1">
-                          Other Cost
-                          <AppListPageLink
-                            href="/merchandising/masters/gmt-cost-scopes"
-                            label="GMT cost scope (other cost)"
-                            className="size-3.5 [&>svg]:size-3"
-                          />
-                        </span>,
-                        <OtherCostSection
-                          rows={costing.lstGMTOtherCost}
-                          scopes={scopes}
-                          style={style}
-                          readOnly={readOnly}
-                          loadCosts={loadOtherCostScopes}
-                          onChange={(lstGMTOtherCost) => update({ lstGMTOtherCost })}
-                        />,
-                        !readOnly ? (
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="outline"
-                            className="rounded-lg"
-                            onClick={() => update({ lstGMTOtherCost: [...costing.lstGMTOtherCost, emptyOtherCost()] })}
-                          >
-                            <Plus className="size-3" /> Add cost
-                          </Button>
-                        ) : null,
-                      )}
+                      {/* Other Cost and Commission side by side on desktop */}
+                      <div className="grid max-w-full min-w-0 gap-2.5 xl:grid-cols-2 xl:items-start">
+                        {sectionCard(
+                          "other-cost",
+                          <span className="flex items-center gap-1">
+                            Other Cost
+                            <AppListPageLink
+                              href="/merchandising/masters/gmt-cost-scopes"
+                              label="GMT cost scope (other cost)"
+                              className="size-3.5 [&>svg]:size-3"
+                            />
+                          </span>,
+                          <OtherCostSection
+                            rows={costing.lstGMTOtherCost}
+                            scopes={scopes}
+                            style={style}
+                            readOnly={readOnly}
+                            loadCosts={loadOtherCostScopes}
+                            onChange={(lstGMTOtherCost) => update({ lstGMTOtherCost })}
+                          />,
+                          !readOnly ? (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              className="rounded-lg"
+                              onClick={() => update({ lstGMTOtherCost: [...costing.lstGMTOtherCost, emptyOtherCost()] })}
+                            >
+                              <Plus className="size-3" /> Add cost
+                            </Button>
+                          ) : null,
+                        )}
 
-                      {sectionCard(
-                        "commission",
-                        <span className="flex items-center gap-1">
-                          Commission
-                          <AppListPageLink
-                            href="/merchandising/masters/gmt-cost-scopes"
-                            label="GMT cost scope (commission)"
-                            className="size-3.5 [&>svg]:size-3"
-                          />
-                        </span>,
-                        <CommissionSection
-                          rows={costing.lstGMTCommission}
-                          readOnly={readOnly}
-                          loadCommissions={loadCommissionScopes}
-                          onChange={(lstGMTCommission) => update({ lstGMTCommission })}
-                        />,
-                        !readOnly ? (
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="outline"
-                            className="rounded-lg"
-                            onClick={() => update({ lstGMTCommission: [...costing.lstGMTCommission, emptyCommission()] })}
-                          >
-                            <Plus className="size-3" /> Add commission
-                          </Button>
-                        ) : null,
-                      )}
+                        {sectionCard(
+                          "commission",
+                          <span className="flex items-center gap-1">
+                            Commission
+                            <AppListPageLink
+                              href="/merchandising/masters/gmt-cost-scopes"
+                              label="GMT cost scope (commission)"
+                              className="size-3.5 [&>svg]:size-3"
+                            />
+                          </span>,
+                          <CommissionSection
+                            rows={costing.lstGMTCommission}
+                            readOnly={readOnly}
+                            loadCommissions={loadCommissionScopes}
+                            onChange={(lstGMTCommission) => update({ lstGMTCommission })}
+                          />,
+                          !readOnly ? (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              className="rounded-lg"
+                              onClick={() => update({ lstGMTCommission: [...costing.lstGMTCommission, emptyCommission()] })}
+                            >
+                              <Plus className="size-3" /> Add commission
+                            </Button>
+                          ) : null,
+                        )}
+                      </div>
 
                       {sectionCard(
                         "price",

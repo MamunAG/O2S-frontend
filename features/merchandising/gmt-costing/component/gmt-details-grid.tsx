@@ -321,7 +321,9 @@ export function GmtDetailsGrid({
               <th rowSpan={2} className={cn(TH_CLASS, "w-20")}>Collar %</th>
               <th rowSpan={2} className={cn(TH_CLASS, "w-20")}>Collar Qty</th>
               <th rowSpan={2} className={cn(TH_CLASS, "min-w-44")}>Remarks</th>
-              <th rowSpan={2} className={cn(TH_CLASS, "w-14 sm:sticky sm:right-0 sm:z-10 bg-slate-50 text-right dark:bg-[#17131d]")}>Action</th>
+              <th rowSpan={2} className={cn(TH_CLASS, "w-8 px-0.5 sm:sticky sm:right-0 sm:z-10 bg-slate-50 dark:bg-[#17131d]")}>
+                <span className="sr-only">Actions</span>
+              </th>
             </tr>
             <tr className="border-b">
               <th className={cn(TH_CLASS, "w-24")} title="A">Pcs GMT</th>
@@ -487,7 +489,7 @@ export function GmtDetailsGrid({
                   <td className={TD_CLASS}>
                     <TextCell value={row.remarks} readOnly={readOnly} maxLength={500} onChange={(v) => patch(row.clientId, (r) => ({ ...r, remarks: v }))} />
                   </td>
-                  <td className={cn(TD_CLASS, "text-right sm:sticky sm:right-0 sm:z-[1]", stickyBg)}>
+                  <td className={cn(TD_CLASS, "w-8 px-0.5 text-center sm:sticky sm:right-0 sm:z-[1]", stickyBg)}>
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
                         <Button type="button" variant="ghost" size="icon-sm" aria-label="Row actions">
