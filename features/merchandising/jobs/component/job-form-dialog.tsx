@@ -12,6 +12,7 @@ import {
   Sparkles,
   Trash2,
   FileText,
+  Download,
 } from "lucide-react"
 
 import {
@@ -110,6 +111,9 @@ type JobFormDialogProps = {
   ) => Promise<Array<AppComboboxOption & { jobCount: number; rowCount: number }>>
   onPoSummarySearch: (poNumber: string) => Promise<JobPoSummaryResult>
   onPoSummaryExport: (poNumber: string) => Promise<void>
+  /** Edit mode: this job's lines as an .xlsx (as saved). Not offered while creating. */
+  onExport?: () => void
+  exporting?: boolean
   onUseSuggestedJobNo?: (jobNo: string) => void
   onOpenChange: (open: boolean) => void
   onSubmit: () => void
@@ -123,6 +127,12 @@ const ORDER_TYPE_OPTIONS = [
 
 const JOB_DIALOG_INPUT_CLASS = "w-full min-w-0"
 const JOB_DIALOG_FIELD_CLASS = "min-w-0 space-y-2"
+/** Basic Info's fields: label and input close together, to keep the section compact. */
+const JOB_BASIC_FIELD_CLASS = "min-w-0 space-y-0.5"
+/** A section card's header bar: compact, the title on the left and its buttons level with it on the right. */
+const JOB_SECTION_HEADER_CLASS = "flex flex-row flex-wrap items-center justify-between gap-2 px-4 py-1.5"
+/** The buttons in a section header. */
+const JOB_HEADER_BUTTON_CLASS = "h-7 rounded-md border-blue-500/60 px-2 text-xs text-blue-600 dark:text-blue-300"
 const JOB_DIALOG_TABLE_INPUT_CLASS = "h-7 rounded-sm px-1.5 text-xs"
 
 type DetailFocusColumn =
@@ -394,6 +404,8 @@ export function JobFormDialog({
   loadRecentPoOptions,
   onPoSummarySearch,
   onPoSummaryExport,
+  onExport,
+  exporting = false,
   onUseSuggestedJobNo,
   onOpenChange,
   onSubmit,
@@ -841,11 +853,64 @@ export function JobFormDialog({
                         id="basic-info"
                         className="max-w-full min-w-0 scroll-mt-3 overflow-hidden rounded-lg border-slate-200/70 bg-white/75 shadow-none dark:border-white/10 dark:bg-[#17131d]/80"
                       >
-                        <CardHeader className="px-4 pt-3 pb-2">
+                        <CardHeader className={JOB_SECTION_HEADER_CLASS}>
                           <CardTitle className="text-sm">Basic Info</CardTitle>
+                          <div className="flex flex-wrap items-center justify-end gap-1.5">
+                            {mode === "edit" && onExport ? (
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                className={JOB_HEADER_BUTTON_CLASS}
+                                disabled={exporting}
+                                title="This job's lines as saved, as an Excel file"
+                                onClick={onExport}
+                              >
+                                {exporting ? <Loader2 className="size-3.5 animate-spin" /> : <Download className="size-3.5" />}
+                                Export
+                              </Button>
+                            ) : null}
+                            <AppBulkUploadMenu
+                              recordsLabel="PO details"
+                              downloading={poTemplateDownloading}
+                              uploading={poUploadChecking}
+                              onDownload={onPoTemplateDownload}
+                              onUpload={onPoUploadPick}
+                            />
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              className={JOB_HEADER_BUTTON_CLASS}
+                              onClick={() => setPoSummaryOpen(true)}
+                            >
+                              <Search className="size-3.5" />
+                              PO Summary
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              className={JOB_HEADER_BUTTON_CLASS}
+                              onClick={openAiAssistDialog}
+                            >
+                              <Sparkles className="size-3.5" />
+                              AI Assist
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              className={JOB_HEADER_BUTTON_CLASS}
+                              onClick={addDetail}
+                            >
+                              <Plus className="size-3.5" />
+                              Add row
+                            </Button>
+                          </div>
                         </CardHeader>
-                        <CardContent className="grid max-w-full min-w-0 gap-4 px-3 pb-3 sm:px-4 md:grid-cols-2 xl:grid-cols-3">
-                          <div className={JOB_DIALOG_FIELD_CLASS}>
+                        <CardContent className="grid max-w-full min-w-0 gap-x-3 gap-y-1.5 px-3 pb-2 sm:px-4 md:grid-cols-2 xl:grid-cols-3">
+                          <div className={JOB_BASIC_FIELD_CLASS}>
                             <FieldLabel>Job No</FieldLabel>
                             <Input
                               className={JOB_DIALOG_INPUT_CLASS}
@@ -880,7 +945,7 @@ export function JobFormDialog({
                               </div>
                             ) : null}
                           </div>
-                          <div className={JOB_DIALOG_FIELD_CLASS}>
+                          <div className={JOB_BASIC_FIELD_CLASS}>
                             <div className="flex items-center gap-1">
                               <FieldLabel required>Factory</FieldLabel>
                               <AppListPageLink href="/app-config/core/factory" label="factory" className="size-3.5 [&>svg]:size-3" />
@@ -903,7 +968,7 @@ export function JobFormDialog({
                               contentClassName="rounded-lg"
                             />
                           </div>
-                          <div className={JOB_DIALOG_FIELD_CLASS}>
+                          <div className={JOB_BASIC_FIELD_CLASS}>
                             <div className="flex items-center gap-1">
                               <FieldLabel required>Buyer</FieldLabel>
                               <AppListPageLink href="/merchandising/masters/buyers" label="buyer" className="size-3.5 [&>svg]:size-3" />
@@ -926,7 +991,7 @@ export function JobFormDialog({
                               contentClassName="rounded-lg"
                             />
                           </div>
-                          <div className={JOB_DIALOG_FIELD_CLASS}>
+                          <div className={JOB_BASIC_FIELD_CLASS}>
                             <FieldLabel>Order Type</FieldLabel>
                             <AppSelect
                               value={values.ordertype || "none"}
@@ -940,7 +1005,7 @@ export function JobFormDialog({
                               triggerClassName={JOB_DIALOG_INPUT_CLASS}
                             />
                           </div>
-                          <div className={JOB_DIALOG_FIELD_CLASS}>
+                          <div className={JOB_BASIC_FIELD_CLASS}>
                             <div className="flex items-center gap-1">
                               <FieldLabel>Merchandiser</FieldLabel>
                               <AppListPageLink href="/hr-payroll/employee" label="employee" className="size-3.5 [&>svg]:size-3" />
@@ -963,7 +1028,7 @@ export function JobFormDialog({
                               contentClassName="rounded-lg"
                             />
                           </div>
-                          <div className={JOB_DIALOG_FIELD_CLASS}>
+                          <div className={JOB_BASIC_FIELD_CLASS}>
                             <FieldLabel>PO Receive Date</FieldLabel>
                             <AppDatePicker
                               className={JOB_DIALOG_INPUT_CLASS}
@@ -973,12 +1038,12 @@ export function JobFormDialog({
                               }
                             />
                           </div>
-                          <div className={JOB_DIALOG_FIELD_CLASS}>
+                          <div className={JOB_BASIC_FIELD_CLASS}>
                             <FieldLabel>Total PO Qty</FieldLabel>
                             <Input
                               value={values.totalPoQty}
                               readOnly
-                              className="w-full min-w-0 bg-slate-100 dark:bg-white/[0.04]"
+                              className={cn(JOB_DIALOG_INPUT_CLASS, "bg-slate-100 dark:bg-white/[0.04]")}
                             />
                           </div>
                         </CardContent>
@@ -991,51 +1056,8 @@ export function JobFormDialog({
                         id="details"
                         className="max-w-full min-w-0 scroll-mt-3 overflow-hidden rounded-lg border-slate-200/70 bg-white/75 shadow-none dark:border-white/10 dark:bg-[#17131d]/80"
                       >
-                        <CardHeader className="border-b border-slate-200/70 px-4 py-2.5 dark:border-white/10">
-                          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                            <CardTitle className="text-sm">
-                              PO Details
-                            </CardTitle>
-                            <div className="flex flex-col gap-2 sm:flex-row">
-                              <AppBulkUploadMenu
-                                recordsLabel="PO details"
-                                downloading={poTemplateDownloading}
-                                uploading={poUploadChecking}
-                                onDownload={onPoTemplateDownload}
-                                onUpload={onPoUploadPick}
-                              />
-                              <Button
-                                type="button"
-                                variant="outline"
-                                size="sm"
-                                className="h-8 w-full rounded-md border-blue-500/60 px-2 text-xs text-blue-600 sm:h-7 sm:w-auto dark:text-blue-300"
-                                onClick={() => setPoSummaryOpen(true)}
-                              >
-                                <Search className="size-3.5" />
-                                PO Summary
-                              </Button>
-                              <Button
-                                type="button"
-                                variant="outline"
-                                size="sm"
-                                className="h-8 w-full rounded-md border-blue-500/60 px-2 text-xs text-blue-600 sm:h-7 sm:w-auto dark:text-blue-300"
-                                onClick={openAiAssistDialog}
-                              >
-                                <Sparkles className="size-3.5" />
-                                AI Assist
-                              </Button>
-                              <Button
-                                type="button"
-                                variant="outline"
-                                size="sm"
-                                className="h-8 w-full rounded-md border-blue-500/60 px-2 text-xs text-blue-600 sm:h-7 sm:w-auto dark:text-blue-300"
-                                onClick={addDetail}
-                              >
-                                <Plus className="size-3.5" />
-                                Add row
-                              </Button>
-                            </div>
-                          </div>
+                        <CardHeader className={cn(JOB_SECTION_HEADER_CLASS, "border-b border-slate-200/70 dark:border-white/10 [.border-b]:pb-1.5")}>
+                          <CardTitle className="text-sm">PO Details</CardTitle>
                         </CardHeader>
                         <CardContent className="max-w-full min-w-0 space-y-3 p-3">
                           {values.jobDetails.length === 0 ? (
@@ -1782,7 +1804,7 @@ export function JobFormDialog({
                         id="status"
                         className="max-w-full min-w-0 scroll-mt-3 overflow-hidden rounded-lg border-slate-200/70 bg-white/75 shadow-none dark:border-white/10 dark:bg-[#17131d]/80"
                       >
-                        <CardHeader className="px-4 pt-3 pb-2">
+                        <CardHeader className={JOB_SECTION_HEADER_CLASS}>
                           <CardTitle className="text-sm">Status</CardTitle>
                         </CardHeader>
                         <CardContent className="px-3 pb-3 sm:px-4">
