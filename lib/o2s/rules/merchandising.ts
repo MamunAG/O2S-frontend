@@ -225,6 +225,18 @@ export const merchandisingRules: O2sRule[] = [
         },
       },
       {
+        // The PO summary's search as an .xlsx (per-PO totals, then the lines).
+        methods: ["GET"],
+        match: /^\/api\/v1\/job\/po-summary\/export$/,
+        to: (_m, ctx) => organizationPath(ctx, `${MERCH}/job/po-summary/export`),
+        query: (q) => {
+          const pono = q.get("pono")
+          q.delete("pono")
+          if (pono) q.set("poNo", pono)
+        },
+        file: true,
+      },
+      {
         // The list's filters as an .xlsx (a row per job line).
         methods: ["GET"],
         match: /^\/api\/v1\/job\/export$/,

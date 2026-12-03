@@ -254,6 +254,36 @@ export async function downloadJobPoDetailsUploadTemplate({
   return response.blob()
 }
 
+/** A PO summary search as an .xlsx: per-PO totals, then the lines. */
+export async function downloadJobPoSummaryExport({
+  apiUrl,
+  accessToken,
+  pono,
+  organizationId,
+}: {
+  apiUrl: string
+  accessToken: string
+  pono: string
+  organizationId?: string
+}): Promise<Blob> {
+  const url = buildApiUrl(apiUrl, "/api/v1/job/po-summary/export")
+  url.searchParams.set("pono", pono)
+
+  const response = await fetch(url, {
+    method: "GET",
+    headers: buildRequestHeaders({ accessToken, organizationId }),
+    cache: "no-store",
+  })
+
+  // A JSON answer is a failure (nothing matches, ...), with its message.
+  if (!response.ok || response.headers.get("Content-Type")?.includes("json")) {
+    await readJsonResponse(response)
+    throw new Error("The PO summary export was returned without a file.")
+  }
+
+  return response.blob()
+}
+
 /** The jobs the filters match as an .xlsx (a row per job line). */
 export async function downloadJobsExport({
   apiUrl,

@@ -39,6 +39,7 @@ import {
   analyzeJobAiAssistFile,
   createJob,
   downloadJobPoDetailsUploadTemplate,
+  downloadJobPoSummaryExport,
   downloadJobsExport,
   fetchJob,
   fetchJobPoSummary,
@@ -1001,6 +1002,22 @@ export function JobWorkspace({ apiUrl }: { apiUrl: string }) {
     }
   }
 
+  /** The PO summary's search as an .xlsx (the dialog shows its spinner while this runs). */
+  const exportPoSummary = useCallback(async (poNumber: string) => {
+    const token = readToken()
+    if (!token) return
+
+    try {
+      const blob = await downloadJobPoSummaryExport({ apiUrl, accessToken: token, pono: poNumber, organizationId })
+      const name = poNumber.replace(/[^A-Za-z0-9_-]+/g, "-")
+      saveFile(blob, `po-summary-${name}-${localDay()}.xlsx`)
+      toast.success("PO summary export downloaded.")
+    } catch (caught) {
+      const message = errorMessage(caught, "Unable to export the PO summary right now.")
+      if (!handleAuthFailure(message)) toast.error(message)
+    }
+  }, [apiUrl, handleAuthFailure, organizationId, readToken])
+
   const loadRecentPoSummaryOptions = useCallback(
     async (optionLimit: number) => {
       const token = readToken()
@@ -1311,6 +1328,7 @@ export function JobWorkspace({ apiUrl }: { apiUrl: string }) {
         }
         loadRecentPoOptions={loadRecentPoSummaryOptions}
         onPoSummarySearch={searchPoSummary}
+        onPoSummaryExport={exportPoSummary}
         onUseSuggestedJobNo={(nextJobNo) => {
           setEditorValues((current) => ({ ...current, jobNo: nextJobNo }))
           setEditorSuggestedJobNo("")
@@ -1332,6 +1350,7 @@ export function JobWorkspace({ apiUrl }: { apiUrl: string }) {
           loadRecentPoOptions={loadRecentPoSummaryOptions}
           initialPoNumbers={poSummaryInitialPoNumbers}
           onSearch={searchPoSummary}
+          onExport={exportPoSummary}
         />
       ) : null}
 

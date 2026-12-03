@@ -108,6 +108,7 @@ type JobFormDialogProps = {
     limit: number
   ) => Promise<Array<AppComboboxOption & { jobCount: number; rowCount: number }>>
   onPoSummarySearch: (poNumber: string) => Promise<JobPoSummaryResult>
+  onPoSummaryExport: (poNumber: string) => Promise<void>
   onUseSuggestedJobNo?: (jobNo: string) => void
   onOpenChange: (open: boolean) => void
   onSubmit: () => void
@@ -391,6 +392,7 @@ export function JobFormDialog({
   poUploadDialog,
   loadRecentPoOptions,
   onPoSummarySearch,
+  onPoSummaryExport,
   onUseSuggestedJobNo,
   onOpenChange,
   onSubmit,
@@ -1846,6 +1848,7 @@ export function JobFormDialog({
           onOpenChange={setPoSummaryOpen}
           loadRecentPoOptions={loadRecentPoOptions}
           onSearch={onPoSummarySearch}
+          onExport={onPoSummaryExport}
         />
       ) : null}
       {poUploadDialog}

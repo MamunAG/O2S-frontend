@@ -1,7 +1,7 @@
 "use client"
 
 import { useCallback, useMemo, useState, type FormEvent, type ReactNode } from "react"
-import { Loader2, Search } from "lucide-react"
+import { Download, Loader2, Search } from "lucide-react"
 
 import {
   AppCombobox,
@@ -30,6 +30,8 @@ type JobPoSummaryDialogProps = {
   initialPoNumbers?: string[] | null
   initialPoNumber?: string | null
   onSearch: (poNumber: string) => Promise<JobPoSummaryResult>
+  /** Downloads the search as an .xlsx; the caller shows its own success or failure. */
+  onExport: (poNumber: string) => Promise<void>
 }
 
 type PoSummaryOption = AppComboboxOption & {
@@ -67,7 +69,9 @@ export function JobPoSummaryDialog({
   initialPoNumbers,
   initialPoNumber,
   onSearch,
+  onExport,
 }: JobPoSummaryDialogProps) {
+  const [exporting, setExporting] = useState(false)
   const [poComboboxOpen, setPoComboboxOpen] = useState(false)
   const [result, setResult] = useState<JobPoSummaryResult | null>(null)
   const [error, setError] = useState("")
@@ -179,7 +183,7 @@ export function JobPoSummaryDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="left-1/2 top-1/2 grid h-[min(92dvh,760px)] max-h-[90dvh] sm:max-h-[92dvh] w-[calc(100vw-1rem)] max-w-[calc(100vw-1rem)] -translate-x-1/2 -translate-y-1/2 grid-rows-[auto_auto_minmax(0,1fr)_auto] gap-0 overflow-hidden rounded-lg p-0 sm:h-[min(86dvh,720px)] sm:w-[min(980px,calc(100vw-2rem))] sm:max-w-[min(980px,calc(100vw-2rem))] xl:w-[min(1080px,calc(100vw-3rem))] xl:max-w-[min(1080px,calc(100vw-3rem))] 2xl:w-[min(1180px,calc(100vw-4rem))] 2xl:max-w-[min(1180px,calc(100vw-4rem))]">
-        <DialogHeader className="min-w-0 border-b border-slate-200/70 px-4 py-3 pr-10 dark:border-white/10">
+        <DialogHeader className="min-w-0 gap-0.5 border-b border-slate-200/70 py-1 pr-10 pl-6 dark:border-white/10">
           <DialogTitle>PO Summary</DialogTitle>
           <DialogDescription className="max-w-full">
             Search a saved PO number and review database-entered details for
@@ -449,15 +453,35 @@ export function JobPoSummaryDialog({
           </div>
         </ScrollArea>
 
-        <DialogFooter className="border-t border-slate-200/70 px-4 py-3 dark:border-white/10">
+        <DialogFooter className="flex-col-reverse gap-2 border-t border-slate-200/70 px-6 py-2 sm:flex-row sm:justify-end dark:border-white/10">
           <Button
             type="button"
             variant="outline"
-            className="h-8 rounded-md px-3 text-xs"
+            className="h-9 min-w-24 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed"
             onClick={() => onOpenChange(false)}
           >
             Close
           </Button>
+          {/* The search shown, as an .xlsx: per-PO totals, then the lines. */}
+          {result && result.groups.length > 0 ? (
+            <Button
+              type="button"
+              variant="outline"
+              disabled={exporting || loading}
+              className="h-9 min-w-28 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed"
+              onClick={async () => {
+                setExporting(true)
+                try {
+                  await onExport(result.search)
+                } finally {
+                  setExporting(false)
+                }
+              }}
+            >
+              {exporting ? <Loader2 className="size-4 animate-spin sm:size-3.5" /> : <Download className="size-4 sm:size-3.5" />}
+              Export
+            </Button>
+          ) : null}
         </DialogFooter>
       </DialogContent>
     </Dialog>
