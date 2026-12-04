@@ -12,17 +12,30 @@ description: >
   Report, HR Reports, PO Summary, …: R20's Export Excel + Print toolbar). Also use for ANY change to an existing CRUD page in O2S-frontend (Factory,
   Designation, Materials, Units, Buyers, HR masters, …) — adding filters, columns, form
   fields, a lookup combobox or an image upload, restyling, fixing a bug, or refactoring —
-  because one set of rules applies to every page, new or existing, on every request to create or modify it.
+  because ALL the rules (R1–R25 and every rule added later) apply to every page, whether the page is new or
+  existing, on every request to create or modify it.
 ---
 
 # CRUD pages in O2S-frontend (new and existing)
 
 A new page is **1 route file + 6 feature files**, and **2–3 edits** to shared files.
 
-**One set of rules, every page, every time.** All of "Rules (R1–R25)" below apply to every page, new or existing,
-whenever the user asks to create **or** modify it — there are no separate rules for new pages and existing ones,
-no rule that only some pages follow, and no "later". Whatever the request (a new page, a field, a column, a
-bug fix, a restyle), the page comes out of it meeting all of them (see "Applying the rules").
+> **ALL RULES APPLY TO EVERY PAGE, WHETHER THE PAGE IS NEW OR EXISTING** (the user's standing rule, restated
+> 2026-12-04). It has no exceptions:
+> - **Every rule, every page.** All of "Rules (R1–R25)" below apply to a page you create **and** to an existing page
+>   you modify. There are no "new pages only" rules, no rule only some pages follow, and an existing page is never
+>   "grandfathered" in the way it was built.
+> - **Every request.** Whatever you were asked to do to an existing page (a field, a column, a filter, a bug fix, a
+>   restyle, one label), the whole page comes out of that change meeting every rule — not only the lines the
+>   request touched (see "Applying the rules": audit the whole page, fix every break in the same change).
+> - **Rules added later apply backwards.** A rule added to this skill after a page was built (R25 on 2026-12-04, and
+>   every rule after it) applies to that page the next time it is touched; "it was built before the rule" is never a
+>   reason to leave it.
+> - **No "later".** A break is fixed in the change that finds it, not noted for a future request. The only things
+>   left as they are: a rule that cannot apply to the page (say why, e.g. no soft delete in the API), and a visible
+>   control the user said to keep when asked (step 4 of "Applying the rules").
+> - **Report it.** Every change to a page ends with the R1–R25 table (✅ met / 🔧 fixed / ⏸ left, with the reason), and
+>   the page's row in "Known state of the reference pages" is updated.
 
 The live reference is the Factory Setup page — when this document and that code disagree, read both and ask:
 
