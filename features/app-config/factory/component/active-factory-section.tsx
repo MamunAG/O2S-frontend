@@ -5,6 +5,7 @@ import { useMemo } from "react"
 import { MoreHorizontal, Plus } from "lucide-react"
 import type { ColumnDef } from "@tanstack/react-table"
 
+import { APP_AUDIT_COLUMN_CLASS_NAMES, AppAuditLines, appAuditColumns } from "@/components/app-audit-columns"
 import { AppDataFilterForm, FILTER_DEBOUNCE_MS } from "@/components/app-data-filter-form"
 import { AppDataSection } from "@/components/app-data-section"
 import { Badge } from "@/components/ui/badge"
@@ -33,13 +34,6 @@ type FactoryTableSectionProps = {
   onLimitChange: (nextPageSize: number) => void
   onEdit: (factoryId: string) => void
   onDelete: (factory: FactoryRecord) => void
-}
-
-function formatDate(value?: string | null) {
-  if (!value) return "Not available"
-  const parsed = new Date(value)
-  if (Number.isNaN(parsed.getTime())) return value
-  return new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeStyle: "short" }).format(parsed)
 }
 
 function getStatusLabel(factory: FactoryRecord) {
@@ -188,21 +182,7 @@ export function ActiveFactorySection({
       header: "Status",
       cell: ({ row }) => <Badge variant={getStatusTone(row.original)} className="rounded-full px-2 py-0">{getStatusLabel(row.original)}</Badge>,
     },
-    {
-      id: "created",
-      header: "Created",
-      cell: ({ row }) => <p className="text-xs text-slate-700 dark:text-slate-200">{formatDate(row.original.created_at)}</p>,
-    },
-    {
-      id: "updated",
-      header: "Updated",
-      cell: ({ row }) =>
-        row.original.updated_by_id || row.original.updated_by_user ? (
-          <p className="text-xs text-slate-700 dark:text-slate-200">{formatDate(row.original.updated_at)}</p>
-        ) : (
-          <p className="text-xs text-slate-500 dark:text-slate-400">Not edited yet</p>
-        ),
-    },
+    ...appAuditColumns<FactoryRecord>(),
     {
       id: "actions",
       header: () => <span className="pr-4">Actions</span>,
@@ -251,8 +231,7 @@ export function ActiveFactorySection({
         contact: "h-8 py-1",
         email: "h-8 py-1",
         status: "h-8 py-1",
-        created: "h-8 py-1",
-        updated: "h-8 py-1",
+        ...APP_AUDIT_COLUMN_CLASS_NAMES,
         actions: "h-8 py-1",
       }}
       filters={
@@ -313,7 +292,7 @@ export function ActiveFactorySection({
           <div className="mt-4 space-y-1 text-xs text-slate-500 dark:text-slate-400">
             <p>Contact: {factory.contact || "-"}</p>
             <p>Email: {factory.email || "-"}</p>
-            <p>Created: {formatDate(factory.created_at)}</p>
+            <AppAuditLines record={factory} />
           </div>
         </article>
       )}

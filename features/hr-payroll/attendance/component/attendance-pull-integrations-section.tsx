@@ -9,6 +9,7 @@ import {
 } from "react"
 import { Loader2, Pencil, Play, Plus, Trash2 } from "lucide-react"
 import { toast } from "sonner"
+import { AppAuditLines } from "@/components/app-audit-columns"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { HrRecordsSection } from "../../shared/hr-records-section"
@@ -290,6 +291,9 @@ export const AttendancePullIntegrationsSection = forwardRef<
                   : "Manual"}
               </span>
               <span>{record.lastStatus ?? "Never synced"}</span>
+            </div>
+            <div className="space-y-1 text-xs text-muted-foreground">
+              <AppAuditLines record={record} />
             </div>
             <div className="grid grid-cols-3 gap-2">
               <Button

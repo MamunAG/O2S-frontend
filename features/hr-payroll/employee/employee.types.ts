@@ -119,6 +119,8 @@ export type EmployeeRecord = {
   image?: FileSummary | null
   designation?: EmployeeDesignationSummary | null
   department?: EmployeeDepartmentSummary | null
+  created_by_user?: UserSummary | null
+  updated_by_user?: UserSummary | null
   created_at?: string | null
   updated_at?: string | null
   deleted_at?: string | null

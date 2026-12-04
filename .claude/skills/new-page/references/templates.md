@@ -389,6 +389,7 @@ import { useMemo } from "react"
 import { MoreHorizontal, Plus } from "lucide-react"
 import type { ColumnDef } from "@tanstack/react-table"
 
+import { APP_AUDIT_COLUMN_CLASS_NAMES, AppAuditLines, appAuditColumns } from "@/components/app-audit-columns"
 import { AppDataFilterForm, FILTER_DEBOUNCE_MS } from "@/components/app-data-filter-form"
 import { AppDataSection } from "@/components/app-data-section"
 import { Badge } from "@/components/ui/badge"
@@ -422,13 +423,6 @@ type Active__Thing__SectionProps = {
   onLimitChange: (nextPageSize: number) => void
   onEdit: (id: string) => void
   onDelete: (__thing__: __Thing__Record) => void
-}
-
-function formatDate(value?: string | null) {
-  if (!value) return "Not available"
-  const parsed = new Date(value)
-  if (Number.isNaN(parsed.getTime())) return value
-  return new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeStyle: "short" }).format(parsed)
 }
 
 function getStatusLabel(__thing__: __Thing__Record) {
@@ -550,21 +544,8 @@ export function Active__Thing__Section({
         </Badge>
       ),
     },
-    {
-      id: "created",
-      header: "Created",
-      cell: ({ row }) => <p className="text-xs text-slate-700 dark:text-slate-200">{formatDate(row.original.created_at)}</p>,
-    },
-    {
-      id: "updated",
-      header: "Updated",
-      cell: ({ row }) =>
-        row.original.updated_by_id || row.original.updated_by_user ? (
-          <p className="text-xs text-slate-700 dark:text-slate-200">{formatDate(row.original.updated_at)}</p>
-        ) : (
-          <p className="text-xs text-slate-500 dark:text-slate-400">Not edited yet</p>
-        ),
-    },
+    // R27: Created (who over when) and Updated (who over when), before Actions
+    ...appAuditColumns<__Thing__Record>(),
     {
       id: "actions",
       header: () => <span className="pr-4">Actions</span>,
@@ -613,8 +594,7 @@ export function Active__Thing__Section({
         __thing__: "h-8 py-1",
         code: "h-8 py-1",
         status: "h-8 py-1",
-        created: "h-8 py-1",
-        updated: "h-8 py-1",
+        ...APP_AUDIT_COLUMN_CLASS_NAMES,
         actions: "h-8 py-1",
       }}
       filters={
@@ -672,7 +652,7 @@ export function Active__Thing__Section({
 
           {/* FIELDS: a few secondary fields as "Label: value" lines */}
           <div className="mt-4 space-y-1 text-xs text-slate-500 dark:text-slate-400">
-            <p>Created: {formatDate(__thing__.created_at)}</p>
+            <AppAuditLines record={__thing__} />
           </div>
         </article>
       )}
@@ -702,6 +682,7 @@ import { useMemo } from "react"
 import { MoreHorizontal, Trash2 } from "lucide-react"
 import type { ColumnDef } from "@tanstack/react-table"
 
+import { AppAuditLines, appAuditColumns, formatAuditDateTime } from "@/components/app-audit-columns"
 import { AppDataFilterForm, FILTER_DEBOUNCE_MS } from "@/components/app-data-filter-form"
 import { AppDataSection } from "@/components/app-data-section"
 import { Badge } from "@/components/ui/badge"
@@ -736,13 +717,6 @@ type Deleted__Thing__SectionProps = {
   onPageChange: (nextPage: number) => void
   onLimitChange: (nextPageSize: number) => void
   onOpenAction: (__thing__: __Thing__Record, mode: Deleted__Thing__ActionMode) => void
-}
-
-function formatDate(value?: string | null) {
-  if (!value) return "Not available"
-  const parsed = new Date(value)
-  if (Number.isNaN(parsed.getTime())) return value
-  return new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeStyle: "short" }).format(parsed)
 }
 
 function EmptyState({ title, description }: { title: string; description: string }) {
@@ -826,10 +800,12 @@ export function Deleted__Thing__Section({
       header: "Code",
       cell: ({ row }) => <span className="text-xs font-medium text-slate-700 dark:text-slate-200">{row.original.code || "-"}</span>,
     },
+    // R27: the same Created / Updated columns as the active table, then Deleted At
+    ...appAuditColumns<__Thing__Record>(),
     {
       id: "deleted",
-      header: "Deleted",
-      cell: ({ row }) => <p className="text-xs text-slate-700 dark:text-slate-200">{formatDate(row.original.deleted_at)}</p>,
+      header: "Deleted At",
+      cell: ({ row }) => <p className="text-xs text-slate-700 dark:text-slate-200">{formatAuditDateTime(row.original.deleted_at)}</p>,
     },
     {
       id: "actions",
@@ -926,7 +902,8 @@ export function Deleted__Thing__Section({
           </div>
 
           <div className="mt-4 space-y-1 text-xs text-slate-500 dark:text-slate-400">
-            <p>Deleted: {formatDate(__thing__.deleted_at)}</p>
+            <AppAuditLines record={__thing__} />
+            <p>Deleted At: {formatAuditDateTime(__thing__.deleted_at)}</p>
           </div>
         </article>
       )}

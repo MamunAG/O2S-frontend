@@ -4,6 +4,7 @@ import { useMemo } from "react"
 import { MoreHorizontal, Trash2 } from "lucide-react"
 import type { ColumnDef } from "@tanstack/react-table"
 
+import { APP_AUDIT_COLUMN_CLASS_NAMES, appAuditColumns, AppAuditLines, formatAuditDateTime } from "@/components/app-audit-columns"
 import { AppDataSection } from "@/components/app-data-section"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -41,13 +42,6 @@ type DeletedEmployeesSectionProps = {
   onPageChange: (nextPage: number) => void
   onLimitChange: (nextPageSize: number) => void
   onOpenAction: (employee: EmployeeRecord, mode: DeletedEmployeeActionMode) => void
-}
-
-function formatDateTime(value?: string | null) {
-  if (!value) return "Not available"
-  const parsed = new Date(value)
-  if (Number.isNaN(parsed.getTime())) return value
-  return new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeStyle: "short" }).format(parsed)
 }
 
 function getDeletedByLabel(employee: EmployeeRecord) {
@@ -154,12 +148,13 @@ export function DeletedEmployeesSection({
       header: "Status",
       cell: () => <Badge variant="destructive" className="rounded-full px-2 py-0">Deleted</Badge>,
     },
+    ...appAuditColumns<EmployeeRecord>(),
     {
       id: "deleted",
-      header: "Deleted",
+      header: "Deleted At",
       cell: ({ row }) => (
         <div>
-          <p className="text-xs text-slate-700 dark:text-slate-200">{formatDateTime(row.original.deleted_at)}</p>
+          <p className="text-xs text-slate-700 dark:text-slate-200">{formatAuditDateTime(row.original.deleted_at)}</p>
           <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">{getDeletedByLabel(row.original)}</p>
         </div>
       ),
@@ -221,6 +216,7 @@ export function DeletedEmployeesSection({
         department: "h-8 py-1",
         status: "h-8 py-1",
         deleted: "h-8 py-1",
+        ...APP_AUDIT_COLUMN_CLASS_NAMES,
         actions: "h-8 py-1",
       }}
       headerBadges={
@@ -254,7 +250,8 @@ export function DeletedEmployeesSection({
           </div>
 
           <div className="mt-4 space-y-1 text-xs text-slate-500 dark:text-slate-400">
-            <p>Deleted: {formatDateTime(employee.deleted_at)}</p>
+            <AppAuditLines record={employee} />
+            <p>Deleted At: {formatAuditDateTime(employee.deleted_at)}</p>
             <p>{getDeletedByLabel(employee)}</p>
           </div>
         </article>

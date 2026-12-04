@@ -4,6 +4,7 @@ import { useMemo } from "react"
 import { BriefcaseBusiness, MoreHorizontal } from "lucide-react"
 import type { ColumnDef } from "@tanstack/react-table"
 
+import { APP_AUDIT_COLUMN_CLASS_NAMES, appAuditColumns, AppAuditLines } from "@/components/app-audit-columns"
 import { AppDataSection } from "@/components/app-data-section"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -210,6 +211,7 @@ export function ActiveJobsSection({
         </Badge>
       ),
     },
+    ...appAuditColumns<JobRecord>(),
     {
       id: "actions",
       header: () => <span className="pr-4">Actions</span>,
@@ -270,6 +272,7 @@ export function ActiveJobsSection({
         details: "h-8 py-1",
         received: "h-8 py-1",
         status: "h-8 py-1",
+        ...APP_AUDIT_COLUMN_CLASS_NAMES,
         actions: "h-8 py-1",
       }}
       filters={
@@ -304,6 +307,7 @@ export function ActiveJobsSection({
             <p>Qty: {Number(job.totalPoQty ?? 0)}</p>
             <p>Details: {job.jobDetails?.length ?? 0}</p>
             <p>Received: {formatDate(job.poReceiveDate)}</p>
+            <AppAuditLines record={job} />
           </div>
         </article>
       )}

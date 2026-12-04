@@ -4,6 +4,7 @@ import { useMemo } from "react"
 import { MoreHorizontal, Boxes } from "lucide-react"
 import type { ColumnDef } from "@tanstack/react-table"
 
+import { APP_AUDIT_COLUMN_CLASS_NAMES, appAuditColumns, AppAuditLines } from "@/components/app-audit-columns"
 import { AppDataFilterForm, FILTER_DEBOUNCE_MS } from "@/components/app-data-filter-form"
 import { AppDataSection } from "@/components/app-data-section"
 import { Badge } from "@/components/ui/badge"
@@ -42,17 +43,6 @@ type ActiveModuleEntriesSectionProps = RowActionHandlers & {
   onFilterChange: (nextValues: ModuleEntryFilterValues) => void
   onPageChange: (nextPage: number) => void
   onLimitChange: (nextPageSize: number) => void
-}
-
-function formatDate(value?: string | null) {
-  if (!value) return "Not available"
-  const parsed = new Date(value)
-  if (Number.isNaN(parsed.getTime())) return value
-  return new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeStyle: "short" }).format(parsed)
-}
-
-function getUserLabel(user?: { name?: string | null } | null, fallback?: string | null) {
-  return user?.name?.trim() || fallback?.trim() || ""
 }
 
 function getStatusLabel(moduleEntry: ModuleEntryRecord) {
@@ -167,40 +157,7 @@ export function ActiveModuleEntriesSection({
         </Badge>
       ),
     },
-    {
-      id: "created",
-      header: "Created",
-      cell: ({ row }) => {
-        const creator = getUserLabel(row.original.created_by_user, row.original.created_by_id)
-        return (
-          <div>
-            <p className="text-xs text-slate-700 dark:text-slate-200">{formatDate(row.original.created_at)}</p>
-            <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">
-              {creator ? `Created by ${creator}` : "No creator metadata"}
-            </p>
-          </div>
-        )
-      },
-    },
-    {
-      id: "updated",
-      header: "Updated",
-      cell: ({ row }) => {
-        if (!row.original.updated_by_id && !row.original.updated_by_user) {
-          return <p className="text-xs text-slate-500 dark:text-slate-400">Not edited yet</p>
-        }
-
-        const editor = getUserLabel(row.original.updated_by_user, row.original.updated_by_id)
-        return (
-          <div>
-            <p className="text-xs text-slate-700 dark:text-slate-200">{formatDate(row.original.updated_at)}</p>
-            <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">
-              {editor ? `Updated by ${editor}` : "No editor metadata"}
-            </p>
-          </div>
-        )
-      },
-    },
+    ...appAuditColumns<ModuleEntryRecord>(),
     {
       id: "actions",
       header: () => <span className="pr-4">Actions</span>,
@@ -257,8 +214,7 @@ export function ActiveModuleEntriesSection({
         name: "h-8 py-1",
         displayOrder: "h-8 py-1 pr-6 text-right",
         status: "h-8 py-1",
-        created: "h-8 py-1",
-        updated: "h-8 py-1",
+        ...APP_AUDIT_COLUMN_CLASS_NAMES,
         actions: "h-8 py-1",
       }}
       filters={
@@ -310,10 +266,7 @@ export function ActiveModuleEntriesSection({
           </div>
 
           <div className="mt-4 space-y-1 text-xs text-slate-500 dark:text-slate-400">
-            <p>Created: {formatDate(moduleEntry.created_at)}</p>
-            <p>
-              {moduleEntry.updated_by_id || moduleEntry.updated_by_user ? "Updated: " + formatDate(moduleEntry.updated_at) : "Not edited yet"}
-            </p>
+            <AppAuditLines record={moduleEntry} />
           </div>
         </article>
       )}

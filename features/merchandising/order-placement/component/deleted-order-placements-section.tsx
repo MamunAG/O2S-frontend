@@ -4,6 +4,7 @@ import { useMemo } from "react"
 import { MoreHorizontal, Trash2 } from "lucide-react"
 import type { ColumnDef } from "@tanstack/react-table"
 
+import { APP_AUDIT_COLUMN_CLASS_NAMES, appAuditColumns, AppAuditLines, formatAuditDateTime } from "@/components/app-audit-columns"
 import { AppDataSection } from "@/components/app-data-section"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -47,13 +48,6 @@ type DeletedOrderPlacementsSectionProps = {
 
 const PINNED_ACTIONS_CLASS =
   "sticky right-0 z-10 h-8 w-12 border-l border-slate-200/70 bg-white py-1 dark:border-white/10 dark:bg-slate-950"
-
-function formatDateTime(value?: string | null) {
-  if (!value) return "Not available"
-  const parsed = new Date(value)
-  if (Number.isNaN(parsed.getTime())) return String(value).slice(0, 10)
-  return new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeStyle: "short" }).format(parsed)
-}
 
 function getDeletedByLabel(record: OrderPlacementRecord) {
   const user = record.deleted_by_user?.name?.trim() || record.deleted_by_id?.trim() || ""
@@ -152,12 +146,13 @@ export function DeletedOrderPlacementsSection({
       header: "Placement",
       cell: ({ row }) => <span className="text-xs text-slate-700 dark:text-slate-200">{formatDay(row.original.placementDate)}</span>,
     },
+    ...appAuditColumns<OrderPlacementRecord>(),
     {
       id: "deleted",
-      header: "Deleted",
+      header: "Deleted At",
       cell: ({ row }) => (
         <div>
-          <p className="text-xs text-slate-700 dark:text-slate-200">{formatDateTime(row.original.deleted_at)}</p>
+          <p className="text-xs text-slate-700 dark:text-slate-200">{formatAuditDateTime(row.original.deleted_at)}</p>
           <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">{getDeletedByLabel(row.original)}</p>
         </div>
       ),
@@ -200,6 +195,7 @@ export function DeletedOrderPlacementsSection({
       getRowId={(record) => record.id}
       leadingColumnIds={["job"]}
       columnClassNames={{
+        ...APP_AUDIT_COLUMN_CLASS_NAMES,
         job: "h-8 py-1",
         buyer: "h-8 py-1",
         factory: "h-8 py-1",
@@ -248,7 +244,8 @@ export function DeletedOrderPlacementsSection({
 
           <div className="mt-4 space-y-1 text-xs text-slate-500 dark:text-slate-400">
             <p>Placement: {formatDay(record.placementDate)}</p>
-            <p>Deleted: {formatDateTime(record.deleted_at)}</p>
+            <AppAuditLines record={record} />
+            <p>Deleted At: {formatAuditDateTime(record.deleted_at)}</p>
             <p>{getDeletedByLabel(record)}</p>
           </div>
         </article>

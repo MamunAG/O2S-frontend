@@ -4,6 +4,7 @@ import { useMemo } from "react"
 import { ClipboardCheck, MoreHorizontal } from "lucide-react"
 import type { ColumnDef } from "@tanstack/react-table"
 
+import { APP_AUDIT_COLUMN_CLASS_NAMES, appAuditColumns, AppAuditLines } from "@/components/app-audit-columns"
 import { AppDataSection } from "@/components/app-data-section"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -225,6 +226,7 @@ export function ActiveOrderPlacementsSection({
       header: "Status",
       cell: ({ row }) => <PlacedBadge record={row.original} className="rounded-full px-2 py-0" />,
     },
+    ...appAuditColumns<OrderPlacementRecord>(),
     {
       id: "actions",
       header: () => <span className="sr-only">Actions</span>,
@@ -274,6 +276,7 @@ export function ActiveOrderPlacementsSection({
       }
       leadingColumnIds={["job"]}
       columnClassNames={{
+        ...APP_AUDIT_COLUMN_CLASS_NAMES,
         job: "h-8 py-1",
         buyer: "h-8 py-1",
         factory: "h-8 py-1",
@@ -317,6 +320,7 @@ export function ActiveOrderPlacementsSection({
             <p>Placement: {formatDay(record.placementDate)}</p>
             <p>Qty: {formatNumber(sumQuantity(record))}</p>
             <p>Factory FOB: {formatNumber(sumFactoryFob(record))}</p>
+            <AppAuditLines record={record} />
           </div>
         </article>
       )}

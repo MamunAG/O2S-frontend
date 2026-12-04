@@ -12,7 +12,7 @@ description: >
   Report, HR Reports, PO Summary, …: R20's Export Excel + Print toolbar). Also use for ANY change to an existing CRUD page in O2S-frontend (Factory,
   Designation, Materials, Units, Buyers, HR masters, …) — adding filters, columns, form
   fields, a lookup combobox or an image upload, restyling, fixing a bug, or refactoring —
-  because ALL the rules (R1–R25 and every rule added later) apply to every page, whether the page is new or
+  because ALL the rules (R1–R27 and every rule added later) apply to every page, whether the page is new or
   existing, on every request to create or modify it.
 ---
 
@@ -22,19 +22,19 @@ A new page is **1 route file + 6 feature files**, and **2–3 edits** to shared 
 
 > **ALL RULES APPLY TO EVERY PAGE, WHETHER THE PAGE IS NEW OR EXISTING** (the user's standing rule, restated
 > 2026-12-04). It has no exceptions:
-> - **Every rule, every page.** All of "Rules (R1–R25)" below apply to a page you create **and** to an existing page
+> - **Every rule, every page.** All of "Rules (R1–R27)" below apply to a page you create **and** to an existing page
 >   you modify. There are no "new pages only" rules, no rule only some pages follow, and an existing page is never
 >   "grandfathered" in the way it was built.
 > - **Every request.** Whatever you were asked to do to an existing page (a field, a column, a filter, a bug fix, a
 >   restyle, one label), the whole page comes out of that change meeting every rule — not only the lines the
 >   request touched (see "Applying the rules": audit the whole page, fix every break in the same change).
-> - **Rules added later apply backwards.** A rule added to this skill after a page was built (R25 on 2026-12-04, and
+> - **Rules added later apply backwards.** A rule added to this skill after a page was built (R25–R27 on 2026-12-04, and
 >   every rule after it) applies to that page the next time it is touched; "it was built before the rule" is never a
 >   reason to leave it.
 > - **No "later".** A break is fixed in the change that finds it, not noted for a future request. The only things
 >   left as they are: a rule that cannot apply to the page (say why, e.g. no soft delete in the API), and a visible
 >   control the user said to keep when asked (step 4 of "Applying the rules").
-> - **Report it.** Every change to a page ends with the R1–R25 table (✅ met / 🔧 fixed / ⏸ left, with the reason), and
+> - **Report it.** Every change to a page ends with the R1–R27 table (✅ met / 🔧 fixed / ⏸ left, with the reason), and
 >   the page's row in "Known state of the reference pages" is updated.
 
 The live reference is the Factory Setup page — when this document and that code disagree, read both and ask:
@@ -96,7 +96,7 @@ Collect these. Read the backend slice first — most answers are there. Ask the 
 | **Fields** | `O2S-backend/O2S/Features/<Module>/<Thing>/Dto/<Thing>.Dto.cs` — name, kind (see table below), required? | `name`*, `displayName`*, `code`, `contact`, `email`, `address`, `remarks`, `isActive`, `imageId` |
 | **Required fields** | `<Thing>.Validator.cs` (`NotEmpty()` rules) | `name`, `displayName` |
 | **Filters** | properties of `<Thing>.Params.cs` — **only these** | `name`, `displayName`, `code`, `isActive` |
-| **Table columns** | the user; default: identity column + 3–4 short fields + Status + Created + Updated + Actions | |
+| **Table columns** | the user; default: identity column + 3–4 short fields + Status + Created + Updated (R27: who over when) + Actions | |
 | **Lookups** | DTO properties named `<x>Id` pointing at another entity; their picker source is that entity's `/select-options` route or its existing frontend service | material → unit, material group |
 | **Image?** | DTO has `imageId` | yes |
 
@@ -153,7 +153,7 @@ upload, Excel upload) are in **`references/add-ons.md`**. Write each file from i
     to `MENU_NAME_TO_O2S` in `lib/o2s/menus.ts`. Without it, non-admin users with the O2S permission
     still don't see the item.
 
-## Rules (R1–R25) — one set for every page
+## Rules (R1–R27) — one set for every page
 
 Every CRUD page follows all of these, new or existing, on every request to create or modify it. The templates
 already meet them; a page built another way is brought to them in the same change — see "Applying the rules".
@@ -554,6 +554,9 @@ covers the rest, for every page, dialog and section, new or existing.
 - **Labels sit right on their inputs (big editors and every form, as R22)**: each field `min-w-0 space-y-0.5` with a
   **block** label (`block text-sm font-medium`, or the label + `AppListPageLink` in a `flex items-center gap-1` row).
   An inline `<label>` takes no `space-y` gap, so fields side by side would sit at different heights.
+- **Pop-ups are touch size on a phone**: `AppDatePicker`'s calendar has 36px day cells and `text-sm` below `sm`,
+  24px cells from `sm` up (set in `components/app-date-picker.tsx`, 2026-12-04); a page never passes a smaller
+  `--cell-size` or text size to it.
 - **Toolbars and headers wrap**: a row of a title + buttons is `flex flex-wrap items-center justify-between gap-2`;
   buttons are full width on a phone only where R16 says so (dialog footers).
 - **Check it** at 360px, 768px and desktop width when the user asks for a screenshot (the `dev-server` skill); without
@@ -561,13 +564,63 @@ covers the rest, for every page, dialog and section, new or existing.
 - References: `features/hr-payroll/employee/component/employee-form-dialog.tsx` (body `ScrollArea`, field gaps) and
   `employee-extended-profile-sections.tsx` (tab row), 2026-12-04; `features/merchandising/jobs/component/job-form-dialog.tsx`.
 
+**R26 — One combobox dropdown look on every page: no header, small corners, the shared background.** Set 2026-12-04
+at the user's request ("all page will follow this style"), from the Employee entry dialog. Every `AppCombobox` (form
+dialogs, filter rows, grid cells, pickers), new or existing.
+- **The look lives in `AppCombobox`**: `APP_COMBOBOX_CONTENT_CLASS` (`components/app-combobox.tsx`) is applied to
+  every dropdown by default, so a page gets it by passing **nothing**:
+  - **Background**: `bg-white/95` in light, `dark:bg-slate-950/95` in dark, with `backdrop-blur` — the list is this
+    near-opaque white / slate-950 panel, never `bg-popover`, a tinted, transparent or page-specific colour.
+  - **Corners**: `rounded-lg` (small) — never `rounded-xl` / `rounded-2xl` / `rounded-3xl`.
+  - **Edge**: `border border-slate-200` (`dark:border-white/10`), `ring-1 ring-slate-950/5`, the soft shadow
+    `shadow-[0_18px_45px_rgba(15,23,42,0.14)]` (`dark:shadow-[0_18px_45px_rgba(0,0,0,0.38)]`).
+- **No header in the list**: never pass `header` to `AppCombobox` (no title / "Search and select …" block above the
+  options); the field's label already names it, and the search box is the input itself. Remove any `header` (and
+  its helper component, R10) when the page is touched.
+- **No page-level copy of the look**: no `COMBOBOX_CONTENT_CLASS` / `COMBO_CONTENT_CLASS` constant with its own
+  corners, colours or shadow, and no `contentClassName` that changes the background, corners, border or shadow.
+  `contentClassName` is only for sizing (a wider list: `min-w-72`, `w-(--anchor-width)`); an old
+  `contentClassName="rounded-lg"` is harmless and dropped when the page is touched. GMT's `COMBO_CONTENT_CLASS`
+  (`gmt-ui.tsx`) now *is* `APP_COMBOBOX_CONTENT_CLASS`.
+- **Options** keep `AppCombobox`'s item style (`px-3 py-2 text-xs font-medium`); `itemClassName` only for a
+  grid cell's tighter rows.
+- Reference: `features/hr-payroll/employee/component/employee-form-dialog.tsx` (Factory, Designation, Department,
+  Gender), 2026-12-04.
+
+**R27 — Every index table has a Created and an Updated column: who on top, when (with its time) under it.** Set
+2026-12-04 at the user's request (first as four columns, then, the same day, as two). Every page's list table — the
+active section **and** the deleted section — new or existing.
+- **Two columns, from the shared helper** (`components/app-audit-columns.tsx`, R1; never hand-written):
+  `...appAuditColumns<<Thing>Record>()` after the record's own columns (and Status), before Actions; in the deleted
+  section before its **Deleted At** column. Headers are exactly **"Created"** and **"Updated"**; never separate
+  "Created By" / "Created At" / "Updated By" / "Updated At" columns. Spread `APP_AUDIT_COLUMN_CLASS_NAMES` into
+  `columnClassNames`.
+- **One cell, two lines**: **Created** shows Created By (the user's name, `text-xs font-medium`) and under it Created
+  At (date and time, `text-[11px]` muted); **Updated** the same with Updated By over Updated At.
+- **Mobile cards show them too**: `<AppAuditLines record={…} />` in `renderMobileItem` ("Created: name · date time",
+  "Updated: name · date time"; the deleted card adds "Deleted At: …").
+- **Dates with time**: Created At, Updated At, Deleted At — and any other date-time an index table shows — go through
+  `formatAuditDateTime` ("Dec 4, 2026, 10:35 AM", the device's time zone); never a date without its time, never a
+  page-local `formatDate`. A field that is only a day by nature (a delivery date, a date of birth, a joining date)
+  stays a day.
+- **Names, not ids**: the user's name (`created_by_user.name` from `crudRules`' `withAuditNames`, or O2S's
+  `createdByName` on a screen with its own routes); "-" when there is none (a record never edited shows "-" / "-" in
+  Updated, not "Not edited yet"). If the API sends no name (only an id), add the name to the backend DTO
+  (`createdByName` / `updatedByName` from the user's navigation) — never show a GUID.
+- **Shared HR table**: `HrRecordsSection` adds the two columns itself (before an `actions` column, else at the end); an HR page passes nothing for them.
+- **No old columns**: a page's own "Created" / "Updated" / "Created By" … columns are replaced by the helper's, not
+  kept beside them.
+- The cells wrap (`wrap-break-word`), so the columns fit the `table-fixed` table without widening the page (R25).
+- Reference: `features/app-config/factory/component/active-factory-section.tsx` and `deleted-factory-section.tsx`
+  (2026-12-04); the templates use the helper.
+
 ## Applying the rules
 
 The same steps for every request, whether it creates a page or modifies one (a new field, a filter, a column,
 a bug fix, a restyle):
 
 1. **Do the requested change** (a new page: the Steps above, from the templates).
-2. **Audit the whole page against R1–R25**, not only the lines the request touched — its route, feature
+2. **Audit the whole page against R1–R27**, not only the lines the request touched — its route, feature
    folder, adapter rule, sidebar item and menu-name entry. Run `npx eslint <feature folder>` and read the
    backend `<Thing>Params` / DTO.
 3. **Fix every rule the page breaks**, in the same change, using the templates as the target shape. Keep the
@@ -576,13 +629,13 @@ a bug fix, a restyle):
 4. **Ask before removing anything users can see.** R3 (a filter the backend ignores) and R4 (a bulk-upload
    menu that always errors) remove visible controls: list them and get a yes before deleting them. If the
    user says keep, leave them and note it in the summary.
-5. **Report** a short R1–R25 table for the page: ✅ already met / 🔧 fixed / ⏸ left as is (and why).
+5. **Report** a short R1–R27 table for the page: ✅ already met / 🔧 fixed / ⏸ left as is (and why).
 
 Known state of the reference pages (update this list when you fix one):
 
 | Page | Open rule breaks |
 |---|---|
-| Factory (`features/app-config/factory/`) | None. Brought to R1–R17 on 2026-11-27 (requestKey loader, controlled dialog, only `FactoryParams` filters — Code filter removed at the user's request, bulk upload removed, `permissionMenuName`, no re-export, lint-clean, compact header and table cards with no summary `description`, deleted section collapsible and collapsed by default, active section without a header bar and no "Page X of Y" / "N active filters" badges anywhere, R15). |
+| Factory (`features/app-config/factory/`) | None. R27 met on 2026-12-04 (the reference: Created / Updated columns from `appAuditColumns`, who over when, in both sections and the mobile cards; the deleted table's Deleted At with time). Brought to R1–R17 on 2026-11-27 (requestKey loader, controlled dialog, only `FactoryParams` filters — Code filter removed at the user's request, bulk upload removed, `permissionMenuName`, no re-export, lint-clean, compact header and table cards with no summary `description`, deleted section collapsible and collapsed by default, active section without a header bar and no "Page X of Y" / "N active filters" badges anywhere, R15). |
 | Designation (`features/app-config/designations/`) | R1 header (hand-written header with `AppRefreshButton` / `AppAddNewButton`), R13 (`description={pageSummary}` on both table sections), R14 (deleted section not collapsible), R15 (active section has a header bar) — not yet audited for the rest |
 | Exchange Rates (`features/app-config/exchange-rates/`) | None that apply. Brought to R1–R17 on 2026-12-01 (no "Saved rates" header bar; its "1 row currency × rate" and "Highlighted = edited by hand" notes are the page header's description; compact dialog). Inline-size containment on the page container, `h-7` date filters. A matrix on `AppDataSection`: a row per date + from currency, a column per to currency built from the response's `currencies`, each cell edited in place (saved at once, toast, reload for the reverse pair), row checkboxes; "N selected" + Clear / Delete and Rerun latest in the page header's `actions`; its adapter rule has a custom `/matrix` handler. R8's soft delete does not apply: the rates table has no soft delete (a provider rate can be fetched again), so there is no deleted section and Delete is a confirmed hard delete. |
 | GMT Costing (`features/merchandising/gmt-costing/`) | None that apply. Brought to R1–R17 on 2026-12-01. R6: it calls the O2S routes directly through `gmt-costing.api.ts` (no `crudRules`; shared with GMT Budget / Booking), the adapter translating only the envelope. R8's soft delete, R14 and the deleted section do not apply: the API has no soft delete for costings, so Delete is a confirmed hard delete. Editor layout (2026-12-03, at the user's request): Calculation in the Basic Info card's header, compact Basic Info grid, no style name under Style, Technical Sheet and GMT Total Cost FOB hidden (FOB set on save from the prices), Details action column without a heading, a GMT process wastage fills the rows below, Other Cost and Commission side by side from `xl`. List (2026-12-03): the Actions column is pinned to the right at every width (`sticky right-0`), Cost Name is not pinned. R24 (2026-12-03): the Details, Other Cost, Commission, GMT Wastage and Price grids are keyboard grids. |
@@ -595,19 +648,19 @@ Known state of the reference pages (update this list when you fix one):
 | GMT Parts (`features/merchandising/gmt-parts/`) | None that apply. Built on 2026-12-02 from the GMT Cost Scopes page (part name, description, sort order, Rib Part, Collar-Cuff Part, active; Part name filter). Menu "GMT Part Setup" → O2S "Gmt Parts". R8's soft delete, R14 and the deleted section do not apply: the API has no soft delete for GMT parts, so Delete is a confirmed hard delete (409 while a costing / budget uses the part). The GMT Parts column header of the GMT Costing / Budget details grids and their "Change GMT parts" dialog link to it. |
 | Countries, Units, Currencies (`features/app-config/countries/`, `units/`, `currencies/`) | None. Brought to R1–R17 on 2026-12-01 (Currency's Symbol filter, the bulk uploads and the raw row ids removed, at the user's request). Deleted section only for users who may delete, as before. `fetchCurrencies` still accepts (and ignores) a `symbol` filter: Order Placement passes one. |
 | Suppliers, Materials (`features/app-config/suppliers/`, `materials/`) | None. R4: both meet U1–U15 (Supplier since 2026-12-01, Material since 2026-12-02): the API generates the .xlsx template and verifies, and only an organization admin saves (`component/supplier-upload-dialog.tsx`, `component/material-upload-dialog.tsx`). A supplier has no lookups, so no quick add; a material's unit and material group are quick added / activated from the report. The rest brought to R1–R18 on 2026-12-01 (Supplier's Contact and Email and Material's Description filters removed, at the user's request). Known gap: existing material images have no URL (Pitfalls, Images). |
-| Employee (`features/hr-payroll/employee/`) | None that apply. Brought to R1–R18 on 2026-12-03: `ModulePageHeader`, `accessKey` / `requestKey` loader as Material (the form's HR master data lists keyed by `accessKey` too), `AppDataSection` sections with `component/employee-filters.tsx` (Employee code, Employee name, Designation, Department, Gender, Status — all `EmployeeParams`; no Factory filter since 2026-12-03, at the user's request: both lists show the top bar's factory only), deleted section collapsible and collapsed (Restore and Delete permanently both need Delete, as `SoftDeleteRoutes`), controlled form dialog with R16 bars and buttons (the extended profile sections unchanged). R4 / add-on C (2026-12-03, at the user's request): U1–U15 met — the API generates the .xlsx template, verify needs Read, only an organization admin saves; the rows go into the factory selected in the top bar (no Factory column), codes unique in that factory; Department / Designation are quick added / activated from the report (`component/employee-upload-dialog.tsx`), HR master data columns (code or name) are row errors. The old CSV upload and its report dialog are gone. Factory in the create form (2026-12-04, at the user's request): an `AppCombobox` of the signed-in user's factories (`fetchMyFactories`, their factory permissions), the top bar's factory picked first, with R18's link to the Factory list; edit mode shows it read-only. The API accepts a create in any active factory of the organization the user may use "Employee Setup" in (`EmployeeEndpoints.EnsureCreateFactoryAsync`, User Menu Permission limits included); an update stays in the selected factory (`FactoryScope.EnsureSave`). R25 met on 2026-12-04: block-viewport `ScrollArea`, the Extended profile tab row in a shadcn horizontal `ScrollArea`, every field `min-w-0 space-y-0.5` with a block label; the Extended profile date fields use `AppDatePicker` (R1, they were `<Input type="date">`). R22 (section cards, h-7 tight grid) not yet applied to the editor: a visible restyle, to be asked first. |
+| Employee (`features/hr-payroll/employee/`) | None that apply. Brought to R1–R18 on 2026-12-03: `ModulePageHeader`, `accessKey` / `requestKey` loader as Material (the form's HR master data lists keyed by `accessKey` too), `AppDataSection` sections with `component/employee-filters.tsx` (Employee code, Employee name, Designation, Department, Gender, Status — all `EmployeeParams`; no Factory filter since 2026-12-03, at the user's request: both lists show the top bar's factory only), deleted section collapsible and collapsed (Restore and Delete permanently both need Delete, as `SoftDeleteRoutes`), controlled form dialog with R16 bars and buttons (the extended profile sections unchanged). R4 / add-on C (2026-12-03, at the user's request): U1–U15 met — the API generates the .xlsx template, verify needs Read, only an organization admin saves; the rows go into the factory selected in the top bar (no Factory column), codes unique in that factory; Department / Designation are quick added / activated from the report (`component/employee-upload-dialog.tsx`), HR master data columns (code or name) are row errors. The old CSV upload and its report dialog are gone. Factory in the create form (2026-12-04, at the user's request): an `AppCombobox` of the signed-in user's factories (`fetchMyFactories`, their factory permissions), the top bar's factory picked first, with R18's link to the Factory list; edit mode shows it read-only. The API accepts a create in any active factory of the organization the user may use "Employee Setup" in (`EmployeeEndpoints.EnsureCreateFactoryAsync`, User Menu Permission limits included); an update stays in the selected factory (`FactoryScope.EnsureSave`). R25 met on 2026-12-04: block-viewport `ScrollArea`, the Extended profile tab row in a shadcn horizontal `ScrollArea`, every field `min-w-0 space-y-0.5` with a block label; the Extended profile date fields use `AppDatePicker` (R1, they were `<Input type="date">`). R26 met on 2026-12-04 (no dropdown headers, the shared list look). R22 (section cards, h-7 tight grid) not yet applied to the editor: a visible restyle, to be asked first. |
 | Material Groups (`features/app-config/material-groups/`) | None. Brought to R1–R17 on 2026-12-01 (Description filter removed, at the user's request). |
 | Modules, Menus (`features/app-config/module-entry/`, `menu/`) | R5: the sidebar items have no `permissionMenuName` on purpose (the user's decision, 2026-12-01): only global admins see them, as both tables are shared by every organization. The rest brought to R1–R18 on 2026-12-01 (Module's Module key filter, and the fields O2S does not store — Module key and Description, Menu's Description — removed, at the user's request). |
 | Job Entry (`features/merchandising/jobs/`) | None that apply. Brought to R1–R18 on 2026-12-03: `ModulePageHeader` (PO Summary in `actions`), `accessKey` / `requestKey` loader as Buyers, `AppDataSection` sections with `job-filters.tsx` (PO Number, Factory, Buyer, Merchandiser — `JobParams.merchandiserId` added to the API for it, at the user's request — Order Type, Status), deleted section collapsible and collapsed, compact fixed header / footer bars on the big editor, the PO summary dialog mounted only while open (no reset effect). R4 / add-on C: the PO details upload fills the form, so it stays in the form's PO Details card (`AppBulkUploadMenu`), needs Read and no organization-admin save (U1 / U2 / U5 / U12 do not apply); the API generates the .xlsx template, `component/job-po-upload-dialog.tsx` shows the U3 report with quick add / Activate through the Style, Color and Size services under their own grants, then "Add N lines". The upload sends the form's buyer (picked first): a style of another buyer and a repeated PO + style + color + size row are row errors, and a line the form already has (`jobLineKey`) is updated in place, not added again. Export (2026-12-03, at the user's request): not on the list page; in the editor, edit mode only, an Export button in the Basic Info header downloads that job's lines as saved (`GET .../job/export?jobId=`, a row per job line). The Basic Info header (compact, title left, buttons level with it on the right) also holds the PO details buttons: template / upload menu, PO Summary, AI Assist; Add row is in the PO Details header (2026-12-03, at the user's request); every header button is GMT costing's size (`APP_FORM_SECTION_BUTTON_CLASS`, size-3 icons, the menu `compact`), in blue; Basic Info's fields are compact (`gap-y-1.5`, label close to its input); the PO Summary dialog is a report (R20: `AppReportToolbar` under its search, Export Excel = `GET .../job/po-summary/export`, totals + lines sheets; Print = its results), and its header / footer bars are R16's. PO Details (2026-12-03, at the user's request): R24 keyboard grid (desktop table and mobile cards, one grid id), a Duplicate button per row, row checkboxes with a bulk bar (Change PO number, Change delivery date, Duplicate, Remove, Clear) and "Add by style" in the PO Details header (`component/job-style-sizes-dialog.tsx`: pick a style of the job's buyer, its sizes listed with a quantity each, a row per ticked size with the given PO, color and delivery date; a size already in the grid for that PO + style + color is left out with a warning). |
 | Order Placement (`features/merchandising/order-placement/`) | None that apply. Brought to R1–R24 on 2026-12-03: `ModulePageHeader` (Total / Placed / Deleted / Recently deleted), `accessKey` / `requestKey` loader as Job Entry, `AppDataSection` sections with `component/order-placement-filters.tsx` (PO Number, Buyer, Job, Currency, Factory = the supplier, Placement Date, Status — all `OrderPlacementParams`; the PO Number filter was ignored until `poNo` was added to the API, the adapter renames `pono`), no Search button, deleted section collapsible and collapsed, row menus pinned right (R22). Restore and Delete permanently both need Delete, as `SoftDeleteRoutes`. Editor: R16 bars and buttons, R21 save icon, R22 compact Basic Info, R24 keyboard grid on Factory CM/Dzn, Factory FOB and Shipment (Ctrl/Cmd+D fill down kept). A placement belongs to its job's factory: both lists show the top bar's factory only, and the form's job picker offers only jobs of the picked buyer in that factory (`numbers-by-buyer?factoryId=`). Payload sends `null` to clear an optional field (R7). |
 | TNA (`features/merchandising/tna/`) | None that apply. Brought to R1–R24 on 2026-12-03: R5 — the sidebar item checked "TNA Task Setup" (= O2S "TNA Task"), so users with the "TNA" grant the page and API check never saw it; now `permissionMenuName: "TNA"`. `ModulePageHeader` (Total / Active / Deleted / Recently deleted; Report in `actions`), `accessKey` / `requestKey` loader as Order Placement (the form's task options keyed the same way, read again when the task dialog changes them), `AppDataSection` sections with `component/tna-filters.tsx` (Buyer, Job of that buyer, Lead Time — all `TnaParams`), no Search button, deleted section collapsible and collapsed, row menus pinned right; Restore and Delete permanently both need Delete (Restore needed Update before). Editor: the react-hook-form is mounted while open and again once an edited record has loaded (no reset effect, R2), the job picker loads the buyer's jobs itself, the detail grid is a plain table (no `useReactTable`, R10) with R24 keys on Task / Execution date / Days and the row actions pinned, R22 section card and header buttons, R16 bars and buttons (start-date, revision and import dialogs too; the formula dialog is no longer full-screen on mobile). The task dialog and the import dialog load without setState in effects. R7: a row added in edit mode was sent with its client key as id, which the API refuses ("TNA line … does not belong to this TNA"); a new row now goes without one, and cleared text goes as `null`. TNA is per organization (not a factory-based screen). Rows are still ordered by HTML5 drag (R22's `useRowReorder` not adopted). |
 | Reports: TNA Report, HR Reports, PO Summary | R20 met since 2026-12-03 (`AppReportToolbar`; TNA Report's Excel is the API's `GET .../tna/report/excel`, no longer the browser's HTML `.xls`; HR Reports exports the previewed report with `format=xlsx`). TNA Report and HR Reports are not otherwise audited against R1–R18 (their own headers and forms). |
-| Other CRUD pages | R25 (new on 2026-12-04) is met by Employee only; every other page and dialog is not yet audited for it (the big editors Job, Style, Order Placement, GMT costing / budget / booking already have the block-viewport `ScrollArea`). R22 (new on 2026-12-03) is met by the section editors that have section cards: GMT costing / budget / booking, Job, Order Placement and Style (shared `components/app-form-section.ts`); the Employee editor is not yet audited for it (TNA since 2026-12-03). R21 (new on 2026-12-03) is met by every entry / edit dialog and save button in `features/` (the HR master-data, leave, attendance pull, IAM, upload and organization dialogs included). Otherwise not yet audited (R18, new on 2026-12-01, is met by every form with a labelled lookup combobox: Material, Menu, Buyer, Employee, Style, Job, Order Placement, TNA and its import dialog, GMT costing / budget / booking. R17, new on 2026-11-27, comes from the shared `AppDataFilterForm`, so every page whose filters go through it already meets it. R15 is new on 2026-11-27: every other page still has the active section's header bar). R16 (new on 2026-11-27): the entry / edit form dialogs have the 95% mobile cap, the big editors (Job, Employee, TNA, Order Placement, GMT costing / budget / booking, GMT Cost Scope, TNA Task, Attendance pull) are centered 95% dialogs on mobile since 2026-11-27; their header / footer bars are still the older `px-6 pb-4 pt-6` / `px-6 py-4` and their footer buttons the default size on mobile too (2026-11-28 R16: compact bars, full-size buttons on mobile only — done on Factory, Buyers, Styles, Colors, Sizes, Embellishments, GMT Cost Scopes and the App Config pages, and per its row GMT Costing). The GMT Budget fabric-cost dialog is still full-screen on mobile (the TNA formula dialog is a 90% dialog since 2026-12-03). |
+| Other CRUD pages | R27 (new on 2026-12-04) is met by every index table since 2026-12-04: the App Config and Merchandising masters, Employee, Jobs, Order Placement, TNA, GMT costing / budget / booking (the budget list and User Setup got `createdByName` / `createdDate` / `updatedByName` / `updatedDate` in the API), HR master data, User Setup, and every HR page on `features/hr-payroll/shared/hr-records-section.tsx` (it adds the two columns before `actions` itself). Not applied, on purpose: the Audit log (each row is an event with its own time and actor), Exchange Rates (a matrix row holds several rates) and User Factory Permission (a per-user summary with its own "Last changed"). R26 (new on 2026-12-04): every AppCombobox already has the shared list background, corners and shadow (the default since 2026-12-04, GMT's constant included); the Buyer form's Country combobox still passes a `header` (remove it when Buyers is touched). R25 (new on 2026-12-04) is met by Employee only; every other page and dialog is not yet audited for it (the big editors Job, Style, Order Placement, GMT costing / budget / booking already have the block-viewport `ScrollArea`). R22 (new on 2026-12-03) is met by the section editors that have section cards: GMT costing / budget / booking, Job, Order Placement and Style (shared `components/app-form-section.ts`); the Employee editor is not yet audited for it (TNA since 2026-12-03). R21 (new on 2026-12-03) is met by every entry / edit dialog and save button in `features/` (the HR master-data, leave, attendance pull, IAM, upload and organization dialogs included). Otherwise not yet audited (R18, new on 2026-12-01, is met by every form with a labelled lookup combobox: Material, Menu, Buyer, Employee, Style, Job, Order Placement, TNA and its import dialog, GMT costing / budget / booking. R17, new on 2026-11-27, comes from the shared `AppDataFilterForm`, so every page whose filters go through it already meets it. R15 is new on 2026-11-27: every other page still has the active section's header bar). R16 (new on 2026-11-27): the entry / edit form dialogs have the 95% mobile cap, the big editors (Job, Employee, TNA, Order Placement, GMT costing / budget / booking, GMT Cost Scope, TNA Task, Attendance pull) are centered 95% dialogs on mobile since 2026-11-27; their header / footer bars are still the older `px-6 pb-4 pt-6` / `px-6 py-4` and their footer buttons the default size on mobile too (2026-11-28 R16: compact bars, full-size buttons on mobile only — done on Factory, Buyers, Styles, Colors, Sizes, Embellishments, GMT Cost Scopes and the App Config pages, and per its row GMT Costing). The GMT Budget fabric-cost dialog is still full-screen on mobile (the TNA formula dialog is a 90% dialog since 2026-12-03). |
 
 ## Verify
 
 1. R10: `npm run typecheck` and `npx eslint <the new and touched files>` — no errors and no warnings.
-2. Re-check R1–R25 against the finished files: this is the report in step 5 of "Applying the rules".
+2. Re-check R1–R27 against the finished files: this is the report in step 5 of "Applying the rules".
 3. If the dev server is running (`npm run dev`, port 3000) and the backend is up, open
    `http://localhost:3000<route>` and walk through: list loads → filter → create → edit → delete →
    restore from the banner → delete → expand the deleted card (collapsed at first, R14) → permanently delete from it.

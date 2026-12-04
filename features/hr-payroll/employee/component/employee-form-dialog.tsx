@@ -82,20 +82,6 @@ const GENDER_OPTIONS: GenderOption[] = [
   { value: "Others", label: "Others" },
 ]
 
-const COMBOBOX_CONTENT_CLASS =
-  "overflow-hidden rounded-2xl border border-slate-200 bg-white/95 shadow-[0_18px_45px_rgba(15,23,42,0.14)] ring-1 ring-slate-950/5 backdrop-blur dark:border-white/10 dark:bg-slate-950/95 dark:shadow-[0_18px_45px_rgba(0,0,0,0.38)]"
-
-function ComboboxHeader({ title, description }: { title: string; description: string }) {
-  return (
-    <div className="border-b border-slate-200/80 px-3 py-2.5 dark:border-white/10">
-      <p className="text-[9px] font-semibold uppercase tracking-[0.24em] text-slate-500 dark:text-slate-400">
-        {title}
-      </p>
-      <p className="mt-1 text-[11px] text-slate-600 dark:text-slate-300">{description}</p>
-    </div>
-  )
-}
-
 export function EmployeeFormDialog({
   open,
   loading,
@@ -247,8 +233,6 @@ export function EmployeeFormDialog({
                       emptyMessage="No factory of yours matches your search."
                       showClear={Boolean(draft.factoryId)}
                       disabled={loading || submitting}
-                      contentClassName={COMBOBOX_CONTENT_CLASS}
-                      header={<ComboboxHeader title="Factory" description="The factories you have access to." />}
                     />
                   ) : (
                     <Input
@@ -321,13 +305,6 @@ export function EmployeeFormDialog({
                     emptyMessage="No designations match your search."
                     showClear={Boolean(draft.designationId)}
                     disabled={loading || submitting}
-                    contentClassName={COMBOBOX_CONTENT_CLASS}
-                    header={
-                      <ComboboxHeader
-                        title="Designation"
-                        description="Search and select the employee designation."
-                      />
-                    }
                   />
                 </div>
 
@@ -358,13 +335,6 @@ export function EmployeeFormDialog({
                     emptyMessage="No departments match your search."
                     showClear={Boolean(draft.departmentId)}
                     disabled={loading || submitting}
-                    contentClassName={COMBOBOX_CONTENT_CLASS}
-                    header={
-                      <ComboboxHeader
-                        title="Department"
-                        description="Search and select the employee department."
-                      />
-                    }
                   />
                 </div>
               </div>
@@ -413,13 +383,6 @@ export function EmployeeFormDialog({
                     emptyMessage="No genders match your search."
                     showClear={Boolean(draft.gender)}
                     disabled={loading || submitting}
-                    contentClassName={COMBOBOX_CONTENT_CLASS}
-                    header={
-                      <ComboboxHeader
-                        title="Gender"
-                        description="Search and select the employee gender."
-                      />
-                    }
                   />
                 </div>
 

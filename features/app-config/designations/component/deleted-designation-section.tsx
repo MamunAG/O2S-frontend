@@ -4,6 +4,7 @@ import { useMemo } from "react"
 import { MoreHorizontal, Trash2 } from "lucide-react"
 import { type ColumnDef } from "@tanstack/react-table"
 
+import { appAuditColumns, AppAuditLines, formatAuditDateTime } from "@/components/app-audit-columns"
 import { AppDataFilterForm } from "@/components/app-data-filter-form"
 import { AppDataSection } from "@/components/app-data-section"
 import { Badge } from "@/components/ui/badge"
@@ -26,13 +27,6 @@ type DeletedDesignationSectionProps = {
   onPageChange: (nextPage: number | ((current: number) => number)) => void
   onLimitChange: (nextPageSize: number) => void
   onOpenAction: (designation: DesignationRecord, mode: DeletedDesignationActionMode) => void
-}
-
-function formatDate(value?: string | null) {
-  if (!value) return "Not available"
-  const parsed = new Date(value)
-  if (Number.isNaN(parsed.getTime())) return value
-  return new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeStyle: "short" }).format(parsed)
 }
 
 function getStatusLabel(designation: DesignationRecord) {
@@ -72,7 +66,8 @@ export function DeletedDesignationSection({
   const columns = useMemo<ColumnDef<DesignationRecord>[]>(() => [
     { id: "designation", header: "Designation", cell: ({ row }) => <div className="pl-4"><p className="truncate text-xs font-semibold text-slate-950 dark:text-slate-50">{row.original.designationName}</p><p className="truncate text-[11px] text-slate-500 dark:text-slate-400">{row.original.description || "No description"}</p></div> },
     { id: "status", header: "Status", cell: ({ row }) => <Badge variant={getStatusTone(row.original)} className="rounded-full px-3 py-1">{getStatusLabel(row.original)}</Badge> },
-    { id: "deleted", header: "Deleted", cell: ({ row }) => <span className="text-xs text-slate-700 dark:text-slate-200">{formatDate(row.original.deleted_at)}</span> },
+    ...appAuditColumns<DesignationRecord>(),
+    { id: "deleted", header: "Deleted At", cell: ({ row }) => <span className="text-xs text-slate-700 dark:text-slate-200">{formatAuditDateTime(row.original.deleted_at)}</span> },
     { id: "actions", header: () => <span className="pr-4">Actions</span>, cell: ({ row }) => <div className="pr-4 text-right"><DropdownMenu><DropdownMenuTrigger asChild><Button type="button" variant="ghost" size="icon-sm" className="rounded-full"><MoreHorizontal className="size-3.5" /><span className="sr-only">Open actions</span></Button></DropdownMenuTrigger><DropdownMenuContent align="end" className="w-48"><DropdownMenuItem onSelect={() => onOpenAction(row.original, "restore")}>Restore designation</DropdownMenuItem><DropdownMenuSeparator /><DropdownMenuItem variant="destructive" onSelect={() => onOpenAction(row.original, "permanent")}>Delete permanently</DropdownMenuItem></DropdownMenuContent></DropdownMenu></div> },
   ], [onOpenAction])
 
@@ -98,7 +93,7 @@ export function DeletedDesignationSection({
       emptyState={emptyState}
       mobileEmptyState={emptyState}
       mobileSkeletonClassName="h-28 rounded-2xl"
-      renderMobileItem={(designation) => <article className="rounded-2xl border border-slate-200/70 bg-white/90 p-4 shadow-sm dark:border-white/10 dark:bg-white/[0.03]"><div className="flex items-start justify-between gap-3"><div className="min-w-0"><p className="truncate text-sm font-semibold text-slate-950 dark:text-slate-50">{designation.designationName}</p><p className="truncate text-xs text-slate-500 dark:text-slate-400">{designation.description || "No description"}</p></div><DropdownMenu><DropdownMenuTrigger asChild><Button type="button" variant="ghost" size="icon-sm" className="rounded-full"><MoreHorizontal className="size-3.5" /></Button></DropdownMenuTrigger><DropdownMenuContent align="end" className="w-48"><DropdownMenuItem onSelect={() => onOpenAction(designation, "restore")}>Restore designation</DropdownMenuItem><DropdownMenuSeparator /><DropdownMenuItem variant="destructive" onSelect={() => onOpenAction(designation, "permanent")}>Delete permanently</DropdownMenuItem></DropdownMenuContent></DropdownMenu></div><div className="mt-3 flex flex-wrap gap-2"><Badge variant={getStatusTone(designation)} className="rounded-full px-3 py-1">{getStatusLabel(designation)}</Badge></div><div className="mt-4 text-xs text-slate-500 dark:text-slate-400"><p>Deleted: {formatDate(designation.deleted_at)}</p></div></article>}
+      renderMobileItem={(designation) => <article className="rounded-2xl border border-slate-200/70 bg-white/90 p-4 shadow-sm dark:border-white/10 dark:bg-white/[0.03]"><div className="flex items-start justify-between gap-3"><div className="min-w-0"><p className="truncate text-sm font-semibold text-slate-950 dark:text-slate-50">{designation.designationName}</p><p className="truncate text-xs text-slate-500 dark:text-slate-400">{designation.description || "No description"}</p></div><DropdownMenu><DropdownMenuTrigger asChild><Button type="button" variant="ghost" size="icon-sm" className="rounded-full"><MoreHorizontal className="size-3.5" /></Button></DropdownMenuTrigger><DropdownMenuContent align="end" className="w-48"><DropdownMenuItem onSelect={() => onOpenAction(designation, "restore")}>Restore designation</DropdownMenuItem><DropdownMenuSeparator /><DropdownMenuItem variant="destructive" onSelect={() => onOpenAction(designation, "permanent")}>Delete permanently</DropdownMenuItem></DropdownMenuContent></DropdownMenu></div><div className="mt-3 flex flex-wrap gap-2"><Badge variant={getStatusTone(designation)} className="rounded-full px-3 py-1">{getStatusLabel(designation)}</Badge></div><div className="mt-4 text-xs text-slate-500 dark:text-slate-400"><AppAuditLines record={designation} /><p>Deleted At: {formatAuditDateTime(designation.deleted_at)}</p></div></article>}
     />
   )
 }

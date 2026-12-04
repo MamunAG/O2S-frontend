@@ -4,6 +4,7 @@ import { useMemo } from "react"
 import { MoreHorizontal } from "lucide-react"
 import type { ColumnDef } from "@tanstack/react-table"
 
+import { APP_AUDIT_COLUMN_CLASS_NAMES, appAuditColumns, AppAuditLines, formatAuditDateTime } from "@/components/app-audit-columns"
 import { AppDataSection } from "@/components/app-data-section"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -16,7 +17,7 @@ import {
 } from "@/components/ui/dropdown-menu"
 
 import { EMPTY_FILTERS, type PaginationMeta, type TnaAccessRules, type TnaFilterValues, type TnaRecord } from "../tna.types"
-import { EmptyState, formatDate, getBuyerLabel, getJobLabel, getLeadTime, PINNED_ACTIONS_CLASS } from "./active-tna-section"
+import { EmptyState, getBuyerLabel, getJobLabel, getLeadTime, PINNED_ACTIONS_CLASS } from "./active-tna-section"
 import { TnaFilters, type TnaJobOptionLoader, type TnaOptionLoader } from "./tna-filters"
 
 export type DeletedTnaActionMode = "restore" | "permanent"
@@ -104,12 +105,13 @@ export function DeletedTnaSection({
       header: "Lead Time",
       cell: ({ row }) => <span className="text-xs font-medium text-slate-700 dark:text-slate-200">{getLeadTime(row.original)}</span>,
     },
+    ...appAuditColumns<TnaRecord>(),
     {
       id: "deleted",
-      header: "Deleted",
+      header: "Deleted At",
       cell: ({ row }) => (
         <div>
-          <p className="text-xs text-slate-700 dark:text-slate-200">{formatDate(row.original.deleted_at)}</p>
+          <p className="text-xs text-slate-700 dark:text-slate-200">{formatAuditDateTime(row.original.deleted_at)}</p>
           <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">{getDeletedByLabel(row.original)}</p>
         </div>
       ),
@@ -152,6 +154,7 @@ export function DeletedTnaSection({
       getRowId={(record) => record.id}
       leadingColumnIds={["tna"]}
       columnClassNames={{
+        ...APP_AUDIT_COLUMN_CLASS_NAMES,
         tna: "h-8 py-1",
         leadTime: "h-8 py-1",
         deleted: "h-8 py-1",
@@ -191,10 +194,13 @@ export function DeletedTnaSection({
 
           <div className="mt-3 flex flex-wrap gap-2">
             <Badge variant="destructive" className="rounded-full px-3 py-1">Deleted</Badge>
-            <Badge variant="outline" className="rounded-full px-3 py-1">{formatDate(record.deleted_at)}</Badge>
+            <Badge variant="outline" className="rounded-full px-3 py-1">{formatAuditDateTime(record.deleted_at)}</Badge>
           </div>
 
-          <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">{getDeletedByLabel(record)}</p>
+          <div className="mt-3 space-y-1 text-xs text-slate-500 dark:text-slate-400">
+            <AppAuditLines record={record} />
+            <p>{getDeletedByLabel(record)}</p>
+          </div>
         </article>
       )}
     />

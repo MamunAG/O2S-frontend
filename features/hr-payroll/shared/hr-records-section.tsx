@@ -3,6 +3,7 @@
 import { useMemo, type ReactNode } from "react"
 import type { ColumnDef } from "@tanstack/react-table"
 
+import { appAuditColumns } from "@/components/app-audit-columns"
 import { AppDataFilterForm } from "@/components/app-data-filter-form"
 import { AppDataSection } from "@/components/app-data-section"
 import { Badge } from "@/components/ui/badge"
@@ -54,15 +55,17 @@ export function HrRecordsSection<T>({
   emptyMessage?: string
   renderMobileItem?: (record: T) => ReactNode
 }) {
-  const columns = useMemo<ColumnDef<T>[]>(
-    () =>
-      displayColumns.map((column) => ({
-        id: column.id,
-        header: column.header,
-        cell: ({ row }) => column.render(row.original),
-      })),
-    [displayColumns]
-  )
+  const columns = useMemo<ColumnDef<T>[]>(() => {
+    const own: ColumnDef<T>[] = displayColumns.map((column) => ({
+      id: column.id,
+      header: column.header,
+      cell: ({ row }) => column.render(row.original),
+    }))
+    // R27: every HR list gets Created / Updated (who over when), before Actions (or at the end)
+    const audit = appAuditColumns<T>()
+    const actionsAt = own.findIndex((column) => column.id === "actions")
+    return actionsAt === -1 ? [...own, ...audit] : [...own.slice(0, actionsAt), ...audit, ...own.slice(actionsAt)]
+  }, [displayColumns])
   const summary = data.length
     ? `${data.length} record${data.length === 1 ? "" : "s"} on this page`
     : emptyMessage

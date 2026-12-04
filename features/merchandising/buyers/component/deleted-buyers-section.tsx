@@ -10,6 +10,7 @@ import {
   type AppComboboxLoadResult,
   type AppComboboxOption,
 } from "@/components/app-combobox"
+import { APP_AUDIT_COLUMN_CLASS_NAMES, appAuditColumns, AppAuditLines, formatAuditDateTime } from "@/components/app-audit-columns"
 import { AppDataFilterForm, FILTER_DEBOUNCE_MS } from "@/components/app-data-filter-form"
 import { AppDataSection } from "@/components/app-data-section"
 import { Badge } from "@/components/ui/badge"
@@ -45,13 +46,6 @@ type DeletedBuyersSectionProps = {
   onPageChange: (nextPage: number) => void
   onLimitChange: (nextPageSize: number) => void
   onOpenAction: (buyer: BuyerRecord, mode: DeletedBuyerActionMode) => void
-}
-
-function formatDate(value?: string | null) {
-  if (!value) return "Not available"
-  const parsed = new Date(value)
-  if (Number.isNaN(parsed.getTime())) return value
-  return new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeStyle: "short" }).format(parsed)
 }
 
 function getCountryLabel(buyer: BuyerRecord) {
@@ -150,12 +144,13 @@ export function DeletedBuyersSection({
       header: "Country",
       cell: ({ row }) => <span className="text-xs font-medium text-slate-700 dark:text-slate-200">{getCountryLabel(row.original)}</span>,
     },
+    ...appAuditColumns<BuyerRecord>(),
     {
       id: "deleted",
-      header: "Deleted",
+      header: "Deleted At",
       cell: ({ row }) => (
         <div>
-          <p className="text-xs text-slate-700 dark:text-slate-200">{formatDate(row.original.deleted_at)}</p>
+          <p className="text-xs text-slate-700 dark:text-slate-200">{formatAuditDateTime(row.original.deleted_at)}</p>
           <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">{getDeletedByLabel(row.original)}</p>
         </div>
       ),
@@ -216,6 +211,7 @@ export function DeletedBuyersSection({
         email: "h-8 py-1",
         country: "h-8 py-1",
         deleted: "h-8 py-1",
+        ...APP_AUDIT_COLUMN_CLASS_NAMES,
         actions: "h-8 py-1",
       }}
       headerBadges={
@@ -288,7 +284,8 @@ export function DeletedBuyersSection({
 
           <div className="mt-4 space-y-1 text-xs text-slate-500 dark:text-slate-400">
             <p>Email: {buyer.email || "-"}</p>
-            <p>Deleted: {formatDate(buyer.deleted_at)}</p>
+            <AppAuditLines record={buyer} />
+            <p>Deleted At: {formatAuditDateTime(buyer.deleted_at)}</p>
             <p>{getDeletedByLabel(buyer)}</p>
           </div>
         </article>

@@ -4,6 +4,7 @@ import { useMemo } from "react"
 import { MoreHorizontal, Trash2 } from "lucide-react"
 import type { ColumnDef } from "@tanstack/react-table"
 
+import { APP_AUDIT_COLUMN_CLASS_NAMES, appAuditColumns, AppAuditLines, formatAuditDateTime } from "@/components/app-audit-columns"
 import { AppDataFilterForm, FILTER_DEBOUNCE_MS } from "@/components/app-data-filter-form"
 import { AppDataSection } from "@/components/app-data-section"
 import { Badge } from "@/components/ui/badge"
@@ -40,13 +41,6 @@ type DeletedModuleEntriesSectionProps = {
   onPageChange: (nextPage: number) => void
   onLimitChange: (nextPageSize: number) => void
   onOpenAction: (moduleEntry: ModuleEntryRecord, mode: DeletedModuleEntryActionMode) => void
-}
-
-function formatDate(value?: string | null) {
-  if (!value) return "Not available"
-  const parsed = new Date(value)
-  if (Number.isNaN(parsed.getTime())) return value
-  return new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeStyle: "short" }).format(parsed)
 }
 
 function getDeletedByLabel(moduleEntry: ModuleEntryRecord) {
@@ -145,12 +139,13 @@ export function DeletedModuleEntriesSection({
         </Badge>
       ),
     },
+    ...appAuditColumns<ModuleEntryRecord>(),
     {
       id: "deleted",
-      header: "Deleted",
+      header: "Deleted At",
       cell: ({ row }) => (
         <div>
-          <p className="text-xs text-slate-700 dark:text-slate-200">{formatDate(row.original.deleted_at)}</p>
+          <p className="text-xs text-slate-700 dark:text-slate-200">{formatAuditDateTime(row.original.deleted_at)}</p>
           <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">{getDeletedByLabel(row.original)}</p>
         </div>
       ),
@@ -211,6 +206,7 @@ export function DeletedModuleEntriesSection({
         displayOrder: "h-8 py-1 pr-6 text-right",
         status: "h-8 py-1",
         deleted: "h-8 py-1",
+        ...APP_AUDIT_COLUMN_CLASS_NAMES,
         actions: "h-8 py-1",
       }}
       headerBadges={
@@ -263,7 +259,8 @@ export function DeletedModuleEntriesSection({
           </div>
 
           <div className="mt-4 space-y-1 text-xs text-slate-500 dark:text-slate-400">
-            <p>Deleted: {formatDate(moduleEntry.deleted_at)}</p>
+            <AppAuditLines record={moduleEntry} />
+            <p>Deleted At: {formatAuditDateTime(moduleEntry.deleted_at)}</p>
             <p>{getDeletedByLabel(moduleEntry)}</p>
           </div>
         </article>

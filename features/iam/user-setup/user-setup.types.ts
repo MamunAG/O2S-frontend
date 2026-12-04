@@ -42,6 +42,8 @@ export type UserSetupRecord = {
   lastSeenAt?: string | null
   createdDate?: string | null
   createdByName?: string | null
+  updatedDate?: string | null
+  updatedByName?: string | null
 }
 
 /** A created user or a new one-time password: the password is shown once. */

@@ -64,6 +64,9 @@ export const AppDatePicker = forwardRef<HTMLButtonElement, AppDatePickerProps>(f
     startMonth: new Date(1900, 0),
     endMonth: new Date(new Date().getFullYear() + 20, 11),
     disabled: [...(minDate ? [{ before: minDate }] : []), ...(maxDate ? [{ after: maxDate }] : [])],
+    // A phone gets touch-size days (36px cells, text-sm; 7 × 36px still fits a 360px screen); from sm up the
+    // calendar stays compact (24px cells).
+    className: "[--cell-size:--spacing(9)] max-sm:text-sm max-sm:[&_button]:text-sm sm:[--cell-size:--spacing(6)]",
   }
 
   return (

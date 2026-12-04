@@ -10,6 +10,7 @@ import {
   type AppComboboxLoadResult,
   type AppComboboxOption,
 } from "@/components/app-combobox"
+import { appAuditColumns, AppAuditLines } from "@/components/app-audit-columns"
 import { AppDataFilterForm, FILTER_DEBOUNCE_MS } from "@/components/app-data-filter-form"
 import { AppDataSection } from "@/components/app-data-section"
 import { Badge } from "@/components/ui/badge"
@@ -66,19 +67,8 @@ type ActiveStylesSectionProps = RowActionHandlers & {
   onLimitChange: (nextPageSize: number) => void
 }
 
-function formatDate(value?: string | null) {
-  if (!value) return "Not available"
-  const parsed = new Date(value)
-  if (Number.isNaN(parsed.getTime())) return value
-  return new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeStyle: "short" }).format(parsed)
-}
-
 function getBuyerLabel(record: StyleRecord) {
   return record.buyer?.name?.trim() || "No buyer"
-}
-
-function getUserLabel(user?: { name?: string | null } | null, fallback?: string | null) {
-  return user?.name?.trim() || fallback?.trim() || ""
 }
 
 function getStatusLabel(record: StyleRecord) {
@@ -251,36 +241,7 @@ export function ActiveStylesSection({
         </Badge>
       ),
     },
-    {
-      id: "created",
-      header: "Created",
-      cell: ({ row }) => {
-        const creator = getUserLabel(row.original.created_by_user, row.original.created_by_id)
-        return (
-          <div>
-            <p className={CELL_TEXT_CLASS}>{formatDate(row.original.created_at)}</p>
-            <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">{creator ? `Created by ${creator}` : "-"}</p>
-          </div>
-        )
-      },
-    },
-    {
-      id: "updated",
-      header: "Updated",
-      cell: ({ row }) => {
-        if (!row.original.updated_by_id && !row.original.updated_by_user) {
-          return <p className="text-xs text-slate-500 dark:text-slate-400">Not edited yet</p>
-        }
-
-        const editor = getUserLabel(row.original.updated_by_user, row.original.updated_by_id)
-        return (
-          <div>
-            <p className={CELL_TEXT_CLASS}>{formatDate(row.original.updated_at)}</p>
-            <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">{editor ? `Updated by ${editor}` : "-"}</p>
-          </div>
-        )
-      },
-    },
+    ...appAuditColumns<StyleRecord>(),
     {
       id: "actions",
       header: () => <span className="pr-4">Actions</span>,
@@ -395,7 +356,7 @@ export function ActiveStylesSection({
           </div>
 
           <div className="mt-4 space-y-1 text-xs text-slate-500 dark:text-slate-400">
-            <p>Created: {formatDate(record.created_at)}</p>
+            <AppAuditLines record={record} />
           </div>
         </article>
       )}

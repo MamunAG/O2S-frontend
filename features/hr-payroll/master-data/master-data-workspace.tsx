@@ -33,6 +33,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
+import { AppAuditLines, appAuditColumns } from "@/components/app-audit-columns"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
@@ -546,6 +547,7 @@ function RecordsCard({
           </Badge>
         ),
       },
+      ...appAuditColumns<MasterDataRecord>(),
       {
         id: "actions",
         header: "Actions",
@@ -709,6 +711,9 @@ function RecordsCard({
               {record.nameBn}
             </p>
           ) : null}
+          <div className="mt-3 space-y-1 text-xs text-slate-500 dark:text-slate-400">
+            <AppAuditLines record={record} />
+          </div>
         </article>
       )}
     />

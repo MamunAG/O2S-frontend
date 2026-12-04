@@ -4,6 +4,7 @@ import { useMemo } from "react"
 import { MoreHorizontal, Trash2 } from "lucide-react"
 import type { ColumnDef } from "@tanstack/react-table"
 
+import { APP_AUDIT_COLUMN_CLASS_NAMES, appAuditColumns, AppAuditLines, formatAuditDateTime } from "@/components/app-audit-columns"
 import { AppDataFilterForm, FILTER_DEBOUNCE_MS } from "@/components/app-data-filter-form"
 import { AppDataSection } from "@/components/app-data-section"
 import { Badge } from "@/components/ui/badge"
@@ -39,13 +40,6 @@ type DeletedColorsSectionProps = {
   onPageChange: (nextPage: number) => void
   onLimitChange: (nextPageSize: number) => void
   onOpenAction: (color: ColorRecord, mode: DeletedColorActionMode) => void
-}
-
-function formatDate(value?: string | null) {
-  if (!value) return "Not available"
-  const parsed = new Date(value)
-  if (Number.isNaN(parsed.getTime())) return value
-  return new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeStyle: "short" }).format(parsed)
 }
 
 function getDeletedByLabel(color: ColorRecord) {
@@ -144,12 +138,13 @@ export function DeletedColorsSection({
       header: "Hex code",
       cell: ({ row }) => <span className="text-xs font-medium text-slate-700 dark:text-slate-200">{row.original.colorHexCode?.trim() || "Not set"}</span>,
     },
+    ...appAuditColumns<ColorRecord>(),
     {
       id: "deleted",
-      header: "Deleted",
+      header: "Deleted At",
       cell: ({ row }) => (
         <div>
-          <p className="text-xs text-slate-700 dark:text-slate-200">{formatDate(row.original.deleted_at)}</p>
+          <p className="text-xs text-slate-700 dark:text-slate-200">{formatAuditDateTime(row.original.deleted_at)}</p>
           <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">{getDeletedByLabel(row.original)}</p>
         </div>
       ),
@@ -210,6 +205,7 @@ export function DeletedColorsSection({
         displayName: "h-8 py-1",
         hexCode: "h-8 py-1",
         deleted: "h-8 py-1",
+        ...APP_AUDIT_COLUMN_CLASS_NAMES,
         actions: "h-8 py-1",
       }}
       headerBadges={
@@ -263,7 +259,8 @@ export function DeletedColorsSection({
           </div>
 
           <div className="mt-4 space-y-1 text-xs text-slate-500 dark:text-slate-400">
-            <p>Deleted: {formatDate(color.deleted_at)}</p>
+            <AppAuditLines record={color} />
+            <p>Deleted At: {formatAuditDateTime(color.deleted_at)}</p>
             <p>{getDeletedByLabel(color)}</p>
           </div>
         </article>

@@ -5,6 +5,8 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react"
 import type { ColumnDef } from "@tanstack/react-table"
+
+import { AppAuditLines, appAuditColumns } from "@/components/app-audit-columns"
 import { Eye, MoreHorizontal, Pencil, Plus, RefreshCcw, Search, Trash2 } from "lucide-react"
 import { toast } from "sonner"
 
@@ -236,10 +238,7 @@ export function GmtBookingWorkspace({ apiUrl }: { apiUrl: string }) {
       { id: "releaseDate", header: "Release Date", size: 120, cell: ({ row }) => formatDate(row.original.bookingReleaseDate) },
       { id: "openDia", header: "Open Dia", size: 90, cell: ({ row }) => yesNo(row.original.isOpenDia) },
       { id: "revised", header: "Revise No", size: 80, cell: ({ row }) => <span className="tabular-nums">{row.original.revisedNo}</span> },
-      { id: "createdBy", header: "Created By", size: 120, cell: ({ row }) => row.original.createdByName || "--" },
-      { id: "createdDate", header: "Created Date", size: 120, cell: ({ row }) => formatDate(row.original.createdDate) },
-      { id: "updatedBy", header: "Updated By", size: 120, cell: ({ row }) => row.original.updatedByName || "--" },
-      { id: "updatedDate", header: "Updated Date", size: 120, cell: ({ row }) => formatDate(row.original.updatedDate) },
+      ...appAuditColumns<BookingListItem>(),
       { id: "actions", header: () => <span className="pr-4">Actions</span>, size: 72, cell: ({ row }) => <div className="pr-4 text-right">{actions(row.original)}</div> },
     ],
     [actions, canUpdate, limit, open, page],
@@ -322,6 +321,9 @@ export function GmtBookingWorkspace({ apiUrl }: { apiUrl: string }) {
                   </div>
                   <div className="mt-3 flex flex-wrap gap-2">
                     <Badge variant={r.isApproved ? "secondary" : "outline"} className="rounded-full">{r.isApproved ? "Released" : "Not released"}</Badge>
+                  </div>
+                  <div className="mt-3 space-y-1 text-xs text-slate-500 dark:text-slate-400">
+                    <AppAuditLines record={r} />
                   </div>
                 </article>
               )}

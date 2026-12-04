@@ -249,6 +249,10 @@ export type PoStyleRow = {
   status: "DONE" | "NOT DONE" | string
   createdBy: string | null
   updatedBy: string | null
+  createdByName?: string | null
+  createdDate?: string | null
+  updatedByName?: string | null
+  updatedDate?: string | null
 }
 
 /** The PO's job lines of the budget's style: what PO qty, colours and Total FOB come from. */

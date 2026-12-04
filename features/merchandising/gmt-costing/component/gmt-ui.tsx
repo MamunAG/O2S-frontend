@@ -5,7 +5,7 @@
 import { useState, type ReactNode } from "react"
 
 import { APP_FORM_SECTION_BODY_CLASS, APP_FORM_SECTION_CARD_CLASS, APP_FORM_SECTION_HEADER_CLASS } from "@/components/app-form-section"
-import { AppCombobox, type AppComboboxLoadParams, type AppComboboxOption } from "@/components/app-combobox"
+import { APP_COMBOBOX_CONTENT_CLASS, AppCombobox, type AppComboboxLoadParams, type AppComboboxOption } from "@/components/app-combobox"
 import type { AppGridCellProps } from "@/components/app-grid-keyboard"
 import { Input } from "@/components/ui/input"
 import { cn } from "@/lib/utils"
@@ -13,8 +13,7 @@ import { cn } from "@/lib/utils"
 export const FIELD_CLASS = "min-w-0 space-y-1.5"
 export const INPUT_CLASS = "h-7 w-full min-w-0 rounded-md px-2 text-xs"
 export const CELL_INPUT_CLASS = "h-7 w-full min-w-0 rounded-sm px-1.5 text-xs"
-export const COMBO_CONTENT_CLASS =
-  "overflow-hidden rounded-2xl border border-slate-200 bg-white/95 shadow-[0_18px_45px_rgba(15,23,42,0.14)] ring-1 ring-slate-950/5 backdrop-blur dark:border-white/10 dark:bg-slate-950/95"
+export const COMBO_CONTENT_CLASS = APP_COMBOBOX_CONTENT_CLASS // the shared dropdown look (R26)
 /** A section card and its header / body: the shared compact ones (components/app-form-section.ts). */
 export const SECTION_CARD_CLASS = APP_FORM_SECTION_CARD_CLASS
 export const SECTION_HEADER_CLASS = APP_FORM_SECTION_HEADER_CLASS

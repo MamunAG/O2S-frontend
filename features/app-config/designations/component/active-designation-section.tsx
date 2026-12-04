@@ -4,6 +4,7 @@ import { useMemo } from "react"
 import { Download, MoreHorizontal, Plus, Upload } from "lucide-react"
 import { type ColumnDef } from "@tanstack/react-table"
 
+import { appAuditColumns, AppAuditLines } from "@/components/app-audit-columns"
 import { AppDataSection } from "@/components/app-data-section"
 import { AppDataFilterForm } from "@/components/app-data-filter-form"
 import { Badge } from "@/components/ui/badge"
@@ -31,13 +32,6 @@ type ActiveDesignationSectionProps = {
   onUploadTemplate: () => void
   downloadingTemplate: boolean
   uploadingTemplate: boolean
-}
-
-function formatDate(value?: string | null) {
-  if (!value) return "Not available"
-  const parsed = new Date(value)
-  if (Number.isNaN(parsed.getTime())) return value
-  return new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeStyle: "short" }).format(parsed)
 }
 
 function getStatusLabel(designation: DesignationRecord) {
@@ -86,8 +80,7 @@ export function ActiveDesignationSection({
       ),
     },
     { id: "status", header: "Status", cell: ({ row }) => <Badge variant={getStatusTone(row.original)} className="rounded-full px-3 py-1">{getStatusLabel(row.original)}</Badge> },
-    { id: "created", header: "Created", cell: ({ row }) => <span className="text-xs text-slate-700 dark:text-slate-200">{formatDate(row.original.created_at)}</span> },
-    { id: "updated", header: "Updated", cell: ({ row }) => <span className="text-xs text-slate-700 dark:text-slate-200">{row.original.updated_by_id || row.original.updated_by_user ? formatDate(row.original.updated_at) : "Not edited yet"}</span> },
+    ...appAuditColumns<DesignationRecord>(),
     {
       id: "actions",
       header: () => <span className="pr-4">Actions</span>,
@@ -117,7 +110,7 @@ export function ActiveDesignationSection({
       headerBadges={<><Badge variant="outline" className="w-fit rounded-full px-3 py-1">Page {meta?.totalPages ? meta.page : 0} of {meta?.totalPages ?? 0}</Badge><Badge variant="outline" className="w-fit rounded-full px-2.5 py-0.5 text-[11px]">{filterCount} active filter{filterCount === 1 ? "" : "s"}</Badge></>}
       headerActions={<DropdownMenu><DropdownMenuTrigger asChild><Button type="button" variant="outline" className="rounded-full" disabled={downloadingTemplate || uploadingTemplate}><MoreHorizontal className="size-2.5" /></Button></DropdownMenuTrigger><DropdownMenuContent align="end" className="w-52"><DropdownMenuItem onSelect={onDownloadTemplate} disabled={downloadingTemplate}><Download className="mr-2 size-3.5" />{downloadingTemplate ? "Downloading template..." : "Download template"}</DropdownMenuItem><DropdownMenuSeparator /><DropdownMenuItem onSelect={onUploadTemplate} disabled={uploadingTemplate}><Upload className="mr-2 size-3.5" />{uploadingTemplate ? "Uploading designations..." : "Upload designations"}</DropdownMenuItem></DropdownMenuContent></DropdownMenu>}
       filters={<AppDataFilterForm fields={[{ id: "filterDesignationName", label: "Designation name", kind: "text", value: filters.designationName, placeholder: "Input designation name", className: "min-w-0 space-y-1 xl:col-span-2", onValueChange: (designationName) => onFilterChange({ ...filters, designationName }) }, { id: "filterDesignationStatus", label: "Status", kind: "select", value: filters.isActive || ALL_STATUS_VALUE, placeholder: "All statuses", options: [{ value: ALL_STATUS_VALUE, label: "All statuses" }, { value: "true", label: "Active" }, { value: "false", label: "Inactive" }], onValueChange: (value) => onFilterChange({ ...filters, isActive: value === ALL_STATUS_VALUE ? "" : value }) }]} onSubmit={() => onPageChange(1)} onReset={clearFilters} onCreate={onCreate} />}
-      renderMobileItem={(designation) => <article className="rounded-2xl border border-slate-200/70 bg-white/90 p-4 shadow-sm dark:border-white/10 dark:bg-white/[0.03]"><div className="flex items-start justify-between gap-3"><div className="min-w-0"><p className="truncate text-sm font-semibold text-slate-950 dark:text-slate-50">{designation.designationName}</p><p className="truncate text-xs text-slate-500 dark:text-slate-400">{designation.description || "No description"}</p></div><DropdownMenu><DropdownMenuTrigger asChild><Button type="button" variant="ghost" size="icon-sm" className="rounded-full"><MoreHorizontal className="size-3.5" /></Button></DropdownMenuTrigger><DropdownMenuContent align="end" className="w-48"><DropdownMenuItem onSelect={() => onEdit(designation.id)}>Edit designation</DropdownMenuItem><DropdownMenuSeparator /><DropdownMenuItem variant="destructive" onSelect={() => onDelete(designation)}>Delete designation</DropdownMenuItem></DropdownMenuContent></DropdownMenu></div><div className="mt-3 flex flex-wrap gap-2"><Badge variant={getStatusTone(designation)} className="rounded-full px-3 py-1">{getStatusLabel(designation)}</Badge></div><div className="mt-4 text-xs text-slate-500 dark:text-slate-400"><p>Created: {formatDate(designation.created_at)}</p></div></article>}
+      renderMobileItem={(designation) => <article className="rounded-2xl border border-slate-200/70 bg-white/90 p-4 shadow-sm dark:border-white/10 dark:bg-white/[0.03]"><div className="flex items-start justify-between gap-3"><div className="min-w-0"><p className="truncate text-sm font-semibold text-slate-950 dark:text-slate-50">{designation.designationName}</p><p className="truncate text-xs text-slate-500 dark:text-slate-400">{designation.description || "No description"}</p></div><DropdownMenu><DropdownMenuTrigger asChild><Button type="button" variant="ghost" size="icon-sm" className="rounded-full"><MoreHorizontal className="size-3.5" /></Button></DropdownMenuTrigger><DropdownMenuContent align="end" className="w-48"><DropdownMenuItem onSelect={() => onEdit(designation.id)}>Edit designation</DropdownMenuItem><DropdownMenuSeparator /><DropdownMenuItem variant="destructive" onSelect={() => onDelete(designation)}>Delete designation</DropdownMenuItem></DropdownMenuContent></DropdownMenu></div><div className="mt-3 flex flex-wrap gap-2"><Badge variant={getStatusTone(designation)} className="rounded-full px-3 py-1">{getStatusLabel(designation)}</Badge></div><div className="mt-4 text-xs text-slate-500 dark:text-slate-400"><AppAuditLines record={designation} /></div></article>}
     />
   )
 }

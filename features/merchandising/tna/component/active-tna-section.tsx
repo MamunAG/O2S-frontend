@@ -4,6 +4,7 @@ import { useMemo } from "react"
 import { CalendarRange, MoreHorizontal } from "lucide-react"
 import type { ColumnDef } from "@tanstack/react-table"
 
+import { APP_AUDIT_COLUMN_CLASS_NAMES, appAuditColumns, AppAuditLines } from "@/components/app-audit-columns"
 import { AppDataSection } from "@/components/app-data-section"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -74,13 +75,6 @@ function getFirstFormulaLabel(record: TnaRecord) {
   }, {})
 
   return renderTnaRelationFormula(formula, taskLabelsById)
-}
-
-export function formatDate(value?: string | null) {
-  if (!value) return "Not available"
-  const parsed = new Date(value)
-  if (Number.isNaN(parsed.getTime())) return String(value).slice(0, 10)
-  return new Intl.DateTimeFormat("en-US", { dateStyle: "medium" }).format(parsed)
 }
 
 export function EmptyState({
@@ -185,18 +179,7 @@ export function ActiveTnaSection({
         </div>
       ),
     },
-    {
-      id: "created",
-      header: "Created",
-      cell: ({ row }) => (
-        <div>
-          <p className="text-xs text-slate-700 dark:text-slate-200">{formatDate(row.original.created_at)}</p>
-          <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">
-            {row.original.created_by_user?.name?.trim() || row.original.created_by_id || "No creator metadata"}
-          </p>
-        </div>
-      ),
-    },
+    ...appAuditColumns<TnaRecord>(),
     {
       id: "actions",
       header: () => <span className="sr-only">Actions</span>,
@@ -246,10 +229,10 @@ export function ActiveTnaSection({
       }
       leadingColumnIds={["tna"]}
       columnClassNames={{
+        ...APP_AUDIT_COLUMN_CLASS_NAMES,
         tna: "h-8 py-1",
         leadTime: "h-8 py-1",
         details: "h-8 py-1",
-        created: "h-8 py-1",
         actions: PINNED_ACTIONS_CLASS,
       }}
       filters={
@@ -276,6 +259,9 @@ export function ActiveTnaSection({
           <div className="mt-3 flex flex-wrap gap-2">
             <Badge variant="secondary" className="rounded-full px-3 py-1">{getTaskCountLabel(record)}</Badge>
             <Badge variant="outline" className="max-w-full truncate rounded-full px-3 py-1">{getFirstFormulaLabel(record)}</Badge>
+          </div>
+          <div className="mt-4 space-y-1 text-xs text-slate-500 dark:text-slate-400">
+            <AppAuditLines record={record} />
           </div>
         </article>
       )}

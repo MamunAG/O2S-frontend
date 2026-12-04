@@ -4,6 +4,7 @@ import { useMemo } from "react"
 import { MoreHorizontal, Trash2 } from "lucide-react"
 import type { ColumnDef } from "@tanstack/react-table"
 
+import { APP_AUDIT_COLUMN_CLASS_NAMES, appAuditColumns, AppAuditLines, formatAuditDateTime } from "@/components/app-audit-columns"
 import { AppDataFilterForm, FILTER_DEBOUNCE_MS } from "@/components/app-data-filter-form"
 import { AppDataSection } from "@/components/app-data-section"
 import { Badge } from "@/components/ui/badge"
@@ -40,17 +41,6 @@ type DeletedMaterialsSectionProps = {
   onPageChange: (nextPage: number) => void
   onLimitChange: (nextPageSize: number) => void
   onOpenAction: (material: MaterialRecord, mode: DeletedMaterialActionMode) => void
-}
-
-function formatDate(value?: string | null) {
-  if (!value) return "Not available"
-  const parsed = new Date(value)
-  if (Number.isNaN(parsed.getTime())) return value
-  return new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeStyle: "short" }).format(parsed)
-}
-
-function getUserLabel(user?: { name?: string | null } | null, fallback?: string | null) {
-  return user?.name?.trim() || fallback?.trim() || ""
 }
 
 function getDeletedByLabel(material: MaterialRecord) {
@@ -146,33 +136,13 @@ export function DeletedMaterialsSection({
       header: "Status",
       cell: () => <Badge variant="destructive" className="rounded-full px-2 py-0">Deleted</Badge>,
     },
-    {
-      id: "created",
-      header: "Created",
-      cell: ({ row }) => (
-        <div>
-          <p className="text-xs text-slate-700 dark:text-slate-200">{formatDate(row.original.created_at)}</p>
-          <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">
-            {getUserLabel(row.original.created_by_user, row.original.created_by_id) || "No creator metadata"}
-          </p>
-        </div>
-      ),
-    },
-    {
-      id: "updatedBy",
-      header: "Updated by",
-      cell: ({ row }) => (
-        <p className="truncate text-xs text-slate-700 dark:text-slate-200">
-          {getUserLabel(row.original.updated_by_user, row.original.updated_by_id) || "Not edited yet"}
-        </p>
-      ),
-    },
+    ...appAuditColumns<MaterialRecord>(),
     {
       id: "deleted",
-      header: "Deleted",
+      header: "Deleted At",
       cell: ({ row }) => (
         <div>
-          <p className="text-xs text-slate-700 dark:text-slate-200">{formatDate(row.original.deleted_at)}</p>
+          <p className="text-xs text-slate-700 dark:text-slate-200">{formatAuditDateTime(row.original.deleted_at)}</p>
           <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">{getDeletedByLabel(row.original)}</p>
         </div>
       ),
@@ -232,9 +202,8 @@ export function DeletedMaterialsSection({
         material: "h-8 py-1",
         code: "h-8 py-1",
         status: "h-8 py-1",
-        created: "h-8 py-1",
-        updatedBy: "h-8 py-1",
         deleted: "h-8 py-1",
+        ...APP_AUDIT_COLUMN_CLASS_NAMES,
         actions: "h-8 py-1",
       }}
       headerBadges={
@@ -294,7 +263,8 @@ export function DeletedMaterialsSection({
           </div>
 
           <div className="mt-4 space-y-1 text-xs text-slate-500 dark:text-slate-400">
-            <p>Deleted: {formatDate(material.deleted_at)}</p>
+            <AppAuditLines record={material} />
+            <p>Deleted At: {formatAuditDateTime(material.deleted_at)}</p>
             <p>{getDeletedByLabel(material)}</p>
           </div>
         </article>

@@ -5,6 +5,7 @@ import { useMemo, useState } from "react"
 import { KeyRound, MoreHorizontal, Pencil, Power, Users } from "lucide-react"
 import type { ColumnDef } from "@tanstack/react-table"
 
+import { APP_AUDIT_COLUMN_CLASS_NAMES, AppAuditLines, appAuditColumns, formatAuditDateTime } from "@/components/app-audit-columns"
 import { AppDataFilterForm, FILTER_DEBOUNCE_MS } from "@/components/app-data-filter-form"
 import { AppDataSection } from "@/components/app-data-section"
 import { Badge } from "@/components/ui/badge"
@@ -39,13 +40,6 @@ type UserSetupSectionProps = {
   onToggleActive: (user: UserSetupRecord) => void
 }
 
-function formatDate(value?: string | null) {
-  if (!value) return "-"
-  const parsed = new Date(value)
-  if (Number.isNaN(parsed.getTime())) return value
-  return new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeStyle: "short" }).format(parsed)
-}
-
 export function getUserSetupLabel(user: Pick<UserSetupRecord, "fullName" | "userName">) {
   return user.fullName?.trim() || user.userName
 }
@@ -61,7 +55,7 @@ function PasswordBadge({ user, now }: { user: UserSetupRecord; now: number }) {
       className={expired
         ? "rounded-full border-red-300 px-2 py-0 text-red-700 dark:border-red-400/40 dark:text-red-300"
         : "rounded-full border-amber-300 px-2 py-0 text-amber-700 dark:border-amber-400/40 dark:text-amber-300"}
-      title={user.temporaryPasswordExpiresAt ? `Expires ${formatDate(user.temporaryPasswordExpiresAt)}` : undefined}
+      title={user.temporaryPasswordExpiresAt ? `Expires ${formatAuditDateTime(user.temporaryPasswordExpiresAt)}` : undefined}
     >
       {expired ? "One-time password expired" : "One-time password"}
     </Badge>
@@ -206,8 +200,9 @@ export function UserSetupSection({
     {
       id: "lastSeen",
       header: "Last login",
-      cell: ({ row }) => <p className="text-xs text-slate-700 dark:text-slate-200">{row.original.lastSeenAt ? formatDate(row.original.lastSeenAt) : "Never"}</p>,
+      cell: ({ row }) => <p className="text-xs text-slate-700 dark:text-slate-200">{row.original.lastSeenAt ? formatAuditDateTime(row.original.lastSeenAt) : "Never"}</p>,
     },
+    ...appAuditColumns<UserSetupRecord>(),
     {
       id: "actions",
       header: () => <span className="pr-4">Actions</span>,
@@ -252,6 +247,7 @@ export function UserSetupSection({
         status: "h-8 py-1",
         password: "h-8 py-1",
         lastSeen: "h-8 py-1",
+        ...APP_AUDIT_COLUMN_CLASS_NAMES,
         actions: "h-8 py-1",
       }}
       filters={
@@ -330,7 +326,10 @@ export function UserSetupSection({
             <Badge variant={user.isActive ? "secondary" : "outline"} className="rounded-full px-2 py-0">{user.isActive ? "Active" : "Inactive"}</Badge>
             <PasswordBadge user={user} now={now} />
           </div>
-          <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">Last login: {user.lastSeenAt ? formatDate(user.lastSeenAt) : "Never"}</p>
+          <div className="mt-3 space-y-1 text-xs text-slate-500 dark:text-slate-400">
+            <p>Last login: {user.lastSeenAt ? formatAuditDateTime(user.lastSeenAt) : "Never"}</p>
+            <AppAuditLines record={user} />
+          </div>
         </article>
       )}
     />

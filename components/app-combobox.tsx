@@ -21,6 +21,13 @@ import {
 } from "@/components/ui/combobox"
 import { cn } from "@/lib/utils"
 
+/**
+ * The one dropdown look of every AppCombobox (new-page skill, R26): a list with small (rounded-lg) corners, a
+ * border and a soft shadow, no header. Applied by default; a page passes no contentClassName for the look.
+ */
+export const APP_COMBOBOX_CONTENT_CLASS =
+  "overflow-hidden rounded-lg border border-slate-200 bg-white/95 shadow-[0_18px_45px_rgba(15,23,42,0.14)] ring-1 ring-slate-950/5 backdrop-blur dark:border-white/10 dark:bg-slate-950/95 dark:shadow-[0_18px_45px_rgba(0,0,0,0.38)]"
+
 export type AppComboboxOption = {
   label: string
   value: string
@@ -423,7 +430,7 @@ export function AppCombobox<T extends AppComboboxOption>({
         disabled={resolvedDisabled}
         showClear={resolvedShowClear}
       />
-      <ComboboxContent className={cn("flex max-h-80 flex-col overflow-hidden", contentClassName)}>
+      <ComboboxContent className={cn("flex max-h-80 flex-col overflow-hidden", APP_COMBOBOX_CONTENT_CLASS, contentClassName)}>
         {header}
         <ComboboxEmpty className="py-5 text-xs">{resolvedLoading ? loadingMessage : remoteError || emptyMessage}</ComboboxEmpty>
         <ComboboxList

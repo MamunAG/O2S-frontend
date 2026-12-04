@@ -5,6 +5,7 @@ import { useMemo } from "react"
 import { MoreHorizontal, Trash2 } from "lucide-react"
 import type { ColumnDef } from "@tanstack/react-table"
 
+import { AppAuditLines, appAuditColumns, formatAuditDateTime } from "@/components/app-audit-columns"
 import { AppDataFilterForm, FILTER_DEBOUNCE_MS } from "@/components/app-data-filter-form"
 import { AppDataSection } from "@/components/app-data-section"
 import { Badge } from "@/components/ui/badge"
@@ -36,12 +37,6 @@ type DeletedFactorySectionProps = {
   onOpenAction: (factory: FactoryRecord, mode: DeletedFactoryActionMode) => void
 }
 
-function formatDate(value?: string | null) {
-  if (!value) return "Not available"
-  const parsed = new Date(value)
-  if (Number.isNaN(parsed.getTime())) return value
-  return new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeStyle: "short" }).format(parsed)
-}
 
 function getStatusLabel(factory: FactoryRecord) {
   return factory.deleted_at ? "Deleted" : factory.isActive === false ? "Inactive" : "Active"
@@ -148,10 +143,11 @@ export function DeletedFactorySection({
       header: "Status",
       cell: ({ row }) => <Badge variant={getStatusTone(row.original)} className="rounded-full px-3 py-1">{getStatusLabel(row.original)}</Badge>,
     },
+    ...appAuditColumns<FactoryRecord>(),
     {
       id: "deleted",
-      header: "Deleted",
-      cell: ({ row }) => <p className="text-xs text-slate-700 dark:text-slate-200">{formatDate(row.original.deleted_at)}</p>,
+      header: "Deleted At",
+      cell: ({ row }) => <p className="text-xs text-slate-700 dark:text-slate-200">{formatAuditDateTime(row.original.deleted_at)}</p>,
     },
     {
       id: "actions",
@@ -255,7 +251,8 @@ export function DeletedFactorySection({
           </div>
 
           <div className="mt-4 space-y-1 text-xs text-slate-500 dark:text-slate-400">
-            <p>Deleted: {formatDate(factory.deleted_at)}</p>
+            <AppAuditLines record={factory} />
+            <p>Deleted: {formatAuditDateTime(factory.deleted_at)}</p>
             <p>Email: {factory.email || "-"}</p>
           </div>
         </article>

@@ -4,6 +4,8 @@
 
 import { useCallback, useMemo } from "react"
 import type { ColumnDef } from "@tanstack/react-table"
+
+import { APP_AUDIT_COLUMN_CLASS_NAMES, AppAuditLines, appAuditColumns } from "@/components/app-audit-columns"
 import { Copy, Eye, FileSpreadsheet, MoreHorizontal, Pencil, Plus, Trash2 } from "lucide-react"
 
 import type { AppComboboxLoadParams } from "@/components/app-combobox"
@@ -32,6 +34,7 @@ const CELL_TEXT_CLASS = "truncate text-xs text-slate-700 dark:text-slate-200"
 
 // Fixed widths: the table grows to their sum and scrolls inside its card.
 const COLUMN_CLASS_NAMES: Record<string, string> = {
+  ...APP_AUDIT_COLUMN_CLASS_NAMES,
   sl: "h-8 w-14 py-1",
   costName: "h-8 w-56 py-1",
   buyer: "h-8 w-40 py-1",
@@ -228,6 +231,7 @@ export function ActiveGmtCostingSection({
       text("createdDate", "Created Date", (item) => formatDate(item.createdDate)),
       text("updatedBy", "Updated By", (item) => item.updatedByName || "-"),
       text("updatedDate", "Updated Date", (item) => formatDate(item.updatedDate)),
+      ...appAuditColumns<GmtCostingListItem>(),
       {
         id: "actions",
         header: () => <span className="pr-4">Actions</span>,
@@ -380,6 +384,9 @@ export function ActiveGmtCostingSection({
             <StatusBadge item={item} className="rounded-full px-3 py-1" />
             <Badge variant="outline" className="rounded-full px-3 py-1">Cost {formatDate(item.costDate)}</Badge>
             <Badge variant="outline" className="rounded-full px-3 py-1">FOB {formatNumber(Number(item.gmtTotalCostFob) || 0)}</Badge>
+          </div>
+          <div className="mt-3 space-y-1 text-xs text-slate-500 dark:text-slate-400">
+            <AppAuditLines record={item} />
           </div>
         </article>
       )}

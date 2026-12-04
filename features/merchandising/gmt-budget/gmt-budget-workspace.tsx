@@ -5,6 +5,8 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react"
 import type { ColumnDef } from "@tanstack/react-table"
+
+import { AppAuditLines, appAuditColumns } from "@/components/app-audit-columns"
 import { Eye, MoreHorizontal, Pencil, Plus, RefreshCcw, Search, Trash2 } from "lucide-react"
 import { toast } from "sonner"
 
@@ -274,8 +276,7 @@ export function GmtBudgetWorkspace({ apiUrl }: { apiUrl: string }) {
       { id: "fob", header: "Total FOB ($)", size: 110, cell: ({ row }) => <span className="tabular-nums">{row.original.budgetId ? formatNumber(row.original.totalFob, 2) : "--"}</span> },
       { id: "commission", header: "Buying Comm. %", size: 110, cell: ({ row }) => <span className="tabular-nums">{row.original.budgetId ? formatNumber(row.original.buyingCommission, 2) : "--"}</span> },
       { id: "balance", header: "Balance ($)", size: 110, cell: ({ row }) => <span className="tabular-nums">{row.original.budgetId ? formatNumber(row.original.balanceValue, 2) : "--"}</span> },
-      { id: "createdBy", header: "Created By", size: 120, cell: ({ row }) => row.original.createdBy || "--" },
-      { id: "updatedBy", header: "Updated By", size: 120, cell: ({ row }) => row.original.updatedBy || "--" },
+      ...appAuditColumns<PoStyleRow>(),
       { id: "actions", header: () => <span className="pr-4">Actions</span>, size: 72, cell: ({ row }) => <div className="pr-4 text-right">{actions(row.original)}</div> },
     ],
     [actions, canUpdate, limit, open, page],
@@ -368,6 +369,9 @@ export function GmtBudgetWorkspace({ apiUrl }: { apiUrl: string }) {
                   <div className="mt-3 flex flex-wrap gap-2">
                     <Badge variant={r.budgetId ? "secondary" : "outline"} className="rounded-full">{r.status}</Badge>
                     {r.budgetId ? <Badge variant="outline" className="rounded-full">FOB {formatNumber(r.totalFob, 2)}</Badge> : null}
+                  </div>
+                  <div className="mt-3 space-y-1 text-xs text-slate-500 dark:text-slate-400">
+                    <AppAuditLines record={r} />
                   </div>
                 </article>
               )}
