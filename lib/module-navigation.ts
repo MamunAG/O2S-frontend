@@ -404,6 +404,16 @@ export const MODULE_NAVIGATION: ModuleNavigationItem[] = [
                 permissionMenuName: "Fabric Source Setup",
               },
               {
+                label: "Special Treatment Setup",
+                href: "/merchandising/masters/special-treatments",
+                permissionMenuName: "Special Treatment Setup",
+              },
+              {
+                label: "Technical Sheet Entry",
+                href: "/merchandising/masters/technical-sheets",
+                permissionMenuName: "Technical Sheet Entry",
+              },
+              {
                 label: "Color Setup",
                 href: "/merchandising/masters/colors",
                 permissionMenuName: "Color Setup",

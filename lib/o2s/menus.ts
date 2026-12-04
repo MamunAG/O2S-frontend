@@ -24,6 +24,7 @@ export const MENU_NAME_TO_O2S: Record<string, string> = {
   "GMT Cost Scope Setup": "GMT Cost Scope",
   "GMT Part Setup": "Gmt Parts",
   "Fabric Source Setup": "Fabric Source",
+  "Special Treatment Setup": "Special Treatment",
   "Color Setup": "Color",
   "Size Setup": "Size",
   "Embellishment Setup": "Embellishment",

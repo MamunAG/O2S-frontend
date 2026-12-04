@@ -608,7 +608,10 @@ export function GmtBudgetFormDialog({
                         "Special Treatments & Comments",
                         <div className="space-y-4">
                           <div className="space-y-1.5">
-                            <FieldLabel>Special Treatments</FieldLabel>
+                            <div className="flex items-center gap-1">
+                              <FieldLabel>Special Treatments</FieldLabel>
+                              <AppListPageLink href="/merchandising/masters/special-treatments" label="special treatment" className="size-3.5 [&>svg]:size-3" />
+                            </div>
                             <SpecialTreatmentSection rows={budget.specialTreatments} readOnly={readOnly} loadOptions={loadTreatments} onChange={(specialTreatments) => update({ specialTreatments })} />
                           </div>
                           <div className="grid gap-4 lg:grid-cols-2">

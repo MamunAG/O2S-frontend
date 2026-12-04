@@ -622,7 +622,10 @@ export function GmtBookingFormDialog({
                         "Special Treatments & Comments",
                         <div className="space-y-4">
                           <div className="space-y-1.5">
-                            <FieldLabel>Special Treatments</FieldLabel>
+                            <div className="flex items-center gap-1">
+                              <FieldLabel>Special Treatments</FieldLabel>
+                              <AppListPageLink href="/merchandising/masters/special-treatments" label="special treatment" className="size-3.5 [&>svg]:size-3" />
+                            </div>
                             <SpecialTreatmentSection
                               rows={booking.specialTreatments.map((t) => ({ clientId: t.clientId, id: t.id, masterId: t.masterId, specialTreatmentId: t.specialTreatmId, treatment: t.treatment }))}
                               readOnly={readOnly}

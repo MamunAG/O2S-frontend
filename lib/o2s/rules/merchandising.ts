@@ -165,6 +165,8 @@ export const merchandisingRules: O2sRule[] = [
   ...crudRules("gmt-cost-scope", `${MERCH}/gmt-cost-scope`, { label: "This cost scope", queryNames: { costName: "name" } }),
   ...crudRules("gmt-part", `${MERCH}/gmt-part`, { label: "This GMT part" }),
   ...crudRules("fabric-source", `${MERCH}/fabric-source`, { label: "This fabric source" }),
+  ...crudRules("special-treatment", `${MERCH}/special-treatment`, { label: "This special treatment" }),
+  ...crudRules("technical-sheet", `${MERCH}/technical-sheet`, { label: "This technical sheet" }),
   ...crudRules("tna-task", `${MERCH}/tna-task`, { label: "This TNA task" }),
 
   // --- style ---
