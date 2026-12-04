@@ -543,7 +543,10 @@ export function GmtBudgetFormDialog({
                             <Input value={budget.techSheet || "--"} readOnly className={cn(INPUT_CLASS, "bg-slate-50 dark:bg-white/5")} />
                           </div>
                           <div className={FIELD_CLASS}>
-                            <FieldLabel>Fabric Source</FieldLabel>
+                            <div className="flex items-center gap-1">
+                              <FieldLabel>Fabric Source</FieldLabel>
+                              <AppListPageLink href="/merchandising/masters/fabric-sources" label="fabric source" className="size-3.5 [&>svg]:size-3" />
+                            </div>
                             <LookupCombobox value={budget.fabricSourceId} label={budget.fabricSource} loadItems={loadSources} placeholder="Fabric source" disabled={readOnly} inputClassName={INPUT_CLASS} onChange={(o) => update({ fabricSourceId: o ? String(o.value) : null, fabricSource: o?.label ?? "" })} />
                           </div>
                           <div className={FIELD_CLASS}>

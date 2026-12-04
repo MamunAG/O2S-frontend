@@ -399,6 +399,11 @@ export const MODULE_NAVIGATION: ModuleNavigationItem[] = [
                 permissionMenuName: "GMT Part Setup",
               },
               {
+                label: "Fabric Source Setup",
+                href: "/merchandising/masters/fabric-sources",
+                permissionMenuName: "Fabric Source Setup",
+              },
+              {
                 label: "Color Setup",
                 href: "/merchandising/masters/colors",
                 permissionMenuName: "Color Setup",

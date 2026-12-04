@@ -528,7 +528,10 @@ export function GmtBookingFormDialog({
                             <Input value={booking.bomNo} readOnly={readOnly} maxLength={100} placeholder="Optional" className={INPUT_CLASS} onChange={(e) => update({ bomNo: e.target.value })} />
                           </div>
                           <div className={FIELD_CLASS}>
-                            <FieldLabel>Fabric Source</FieldLabel>
+                            <div className="flex items-center gap-1">
+                              <FieldLabel>Fabric Source</FieldLabel>
+                              <AppListPageLink href="/merchandising/masters/fabric-sources" label="fabric source" className="size-3.5 [&>svg]:size-3" />
+                            </div>
                             <LookupCombobox value={booking.fabricSourceId} label={booking.fabricSource} loadItems={loadSources} placeholder="Fabric source" disabled={readOnly} inputClassName={INPUT_CLASS} onChange={(o) => update({ fabricSourceId: o ? String(o.value) : null, fabricSource: o?.label ?? "" })} />
                           </div>
                           <label className="flex items-end gap-2 pb-1 text-xs font-semibold text-slate-700 dark:text-slate-300" title="The release date is stamped by the server on the first release">

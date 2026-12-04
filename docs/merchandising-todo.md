@@ -21,7 +21,7 @@ accessories locks (ClickERP port leftovers).
 
 | Id | Item | Notes | Status |
 |----|------|-------|--------|
-| M-01 | Fabric Source, Special Treatment, Technical Sheet setup pages | Backend APIs exist (`FabricSourceEndpoints`, `SpecialTreatmentEndpoints`, `TechnicalSheetEndpoints`); frontend only uses them as costing / budget lookups. `new-page` skill. | todo |
+| M-01 | Fabric Source, Special Treatment, Technical Sheet setup pages | Backend APIs exist (`FabricSourceEndpoints`, `SpecialTreatmentEndpoints`, `TechnicalSheetEndpoints`); frontend only uses them as costing / budget lookups. `new-page` skill. Fabric Source done 2026-12-04 (`/merchandising/masters/fabric-sources`); Special Treatment and Technical Sheet to go. | in progress |
 | M-02 | "Work Orders" and "Order Status" menus | In the sidebar (`/merchandising/production/orders/work-orders`, `/status`) but fall through to the `[...slug]` placeholder page. See M-10 and M-11. | todo |
 
 ## Pre-order / development
