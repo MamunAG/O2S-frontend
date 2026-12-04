@@ -73,7 +73,7 @@ function EmptyState({ title, description, actionLabel, onAction }: { title: stri
 function WorkspaceSkeleton() {
   return (
     <div className="flex h-full min-h-0 flex-col overflow-hidden">
-      <ScrollArea className="h-full">
+      <ScrollArea className="h-full" viewportClassName="[&>div]:!block [&>div]:!min-w-0 [&>div]:!max-w-full">
         <div className="space-y-4 p-2 sm:p-3 lg:p-4">
           <Card className={CARD_CLASS}>
             <CardContent className="px-3 py-2 sm:px-4">
@@ -401,7 +401,7 @@ export function ExchangeRateWorkspace({ apiUrl }: { apiUrl: string }) {
 
   return (
     <div className="flex h-full min-h-0 flex-col overflow-hidden">
-      <ScrollArea className="h-full">
+      <ScrollArea className="h-full" viewportClassName="[&>div]:!block [&>div]:!min-w-0 [&>div]:!max-w-full">
         {/* Inline-size containment: the ScrollArea content grows to its widest child, so without it the wide currency
             grid (or a long one-line text) widens the page past a phone's screen; with it the grid scrolls inside its
             card and the header stays in view. */}

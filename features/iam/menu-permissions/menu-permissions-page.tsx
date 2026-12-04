@@ -425,7 +425,7 @@ export function MenuPermissionsPage() {
   }
 
   return (
-    <ScrollArea className="h-full">
+    <ScrollArea className="h-full" viewportClassName="[&>div]:!block [&>div]:!min-w-0 [&>div]:!max-w-full">
       <div className="p-4 text-slate-950 dark:text-white sm:p-6">
         <section className="rounded-[2rem] border border-slate-200/80 bg-white/80 p-6 shadow-2xl shadow-slate-200/60 dark:border-white/10 dark:bg-slate-950/75 dark:shadow-black/25">
           <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">

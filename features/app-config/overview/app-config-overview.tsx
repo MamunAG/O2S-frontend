@@ -765,7 +765,7 @@ export function AppConfigOverview({ apiUrl }: { apiUrl: string }) {
 
   return (
     <div className="flex h-full min-h-0 flex-col overflow-hidden">
-      <ScrollArea className="h-full">
+      <ScrollArea className="h-full" viewportClassName="[&>div]:!block [&>div]:!min-w-0 [&>div]:!max-w-full">
         <div className="min-w-0 space-y-4 p-2 contain-[inline-size] sm:p-3 lg:p-4">
           {!data ? (
             error ? (

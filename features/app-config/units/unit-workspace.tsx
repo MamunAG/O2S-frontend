@@ -537,7 +537,7 @@ export function UnitWorkspace({ apiUrl }: { apiUrl: string }) {
 
   return (
     <div className="flex h-full min-h-0 flex-col overflow-hidden">
-      <ScrollArea className="h-full">
+      <ScrollArea className="h-full" viewportClassName="[&>div]:!block [&>div]:!min-w-0 [&>div]:!max-w-full">
         <div className={PAGE_CLASS}>
           {starting ? (
             <PageSkeleton />

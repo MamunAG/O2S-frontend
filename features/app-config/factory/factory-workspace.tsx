@@ -174,7 +174,7 @@ function RecentlyDeletedDialog({
 function WorkspaceSkeleton() {
     return (
         <div className="flex h-full min-h-0 flex-col overflow-hidden">
-            <ScrollArea className="h-full">
+            <ScrollArea className="h-full" viewportClassName="[&>div]:!block [&>div]:!min-w-0 [&>div]:!max-w-full">
                 <div className="space-y-4 p-2 sm:p-3 lg:p-4">
                     <Card className={CARD_CLASS}>
                         <CardContent className="px-3 py-2 sm:px-4">
@@ -540,7 +540,7 @@ export function FactoryWorkspace({ apiUrl }: { apiUrl: string }) {
 
     return (
         <div className="flex h-full min-h-0 flex-col overflow-hidden">
-            <ScrollArea className="h-full">
+            <ScrollArea className="h-full" viewportClassName="[&>div]:!block [&>div]:!min-w-0 [&>div]:!max-w-full">
                 <div className="space-y-4 p-2 sm:p-3 lg:p-4">
                     {header}
 

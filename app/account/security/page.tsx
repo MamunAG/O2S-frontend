@@ -9,7 +9,7 @@ export default function Page() {
     <main className="h-svh overflow-hidden bg-slate-50 text-slate-950 dark:bg-slate-950 dark:text-slate-100">
       <EntryTopNav current="account" />
       <div className="h-full pt-16">
-        <ScrollArea className="h-full">
+        <ScrollArea className="h-full" viewportClassName="[&>div]:!block [&>div]:!min-w-0 [&>div]:!max-w-full">
           <SecuritySettings apiUrl={apiUrl} />
         </ScrollArea>
       </div>

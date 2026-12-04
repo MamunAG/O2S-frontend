@@ -4,7 +4,7 @@ import { IamOverview } from "@/features/iam/iam-overview"
 export default function Page() {
   return (
     <div className="h-full min-h-0">
-      <ScrollArea className="h-full">
+      <ScrollArea className="h-full" viewportClassName="[&>div]:!block [&>div]:!min-w-0 [&>div]:!max-w-full">
         <IamOverview />
       </ScrollArea>
     </div>

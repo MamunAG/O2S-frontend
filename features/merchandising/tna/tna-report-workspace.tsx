@@ -681,7 +681,7 @@ export function TnaReportWorkspace({ apiUrl }: { apiUrl: string }) {
           }
         }
       `}</style>
-      <ScrollArea className="h-full w-full print:h-auto">
+      <ScrollArea className="h-full w-full print:h-auto" viewportClassName="[&>div]:!block [&>div]:!min-w-0 [&>div]:!max-w-full">
         {/* R20: Export Excel and Print stay in reach at the top while the report scrolls. */}
         <AppReportToolbar
           className="px-3 sm:px-4 lg:px-6"

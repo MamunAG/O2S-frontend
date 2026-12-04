@@ -312,8 +312,8 @@ export function AppConfigWorkspace({ children }: { children?: ReactNode }) {
   return (
     <div
       className={cn(
-        "relative flex h-full min-h-0 w-full flex-1 flex-col px-3 pb-4 pt-0 sm:px-4 sm:py-6 lg:flex-row",
-        collapsed ? "lg:gap-0" : "lg:gap-4",
+        "relative flex h-full min-h-0 w-full flex-1 flex-col px-3 pb-4 pt-0 sm:px-4 sm:py-6 lg:flex-row lg:px-1.5",
+        collapsed ? "lg:gap-0" : "lg:gap-0.5",
       )}
     >
       <button
@@ -329,7 +329,7 @@ export function AppConfigWorkspace({ children }: { children?: ReactNode }) {
         <button
           type="button"
           onClick={() => setCollapsed(false)}
-          className="absolute left-3 top-4 z-20 inline-flex h-10 items-center justify-center rounded-lg border border-slate-200 bg-white/90 px-3 text-sm font-medium text-slate-700 shadow-sm backdrop-blur transition hover:bg-slate-50 hover:text-slate-900 dark:border-white/10 dark:bg-slate-950/90 dark:text-slate-200 dark:hover:bg-slate-900 dark:hover:text-white lg:left-4 lg:top-4"
+          className="absolute left-3 top-4 z-20 inline-flex h-10 items-center justify-center rounded-lg border border-slate-200 bg-white/90 px-3 text-sm font-medium text-slate-700 shadow-sm backdrop-blur transition hover:bg-slate-50 hover:text-slate-900 dark:border-white/10 dark:bg-slate-950/90 dark:text-slate-200 dark:hover:bg-slate-900 dark:hover:text-white lg:left-1.5 lg:top-4"
           aria-label="Expand sidebar"
           title="Expand sidebar"
         >
