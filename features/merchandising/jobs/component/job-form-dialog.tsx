@@ -67,6 +67,7 @@ import { JobAiAssistDialog } from "./job-ai-assist-dialog"
 import {
   type AiAssistFocusColumn,
   type AiAssistMasterDataMatches,
+  getAiAssistRowKey,
   useJobAiAssistStore,
 } from "./job-ai-assist.store"
 import { JobPoSummaryDialog } from "./job-po-summary-dialog"
@@ -454,6 +455,9 @@ export function JobFormDialog({
   const setAddingAiAssistRowIndex = useJobAiAssistStore(
     (state) => state.setAddingRowIndex
   )
+  const setAddingAiAssistAll = useJobAiAssistStore(
+    (state) => state.setAddingAll
+  )
   const fillAiAssistColumnDownInStore = useJobAiAssistStore(
     (state) => state.fillColumnDown
   )
@@ -567,13 +571,12 @@ export function JobFormDialog({
     focusAiAssistField(cell.rowIndex, cell.column)
   }
 
-  function appendAiAssistRowToDetails(
+  function buildAiAssistDetail(
     row: JobAiAssistRow,
-    index: number,
-    matches: AiAssistMasterDataMatches
-  ) {
-    const previousDetail = values.jobDetails[values.jobDetails.length - 1]
-    const nextDetail: JobDetailFormValues = {
+    matches: AiAssistMasterDataMatches,
+    previousDetail: JobDetailFormValues | undefined
+  ): JobDetailFormValues {
+    return {
       ...newDetailRow(previousDetail),
       pono: row.poNumber.trim(),
       styleId: matches.styleOption?.value ?? "",
@@ -587,9 +590,68 @@ export function JobFormDialog({
       deliveryDate: formatAiAssistDateForInput(row.deliveryDate),
       cuttingLimitPercentage: previousDetail?.cuttingLimitPercentage ?? "0",
     }
+  }
 
-    update("jobDetails", [...values.jobDetails, nextDetail])
+  function appendAiAssistRowToDetails(
+    row: JobAiAssistRow,
+    index: number,
+    matches: AiAssistMasterDataMatches
+  ) {
+    const previousDetail = values.jobDetails[values.jobDetails.length - 1]
+    update("jobDetails", [
+      ...values.jobDetails,
+      buildAiAssistDetail(row, matches, previousDetail),
+    ])
     markAiAssistRowAdded(row, index)
+  }
+
+  /**
+   * Adds every row not added yet, in order. One row at a time: resolving a row can create its
+   * style / color / size, so two rows of the same style must not race. The new lines go in with
+   * one update (update() replaces the whole form values). A failed row stops the run: the rows
+   * before it are kept and marked added, the error names the failed row.
+   */
+  async function addAllAiAssistRowsToDetails() {
+    if (addingAiAssistRowIndex !== null) {
+      return
+    }
+
+    const { rows, addedRowKeys } = useJobAiAssistStore.getState()
+    const pending = rows
+      .map((row, index) => ({ row, index }))
+      .filter(({ row, index }) => !addedRowKeys.includes(getAiAssistRowKey(row, index)))
+    if (!pending.length) {
+      return
+    }
+
+    setAddingAiAssistAll(true)
+    setAiAssistError("")
+    const buyerId = values.buyerId.trim() || undefined
+    const details = [...values.jobDetails]
+    const added: typeof pending = []
+
+    try {
+      for (const item of pending) {
+        setAddingAiAssistRowIndex(item.index)
+        const matches = await onAiAssistRowResolve({ row: item.row, buyerId })
+        details.push(buildAiAssistDetail(item.row, matches, details[details.length - 1]))
+        added.push(item)
+      }
+    } catch (caughtError) {
+      const failedIndex = pending[added.length]?.index ?? 0
+      const message =
+        caughtError instanceof Error
+          ? caughtError.message
+          : "Unable to add this AI Assist row to PO Details."
+      setAiAssistError(`Row ${failedIndex + 1}: ${message}`)
+    } finally {
+      if (added.length) {
+        update("jobDetails", details)
+        added.forEach(({ row, index }) => markAiAssistRowAdded(row, index))
+      }
+      setAddingAiAssistRowIndex(null)
+      setAddingAiAssistAll(false)
+    }
   }
 
   async function addAiAssistRowToDetails(row: JobAiAssistRow, index: number) {
@@ -997,7 +1059,7 @@ export function JobFormDialog({
                               onClick={openAiAssistDialog}
                             >
                               <Sparkles className="size-3" />
-                              AI Assist
+                              Upload By AI Assist
                             </Button>
                           </div>
                         </CardHeader>
@@ -2027,6 +2089,7 @@ export function JobFormDialog({
         onFileChange={handleAiAssistFileChange}
         onAnalyze={() => void analyzeAiAssistFile()}
         onAddRow={(row, index) => void addAiAssistRowToDetails(row, index)}
+        onAddAll={() => void addAllAiAssistRowsToDetails()}
         onFieldKeyDown={handleAiAssistFieldKeyDown}
         onFillDown={() => fillAiAssistColumnDown()}
         onFormatDateForInput={formatAiAssistDateForInput}

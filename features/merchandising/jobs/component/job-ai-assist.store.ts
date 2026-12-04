@@ -28,6 +28,8 @@ type JobAiAssistState = {
   error: string
   working: boolean
   addingRowIndex: number | null
+  /** Add All is running: addingRowIndex is the row being resolved. */
+  addingAll: boolean
   addedRowKeys: string[]
   focusedCell: AiAssistFocusedCell | null
   setOpen: (open: boolean) => void
@@ -37,6 +39,7 @@ type JobAiAssistState = {
   setError: (error: string) => void
   setWorking: (working: boolean) => void
   setAddingRowIndex: (index: number | null) => void
+  setAddingAll: (addingAll: boolean) => void
   setFocusedCell: (focusedCell: AiAssistFocusedCell | null) => void
   updateRow: (index: number, patch: Partial<JobAiAssistRow>) => void
   fillColumnDown: (cell: AiAssistFocusedCell, value: JobAiAssistRow[AiAssistFocusColumn]) => void
@@ -58,6 +61,7 @@ export const useJobAiAssistStore = create<JobAiAssistState>((set) => ({
   error: "",
   working: false,
   addingRowIndex: null,
+  addingAll: false,
   addedRowKeys: [],
   focusedCell: null,
   setOpen: (open) => set({ open }),
@@ -76,6 +80,7 @@ export const useJobAiAssistStore = create<JobAiAssistState>((set) => ({
   setError: (error) => set({ error }),
   setWorking: (working) => set({ working }),
   setAddingRowIndex: (addingRowIndex) => set({ addingRowIndex }),
+  setAddingAll: (addingAll) => set({ addingAll }),
   setFocusedCell: (focusedCell) => set({ focusedCell }),
   updateRow: (index, patch) =>
     set((state) => ({

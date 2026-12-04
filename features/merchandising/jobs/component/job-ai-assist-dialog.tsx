@@ -19,6 +19,7 @@ type JobAiAssistDialogProps = {
   onFileChange: (file: File | null) => void
   onAnalyze: () => void
   onAddRow: (row: JobAiAssistRow, index: number) => void
+  onAddAll: () => void
   onFieldKeyDown: (event: KeyboardEvent<HTMLElement>, rowIndex: number, column: AiAssistFocusColumn) => void
   onFillDown: () => void
   onFormatDateForInput: (value: string | null | undefined) => string
@@ -29,6 +30,7 @@ export function JobAiAssistDialog({
   onFileChange,
   onAnalyze,
   onAddRow,
+  onAddAll,
   onFieldKeyDown,
   onFillDown,
   onFormatDateForInput,
@@ -41,6 +43,7 @@ export function JobAiAssistDialog({
   const error = useJobAiAssistStore((state) => state.error)
   const working = useJobAiAssistStore((state) => state.working)
   const addingRowIndex = useJobAiAssistStore((state) => state.addingRowIndex)
+  const addingAll = useJobAiAssistStore((state) => state.addingAll)
   const addedRowKeys = useJobAiAssistStore((state) => state.addedRowKeys)
   const focusedCell = useJobAiAssistStore((state) => state.focusedCell)
   const setOpen = useJobAiAssistStore((state) => state.setOpen)
@@ -48,11 +51,16 @@ export function JobAiAssistDialog({
   const updateRow = useJobAiAssistStore((state) => state.updateRow)
   const setFocusedCell = useJobAiAssistStore((state) => state.setFocusedCell)
   const canFillDown = Boolean(focusedCell && focusedCell.rowIndex < rows.length - 1)
+  const pendingRowCount = rows.filter((row, index) => !addedRowKeys.includes(getAiAssistRowKey(row, index))).length
 
   return (
     <>
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="grid max-h-[90dvh] sm:max-h-[92dvh] max-w-[calc(100vw-1.5rem)] grid-rows-[auto_minmax(0,1fr)_auto] gap-0 overflow-hidden rounded-lg p-0 sm:max-w-6xl">
+        <DialogContent
+          // Closes only from the X or Cancel: an outside click or Escape would lose the extracted rows.
+          onInteractOutside={(event) => event.preventDefault()}
+          onEscapeKeyDown={(event) => event.preventDefault()}
+          className="grid max-h-[90dvh] sm:max-h-[92dvh] max-w-[calc(100vw-1.5rem)] grid-rows-[auto_minmax(0,1fr)_auto] gap-0 overflow-hidden rounded-lg p-0 sm:max-w-6xl">
           <DialogHeader className="border-b border-slate-200/70 px-4 py-3 dark:border-white/10">
             <DialogTitle>AI Assist</DialogTitle>
             <DialogDescription>Upload a PDF or Excel file. AI Assist will extract PO number, style no, style name, color, size, and quantity rows.</DialogDescription>
@@ -192,7 +200,13 @@ export function JobAiAssistDialog({
           </div>
           <DialogFooter className="border-t border-slate-200/70 px-4 py-3 dark:border-white/10">
             <Button type="button" className="h-7 rounded-md px-3 text-xs" variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
-            <Button type="button" className="h-7 rounded-md px-3 text-xs" disabled={!file || working} onClick={onAnalyze}>
+            {rows.length ? (
+              <Button type="button" className="h-7 rounded-md px-3 text-xs" variant="outline" disabled={!pendingRowCount || working || addingRowIndex !== null} onClick={onAddAll}>
+                {addingAll ? <Loader2 className="size-3.5 animate-spin" /> : null}
+                {addingAll ? "Adding" : pendingRowCount ? `Add All (${pendingRowCount})` : "All Added"}
+              </Button>
+            ) : null}
+            <Button type="button" className="h-7 rounded-md px-3 text-xs" disabled={!file || working || addingRowIndex !== null} onClick={onAnalyze}>
               {working ? <Loader2 className="size-3.5 animate-spin" /> : null}
               {working ? "Analyzing" : rows.length ? "Analyze Again" : "Analyze"}
             </Button>

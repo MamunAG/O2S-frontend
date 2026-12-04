@@ -43,8 +43,11 @@ type EmployeeFormDialogProps = {
   values: EmployeeFormValues
   onValuesChange: (values: EmployeeFormValues) => void
   setupOptions: EmployeeSetupOptions
-  /** The employee's factory: the one selected in the top bar (shown, not picked here). */
+  /** The employee's factory: picked when creating (the top bar's factory first), shown read-only when editing. */
   factory: FactoryOption | null
+  onFactoryChange: (factory: FactoryOption | null) => void
+  /** The signed-in user's factories in the organization (their factory permissions). */
+  loadFactoryOptions: (params: AppComboboxLoadParams) => Promise<AppComboboxLoadResult<FactoryOption>>
   designation: DesignationOption | null
   onDesignationChange: (designation: DesignationOption | null) => void
   loadDesignationOptions: (params: AppComboboxLoadParams) => Promise<AppComboboxLoadResult<DesignationOption>>
@@ -66,7 +69,7 @@ function FieldLabel({
   required?: boolean
 }) {
   return (
-    <label className="text-sm font-medium">
+    <label className="block text-sm font-medium">
       {children}
       {required ? <span className="text-destructive"> *</span> : null}
     </label>
@@ -103,6 +106,8 @@ export function EmployeeFormDialog({
   onValuesChange,
   setupOptions,
   factory: selectedFactory,
+  onFactoryChange,
+  loadFactoryOptions,
   designation: selectedDesignation,
   onDesignationChange,
   loadDesignationOptions,
@@ -115,6 +120,7 @@ export function EmployeeFormDialog({
   onImageUpload,
   onSubmit,
 }: EmployeeFormDialogProps) {
+  const [factoryComboboxOpen, setFactoryComboboxOpen] = useState(false)
   const [designationComboboxOpen, setDesignationComboboxOpen] = useState(false)
   const [departmentComboboxOpen, setDepartmentComboboxOpen] = useState(false)
   const [genderComboboxOpen, setGenderComboboxOpen] = useState(false)
@@ -153,9 +159,14 @@ export function EmployeeFormDialog({
             ) : null}
           </div>
 
-          <ScrollArea className="min-h-0 flex-1">
+          {/* Radix wraps the content in a display:table div that grows to its widest child (the profile tabs), which
+              pushed the body past the dialog and kept the tab row from scrolling: make it a block of the dialog's width. */}
+          <ScrollArea
+            className="min-h-0 w-full min-w-0 max-w-full flex-1"
+            viewportClassName="overflow-x-hidden [&>div]:!block [&>div]:!w-full [&>div]:!min-w-0 [&>div]:!max-w-full"
+          >
             <div className="w-full min-w-0 max-w-full space-y-4 px-4 py-4 sm:px-6 sm:py-5">
-              <div className="space-y-2">
+              <div className="min-w-0 space-y-0.5">
                 <FieldLabel>Employee image</FieldLabel>
                 <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-3 dark:border-white/10 dark:bg-white/[0.03] sm:p-4">
                   <div className="grid min-w-0 grid-cols-[5.5rem_minmax(0,1fr)] items-center gap-3 sm:grid-cols-[8rem_minmax(0,1fr)] sm:gap-4 md:grid-cols-[11rem_minmax(0,1fr)]">
@@ -210,24 +221,54 @@ export function EmployeeFormDialog({
               </div>
 
               <div className="grid gap-4 md:grid-cols-2">
-                <div className="space-y-2">
-                  <label htmlFor="employee-factory" className="text-sm font-medium">
-                    Factory <span className="text-destructive">*</span>
-                  </label>
-                  <Input
-                    id="employee-factory"
-                    value={selectedFactory?.label ?? ""}
-                    readOnly
-                    placeholder="No factory selected"
-                    className="bg-slate-100 dark:bg-white/[0.04]"
-                  />
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                    The factory selected in the top bar. Switch it there to work on another factory&apos;s employees.
-                  </p>
+                <div className="min-w-0 space-y-0.5">
+                  <div className="flex items-center gap-1">
+                    <label htmlFor="employee-factory" className="text-sm font-medium">
+                      Factory <span className="text-destructive">*</span>
+                    </label>
+                    <AppListPageLink href="/app-config/core/factory" label="factory" />
+                  </div>
+                  {mode === "create" ? (
+                    <AppCombobox
+                      open={factoryComboboxOpen}
+                      onOpenChange={setFactoryComboboxOpen}
+                      value={selectedFactory}
+                      onValueChange={(factory) => {
+                        onFactoryChange(factory)
+                        update("factoryId", factory?.value ?? "")
+                        setFactoryComboboxOpen(false)
+                      }}
+                      loadItems={loadFactoryOptions}
+                      initialLimit={50}
+                      searchLimit={50}
+                      inputProps={{ id: "employee-factory" }}
+                      placeholder="Search factory"
+                      loadingMessage="Loading your factories..."
+                      emptyMessage="No factory of yours matches your search."
+                      showClear={Boolean(draft.factoryId)}
+                      disabled={loading || submitting}
+                      contentClassName={COMBOBOX_CONTENT_CLASS}
+                      header={<ComboboxHeader title="Factory" description="The factories you have access to." />}
+                    />
+                  ) : (
+                    <Input
+                      id="employee-factory"
+                      value={selectedFactory?.label ?? ""}
+                      readOnly
+                      placeholder="No factory"
+                      className="bg-slate-100 dark:bg-white/[0.04]"
+                    />
+                  )}
+                  {mode === "edit" ? (
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400">An employee stays in their factory.</p>
+                  ) : null}
                 </div>
 
-                <div className="space-y-2">
-                  <FieldLabel required>Employee code</FieldLabel>
+                <div className="min-w-0 space-y-0.5">
+                  {/* a block row as Factory's, so the two inputs line up */}
+                  <div className="flex items-center gap-1">
+                    <FieldLabel required>Employee code</FieldLabel>
+                  </div>
                   <Input
                     value={draft.employeeCode}
                     onChange={(event) => update("employeeCode", event.target.value)}
@@ -237,7 +278,7 @@ export function EmployeeFormDialog({
                 </div>
               </div>
 
-              <div className="space-y-2">
+              <div className="min-w-0 space-y-0.5">
                 <FieldLabel required>Employee name</FieldLabel>
                 <Input
                   value={draft.employeeName}
@@ -253,7 +294,7 @@ export function EmployeeFormDialog({
               </div>
 
               <div className="grid gap-4 md:grid-cols-2">
-                <div className="space-y-2">
+                <div className="min-w-0 space-y-0.5">
                   <div className="flex items-center gap-1">
                     <label htmlFor="employee-designation-combobox" className="text-sm font-medium">
                       Designation
@@ -290,7 +331,7 @@ export function EmployeeFormDialog({
                   />
                 </div>
 
-                <div className="space-y-2">
+                <div className="min-w-0 space-y-0.5">
                   <div className="flex items-center gap-1">
                     <label htmlFor="employee-department-combobox" className="text-sm font-medium">
                       Department
@@ -329,7 +370,7 @@ export function EmployeeFormDialog({
               </div>
 
               <div className="grid gap-4 md:grid-cols-2">
-                <div className="space-y-2">
+                <div className="min-w-0 space-y-0.5">
                   <FieldLabel>Phone number</FieldLabel>
                   <Input
                     value={draft.phoneNo}
@@ -339,7 +380,7 @@ export function EmployeeFormDialog({
                   />
                 </div>
 
-                <div className="space-y-2">
+                <div className="min-w-0 space-y-0.5">
                   <FieldLabel>Email</FieldLabel>
                   <Input
                     value={draft.email}
@@ -352,8 +393,8 @@ export function EmployeeFormDialog({
               </div>
 
               <div className="grid gap-4 md:grid-cols-2">
-                <div className="space-y-2">
-                  <label htmlFor="employee-gender-combobox" className="text-sm font-medium">
+                <div className="min-w-0 space-y-0.5">
+                  <label htmlFor="employee-gender-combobox" className="block text-sm font-medium">
                     Gender
                   </label>
                   <AppCombobox
@@ -382,7 +423,7 @@ export function EmployeeFormDialog({
                   />
                 </div>
 
-                <div className="space-y-2">
+                <div className="min-w-0 space-y-0.5">
                   <FieldLabel>Joining date</FieldLabel>
                   <AppDatePicker
                     value={draft.joiningDate}
@@ -393,7 +434,7 @@ export function EmployeeFormDialog({
               </div>
 
               <div className="grid gap-4 md:grid-cols-2">
-                <div className="space-y-2">
+                <div className="min-w-0 space-y-0.5">
                   <FieldLabel>NID / ID card</FieldLabel>
                   <Input
                     value={draft.nidNo}
@@ -404,7 +445,7 @@ export function EmployeeFormDialog({
                 </div>
               </div>
 
-              <div className="space-y-2">
+              <div className="min-w-0 space-y-0.5">
                 <FieldLabel>Address</FieldLabel>
                 <Textarea
                   value={draft.address}
@@ -415,7 +456,7 @@ export function EmployeeFormDialog({
                 />
               </div>
 
-              <div className="space-y-2">
+              <div className="min-w-0 space-y-0.5">
                 <FieldLabel>Remarks</FieldLabel>
                 <Textarea
                   value={draft.remarks}

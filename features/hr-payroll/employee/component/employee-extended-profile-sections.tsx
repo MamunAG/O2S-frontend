@@ -6,6 +6,7 @@ import { Plus, Trash2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { AppSelect } from "@/components/app-select"
 import { Input } from "@/components/ui/input"
+import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area"
 import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
 import { cn } from "@/lib/utils"
@@ -166,8 +167,8 @@ function FormField({
   }
 
   return (
-    <label className={cn("min-w-0 space-y-1.5", field.type === "textarea" && "sm:col-span-2")}>
-      <span className="text-sm font-medium">{field.label}</span>
+    <label className={cn("block min-w-0 space-y-0.5", field.type === "textarea" && "sm:col-span-2")}>
+      <span className="block text-sm font-medium">{field.label}</span>
       {field.type === "textarea" ? (
         <Textarea
           value={String(value ?? "")}
@@ -377,20 +378,30 @@ export function EmployeeExtendedProfileSections({ value, setupOptions, disabled,
           Personal, official, rule, qualification, nominee, and family information.
         </p>
       </div>
-      <div className="-mx-3 flex snap-x gap-1 overflow-x-auto border-b px-3 pb-2 sm:mx-0 sm:px-0">
-        {TABS.map(([key, label]) => (
-          <Button
-            key={key}
-            type="button"
-            size="sm"
-            variant={activeTab === key ? "secondary" : "ghost"}
-            className="shrink-0 snap-start"
-            onClick={() => setActiveTab(key)}
-          >
-            {label}
-          </Button>
-        ))}
-      </div>
+      {/* shadcn ScrollArea: a slim themed horizontal bar (shown while the tabs overflow) instead of the browser's. */}
+      <ScrollArea type="auto" className="-mx-3 w-[calc(100%+1.5rem)] border-b sm:mx-0 sm:w-full">
+        <div role="tablist" aria-label="Extended employee profile" className="flex w-max gap-1 px-3 pb-3 sm:px-0">
+          {TABS.map(([key, label]) => (
+            <Button
+              key={key}
+              type="button"
+              role="tab"
+              aria-selected={activeTab === key}
+              size="sm"
+              variant={activeTab === key ? "secondary" : "ghost"}
+              className="shrink-0"
+              onClick={(event) => {
+                setActiveTab(key)
+                // a tab cut off at the edge slides fully into view (horizontally only: the form does not jump)
+                event.currentTarget.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "nearest" })
+              }}
+            >
+              {label}
+            </Button>
+          ))}
+        </div>
+        <ScrollBar orientation="horizontal" />
+      </ScrollArea>
 
       {activeTab === "personal" ? (
         <div className="space-y-4">
@@ -411,8 +422,8 @@ export function EmployeeExtendedProfileSections({ value, setupOptions, disabled,
             ["payGroupId", "Pay group", setupOptions.payGroups],
             ["workLocationId", "Work location", setupOptions.workLocations],
           ] as const).map(([key, label, options]) => (
-            <label key={key} className="space-y-1.5">
-              <span className="text-sm font-medium">{label}</span>
+            <label key={key} className="block min-w-0 space-y-0.5">
+              <span className="block text-sm font-medium">{label}</span>
               <AppSelect value={String(value[key] ?? "")} onValueChange={(next) => onChange({ ...value, [key]: next })} options={options} placeholder={`Select ${label.toLowerCase()}`} disabled={disabled} triggerClassName="h-10 rounded-xl px-3 text-sm" />
             </label>
           ))}

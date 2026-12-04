@@ -35,6 +35,7 @@ import {
 import { MASTER_DATA_CONFIGS } from "@/features/hr-payroll/master-data/master-data.config"
 import { listMasterData } from "@/features/hr-payroll/master-data/master-data.service"
 import { fetchCurrentMenuPermission } from "@/features/iam/menu-permissions/menu-permission.service"
+import { fetchMyFactories } from "@/features/iam/user-factory-permissions/user-factory-permission.service"
 import { endSession, parseStoredAuthUser } from "@/lib/auth-session"
 import { readSelectedFactoryId } from "@/lib/factory-selection"
 import { isOrganizationAdmin } from "@/lib/iam-access"
@@ -100,6 +101,10 @@ function getEmployeeLabel(employee: EmployeeRecord) {
 function isAuthFailure(message: string) {
   const lower = message.toLowerCase()
   return lower.includes("session expired") || lower.includes("unauthorized")
+}
+
+function factoryLabel(factory: { displayName?: string | null; name?: string | null }) {
+  return factory.displayName?.trim() || factory.name?.trim() || "Selected factory"
 }
 
 function errorMessage(caught: unknown, fallback: string) {
@@ -510,32 +515,51 @@ export function EmployeeWorkspace({ apiUrl }: { apiUrl: string }) {
     }
   }, [activeFilters, apiUrl, canLoad, canSeeDeleted, deletedFilters, deletedLimit, deletedPage, handleAuthFailure, limit, organizationId, page, readToken, requestKey])
 
-  // A new employee goes into the factory selected in the top bar (the API refuses any other, FactoryScope).
+  // A new employee goes into the factory picked in the form: the top bar's factory first, or any other factory the
+  // user has access to (their factory permissions; the API checks them, EmployeeEndpoints.EnsureCreateFactoryAsync).
   function openCreateDialog() {
-    const factoryId = readSelectedFactoryId(organizationId)
-    if (!factoryId) {
-      toast.error("Select a factory in the top bar first: new employees are added to it.")
-      return
-    }
+    const factoryId = readSelectedFactoryId(organizationId) ?? ""
 
     const session = ++editorSessionRef.current
     setEditorMode("create")
     setEditorError("")
     setEditingId(null)
     setEditorValues({ ...EMPTY_FORM_VALUES, factoryId })
-    setEditorFactory({ value: factoryId, label: "Selected factory" })
+    setEditorFactory(factoryId ? { value: factoryId, label: "Selected factory" } : null)
     setEditorDesignation(null)
     setEditorDepartment(null)
     setImagePreviewUrl("")
     setImageUploading(false)
     setEditorOpen(true)
 
+    if (!factoryId) return
     void loadMyFactories(organizationId).then((mine) => {
       const factory = mine?.factories.find((item) => item.id === factoryId)
       if (!factory || editorSessionRef.current !== session) return
-      setEditorFactory({ value: factoryId, label: factory.displayName?.trim() || factory.name?.trim() || "Selected factory" })
+      // only while the user has not picked another factory meanwhile
+      setEditorFactory((current) => (current?.value === factoryId ? { value: factoryId, label: factoryLabel(factory) } : current))
     })
   }
+
+  /** The create form's factory choices: the signed-in user's factories in the organization (not cached, R18). */
+  const loadFactoryOptions = useCallback<ComboboxLoader>(
+    async ({ query }) => {
+      const token = readToken()
+      if (!token) return { items: [], hasNextPage: false }
+
+      const mine = await fetchMyFactories({ apiUrl, accessToken: token, organizationId })
+      const search = query.trim().toLowerCase()
+      const items = mine.factories
+        .filter((factory) =>
+          !search ||
+          factoryLabel(factory).toLowerCase().includes(search) ||
+          (factory.code ?? "").toLowerCase().includes(search),
+        )
+        .map((factory) => ({ value: factory.id, label: factoryLabel(factory) }))
+      return { items, hasNextPage: false }
+    },
+    [apiUrl, organizationId, readToken],
+  )
 
   const openEditDialog = useCallback(async (id: string) => {
     const session = ++editorSessionRef.current
@@ -563,7 +587,7 @@ export function EmployeeWorkspace({ apiUrl }: { apiUrl: string }) {
       setEditorValues(toFormValues(record))
       setEditorFactory(
         record.factory
-          ? { value: record.factory.id, label: record.factory.displayName?.trim() || record.factory.name?.trim() || "Selected factory" }
+          ? { value: record.factory.id, label: factoryLabel(record.factory) }
           : null,
       )
       setEditorDesignation(
@@ -665,7 +689,7 @@ export function EmployeeWorkspace({ apiUrl }: { apiUrl: string }) {
 
   const submitEditor = useCallback(async (values: EmployeeFormValues) => {
     if (!values.factoryId.trim()) {
-      setEditorError("Select a factory in the top bar first: employees are added to it.")
+      setEditorError("Select the employee's factory.")
       return
     }
     if (!values.employeeCode.trim()) {
@@ -689,7 +713,12 @@ export function EmployeeWorkspace({ apiUrl }: { apiUrl: string }) {
 
       if (editorMode === "create") {
         await createEmployee({ apiUrl, accessToken: token, payload: values, organizationId })
-        toast.success("Employee created successfully.")
+        // the lists show the top bar's factory only, so say where an employee of another factory went
+        toast.success(
+          values.factoryId === (readSelectedFactoryId(organizationId) ?? "")
+            ? "Employee created successfully."
+            : `Employee created in ${editorFactory?.label ?? "the chosen factory"}. Switch to it in the top bar to see them.`,
+        )
       } else if (editingId != null) {
         await updateEmployee({ apiUrl, accessToken: token, id: editingId, payload: values, organizationId })
         toast.success("Employee updated successfully.")
@@ -706,7 +735,7 @@ export function EmployeeWorkspace({ apiUrl }: { apiUrl: string }) {
     } finally {
       if (isCurrent()) setEditorSubmitting(false)
     }
-  }, [apiUrl, closeEditor, editingId, editorMode, handleAuthFailure, organizationId, readToken, triggerRefresh])
+  }, [apiUrl, closeEditor, editingId, editorFactory, editorMode, handleAuthFailure, organizationId, readToken, triggerRefresh])
 
   const confirmSoftDelete = useCallback(async () => {
     if (!deleteTarget || deleteWorking) return
@@ -1060,6 +1089,8 @@ export function EmployeeWorkspace({ apiUrl }: { apiUrl: string }) {
         onValuesChange={setEditorValues}
         setupOptions={setupOptions}
         factory={editorFactory}
+        onFactoryChange={setEditorFactory}
+        loadFactoryOptions={loadFactoryOptions}
         designation={editorDesignation}
         onDesignationChange={setEditorDesignation}
         loadDesignationOptions={loadDesignationOptions}
