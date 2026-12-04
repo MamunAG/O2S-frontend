@@ -199,9 +199,10 @@ export const loadSupplierOptions = (ctx: ApiContext, p: LoadParams) =>
     name: p.query, isActive: true, pageNumber: p.page, pageSize: p.limit,
   })
 
-export const loadMaterialOptions = (ctx: ApiContext, p: LoadParams) =>
+/** Materials by name, page by page; `materialGroupNames` (comma-separated, any part of the group's name) limits the groups. */
+export const loadMaterialOptions = (ctx: ApiContext, p: LoadParams, materialGroupNames?: string) =>
   selectOptions(ctx, "/configuration/material", (r) => String(r.name ?? ""), {
-    name: p.query, isActive: true, pageNumber: p.page, pageSize: p.limit,
+    name: p.query, isActive: true, materialGroupNames: materialGroupNames?.trim() || undefined, pageNumber: p.page, pageSize: p.limit,
   })
 
 /** Cost scopes marked as an other cost, searched by name on the server (the Other Cost rows' picker). */

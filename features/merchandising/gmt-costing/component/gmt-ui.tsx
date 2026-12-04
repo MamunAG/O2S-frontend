@@ -145,3 +145,49 @@ export function formatDate(value?: string | null) {
   if (Number.isNaN(parsed.getTime())) return String(value).slice(0, 10)
   return new Intl.DateTimeFormat("en-US", { dateStyle: "medium" }).format(parsed)
 }
+
+/** A settings popover's text setting: typed into a draft, saved when the field is left or on Enter (R23). */
+export function SettingText({
+  label,
+  hint,
+  value,
+  disabled,
+  onChange,
+}: {
+  label: string
+  hint: string
+  value: string
+  disabled: boolean
+  onChange: (value: string) => void
+}) {
+  // typed into a draft and saved when the field is left (or Enter), not on every key
+  const [draft, setDraft] = useState(value)
+  const [shown, setShown] = useState(value)
+  if (shown !== value) {
+    setShown(value)
+    setDraft(value)
+  }
+  const commit = () => {
+    if (draft.trim() !== value.trim()) onChange(draft.trim())
+  }
+  return (
+    <div className="space-y-1">
+      <FieldLabel>{label}</FieldLabel>
+      <Input
+        value={draft}
+        disabled={disabled}
+        onChange={(e) => setDraft(e.target.value)}
+        onBlur={commit}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") {
+            e.preventDefault()
+            commit()
+          }
+        }}
+        className={INPUT_CLASS}
+        placeholder="Comma-separated"
+      />
+      <p className="text-[11px] text-slate-500">{hint}</p>
+    </div>
+  )
+}

@@ -104,6 +104,7 @@ import {
   SECTION_BODY_CLASS,
   SECTION_CARD_CLASS,
   SECTION_HEADER_CLASS,
+  SettingText,
   formatNumber,
 } from "./gmt-ui"
 import { AppDatePicker } from "@/components/app-date-picker"
@@ -776,7 +777,6 @@ export function GmtCostingFormDialog({
             groups={groups}
             isForward={settings.isFabricForwardCalculation}
             initialSearch={costing.styleNo}
-            loadMaterials={loadMaterials}
             loadColors={loadColors}
             onSet={(cost) =>
               setRows(
@@ -897,50 +897,5 @@ function SettingsPopover({
         />
       </PopoverContent>
     </Popover>
-  )
-}
-
-function SettingText({
-  label,
-  hint,
-  value,
-  disabled,
-  onChange,
-}: {
-  label: string
-  hint: string
-  value: string
-  disabled: boolean
-  onChange: (value: string) => void
-}) {
-  // typed into a draft and saved when the field is left (or Enter), not on every key
-  const [draft, setDraft] = useState(value)
-  const [shown, setShown] = useState(value)
-  if (shown !== value) {
-    setShown(value)
-    setDraft(value)
-  }
-  const commit = () => {
-    if (draft.trim() !== value.trim()) onChange(draft.trim())
-  }
-  return (
-    <div className="space-y-1">
-      <FieldLabel>{label}</FieldLabel>
-      <Input
-        value={draft}
-        disabled={disabled}
-        onChange={(e) => setDraft(e.target.value)}
-        onBlur={commit}
-        onKeyDown={(e) => {
-          if (e.key === "Enter") {
-            e.preventDefault()
-            commit()
-          }
-        }}
-        className={INPUT_CLASS}
-        placeholder="Comma-separated"
-      />
-      <p className="text-[11px] text-slate-500">{hint}</p>
-    </div>
   )
 }

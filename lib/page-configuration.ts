@@ -36,9 +36,12 @@ export type PageConfigurationSave = {
 
 const PATH = "/support/page-configuration"
 
-export function fetchPageConfiguration(ctx: ApiContext, keyPrefix: string, factoryId: string) {
+/** How a page's settings are read: the caller's most specific row (default), or the organization's row only. */
+export type PageConfigurationReadOptions = { scope?: "organization" }
+
+export function fetchPageConfiguration(ctx: ApiContext, keyPrefix: string, factoryId: string, options?: PageConfigurationReadOptions) {
   return request<PageConfigurationRow[]>(ctx, PATH, {
-    query: { keyPrefix, factoryId },
+    query: options?.scope ? { keyPrefix, scope: options.scope } : { keyPrefix, factoryId },
     fallback: "The page settings could not be loaded.",
   })
 }
@@ -51,18 +54,24 @@ export function savePageConfiguration(ctx: ApiContext, row: PageConfigurationSav
   })
 }
 
-/** The React Query key of a page's settings: they differ per organization and selected factory. */
-export function pageConfigurationQueryKey(organizationId: string, factoryId: string, keyPrefix: string) {
-  return ["page-configuration", organizationId, factoryId, keyPrefix] as const
+/**
+ * The React Query key of a page's settings: they differ per organization and selected factory; the organization's
+ * own rows (scope "organization") do not depend on the factory.
+ */
+export function pageConfigurationQueryKey(organizationId: string, factoryId: string, keyPrefix: string, scope?: "organization") {
+  return ["page-configuration", organizationId, scope ?? factoryId, keyPrefix] as const
 }
 
-/** The values of every key starting with keyPrefix (key -> value), fetched once per page load and shared. */
-export function usePageConfiguration(ctx: ApiContext, keyPrefix: string) {
+/**
+ * The values of every key starting with keyPrefix (key -> value), fetched once per page load and shared. With
+ * `{ scope: "organization" }` only the rows for everyone count: one value for every member of the organization.
+ */
+export function usePageConfiguration(ctx: ApiContext, keyPrefix: string, options?: PageConfigurationReadOptions) {
   const factoryId = readSelectedFactoryId(ctx.organizationId)
   const query = useQuery({
-    queryKey: pageConfigurationQueryKey(ctx.organizationId, factoryId, keyPrefix),
+    queryKey: pageConfigurationQueryKey(ctx.organizationId, factoryId, keyPrefix, options?.scope),
     queryFn: async () => {
-      const rows = await fetchPageConfiguration(ctx, keyPrefix, factoryId)
+      const rows = await fetchPageConfiguration(ctx, keyPrefix, factoryId, options)
       return Object.fromEntries((rows ?? []).map((row) => [row.key, row.value])) as Record<string, string | null>
     },
     enabled: Boolean(ctx.apiUrl && ctx.organizationId),
@@ -71,16 +80,17 @@ export function usePageConfiguration(ctx: ApiContext, keyPrefix: string) {
 }
 
 /**
- * Saves values under keyPrefix as one scope (default: the caller's own). The cached values change at once, the rows
+ * Saves values under keyPrefix as one scope (default: the caller's own; with `{ scope: "organization" }` the rows for
+ * everyone, which only an organization admin may write: 403 otherwise). The cached values change at once, the rows
  * are written one by one, and the cache goes back to the server's answer if a write fails.
  */
-export function useSavePageConfiguration(ctx: ApiContext, keyPrefix: string) {
+export function useSavePageConfiguration(ctx: ApiContext, keyPrefix: string, options?: PageConfigurationReadOptions) {
   const client = useQueryClient()
   const factoryId = readSelectedFactoryId(ctx.organizationId)
-  const queryKey = pageConfigurationQueryKey(ctx.organizationId, factoryId, keyPrefix)
+  const queryKey = pageConfigurationQueryKey(ctx.organizationId, factoryId, keyPrefix, options?.scope)
 
   return useMutation({
-    mutationFn: async ({ values, scope = "user" }: { values: Record<string, string | null>; scope?: PageConfigurationScope }) => {
+    mutationFn: async ({ values, scope = options?.scope ?? "user" }: { values: Record<string, string | null>; scope?: PageConfigurationScope }) => {
       const factoryOfScope = scope === "user-factory" || scope === "factory" ? factoryId || null : null
       for (const [key, value] of Object.entries(values)) {
         await savePageConfiguration(ctx, { key, value, scope, factoryId: factoryOfScope })

@@ -312,7 +312,7 @@ export function AppConfigWorkspace({ children }: { children?: ReactNode }) {
   return (
     <div
       className={cn(
-        "relative flex h-full min-h-0 w-full flex-1 flex-col px-3 pb-4 pt-0 sm:px-4 sm:py-6 lg:flex-row lg:px-1.5",
+        "relative flex h-full min-h-0 w-full flex-1 flex-col px-3 pb-4 pt-0 sm:px-4 sm:py-6 lg:flex-row lg:px-1.5 lg:pb-1.5",
         collapsed ? "lg:gap-0" : "lg:gap-0.5",
       )}
     >

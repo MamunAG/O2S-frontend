@@ -2,12 +2,16 @@
 // setting under the key gmtCosting.<setting>: "true" / "false" for the flags, the text for the name lists. A key with
 // no row takes DEFAULT_SETTINGS. The row the caller gets is the most specific one: their own in the selected factory,
 // their own, the factory's, then the organization's, so a setting can apply to one user, one factory or both. The
-// Calculation popover saves the caller's own rows; GMT budget and booking read the same keys.
+// Calculation popover saves the caller's own rows; GMT budget and booking read the same keys. The Fabric costing dialog's
+// Configuration is the organization's instead (useGmtCostingOrganizationSettings): one row for everyone.
 
 "use client"
 
 import { useCallback, useMemo } from "react"
+import { useQuery } from "@tanstack/react-query"
 
+import { parseStoredAuthUser } from "@/lib/auth-session"
+import { isOrganizationAdmin } from "@/lib/iam-access"
 import { usePageConfiguration, useSavePageConfiguration } from "@/lib/page-configuration"
 
 import { DEFAULT_SETTINGS, type GmtCostingSettings } from "./gmt-costing.calc"
@@ -72,5 +76,55 @@ export function useGmtCostingSettings(ctx: ApiContext) {
     error: query.error,
     saving: mutation.isPending,
     save,
+  }
+}
+
+// ---------- the organization's settings: one value for every member ----------
+
+/** Fabric costing's Yarn picker lists only the materials of these groups (Configuration popover). */
+export const FABRIC_COST_MATERIAL_GROUP_NAMES_KEY = `${GMT_COSTING_SETTINGS_PREFIX}fabricCostMaterialGroupNames`
+
+/**
+ * The GMT costing settings the whole organization shares, read from the organization's own row only (a user's or a
+ * factory's row of the same key does not count). Only an organization admin (or a global admin) changes them:
+ * `canEdit` says so (the API answers 403 to anyone else).
+ *
+ * `fabricCostMaterialGroupNames`: comma-separated group names, any part of the name, any case; empty = every
+ * material. The API filters the Yarn picker by them, page by page (MaterialParams.materialGroupNames).
+ */
+export function useGmtCostingOrganizationSettings(ctx: ApiContext) {
+  const options = { scope: "organization" } as const
+  const query = usePageConfiguration(ctx, FABRIC_COST_MATERIAL_GROUP_NAMES_KEY, options)
+  const mutation = useSavePageConfiguration(ctx, FABRIC_COST_MATERIAL_GROUP_NAMES_KEY, options)
+  const admin = useQuery({
+    queryKey: ["organization-admin", ctx.organizationId],
+    queryFn: () =>
+      isOrganizationAdmin({
+        apiUrl: ctx.apiUrl,
+        accessToken: window.localStorage.getItem("access_token") ?? "",
+        user: parseStoredAuthUser(window.localStorage.getItem("auth_user")),
+        organizationId: ctx.organizationId,
+      }),
+    enabled: Boolean(ctx.apiUrl && ctx.organizationId),
+    staleTime: 60_000,
+  })
+  const fabricCostMaterialGroupNames = query.data?.[FABRIC_COST_MATERIAL_GROUP_NAMES_KEY]?.trim() ?? ""
+  const { mutateAsync } = mutation
+
+  const saveFabricCostMaterialGroupNames = useCallback(
+    async (value: string) => {
+      if (value.trim() !== fabricCostMaterialGroupNames) {
+        await mutateAsync({ values: { [FABRIC_COST_MATERIAL_GROUP_NAMES_KEY]: value.trim() } })
+      }
+    },
+    [fabricCostMaterialGroupNames, mutateAsync],
+  )
+
+  return {
+    fabricCostMaterialGroupNames,
+    ready: !query.isLoading,
+    canEdit: admin.data === true,
+    saving: mutation.isPending,
+    saveFabricCostMaterialGroupNames,
   }
 }

@@ -319,7 +319,7 @@ export function MerchandisingWorkspace({ children }: { children?: ReactNode }) {
   return (
     <div
       className={cn(
-        "relative flex h-full w-full min-h-0 flex-1 flex-col px-3 pt-0 pb-4 sm:px-4 sm:py-6 lg:flex-row lg:px-1.5",
+        "relative flex h-full w-full min-h-0 flex-1 flex-col px-3 pt-0 pb-4 sm:px-4 sm:py-6 lg:flex-row lg:px-1.5 lg:pb-1.5",
         collapsed ? "lg:gap-0" : "lg:gap-0.5",
       )}
     >
