@@ -77,7 +77,7 @@ import {
   type GmtCostingSettings,
   type GroupKind,
 } from "../gmt-costing.calc"
-import { useGmtCostingSettings } from "../gmt-costing.settings"
+import { useGmtCostingOrganizationSettings, useGmtCostingSettings, type OrganizationNameSetting } from "../gmt-costing.settings"
 import type { AccessRules, CostScope, GmtCosting, GmtCostingDetail, StyleInfo } from "../gmt-costing.types"
 import { GmtDetailsGrid } from "./gmt-details-grid"
 import { GmtFabricCostDialog } from "./gmt-fabric-cost-dialog"
@@ -93,6 +93,7 @@ import {
 } from "./gmt-costing-sections"
 import {
   CANCEL_BUTTON_CLASS,
+  ConfigurationPopover,
   DIALOG_FOOTER_CLASS,
   DIALOG_HEADER_CLASS,
   FIELD_CLASS,
@@ -104,7 +105,6 @@ import {
   SECTION_BODY_CLASS,
   SECTION_CARD_CLASS,
   SECTION_HEADER_CLASS,
-  SettingText,
   formatNumber,
 } from "./gmt-ui"
 import { AppDatePicker } from "@/components/app-date-picker"
@@ -316,7 +316,30 @@ export function GmtCostingFormDialog({
   const loadBuyers = useCallback((p: AppComboboxLoadParams) => loadBuyerOptions(ctx, p), [ctx])
   const buyerKey = costing.buyerId ? String(costing.buyerId) : undefined
   const loadStyles = useCallback((p: AppComboboxLoadParams) => loadStyleOptions(ctx, p, buyerKey), [buyerKey, ctx])
-  const loadMaterials = useCallback((p: AppComboboxLoadParams) => loadMaterialOptions(ctx, p), [ctx])
+  // Configuration (the organization's setting, R29): the Details grid's Fabric / Item picker lists only these material
+  // groups ("Fabric, Accessories" until the organization saves its own), filtered by the API page by page; a new value
+  // reloads the pickers' lists
+  const organizationSettings = useGmtCostingOrganizationSettings(ctx)
+  const detailsGroupNames = organizationSettings.detailsMaterialGroupNames
+  const loadMaterials = useCallback((p: AppComboboxLoadParams) => loadMaterialOptions(ctx, p, detailsGroupNames), [ctx, detailsGroupNames])
+  const changeDetailsGroupNames = (value: string) => {
+    organizationSettings
+      .saveDetailsMaterialGroupNames(value)
+      .then(() =>
+        toast.success(
+          value
+            ? "The Fabric / Item list now shows these material groups only, for everyone in this organization."
+            : "The Fabric / Item list now shows every material, for everyone in this organization.",
+        ),
+      )
+      .catch((caught) => fail(caught, "Unable to save the configuration."))
+  }
+  const changeName = (setting: OrganizationNameSetting, value: string) => {
+    organizationSettings
+      .saveName(setting, value)
+      .then(() => toast.success("Saved for everyone in this organization."))
+      .catch((caught) => fail(caught, "Unable to save the configuration."))
+  }
   const loadParts = useCallback((p: AppComboboxLoadParams) => loadPartOptions(ctx, p), [ctx])
   const loadColors = useCallback((p: AppComboboxLoadParams) => loadColorOptions(ctx, p), [ctx])
   const loadSuppliers = useCallback((p: AppComboboxLoadParams) => loadSupplierOptions(ctx, p), [ctx])
@@ -346,10 +369,43 @@ export function GmtCostingFormDialog({
     }
   }
 
+  // a click's smooth scroll passes the sections in between; the scroll spy waits until it has landed
+  const spyPause = useRef<ReturnType<typeof setTimeout> | null>(null)
+
   function scrollTo(id: SectionId) {
     setActiveSection(id)
+    if (spyPause.current) clearTimeout(spyPause.current)
+    spyPause.current = setTimeout(() => {
+      spyPause.current = null
+    }, 1000)
     sectionRefs.current[id]?.scrollIntoView({ behavior: "smooth", block: "start" })
   }
+
+  /**
+   * Scroll spy: the left nav follows the main content. The active section is the last one whose top has reached the
+   * top of the scroll area; at the very bottom it is the last section (a short one never reaches the top).
+   * A ref callback with a cleanup (React 19), so it attaches whenever the scroll area mounts.
+   */
+  const trackSections = useCallback((viewport: HTMLDivElement | null) => {
+    if (!viewport) return
+    const onScroll = () => {
+      if (spyPause.current) return
+      const rendered = SECTIONS.map((s) => s.id).filter((id) => sectionRefs.current[id])
+      if (!rendered.length) return
+      let current = rendered[0]
+      if (viewport.scrollTop + viewport.clientHeight >= viewport.scrollHeight - 2) {
+        current = rendered[rendered.length - 1]
+      } else {
+        const line = viewport.getBoundingClientRect().top + 48
+        for (const id of rendered) {
+          if ((sectionRefs.current[id]?.getBoundingClientRect().top ?? Infinity) <= line) current = id
+        }
+      }
+      setActiveSection(current)
+    }
+    viewport.addEventListener("scroll", onScroll, { passive: true })
+    return () => viewport.removeEventListener("scroll", onScroll)
+  }, [])
 
   function validate() {
     const problems: string[] = []
@@ -431,7 +487,12 @@ export function GmtCostingFormDialog({
           sectionRefs.current[id] = el
         }}
         id={`gmt-${id}`}
-        className={SECTION_CARD_CLASS}
+        // the section the left nav has selected carries the nav's blue on its border
+        className={cn(
+          SECTION_CARD_CLASS,
+          "transition-[border-color,box-shadow]",
+          activeSection === id && "border-blue-500/70 ring-2 ring-blue-500/30 dark:border-blue-400/60 dark:ring-blue-400/25",
+        )}
       >
         <CardHeader className={SECTION_HEADER_CLASS}>
           <CardTitle className="text-sm">{heading}</CardTitle>
@@ -462,7 +523,7 @@ export function GmtCostingFormDialog({
                 <DialogDescription className="truncate">
                   {costing.costName ? `${costing.costName} · ` : ""}
                   {costing.buyerName || "Buyer"} · {costing.styleNo || "Style"}
-                  {costing.updatedByName ? ` · last changed by ${costing.updatedByName}` : costing.createdByName ? ` · by ${costing.createdByName}` : ""}
+                  {costing.updatedByName ? ` · সর্বশেষ পরিবর্তন: ${costing.updatedByName}` : costing.createdByName ? ` · তৈরি করেছেন: ${costing.createdByName}` : ""}
                 </DialogDescription>
               </div>
               <div className="flex shrink-0 flex-wrap items-center gap-2">
@@ -524,6 +585,7 @@ export function GmtCostingFormDialog({
             <div className="min-h-0 w-full max-w-full min-w-0 overflow-hidden">
               <ScrollArea
                 className="h-full min-h-0 w-full max-w-full min-w-0 overflow-hidden"
+                viewportRef={trackSections}
                 viewportClassName="overflow-x-hidden [&>div]:!block [&>div]:!w-full [&>div]:!min-w-0 [&>div]:!max-w-full"
               >
                 <div className="w-full max-w-full min-w-0 space-y-2.5 overflow-x-hidden p-2 sm:p-3">
@@ -605,7 +667,6 @@ export function GmtCostingFormDialog({
                             Active
                           </label>
                         </div>,
-                        <SettingsPopover settings={settings} disabled={readOnly} onChange={changeSettings} />,
                       )}
 
                       {sectionCard(
@@ -751,9 +812,46 @@ export function GmtCostingFormDialog({
 
           <div className={cn(DIALOG_FOOTER_CLASS, "bg-white/80 dark:bg-[#0a0d19]/95")}>
             <DialogFooter className="sm:items-center">
-              <p className="mr-auto hidden text-xs text-slate-500 sm:block">
-                {dirty && !readOnly ? "Unsaved changes" : costing.id ? `Costing #${costing.id}` : ""}
-              </p>
+              <div className="order-last flex min-w-0 flex-wrap items-center gap-2 sm:order-0 sm:mr-auto">
+                <SettingsPopover settings={settings} disabled={readOnly} onChange={changeSettings} />
+                <ConfigurationPopover
+                  title="GMT costing settings (for the whole organization)"
+                  canEdit={organizationSettings.canEdit}
+                  settings={[
+                    {
+                      key: "details-groups",
+                      label: "Details Fabric / Item group names",
+                      hint: "Details-এর Fabric / Item তালিকায় শুধু এই গ্রুপগুলোর ম্যাটেরিয়াল দেখাবে: কমা দিয়ে আলাদা, নামের যেকোনো অংশ, ছোট-বড় অক্ষর যেকোনো (fabric, accessories)। খালি রাখলে: সব ম্যাটেরিয়াল।",
+                      value: detailsGroupNames,
+                      onChange: changeDetailsGroupNames,
+                    },
+                    {
+                      key: "fabric-groups",
+                      label: "Fabric material group names",
+                      hint: "এই গ্রুপগুলোর আইটেম বাছাই করলে Color Wise হয়। খালি রাখলে: Fabric।",
+                      value: organizationSettings.names.fabricMaterialGroupNames,
+                      onChange: (v) => changeName("fabricMaterialGroupNames", v),
+                    },
+                    {
+                      key: "knitting",
+                      label: "Knitting process names",
+                      hint: "এই কস্ট স্কোপগুলো গ্রে সুতার পরিমাণ থেকে বাদ যায়। খালি রাখলে: Knitting।",
+                      value: organizationSettings.names.knittingProcessNames,
+                      onChange: (v) => changeName("knittingProcessNames", v),
+                    },
+                    {
+                      key: "yarn-dyeing",
+                      label: "Yarn dyeing process names",
+                      hint: "গ্রে ও ডাইড সুতার পরিমাণ থেকে বাদ যায়। খালি রাখলে: Yarn Dyed।",
+                      value: organizationSettings.names.yarnDyeingProcessNames,
+                      onChange: (v) => changeName("yarnDyeingProcessNames", v),
+                    },
+                  ]}
+                />
+                <p className="hidden text-xs text-slate-500 sm:block">
+                  {dirty && !readOnly ? "Unsaved changes" : costing.id ? `Costing #${costing.id}` : ""}
+                </p>
+              </div>
               <Button type="button" variant="outline" className={CANCEL_BUTTON_CLASS} onClick={requestClose}>
                 {readOnly ? "Close" : "Cancel"}
               </Button>
@@ -802,7 +900,7 @@ export function GmtCostingFormDialog({
         <AppConfirmDialog
           open={confirmClose}
           title="Discard unsaved changes?"
-          description="The changes made to this GMT costing since it was last saved will be lost."
+          description="শেষবার সেভ করার পর এই GMT কস্টিংয়ে করা পরিবর্তনগুলো হারিয়ে যাবে।"
           confirmLabel="Discard"
           destructive
           onOpenChange={setConfirmClose}
@@ -850,11 +948,12 @@ function SettingsPopover({
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button type="button" size="sm" variant="outline" className="rounded-lg">
-          <Settings2 className="size-3" /> Calculation
+        <Button type="button" variant="outline" className={CANCEL_BUTTON_CLASS}>
+          <Settings2 className="size-4 sm:size-3.5" /> Calculation
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-80 space-y-3 p-3 text-xs">
+      {/* the footer's left side (R29): opens upward from the button's left edge */}
+      <PopoverContent side="top" align="start" className="w-80 max-w-[calc(100vw-2rem)] space-y-3 p-3 text-xs">
         <p className="font-semibold">Calculation settings (saved for you)</p>
         <label className="flex items-start gap-2">
           <Checkbox
@@ -863,7 +962,7 @@ function SettingsPopover({
             onCheckedChange={(v) => onChange({ ...settings, isGmtForwardCalculation: Boolean(v) })}
           />
           <span>
-            GMT wastage forward: qty x (1 + W%). Off: qty ÷ (1 − W%).
+            GMT wastage forward: qty x (1 + W%)। বন্ধ থাকলে: qty ÷ (1 − W%)।
           </span>
         </label>
         <label className="flex items-start gap-2">
@@ -872,29 +971,8 @@ function SettingsPopover({
             disabled={disabled}
             onCheckedChange={(v) => onChange({ ...settings, isFabricForwardCalculation: Boolean(v) })}
           />
-          <span>Fabric costing wastage forward (same rule, for yarn qty).</span>
+          <span>Fabric costing wastage forward (একই নিয়ম, সুতার পরিমাণে)।</span>
         </label>
-        <SettingText
-          label="Fabric material group names"
-          hint="Items of these groups are Color Wise when picked."
-          value={settings.fabricMaterialGroupNames}
-          disabled={disabled}
-          onChange={(v) => onChange({ ...settings, fabricMaterialGroupNames: v })}
-        />
-        <SettingText
-          label="Knitting process names"
-          hint="Cost scopes left out of the grey yarn qty."
-          value={settings.knittingProcessNames}
-          disabled={disabled}
-          onChange={(v) => onChange({ ...settings, knittingProcessNames: v })}
-        />
-        <SettingText
-          label="Yarn dyeing process names"
-          hint="Left out of the grey and the dyed yarn qty."
-          value={settings.yarnDyeingProcessNames}
-          disabled={disabled}
-          onChange={(v) => onChange({ ...settings, yarnDyeingProcessNames: v })}
-        />
       </PopoverContent>
     </Popover>
   )

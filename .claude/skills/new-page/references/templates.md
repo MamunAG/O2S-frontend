@@ -1418,13 +1418,9 @@ export function __Thing__Workspace({ apiUrl }: { apiUrl: string }) {
     setEditorOpen(true)
   }
 
-  const openEditDialog = useCallback(async (id: string) => {
-    setEditorMode("edit")
-    setEditingId(id)
-    setEditorValues(EMPTY_FORM_VALUES)
-    setEditorOpen(true)
+  // R32: reads the record from the API into the open dialog: on Edit, and again after every save
+  const loadEditor = useCallback(async (id: string) => {
     setEditorLoading(true)
-    setEditorError("")
 
     try {
       const token = readToken()
@@ -1449,6 +1445,15 @@ export function __Thing__Workspace({ apiUrl }: { apiUrl: string }) {
     }
   }, [apiUrl, handleAuthFailure, organizationId, readToken])
 
+  const openEditDialog = useCallback((id: string) => {
+    setEditorMode("edit")
+    setEditingId(id)
+    setEditorValues(EMPTY_FORM_VALUES)
+    setEditorError("")
+    setEditorOpen(true)
+    void loadEditor(id)
+  }, [loadEditor])
+
   const submitEditor = useCallback(async (values: __Thing__FormValues) => {
     // FIELDS: one check per required field (match the backend validator's messages where sensible)
     if (!values.name.trim()) {
@@ -1463,18 +1468,25 @@ export function __Thing__Workspace({ apiUrl }: { apiUrl: string }) {
       const token = readToken()
       if (!token) return
 
+      let savedId: string | null = null
       if (editorMode === "create") {
-        await create__Thing__({ apiUrl, accessToken: token, values, organizationId })
+        const created = await create__Thing__({ apiUrl, accessToken: token, values, organizationId })
+        savedId = String(created.id)
         toast.success("__Label__ created successfully.")
       } else if (editingId != null) {
         await update__Thing__({ apiUrl, accessToken: token, id: editingId, values, organizationId })
+        savedId = editingId
         toast.success("__Label__ updated successfully.")
       }
 
-      setEditorOpen(false)
-      setEditorValues(EMPTY_FORM_VALUES)
-      setEditingId(null)
+      // R32: the dialog stays open: a new record turns into its edit form, and either way the form is read back
+      // from the API (what the server stored: codes, defaults, audit fields)
       triggerRefresh()
+      if (savedId) {
+        setEditorMode("edit")
+        setEditingId(savedId)
+        await loadEditor(savedId)
+      }
     } catch (caught) {
       const message = errorMessage(caught, "Unable to save the __label__ right now.")
       if (!handleAuthFailure(message)) {
@@ -1484,7 +1496,7 @@ export function __Thing__Workspace({ apiUrl }: { apiUrl: string }) {
     } finally {
       setEditorSubmitting(false)
     }
-  }, [apiUrl, editingId, editorMode, handleAuthFailure, organizationId, readToken, triggerRefresh])
+  }, [apiUrl, editingId, editorMode, handleAuthFailure, loadEditor, organizationId, readToken, triggerRefresh])
 
   const confirmSoftDelete = useCallback(async () => {
     if (!deleteTarget || deleteWorking) return

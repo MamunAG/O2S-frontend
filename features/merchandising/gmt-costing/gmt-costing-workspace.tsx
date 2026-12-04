@@ -249,7 +249,7 @@ export function GmtCostingWorkspace({ apiUrl }: { apiUrl: string }) {
     <ModulePageHeader
       eyebrow="Costing & budget"
       title="GMT Costing"
-      description="Create, review, and maintain GMT costings."
+      description="GMT কস্টিং তৈরি, পর্যালোচনা ও রক্ষণাবেক্ষণ করুন।"
       badges={
         problem
           ? []
@@ -337,7 +337,7 @@ export function GmtCostingWorkspace({ apiUrl }: { apiUrl: string }) {
       <AppConfirmDialog
         open={Boolean(deleteTarget)}
         title="Delete GMT costing?"
-        description={`${deleteTarget?.costName ?? "This costing"} and all its rows will be deleted permanently. A costing a budget was made from cannot be deleted.`}
+        description={`${deleteTarget?.costName ?? "এই কস্টিং"} এবং এর সব সারি স্থায়ীভাবে মুছে যাবে। যে কস্টিং থেকে বাজেট তৈরি হয়েছে সেটি মোছা যাবে না।`}
         confirmLabel="Delete"
         destructive
         working={deleteWorking}

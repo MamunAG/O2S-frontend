@@ -3,11 +3,14 @@
 // Small controls shared by the GMT Costing screen (and the budget / booking ports that follow it).
 
 import { useState, type ReactNode } from "react"
+import { Settings2 } from "lucide-react"
 
 import { APP_FORM_SECTION_BODY_CLASS, APP_FORM_SECTION_CARD_CLASS, APP_FORM_SECTION_HEADER_CLASS } from "@/components/app-form-section"
 import { APP_COMBOBOX_CONTENT_CLASS, AppCombobox, type AppComboboxLoadParams, type AppComboboxOption } from "@/components/app-combobox"
 import type { AppGridCellProps } from "@/components/app-grid-keyboard"
+import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { cn } from "@/lib/utils"
 
 export const FIELD_CLASS = "min-w-0 space-y-1.5"
@@ -189,5 +192,43 @@ export function SettingText({
       />
       <p className="text-[11px] text-slate-500">{hint}</p>
     </div>
+  )
+}
+
+export type ConfigurationSetting = {
+  key: string
+  label: string
+  hint: string
+  value: string
+  onChange: (value: string) => void
+}
+
+/**
+ * A dialog footer's Configuration popover (R29, left side, opening upward): the organization's settings for the
+ * dialog, one text setting per row. Everyone sees the values; only an organization admin changes them.
+ */
+export function ConfigurationPopover({ title, canEdit, settings }: { title: string; canEdit: boolean; settings: ConfigurationSetting[] }) {
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <Button type="button" variant="outline" className={CANCEL_BUTTON_CLASS}>
+          <Settings2 className="size-4 sm:size-3.5" /> Configuration
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent side="top" align="start" className="w-80 max-w-[calc(100vw-2rem)] space-y-3 p-3 text-xs">
+        <p className="font-semibold">{title}</p>
+        {settings.map((setting) => (
+          <SettingText
+            key={setting.key}
+            label={setting.label}
+            hint={setting.hint}
+            value={setting.value}
+            disabled={!canEdit}
+            onChange={setting.onChange}
+          />
+        ))}
+        {!canEdit ? <p className="text-[11px] text-amber-700 dark:text-amber-300">শুধু অর্গানাইজেশনের অ্যাডমিন এটি পরিবর্তন করতে পারেন।</p> : null}
+      </PopoverContent>
+    </Popover>
   )
 }

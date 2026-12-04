@@ -7,7 +7,7 @@
 // then follows the fabric cost.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
-import { ChevronDown, ChevronRight, Loader2, Plus, Search, Settings2, Trash2 } from "lucide-react"
+import { ChevronDown, ChevronRight, Loader2, Plus, Search, Trash2 } from "lucide-react"
 import { toast } from "sonner"
 
 import type { AppComboboxLoadParams, AppComboboxOption } from "@/components/app-combobox"
@@ -25,7 +25,6 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { cn } from "@/lib/utils"
 
@@ -54,6 +53,7 @@ import type {
 import {
   CANCEL_BUTTON_CLASS,
   CELL_INPUT_CLASS,
+  ConfigurationPopover,
   DIALOG_FOOTER_CLASS,
   DIALOG_HEADER_CLASS,
   LookupCombobox,
@@ -62,7 +62,6 @@ import {
   SECTION_BODY_CLASS,
   SECTION_CARD_CLASS,
   SECTION_HEADER_CLASS,
-  SettingText,
   TD_CLASS,
   TH_CLASS,
   formatNumber,
@@ -206,8 +205,7 @@ export function GmtFabricCostDialog({
         <DialogHeader className={`${DIALOG_HEADER_CLASS} gap-0.5`}>
           <DialogTitle>Fabric costing</DialogTitle>
           <DialogDescription>
-            {row.fabricItemName || "Fabric"} {row.gmtPartsName ? `· ${row.gmtPartsName}` : ""} · {isForward ? "forward" : "backward"} wastage
-            calculation
+            {row.fabricItemName || "Fabric"} {row.gmtPartsName ? `· ${row.gmtPartsName}` : ""} · {isForward ? "ফরওয়ার্ড" : "ব্যাকওয়ার্ড"} ওয়েস্টেজ হিসাব
           </DialogDescription>
         </DialogHeader>
 
@@ -364,7 +362,19 @@ export function GmtFabricCostDialog({
 
         <DialogFooter className={`${DIALOG_FOOTER_CLASS} sm:items-center`}>
           <div className="order-last flex min-w-0 flex-wrap items-center gap-2 text-xs sm:order-none sm:mr-auto">
-            <ConfigurationPopover value={yarnGroupNames} canEdit={organizationSettings.canEdit} onChange={changeYarnGroupNames} />
+            <ConfigurationPopover
+              title="Fabric costing settings (for the whole organization)"
+              canEdit={organizationSettings.canEdit}
+              settings={[
+                {
+                  key: "yarn-groups",
+                  label: "Yarn material group names",
+                  hint: "Yarn তালিকায় শুধু এই গ্রুপগুলোর ম্যাটেরিয়াল দেখাবে: কমা দিয়ে আলাদা, নামের যেকোনো অংশ, ছোট-বড় অক্ষর যেকোনো (yarn, cotton)। খালি রাখলে: সব ম্যাটেরিয়াল।",
+                  value: yarnGroupNames,
+                  onChange: changeYarnGroupNames,
+                },
+              ]}
+            />
             <Badge variant="outline" className="rounded-md" title={`${isForward ? "(ΣE ÷ ΣA − 1)" : "(1 − ΣA ÷ ΣE)"} × 100`}>
               Fabric wastage {formatNumber(wastage, 2)}%
             </Badge>
@@ -408,41 +418,6 @@ export function GmtFabricCostDialog({
         </DialogFooter>
       </DialogContent>
     </Dialog>
-  )
-}
-
-/**
- * The footer's Configuration popover (left side), as the editor's Calculation one, but for the whole organization (R23):
- * everyone sees the value, only an organization admin changes it.
- */
-function ConfigurationPopover({
-  value,
-  canEdit,
-  onChange,
-}: {
-  value: string
-  canEdit: boolean
-  onChange: (value: string) => void
-}) {
-  return (
-    <Popover>
-      <PopoverTrigger asChild>
-        <Button type="button" variant="outline" className={CANCEL_BUTTON_CLASS}>
-          <Settings2 className="size-4 sm:size-3.5" /> Configuration
-        </Button>
-      </PopoverTrigger>
-      <PopoverContent side="top" align="start" className="w-80 max-w-[calc(100vw-2rem)] space-y-3 p-3 text-xs">
-        <p className="font-semibold">Fabric costing settings (for the whole organization)</p>
-        <SettingText
-          label="Yarn material group names"
-          hint="The Yarn list shows only materials of these groups: comma-separated, any part of the name, any case (yarn, cotton). Empty: every material."
-          value={value}
-          disabled={!canEdit}
-          onChange={onChange}
-        />
-        {!canEdit ? <p className="text-[11px] text-amber-700 dark:text-amber-300">Only an organization admin can change it.</p> : null}
-      </PopoverContent>
-    </Popover>
   )
 }
 

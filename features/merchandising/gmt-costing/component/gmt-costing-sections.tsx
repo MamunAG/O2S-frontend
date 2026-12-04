@@ -497,8 +497,8 @@ export function PriceSection({
         })}
       </Table>
       <p className="text-[11px] text-slate-500">
-        Per color group x size group: the rows&apos; total item price / pcs, plus the other costs (a named color group takes the costs
-        with no color and those of its colors), then the commission %, then the commission values.
+        প্রতিটি কালার গ্রুপ x সাইজ গ্রুপে: সারিগুলোর মোট আইটেম মূল্য / পিস, তার সাথে অন্যান্য খরচ (নামযুক্ত কালার গ্রুপ রংবিহীন খরচ ও
+        তার রংগুলোর খরচ নেয়), তারপর কমিশন %, তারপর কমিশনের মান।
       </p>
     </div>
   )
@@ -635,7 +635,7 @@ export function SupplierSection({
           </tr>
         ))}
       </Table>
-      <p className="text-[11px] text-slate-500">Every yarn of the fabric costings, and the item of each row without yarn. Only items with a supplier are saved.</p>
+      <p className="text-[11px] text-slate-500">ফ্যাব্রিক কস্টিংগুলোর প্রতিটি সুতা, এবং সুতা ছাড়া প্রতিটি সারির আইটেম। শুধু সাপ্লায়ার দেওয়া আইটেমগুলো সেভ হয়।</p>
     </div>
   )
 }

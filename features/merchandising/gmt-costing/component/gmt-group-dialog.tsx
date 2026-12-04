@@ -141,8 +141,8 @@ export function GmtGroupDialog({
         <DialogHeader className={`${DIALOG_HEADER_CLASS} gap-0.5`}>
           <DialogTitle>{kind === "size" ? "Size group" : "Color group"}</DialogTitle>
           <DialogDescription>
-            {row.fabricItemName || "This row"}
-            {oldName && sharedCount > 1 ? ` · group ${oldName} is on ${sharedCount} rows` : ""}
+            {row.fabricItemName || "এই সারি"}
+            {oldName && sharedCount > 1 ? ` · গ্রুপ ${oldName} ${sharedCount}টি সারিতে আছে` : ""}
           </DialogDescription>
         </DialogHeader>
 

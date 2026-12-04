@@ -580,15 +580,15 @@ export function GmtDetailsGrid({
       </div>
       {!readOnly ? (
         <p className="text-[11px] text-slate-500">
-          Paste a column from Excel into an F. Req. Qty cell to fill the rows below it. A row with a fabric cost takes its item price
-          from the costing. Copy a row&apos;s fabric costing or group from its menu, check rows, then use Bulk actions › Paste.
+          Excel থেকে একটি কলাম কোনো F. Req. Qty ঘরে পেস্ট করলে নিচের সারিগুলো পূরণ হয়। ফ্যাব্রিক কস্ট থাকা সারির আইটেম মূল্য কস্টিং থেকে
+          আসে। সারির মেনু থেকে তার ফ্যাব্রিক কস্টিং বা গ্রুপ কপি করুন, সারিগুলো চেক করুন, তারপর Bulk actions › Paste ব্যবহার করুন।
         </p>
       ) : null}
 
       <PickLookupDialog
         open={picker !== null}
         title={picker === "fabric" ? "Change fabric / item" : "Change GMT parts"}
-        description={`Sets it on the ${selected.size} checked row(s); nothing else on them changes.`}
+        description={`চেক করা ${selected.size}টি সারিতে এটি বসবে; সেগুলোর আর কিছু বদলাবে না।`}
         loadItems={picker === "fabric" ? loadMaterials : loadParts}
         listPage={picker === "fabric" ? undefined : { href: "/merchandising/masters/gmt-parts", label: "GMT part" }}
         onOpenChange={(open) => !open && setPicker(null)}
