@@ -696,8 +696,9 @@ export function EmployeeWorkspace({ apiUrl }: { apiUrl: string }) {
       setEditorError("Employee code is required.")
       return
     }
-    if (!values.employeeName.trim()) {
-      setEditorError("Enter the employee's first, middle, or last name in the Personal section.")
+    const personal = values.profile?.general ?? {}
+    if (!String(personal.firstName ?? "").trim() || !String(personal.lastName ?? "").trim()) {
+      setEditorError("Enter the employee's first name and last name in the Personal section.")
       return
     }
 

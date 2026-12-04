@@ -289,7 +289,7 @@ export function EmployeeFormDialog({
                   disabled={loading || submitting}
                 />
                 <p className="text-xs text-muted-foreground">
-                  Automatically generated from the name fields in the Personal section below.
+                  এখানে লেখা যাবে না। নিচের Personal অংশের নামের ঘরগুলো থেকে স্বয়ংক্রিয়ভাবে তৈরি হয়।
                 </p>
               </div>
 

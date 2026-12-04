@@ -4,6 +4,7 @@ import { useState } from "react"
 import { Plus, Trash2 } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
+import { AppDatePicker } from "@/components/app-date-picker"
 import { AppSelect } from "@/components/app-select"
 import { Input } from "@/components/ui/input"
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area"
@@ -30,6 +31,8 @@ type Field = {
   label: string
   type?: "text" | "date" | "number" | "email" | "textarea" | "boolean"
   placeholder?: string
+  /** Shows the red * after the label (the workspace checks the value on save). */
+  required?: boolean
 }
 
 type CollectionKey =
@@ -166,9 +169,28 @@ function FormField({
     )
   }
 
+  // R1: dates use the shared picker, never <Input type="date">; a div, not a label, around its button
+  if (field.type === "date") {
+    return (
+      <div className="min-w-0 space-y-0.5">
+        <span className="block text-sm font-medium">{field.label}</span>
+        <AppDatePicker
+          value={typeof value === "string" ? value : ""}
+          onValueChange={onChange}
+          disabled={disabled}
+          aria-label={field.label}
+          className="w-full"
+        />
+      </div>
+    )
+  }
+
   return (
     <label className={cn("block min-w-0 space-y-0.5", field.type === "textarea" && "sm:col-span-2")}>
-      <span className="block text-sm font-medium">{field.label}</span>
+      <span className="block text-sm font-medium">
+        {field.label}
+        {field.required ? <span className="text-destructive"> *</span> : null}
+      </span>
       {field.type === "textarea" ? (
         <Textarea
           value={String(value ?? "")}
@@ -298,9 +320,9 @@ export function EmployeeExtendedProfileSections({ value, setupOptions, disabled,
 
   const personalFields: Field[] = [
     { key: "salutation", label: "Salutation" },
-    { key: "firstName", label: "First name" },
+    { key: "firstName", label: "First name", required: true },
     { key: "middleName", label: "Middle name" },
-    { key: "lastName", label: "Last name" },
+    { key: "lastName", label: "Last name", required: true },
     { key: "nickName", label: "Nick name" },
     { key: "displayCode", label: "Display code" },
     { key: "punchCardNo", label: "Punch card number" },
