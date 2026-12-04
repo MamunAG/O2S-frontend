@@ -12,7 +12,7 @@ description: >
   Report, HR Reports, PO Summary, …: R20's Export Excel + Print toolbar). Also use for ANY change to an existing CRUD page in O2S-frontend (Factory,
   Designation, Materials, Units, Buyers, HR masters, …) — adding filters, columns, form
   fields, a lookup combobox or an image upload, restyling, fixing a bug, or refactoring —
-  because ALL the rules (R1–R29 and every rule added later) apply to every page, whether the page is new or
+  because ALL the rules (R1–R31 and every rule added later) apply to every page, whether the page is new or
   existing, on every request to create or modify it.
 ---
 
@@ -22,19 +22,19 @@ A new page is **1 route file + 6 feature files**, and **2–3 edits** to shared 
 
 > **ALL RULES APPLY TO EVERY PAGE, WHETHER THE PAGE IS NEW OR EXISTING** (the user's standing rule, restated
 > 2026-12-04). It has no exceptions:
-> - **Every rule, every page.** All of "Rules (R1–R29)" below apply to a page you create **and** to an existing page
+> - **Every rule, every page.** All of "Rules (R1–R31)" below apply to a page you create **and** to an existing page
 >   you modify. There are no "new pages only" rules, no rule only some pages follow, and an existing page is never
 >   "grandfathered" in the way it was built.
 > - **Every request.** Whatever you were asked to do to an existing page (a field, a column, a filter, a bug fix, a
 >   restyle, one label), the whole page comes out of that change meeting every rule — not only the lines the
 >   request touched (see "Applying the rules": audit the whole page, fix every break in the same change).
-> - **Rules added later apply backwards.** A rule added to this skill after a page was built (R25–R29 on 2026-12-04, and
+> - **Rules added later apply backwards.** A rule added to this skill after a page was built (R25–R31 on 2026-12-04, and
 >   every rule after it) applies to that page the next time it is touched; "it was built before the rule" is never a
 >   reason to leave it.
 > - **No "later".** A break is fixed in the change that finds it, not noted for a future request. The only things
 >   left as they are: a rule that cannot apply to the page (say why, e.g. no soft delete in the API), and a visible
 >   control the user said to keep when asked (step 4 of "Applying the rules").
-> - **Report it.** Every change to a page ends with the R1–R29 table (✅ met / 🔧 fixed / ⏸ left, with the reason), and
+> - **Report it.** Every change to a page ends with the R1–R31 table (✅ met / 🔧 fixed / ⏸ left, with the reason), and
 >   the page's row in "Known state of the reference pages" is updated.
 
 The live reference is the Factory Setup page — when this document and that code disagree, read both and ask:
@@ -153,7 +153,7 @@ upload, Excel upload) are in **`references/add-ons.md`**. Write each file from i
     to `MENU_NAME_TO_O2S` in `lib/o2s/menus.ts`. Without it, non-admin users with the O2S permission
     still don't see the item.
 
-## Rules (R1–R29) — one set for every page
+## Rules (R1–R31) — one set for every page
 
 Every CRUD page follows all of these, new or existing, on every request to create or modify it. The templates
 already meet them; a page built another way is brought to them in the same change — see "Applying the rules".
@@ -640,10 +640,12 @@ existing: the user drags a column's right edge to make it wider or narrower.
 user's request, from GMT costing's Fabric costing dialog. When the user asks for a "Configuration" (or "configuration
 option") on a page, a dialog or a section — a setting that changes what the screen lists or how it works for everyone
 (which material groups a picker offers, which buyers / suppliers / units it lists, a default) — build it this way.
-- **The button**: a section-header button beside the section's own buttons (R22: `variant="outline" size="sm"`,
-  `APP_FORM_SECTION_BUTTON_CLASS`, lucide `Settings2` `size-3`, label **Configuration**), or in `ModulePageHeader`'s
-  `actions` for a whole page (R15). It opens a shadcn `Popover` (`align="end"`, `w-80 max-w-[calc(100vw-2rem)] space-y-3
-  p-3 text-xs`) titled "<Screen> settings (for the whole organization)" — the same look as GMT costing's Calculation
+- **The button**: in a **dialog**, on the footer's **left side**, first in the footer's left group (before any totals
+  badges), styled as the footer's Cancel (R16's `CANCEL_BUTTON_CLASS`, `variant="outline"`, lucide `Settings2`
+  `size-4 sm:size-3.5`, label **Configuration**), its popover opening upward (`side="top" align="start"`) — set
+  2026-12-04 at the user's request, moved there from the Yarns section header. On a **page**, in `ModulePageHeader`'s
+  `actions` (R15), the popover `align="end"`. Popover content: `w-80 max-w-[calc(100vw-2rem)] space-y-3 p-3 text-xs`,
+  titled "<Screen> settings (for the whole organization)" — the same look as GMT costing's Calculation
   popover.
 - **The fields**: one text setting per row with the shared `SettingText` (`features/merchandising/gmt-costing/component/
   gmt-ui.tsx`: a block label, an `h-7` input, a muted hint under it; typed into a draft and saved on blur / Enter, never
@@ -675,9 +677,37 @@ option") on a page, a dialog or a section — a setting that changes what the sc
   "Known state of the reference pages".
 - If the user wants the setting per user, per factory, or for a user in a factory instead, use that scope (R23's
   `scope: "user"`, `"factory"`, `"user-factory"`) and say so; ask when the request doesn't make it clear.
-- Reference: `features/merchandising/gmt-costing/component/gmt-fabric-cost-dialog.tsx` (`ConfigurationPopover`, the Yarns
-  header), `gmt-costing.settings.ts` (`useGmtCostingOrganizationSettings`), `lib/page-configuration.ts`; backend
+- Reference: `features/merchandising/gmt-costing/component/gmt-fabric-cost-dialog.tsx` (`ConfigurationPopover`, the footer's
+  left side), `gmt-costing.settings.ts` (`useGmtCostingOrganizationSettings`), `lib/page-configuration.ts`; backend
   `MaterialParams.materialGroupNames`, `PageConfigurationInfoParams.scope` (2026-12-04).
+
+**R30 — A dialog footer's Cancel and its main button have one fixed width on desktop.** Set 2026-12-04 at the user's
+request, from GMT costing's Fabric costing dialog (a "Set" button shrank to its text next to Cancel). From `sm` up R16's
+`sm:min-w-0` lets a button shrink to its label, so a short label (Set, OK, Add) ends up narrower than Cancel.
+- Cancel (or Close) and the main button (Save / Update / Set / Apply / Add …) get **the same fixed `sm:w-*`**, added after
+  R16's classes so `cn` / twMerge keeps it: `sm:w-16` (64px) when both labels are short words without an icon (Set,
+  OK, Close, Cancel); `sm:w-20` (80px) when one carries an icon or a longer word (R21's Save / Update with the save icon).
+  Pick the smallest width that fits the longer label — never a wider one "to be safe".
+- Mobile is untouched: R16's full-size `h-9 min-w-24` / `min-w-28` buttons stay, stacked full width.
+- A third, longer footer button (Remove costing, Save & new, a destructive action) keeps its natural width; only the
+  Cancel / main pair is fixed.
+- Reference: `gmt-fabric-cost-dialog.tsx` footer (`${CANCEL_BUTTON_CLASS} sm:w-16`, `${SAVE_BUTTON_CLASS} sm:w-16`,
+  2026-12-04).
+
+**R31 — In a grid, only a cell the user can write is an input; every other cell is plain text.** Set 2026-12-04 at the
+user's request, from GMT costing's Fabric costing dialog. A calculated value (Total Price, Total Qty, Price/Kg Fabric, a
+line amount) is never a read-only / greyed `Input` or `NumInput` without `onValueChange`.
+- A **calculated** number cell is `<td className={cn(TD_CLASS, "text-right tabular-nums")}>{formatNumber(value)}</td>`
+  (`formatNumber`, 4 digits by default; 2 for percentages and money totals where the page already shows 2). It
+  recalculates as the inputs change, as before.
+- When the **whole grid is read-only** (a view-only dialog, a locked / approved record), every cell becomes text: numbers
+  as above, a combobox's value as its label, a text box as its text — `cn(TD_CLASS, "truncate")` with the full text in
+  `title`. Branch on `readOnly` at the cell, not with `disabled` / `readOnly` inputs. Badges and links in a cell stay.
+- A cell that is read-only **only sometimes** (locked by another section: GMT details' "Set by the fabric costing")
+  may stay a disabled input with a `title` saying why, when it is editable in the same grid at other times — the box
+  tells the user the value is normally typed there.
+- R31 cells join no keyboard grid (R24: they have no focusable control), and R28's column widths apply unchanged.
+- Reference: `gmt-fabric-cost-dialog.tsx` (`NUM_CELL_CLASS` / `TEXT_CELL_CLASS`, `YarnRows`, `ProcessTable`; 2026-12-04).
 
 ## Applying the rules
 
@@ -685,7 +715,7 @@ The same steps for every request, whether it creates a page or modifies one (a n
 a bug fix, a restyle):
 
 1. **Do the requested change** (a new page: the Steps above, from the templates).
-2. **Audit the whole page against R1–R29**, not only the lines the request touched — its route, feature
+2. **Audit the whole page against R1–R31**, not only the lines the request touched — its route, feature
    folder, adapter rule, sidebar item and menu-name entry. Run `npx eslint <feature folder>` and read the
    backend `<Thing>Params` / DTO.
 3. **Fix every rule the page breaks**, in the same change, using the templates as the target shape. Keep the
@@ -694,7 +724,7 @@ a bug fix, a restyle):
 4. **Ask before removing anything users can see.** R3 (a filter the backend ignores) and R4 (a bulk-upload
    menu that always errors) remove visible controls: list them and get a yes before deleting them. If the
    user says keep, leave them and note it in the summary.
-5. **Report** a short R1–R29 table for the page: ✅ already met / 🔧 fixed / ⏸ left as is (and why).
+5. **Report** a short R1–R31 table for the page: ✅ already met / 🔧 fixed / ⏸ left as is (and why).
 
 Known state of the reference pages (update this list when you fix one):
 
@@ -703,7 +733,7 @@ Known state of the reference pages (update this list when you fix one):
 | Factory (`features/app-config/factory/`) | None. R27 met on 2026-12-04 (the reference: Created / Updated columns from `appAuditColumns`, who over when, in both sections and the mobile cards; the deleted table's Deleted At with time). Brought to R1–R17 on 2026-11-27 (requestKey loader, controlled dialog, only `FactoryParams` filters — Code filter removed at the user's request, bulk upload removed, `permissionMenuName`, no re-export, lint-clean, compact header and table cards with no summary `description`, deleted section collapsible and collapsed by default, active section without a header bar and no "Page X of Y" / "N active filters" badges anywhere, R15). |
 | Designation (`features/app-config/designations/`) | R1 header (hand-written header with `AppRefreshButton` / `AppAddNewButton`), R13 (`description={pageSummary}` on both table sections), R14 (deleted section not collapsible), R15 (active section has a header bar) — not yet audited for the rest |
 | Exchange Rates (`features/app-config/exchange-rates/`) | None that apply. Brought to R1–R17 on 2026-12-01 (no "Saved rates" header bar; its "1 row currency × rate" and "Highlighted = edited by hand" notes are the page header's description; compact dialog). Inline-size containment on the page container, `h-7` date filters. A matrix on `AppDataSection`: a row per date + from currency, a column per to currency built from the response's `currencies`, each cell edited in place (saved at once, toast, reload for the reverse pair), row checkboxes; "N selected" + Clear / Delete and Rerun latest in the page header's `actions`; its adapter rule has a custom `/matrix` handler. R8's soft delete does not apply: the rates table has no soft delete (a provider rate can be fetched again), so there is no deleted section and Delete is a confirmed hard delete. |
-| GMT Costing (`features/merchandising/gmt-costing/`) | None that apply. Brought to R1–R17 on 2026-12-01. R6: it calls the O2S routes directly through `gmt-costing.api.ts` (no `crudRules`; shared with GMT Budget / Booking), the adapter translating only the envelope. R8's soft delete, R14 and the deleted section do not apply: the API has no soft delete for costings, so Delete is a confirmed hard delete. Editor layout (2026-12-03, at the user's request): Calculation in the Basic Info card's header, compact Basic Info grid, no style name under Style, Technical Sheet and GMT Total Cost FOB hidden (FOB set on save from the prices), Details action column without a heading, a GMT process wastage fills the rows below, Other Cost and Commission side by side from `xl`. List (2026-12-03): the Actions column is pinned to the right at every width (`sticky right-0`), Cost Name is not pinned. R24 (2026-12-03): the Details, Other Cost, Commission, GMT Wastage and Price grids are keyboard grids. Fabric costing dialog (`component/gmt-fabric-cost-dialog.tsx`) brought to R1–R29 on 2026-12-04, at the user's request: 95% mobile cap (R16), Yarns and Processes as R22 section cards with header-button-size Add buttons (the yarn-wise "Add" is now "Add process" in that size), the remove column narrow, unlabelled and pinned right, links to the Materials, Colors and GMT Cost Scope lists in the Yarn, Yarn Dyeing Color and Process headers, R24 keyboard grids (yarns; common processes; each yarn's own processes), R28 resizable columns (`app-grid-column-resize.tsx`), the Other costings search applies as typing pauses (no Search button, R1a), the source list in a block-viewport `ScrollArea` (R25), no page-level dropdown class (R26). "Set" writes onto the row (the costing's own Save saves), so it has no R21 save icon. Configuration (2026-12-04, at the user's request): a popover in the Yarns header beside Add yarn, as the editor's Calculation one, with one text setting `gmtCosting.fabricCostMaterialGroupNames` (R23, saved on blur / Enter; the shared `SettingText` now lives in `gmt-ui.tsx`) that is the **organization's**, not the user's (the user's request, 2026-12-04): read with `usePageConfiguration(ctx, key, { scope: "organization" })` (the API's `scope=organization` returns only the row for everyone, so a user's or factory's row of the same key never overrides it), saved as the organization row by organization admins only (`useGmtCostingOrganizationSettings`, `canEdit`; others see it read-only with a note): comma-separated material group names, any part of the name, any case; the Yarn picker asks the API for those groups only (`MaterialParams.materialGroupNames`, added to the material list and select-options), page by page; empty = every material. The rest of the GMT costing editor's grids are not yet resizable (R28). |
+| GMT Costing (`features/merchandising/gmt-costing/`) | None that apply. Brought to R1–R17 on 2026-12-01. R6: it calls the O2S routes directly through `gmt-costing.api.ts` (no `crudRules`; shared with GMT Budget / Booking), the adapter translating only the envelope. R8's soft delete, R14 and the deleted section do not apply: the API has no soft delete for costings, so Delete is a confirmed hard delete. Editor layout (2026-12-03, at the user's request): Calculation in the Basic Info card's header, compact Basic Info grid, no style name under Style, Technical Sheet and GMT Total Cost FOB hidden (FOB set on save from the prices), Details action column without a heading, a GMT process wastage fills the rows below, Other Cost and Commission side by side from `xl`. List (2026-12-03): the Actions column is pinned to the right at every width (`sticky right-0`), Cost Name is not pinned. R24 (2026-12-03): the Details, Other Cost, Commission, GMT Wastage and Price grids are keyboard grids. Fabric costing dialog (`component/gmt-fabric-cost-dialog.tsx`) brought to R1–R31 on 2026-12-04, at the user's request: 95% mobile cap (R16), Yarns and Processes as R22 section cards with header-button-size Add buttons (the yarn-wise "Add" is now "Add process" in that size), the remove column narrow, unlabelled and pinned right, links to the Materials, Colors and GMT Cost Scope lists in the Yarn, Yarn Dyeing Color and Process headers, R24 keyboard grids (yarns; common processes; each yarn's own processes), R28 resizable columns (`app-grid-column-resize.tsx`), the Other costings search applies as typing pauses (no Search button, R1a), the source list in a block-viewport `ScrollArea` (R25), no page-level dropdown class (R26). "Set" writes onto the row (the costing's own Save saves), so it has no R21 save icon. Configuration (2026-12-04, at the user's request): a popover in the Yarns header beside Add yarn, as the editor's Calculation one, with one text setting `gmtCosting.fabricCostMaterialGroupNames` (R23, saved on blur / Enter; the shared `SettingText` now lives in `gmt-ui.tsx`) that is the **organization's**, not the user's (the user's request, 2026-12-04): read with `usePageConfiguration(ctx, key, { scope: "organization" })` (the API's `scope=organization` returns only the row for everyone, so a user's or factory's row of the same key never overrides it), saved as the organization row by organization admins only (`useGmtCostingOrganizationSettings`, `canEdit`; others see it read-only with a note): comma-separated material group names, any part of the name, any case; the Yarn picker asks the API for those groups only (`MaterialParams.materialGroupNames`, added to the material list and select-options), page by page; empty = every material. The rest of the GMT costing editor's grids are not yet resizable (R28). |
 | Buyers (`features/merchandising/buyers/`) | None. Brought to R1–R17 on 2026-12-01 (only `BuyerParams` filters — Contact, Email and Status filters and the bulk upload removed, at the user's request). Keeps its menu access rules (`fetchCurrentMenuPermission`, `accessKey` loader as GMT Costing); Restore and Delete permanently both need Delete, as `SoftDeleteRoutes` does. |
 | Styles (`features/merchandising/styles/`) | None. Brought to R1–R17 on 2026-12-01 (Buyer and Style No filters only — Item Type and Status filters, the bulk upload and the form's Code column removed, at the user's request; color / size / embellishment ids sent as GUID strings, R7). Fixed-width table with the Style column pinned. Known gap: existing images have no URL (Pitfalls, Images). |
 | Colors (`features/merchandising/colors/`) | None. Brought to R1–R17 on 2026-12-01 (Description filter and the raw row id removed, at the user's request; `color-hex.ts` holds the swatch helpers). The deleted section shows only to users who may delete, as before. |
@@ -725,7 +755,7 @@ Known state of the reference pages (update this list when you fix one):
 ## Verify
 
 1. R10: `npm run typecheck` and `npx eslint <the new and touched files>` — no errors and no warnings.
-2. Re-check R1–R29 against the finished files: this is the report in step 5 of "Applying the rules".
+2. Re-check R1–R31 against the finished files: this is the report in step 5 of "Applying the rules".
 3. If the dev server is running (`npm run dev`, port 3000) and the backend is up, open
    `http://localhost:3000<route>` and walk through: list loads → filter → create → edit → delete →
    restore from the banner → delete → expand the deleted card (collapsed at first, R14) → permanently delete from it.

@@ -11,7 +11,6 @@ import { ChevronDown, ChevronRight, Loader2, Plus, Search, Settings2, Trash2 } f
 import { toast } from "sonner"
 
 import type { AppComboboxLoadParams, AppComboboxOption } from "@/components/app-combobox"
-import { AppCombobox } from "@/components/app-combobox"
 import { FILTER_DEBOUNCE_MS } from "@/components/app-data-filter-form"
 import { APP_FORM_SECTION_BUTTON_CLASS } from "@/components/app-form-section"
 import {
@@ -41,7 +40,7 @@ import {
   thisCostingItems,
   type ProcessGroups,
 } from "../gmt-costing.calc"
-import { loadMaterialOptions, searchFabricCosts, type ApiContext } from "../gmt-costing.api"
+import { loadMaterialOptions, loadProcessScopeOptions, searchFabricCosts, type ApiContext } from "../gmt-costing.api"
 import { useGmtCostingOrganizationSettings } from "../gmt-costing.settings"
 import type {
   CostScope,
@@ -100,6 +99,9 @@ const PINNED_CELL_CLASS = "sticky right-0 z-[1] border-l border-slate-200/70 bg-
 const TABLE_WRAP_CLASS = "w-full max-w-full min-w-0 overflow-x-auto rounded-md border border-slate-200/70 dark:border-white/10"
 const HEAD_ROW_CLASS = "border-b bg-slate-50 dark:bg-white/5"
 const LINK_CLASS = "size-3.5 [&>svg]:size-3"
+// a cell nobody types into (a calculated value, or any cell when the dialog is read-only) is plain text, not a box
+const NUM_CELL_CLASS = cn(TD_CLASS, "text-right tabular-nums")
+const TEXT_CELL_CLASS = cn(TD_CLASS, "truncate")
 
 const YARN_GRID = "gmt-fabric-yarns"
 
@@ -153,10 +155,9 @@ export function GmtFabricCostDialog({
       .catch((caught) => toast.error(caught instanceof Error ? caught.message : "Unable to save the configuration."))
   }
 
-  const processOptions = useMemo(
-    () => scopes.filter((s) => s.isProcessCost).map((s) => ({ value: String(s.id), label: s.name })),
-    [scopes],
-  )
+  // the Process pickers load their list from the API page by page, searched by name there
+  const loadProcesses = useCallback((p: AppComboboxLoadParams) => loadProcessScopeOptions(ctx, p), [ctx])
+  const hasProcessScopes = scopes.some((s) => s.isProcessCost)
 
   /** Every change goes through here: the yarn totals and the fabric cost follow. */
   const commit = useCallback(
@@ -250,14 +251,11 @@ export function GmtFabricCostDialog({
               <Card className={SECTION_CARD_CLASS}>
                 <CardHeader className={SECTION_HEADER_CLASS}>
                   <CardTitle className="text-sm">Yarns</CardTitle>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <ConfigurationPopover value={yarnGroupNames} canEdit={organizationSettings.canEdit} onChange={changeYarnGroupNames} />
-                    {!readOnly ? (
-                      <Button type="button" size="sm" variant="outline" className={APP_FORM_SECTION_BUTTON_CLASS} onClick={() => setYarns([...yarns, emptyYarn()])}>
-                        <Plus className="size-3" /> Add yarn
-                      </Button>
-                    ) : null}
-                  </div>
+                  {!readOnly ? (
+                    <Button type="button" size="sm" variant="outline" className={APP_FORM_SECTION_BUTTON_CLASS} onClick={() => setYarns([...yarns, emptyYarn()])}>
+                      <Plus className="size-3" /> Add yarn
+                    </Button>
+                  ) : null}
                 </CardHeader>
                 <CardContent className={cn(SECTION_BODY_CLASS, "space-y-1.5")}>
                   <div className={TABLE_WRAP_CLASS}>
@@ -311,7 +309,7 @@ export function GmtFabricCostDialog({
                               index={index}
                               open={open}
                               readOnly={readOnly}
-                              processOptions={processOptions}
+                              loadProcesses={loadProcesses}
                               loadMaterials={loadYarns}
                               loadColors={loadColors}
                               onToggle={() => {
@@ -351,11 +349,11 @@ export function GmtFabricCostDialog({
                     gridId="gmt-fabric-processes"
                     rows={processes}
                     readOnly={readOnly}
-                    options={processOptions}
+                    loadItems={loadProcesses}
                     onPatch={patchProcess}
                     onRemove={(id) => setProcesses(processes.filter((p) => p.clientId !== id))}
                   />
-                  {processOptions.length === 0 ? (
+                  {!hasProcessScopes ? (
                     <p className="text-[11px] text-slate-500">No cost scope is marked as a process cost (GMT Cost Scope setup).</p>
                   ) : null}
                 </CardContent>
@@ -366,6 +364,7 @@ export function GmtFabricCostDialog({
 
         <DialogFooter className={`${DIALOG_FOOTER_CLASS} sm:items-center`}>
           <div className="order-last flex min-w-0 flex-wrap items-center gap-2 text-xs sm:order-none sm:mr-auto">
+            <ConfigurationPopover value={yarnGroupNames} canEdit={organizationSettings.canEdit} onChange={changeYarnGroupNames} />
             <Badge variant="outline" className="rounded-md" title={`${isForward ? "(ΣE ÷ ΣA − 1)" : "(1 − ΣA ÷ ΣE)"} × 100`}>
               Fabric wastage {formatNumber(wastage, 2)}%
             </Badge>
@@ -386,13 +385,13 @@ export function GmtFabricCostDialog({
               Remove costing
             </Button>
           ) : null}
-          <Button type="button" variant="outline" className={CANCEL_BUTTON_CLASS} onClick={onClose}>
+          <Button type="button" variant="outline" className={`${CANCEL_BUTTON_CLASS} sm:w-16`} onClick={onClose}>
             {readOnly ? "Close" : "Cancel"}
           </Button>
           {!readOnly ? (
             <Button
               type="button"
-              className={SAVE_BUTTON_CLASS}
+              className={`${SAVE_BUTTON_CLASS} sm:w-16`}
               onClick={() => {
                 const clean = {
                   ...cost,
@@ -413,7 +412,7 @@ export function GmtFabricCostDialog({
 }
 
 /**
- * The Yarns header's Configuration popover, as the editor's Calculation one, but for the whole organization (R23):
+ * The footer's Configuration popover (left side), as the editor's Calculation one, but for the whole organization (R23):
  * everyone sees the value, only an organization admin changes it.
  */
 function ConfigurationPopover({
@@ -428,11 +427,11 @@ function ConfigurationPopover({
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button type="button" size="sm" variant="outline" className={APP_FORM_SECTION_BUTTON_CLASS}>
-          <Settings2 className="size-3" /> Configuration
+        <Button type="button" variant="outline" className={CANCEL_BUTTON_CLASS}>
+          <Settings2 className="size-4 sm:size-3.5" /> Configuration
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-80 max-w-[calc(100vw-2rem)] space-y-3 p-3 text-xs">
+      <PopoverContent side="top" align="start" className="w-80 max-w-[calc(100vw-2rem)] space-y-3 p-3 text-xs">
         <p className="font-semibold">Fabric costing settings (for the whole organization)</p>
         <SettingText
           label="Yarn material group names"
@@ -451,7 +450,7 @@ function ProcessTable({
   gridId,
   rows,
   readOnly,
-  options,
+  loadItems,
   onPatch,
   onRemove,
 }: {
@@ -459,7 +458,8 @@ function ProcessTable({
   gridId: string
   rows: Array<GmtFabricCostProcess | GmtFabricCostYarnProcess>
   readOnly: boolean
-  options: AppComboboxOption[]
+  /** The Process picker's list, loaded from the API page by page. */
+  loadItems: Load
   onPatch: (clientId: string, change: Partial<GmtFabricCostProcess>) => void
   onRemove: (clientId: string) => void
 }) {
@@ -494,31 +494,40 @@ function ProcessTable({
           ) : null}
           {rows.map((p, index) => (
             <tr key={p.clientId} className="border-b">
-              <td className={TD_CLASS}>
-                <AppCombobox
-                  items={options}
-                  value={p.processId ? { value: String(p.processId), label: p.processName || String(p.processId) } : null}
-                  onValueChange={(o) => onPatch(p.clientId, { processId: o ? String(o.value) : "", processName: o?.label ?? "" })}
-                  placeholder="Process"
-                  disabled={readOnly}
-                  inputClassName={CELL_INPUT_CLASS}
-                  inputProps={cell(index, 0)}
-                />
-              </td>
-              <td className={TD_CLASS}>
-                <NumInput
-                  value={p.processRatePerKgFabric}
-                  gridCell={cell(index, 1)}
-                  onValueChange={readOnly ? undefined : (v) => onPatch(p.clientId, { processRatePerKgFabric: v })}
-                />
-              </td>
-              <td className={TD_CLASS}>
-                <NumInput
-                  value={p.wastagePercentage}
-                  gridCell={cell(index, 2)}
-                  onValueChange={readOnly ? undefined : (v) => onPatch(p.clientId, { wastagePercentage: v })}
-                />
-              </td>
+              {readOnly ? (
+                <>
+                  <td className={TEXT_CELL_CLASS} title={p.processName}>{p.processName}</td>
+                  <td className={NUM_CELL_CLASS}>{formatNumber(p.processRatePerKgFabric)}</td>
+                  <td className={NUM_CELL_CLASS}>{formatNumber(p.wastagePercentage)}</td>
+                </>
+              ) : (
+                <>
+                  <td className={TD_CLASS}>
+                    <LookupCombobox
+                      value={p.processId}
+                      label={p.processName}
+                      loadItems={loadItems}
+                      placeholder="Process"
+                      gridCell={cell(index, 0)}
+                      onChange={(o) => onPatch(p.clientId, { processId: o ? String(o.value) : "", processName: o?.label ?? "" })}
+                    />
+                  </td>
+                  <td className={TD_CLASS}>
+                    <NumInput
+                      value={p.processRatePerKgFabric}
+                      gridCell={cell(index, 1)}
+                      onValueChange={(v) => onPatch(p.clientId, { processRatePerKgFabric: v })}
+                    />
+                  </td>
+                  <td className={TD_CLASS}>
+                    <NumInput
+                      value={p.wastagePercentage}
+                      gridCell={cell(index, 2)}
+                      onValueChange={(v) => onPatch(p.clientId, { wastagePercentage: v })}
+                    />
+                  </td>
+                </>
+              )}
               <td className={cn(TD_CLASS, PINNED_CELL_CLASS)}>
                 {!readOnly ? (
                   <Button type="button" variant="ghost" size="icon-xs" aria-label="Remove process" onClick={() => onRemove(p.clientId)}>
@@ -539,7 +548,7 @@ function YarnRows({
   index,
   open,
   readOnly,
-  processOptions,
+  loadProcesses,
   loadMaterials,
   loadColors,
   onToggle,
@@ -552,7 +561,7 @@ function YarnRows({
   index: number
   open: boolean
   readOnly: boolean
-  processOptions: AppComboboxOption[]
+  loadProcesses: Load
   loadMaterials: Load
   loadColors: Load
   onToggle: () => void
@@ -573,58 +582,78 @@ function YarnRows({
         </td>
         <td className={TD_CLASS}>
           <div className="flex min-w-0 items-center gap-1">
-            <LookupCombobox
-              className="min-w-0 flex-1"
-              value={yarn.yarnId}
-              label={yarn.yarnName}
-              loadItems={loadMaterials}
-              placeholder="Yarn"
-              disabled={readOnly}
-              gridCell={cell(0)}
-              onChange={(o) => onPatch({ yarnId: o ? String(o.value) : "", yarnName: o?.label ?? "" })}
-            />
+            {readOnly ? (
+              <span className="min-w-0 flex-1 truncate" title={yarn.yarnName}>{yarn.yarnName}</span>
+            ) : (
+              <LookupCombobox
+                className="min-w-0 flex-1"
+                value={yarn.yarnId}
+                label={yarn.yarnName}
+                loadItems={loadMaterials}
+                placeholder="Yarn"
+                gridCell={cell(0)}
+                onChange={(o) => onPatch({ yarnId: o ? String(o.value) : "", yarnName: o?.label ?? "" })}
+              />
+            )}
             {ownCount ? <Badge variant="outline" className="rounded-md px-1 text-[10px]">+{ownCount}</Badge> : null}
           </div>
         </td>
-        <td className={TD_CLASS}>
-          <NumInput value={yarn.yarnReqQtyPerKgFabric} gridCell={cell(1)} onValueChange={readOnly ? undefined : (v) => onPatch({ yarnReqQtyPerKgFabric: v })} />
-        </td>
-        <td className={TD_CLASS}>
-          <NumInput value={yarn.rowYarnPricePerKg} gridCell={cell(2)} onValueChange={readOnly ? undefined : (v) => onPatch({ rowYarnPricePerKg: v })} />
-        </td>
-        <td className={TD_CLASS}>
-          <NumInput
-            value={yarn.importChargePercentagePerKgYarn}
-            gridCell={cell(3)}
-            onValueChange={readOnly ? undefined : (v) => onPatch({ importChargePercentagePerKgYarn: v })}
-          />
-        </td>
-        <td className={TD_CLASS}><NumInput value={yarn.totalYarnPricePerKg} /></td>
-        <td className={TD_CLASS}><NumInput value={yarn.totalYarnReqQtyPerKgFabric} /></td>
-        <td className={TD_CLASS}><NumInput value={yarn.totalGreyReqQtyPerKgFabric} /></td>
-        <td className={TD_CLASS}><NumInput value={yarn.totalDyedYarnReqQtyPerKgFabric} /></td>
-        <td className={TD_CLASS}>
-          <LookupCombobox
-            value={yarn.yarnDyeingColorId}
-            label={yarn.yarnDyeingColorName}
-            loadItems={loadColors}
-            placeholder="Color"
-            disabled={readOnly}
-            gridCell={cell(4)}
-            onChange={(o) => onPatch({ yarnDyeingColorId: o ? String(o.value) : null, yarnDyeingColorName: o?.label ?? "" })}
-          />
-        </td>
-        <td className={TD_CLASS}>
-          <Input
-            value={yarn.stripMeasurement}
-            readOnly={readOnly}
-            maxLength={100}
-            className={CELL_INPUT_CLASS}
-            {...cell(5)}
-            onChange={(e) => onPatch({ stripMeasurement: e.target.value })}
-          />
-        </td>
-        <td className={TD_CLASS}><NumInput value={yarn.totalYarnPricePerKgFabric} /></td>
+        {readOnly ? (
+          <>
+            <td className={NUM_CELL_CLASS}>{formatNumber(yarn.yarnReqQtyPerKgFabric)}</td>
+            <td className={NUM_CELL_CLASS}>{formatNumber(yarn.rowYarnPricePerKg)}</td>
+            <td className={NUM_CELL_CLASS}>{formatNumber(yarn.importChargePercentagePerKgYarn)}</td>
+          </>
+        ) : (
+          <>
+            <td className={TD_CLASS}>
+              <NumInput value={yarn.yarnReqQtyPerKgFabric} gridCell={cell(1)} onValueChange={(v) => onPatch({ yarnReqQtyPerKgFabric: v })} />
+            </td>
+            <td className={TD_CLASS}>
+              <NumInput value={yarn.rowYarnPricePerKg} gridCell={cell(2)} onValueChange={(v) => onPatch({ rowYarnPricePerKg: v })} />
+            </td>
+            <td className={TD_CLASS}>
+              <NumInput
+                value={yarn.importChargePercentagePerKgYarn}
+                gridCell={cell(3)}
+                onValueChange={(v) => onPatch({ importChargePercentagePerKgYarn: v })}
+              />
+            </td>
+          </>
+        )}
+        <td className={NUM_CELL_CLASS}>{formatNumber(yarn.totalYarnPricePerKg)}</td>
+        <td className={NUM_CELL_CLASS}>{formatNumber(yarn.totalYarnReqQtyPerKgFabric)}</td>
+        <td className={NUM_CELL_CLASS}>{formatNumber(yarn.totalGreyReqQtyPerKgFabric)}</td>
+        <td className={NUM_CELL_CLASS}>{formatNumber(yarn.totalDyedYarnReqQtyPerKgFabric)}</td>
+        {readOnly ? (
+          <>
+            <td className={TEXT_CELL_CLASS} title={yarn.yarnDyeingColorName}>{yarn.yarnDyeingColorName}</td>
+            <td className={TEXT_CELL_CLASS} title={yarn.stripMeasurement}>{yarn.stripMeasurement}</td>
+          </>
+        ) : (
+          <>
+            <td className={TD_CLASS}>
+              <LookupCombobox
+                value={yarn.yarnDyeingColorId}
+                label={yarn.yarnDyeingColorName}
+                loadItems={loadColors}
+                placeholder="Color"
+                gridCell={cell(4)}
+                onChange={(o) => onPatch({ yarnDyeingColorId: o ? String(o.value) : null, yarnDyeingColorName: o?.label ?? "" })}
+              />
+            </td>
+            <td className={TD_CLASS}>
+              <Input
+                value={yarn.stripMeasurement}
+                maxLength={100}
+                className={CELL_INPUT_CLASS}
+                {...cell(5)}
+                onChange={(e) => onPatch({ stripMeasurement: e.target.value })}
+              />
+            </td>
+          </>
+        )}
+        <td className={NUM_CELL_CLASS}>{formatNumber(yarn.totalYarnPricePerKgFabric)}</td>
         <td className={cn(TD_CLASS, PINNED_CELL_CLASS)}>
           {!readOnly ? (
             <Button type="button" variant="ghost" size="icon-xs" aria-label="Remove yarn" onClick={onRemove}>
@@ -656,7 +685,7 @@ function YarnRows({
                 gridId={`gmt-fabric-yarn-${yarn.clientId}`}
                 rows={yarn.lstYarnWiseProcessDtls}
                 readOnly={readOnly}
-                options={processOptions}
+                loadItems={loadProcesses}
                 onPatch={(id, change) => onPatchProcess(id, change)}
                 onRemove={(id) => onPatch({ lstYarnWiseProcessDtls: yarn.lstYarnWiseProcessDtls.filter((p) => p.clientId !== id) })}
               />

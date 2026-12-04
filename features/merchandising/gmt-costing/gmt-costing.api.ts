@@ -217,6 +217,12 @@ export const loadCommissionScopeOptions = (ctx: ApiContext, p: LoadParams) =>
     name: p.query, isActive: true, isCommission: true, pageNumber: p.page, pageSize: p.limit,
   })
 
+/** Cost scopes marked as a process cost, searched by name on the server (the fabric costing's Process pickers). */
+export const loadProcessScopeOptions = (ctx: ApiContext, p: LoadParams) =>
+  selectOptions(ctx, `${MERCH}/gmt-cost-scope`, (r) => String(r.name ?? ""), {
+    name: p.query, isActive: true, isProcessCost: true, pageNumber: p.page, pageSize: p.limit,
+  })
+
 /** A material's unit and group (the group decides Is Color Wise). Null when it cannot be read. */
 export async function fetchMaterialInfo(ctx: ApiContext, id: string): Promise<MaterialInfo | null> {
   try {
