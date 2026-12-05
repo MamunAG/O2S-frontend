@@ -1,0 +1,138 @@
+"use client"
+
+import { useState } from "react"
+
+import {
+  AppCombobox,
+  type AppComboboxLoadParams,
+  type AppComboboxLoadResult,
+  type AppComboboxOption,
+} from "@/components/app-combobox"
+import { AppDataFilterForm, FILTER_DEBOUNCE_MS } from "@/components/app-data-filter-form"
+import { AppDatePicker } from "@/components/app-date-picker"
+
+import { WORK_ORDER_STATUS_LABELS, type WorkOrderFilterValues } from "../work-order.types"
+
+export type WorkOrderOptionLoader = (params: AppComboboxLoadParams) => Promise<AppComboboxLoadResult<AppComboboxOption>>
+
+type LookupKey = "buyerId" | "jobId" | "factoryId"
+
+const ALL_VALUE = "__all__"
+const CONTROL_CLASS = "h-7 w-full min-w-0 rounded-md text-xs"
+
+/**
+ * The Work Order lists' filter row (active and deleted): every filter is a `WorkOrderParams` property. Text applies
+ * once typing pauses, a picker, a date or the status at once; Reset clears them all.
+ */
+export function WorkOrderFilters({
+  idPrefix,
+  filters,
+  loadBuyerOptions,
+  loadJobOptions,
+  loadSupplierOptions,
+  onFilterChange,
+  onReset,
+}: {
+  idPrefix: string
+  filters: WorkOrderFilterValues
+  loadBuyerOptions: WorkOrderOptionLoader
+  loadJobOptions: WorkOrderOptionLoader
+  loadSupplierOptions: WorkOrderOptionLoader
+  onFilterChange: (next: WorkOrderFilterValues) => void
+  onReset: () => void
+}) {
+  const [picked, setPicked] = useState<Record<LookupKey, AppComboboxOption | null>>({
+    buyerId: null,
+    jobId: null,
+    factoryId: null,
+  })
+
+  // A picked option shows only while it is the one filtered by, so Reset and an organization switch clear it too.
+  function lookup(key: LookupKey, label: string, placeholder: string, loadItems: WorkOrderOptionLoader, noun: string) {
+    const id = `${idPrefix}${key}`
+    const value = picked[key]?.value === filters[key] ? picked[key] : null
+    return {
+      id,
+      label,
+      kind: "custom" as const,
+      control: (
+        <AppCombobox
+          value={value}
+          onValueChange={(option) => {
+            setPicked((current) => ({ ...current, [key]: option }))
+            onFilterChange({ ...filters, [key]: option?.value ?? "" })
+          }}
+          loadItems={loadItems}
+          initialLimit={10}
+          searchLimit={10}
+          inputProps={{ id }}
+          placeholder={placeholder}
+          loadingMessage={`Loading ${noun}...`}
+          emptyMessage={`No ${noun} match your search.`}
+          showClear={Boolean(filters[key])}
+          inputClassName={CONTROL_CLASS}
+          contentClassName="rounded-lg"
+        />
+      ),
+    }
+  }
+
+  function day(key: "fromWoDate" | "toWoDate", label: string) {
+    const id = `${idPrefix}${key}`
+    return {
+      id,
+      label,
+      kind: "custom" as const,
+      control: (
+        <AppDatePicker
+          id={id}
+          value={filters[key]}
+          onValueChange={(value) => onFilterChange({ ...filters, [key]: value })}
+          className={CONTROL_CLASS}
+        />
+      ),
+    }
+  }
+
+  return (
+    <AppDataFilterForm
+      fields={[
+        {
+          id: `${idPrefix}woNo`,
+          label: "WO Number",
+          kind: "text",
+          value: filters.woNo,
+          placeholder: "Input WO number",
+          onValueChange: (woNo) => onFilterChange({ ...filters, woNo }),
+        },
+        {
+          id: `${idPrefix}poNo`,
+          label: "PO Number",
+          kind: "text",
+          value: filters.poNo,
+          placeholder: "Input PO number",
+          onValueChange: (poNo) => onFilterChange({ ...filters, poNo }),
+        },
+        lookup("buyerId", "Buyer", "All buyers", loadBuyerOptions, "buyers"),
+        lookup("jobId", "Job", "All jobs", loadJobOptions, "jobs"),
+        lookup("factoryId", "Factory", "All factories", loadSupplierOptions, "factories"),
+        day("fromWoDate", "WO Date From"),
+        day("toWoDate", "WO Date To"),
+        {
+          id: `${idPrefix}status`,
+          label: "Status",
+          kind: "select",
+          value: filters.status || ALL_VALUE,
+          placeholder: "All statuses",
+          options: [
+            { value: ALL_VALUE, label: "All statuses" },
+            ...Object.entries(WORK_ORDER_STATUS_LABELS).map(([value, label]) => ({ value, label })),
+          ],
+          onValueChange: (value) => onFilterChange({ ...filters, status: value === ALL_VALUE ? "" : value }),
+        },
+      ]}
+      debounceMs={FILTER_DEBOUNCE_MS}
+      onReset={onReset}
+    />
+  )
+}
