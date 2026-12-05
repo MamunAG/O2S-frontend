@@ -1,7 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useMemo, useState } from "react"
-import { ClipboardPen, Loader2 } from "lucide-react"
+import { ClipboardPen, ExternalLink, Loader2 } from "lucide-react"
 import { toast } from "sonner"
 import type { ColumnDef } from "@tanstack/react-table"
 
@@ -69,6 +69,9 @@ function Stat({ label, value, hint }: { label: string; value: string; hint?: str
     </div>
   )
 }
+
+// The TNA screen (lib/module-navigation.ts, Merchandising › TNA).
+const TNA_PAGE_HREF = "/merchandising/production/tna"
 
 /** A TNA task's actual date: a date picker for a user who may update, else the day as text. */
 function ActualDateCell({
@@ -312,27 +315,40 @@ function OrderStatusDetailBody({ ctx, orderKey, access, refreshVersion, onClose,
                 </div>
               ) : null}
 
-              <div role="tablist" aria-label="Order details" className="flex flex-wrap gap-1">
-                {TABS.map((item) => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={tab === item.id}
-                    onClick={() => setTab(item.id)}
-                    className={cn(
-                      "rounded-lg border px-3 py-1 text-xs font-medium transition-colors",
-                      tab === item.id
-                        ? "border-blue-500 bg-blue-500/10 text-blue-700 dark:text-blue-300"
-                        : "border-slate-200 text-slate-600 hover:bg-slate-100 dark:border-white/10 dark:text-slate-300 dark:hover:bg-white/10",
-                    )}
-                  >
-                    {item.label}
-                    {item.id === "tna" && row && row.overdueTasks > 0 ? (
-                      <span className="ml-1 text-red-600 dark:text-red-300">({row.overdueTasks})</span>
-                    ) : null}
-                  </button>
-                ))}
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div role="tablist" aria-label="Order details" className="flex flex-wrap gap-1">
+                  {TABS.map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={tab === item.id}
+                      onClick={() => setTab(item.id)}
+                      className={cn(
+                        "rounded-lg border px-3 py-1 text-xs font-medium transition-colors",
+                        tab === item.id
+                          ? "border-blue-500 bg-blue-500/10 text-blue-700 dark:text-blue-300"
+                          : "border-slate-200 text-slate-600 hover:bg-slate-100 dark:border-white/10 dark:text-slate-300 dark:hover:bg-white/10",
+                      )}
+                    >
+                      {item.label}
+                      {item.id === "tna" && row && row.overdueTasks > 0 ? (
+                        <span className="ml-1 text-red-600 dark:text-red-300">({row.overdueTasks})</span>
+                      ) : null}
+                    </button>
+                  ))}
+                </div>
+                {/* The TNA screen, where the TNA's tasks and planned dates are set, in a new tab. */}
+                <a
+                  href={TNA_PAGE_HREF}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  title="Open the TNA page in a new tab"
+                  className="inline-flex items-center gap-1 text-xs font-medium text-blue-700 underline-offset-2 hover:underline dark:text-blue-300"
+                >
+                  TNA page
+                  <ExternalLink className="size-3" />
+                </a>
               </div>
 
               {tab === "tna" ? (
@@ -343,7 +359,7 @@ function OrderStatusDetailBody({ ctx, orderKey, access, refreshVersion, onClose,
                     getRowId={(task) => task.tnaDetailId}
                     columnResizeStorageKey="order-status-tna"
                     columnClassNames={{ task: `${CELL} w-48`, planned: `${CELL} w-28`, actual: `${CELL} w-40`, state: `${CELL} w-24`, daysLate: `${NUM_CELL} w-20`, doneBy: `${CELL} w-32` }}
-                    emptyState={<p className="p-6 text-center text-xs text-slate-500">এই জবের কোনো TNA নেই। TNA পেজে TNA তৈরি করুন।</p>}
+                    emptyState={<p className="p-6 text-center text-xs text-slate-500">এই জবের কোনো TNA নেই। TNA page লিংক থেকে TNA তৈরি করুন।</p>}
                   />
                   <p className="text-[11px] text-slate-500 dark:text-slate-400">
                     Actual-এ কাজ শেষের দিনটি বেছে নিন; আবার একই দিনে ক্লিক করলে মুছে যায় (কাজ বাকি)। ভবিষ্যতের দিন দেওয়া যায় না।

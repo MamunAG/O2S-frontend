@@ -320,9 +320,10 @@ async function refreshAccessToken(original: FetchFn): Promise<boolean> {
 async function sendToO2s(original: FetchFn, path: string, init: RequestInit, allowRefresh = true): Promise<Response> {
   const headers = new Headers(init.headers)
   headers.delete("x-organization-id")
-  // The factory chosen in the top bar and the page's menu: the backend scopes the factory-based screens by them.
+  // The factory chosen in the top bar and the page's menu: the backend scopes the factory-based screens by them. A
+  // page that picks its own factory (Order Status's Factory filter) sends it, and it is kept.
   const factoryId = readSelectedFactoryId()
-  if (factoryId) headers.set("x-factory-id", factoryId)
+  if (factoryId && !headers.has("x-factory-id")) headers.set("x-factory-id", factoryId)
   const menuName = currentPageMenuName()
   if (menuName) headers.set("x-menu-name", menuName)
   const token = window.localStorage.getItem("access_token")

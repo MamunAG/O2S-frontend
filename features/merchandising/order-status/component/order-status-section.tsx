@@ -52,8 +52,8 @@ export function EmptyState({
   onAction?: () => void
 }) {
   return (
-    <div className="flex min-h-80 flex-col items-center justify-center rounded-3xl border border-dashed border-slate-200 bg-white/75 px-6 py-12 text-center shadow-[0_20px_80px_rgba(15,23,42,0.06)] backdrop-blur dark:border-white/10 dark:bg-slate-950/60">
-      <div className="flex size-12 items-center justify-center rounded-2xl bg-slate-900 text-white dark:bg-white dark:text-slate-900">
+    <div className="flex min-h-80 flex-col items-center justify-center rounded-lg border border-dashed border-slate-200 bg-white/75 px-6 py-12 text-center shadow-[0_20px_80px_rgba(15,23,42,0.06)] backdrop-blur dark:border-white/10 dark:bg-slate-950/60">
+      <div className="flex size-12 items-center justify-center rounded-lg bg-slate-900 text-white dark:bg-white dark:text-slate-900">
         <ClipboardList className="size-5" />
       </div>
       <h3 className="mt-4 text-lg font-semibold text-slate-950 dark:text-white">{title}</h3>
@@ -332,7 +332,7 @@ export function OrderStatusSection({
       }}
       filters={filters}
       renderMobileItem={(row) => (
-        <article className="space-y-3 rounded-2xl border border-slate-200/70 bg-white/90 p-4 shadow-sm dark:border-white/10 dark:bg-white/3">
+        <article className="space-y-3 rounded-lg border border-slate-200/70 bg-white/90 p-4 shadow-sm dark:border-white/10 dark:bg-white/3">
           <div className="flex items-start justify-between gap-3">
             <button type="button" className="min-w-0 flex-1 text-left" onClick={() => onOpen(row)}>
               <p className="truncate text-sm font-semibold text-slate-950 dark:text-slate-50">

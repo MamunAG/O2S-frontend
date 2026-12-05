@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useCallback, useState } from "react"
 
 import {
   AppCombobox,
@@ -21,11 +21,16 @@ const ALL_VALUE = "__all__"
 const CONTROL_CLASS = "h-7 w-full min-w-0 rounded-md text-xs"
 
 /**
- * The Order Status filter row: every filter is an `OrderStatusParams` property. The PO number applies once typing
- * pauses, a picker, a date or the status at once; a new buyer clears the job and the style (they are the buyer's).
+ * The Order Status filter row: every filter is an `OrderStatusParams` property, the factory excepted (it is sent as
+ * x-factory-id, which the API scopes the screen by). The factory starts on the one selected in the top bar (the
+ * logged-in factory) and lists the user's own factories; a new factory clears the job (it is the factory's). The PO
+ * number applies once typing pauses, a picker, a date or the status at once; a new buyer clears the job and the style
+ * (they are the buyer's).
  */
 export function OrderStatusFilters({
   filters,
+  factoryOptions,
+  loggedInFactoryId,
   loadBuyerOptions,
   loadJobOptions,
   loadStyleOptions,
@@ -33,6 +38,10 @@ export function OrderStatusFilters({
   onReset,
 }: {
   filters: OrderStatusFilterValues
+  /** The user's factories in the organization (the top bar's list). */
+  factoryOptions: AppComboboxOption[]
+  /** The factory selected in the top bar: shown while no other factory is picked. */
+  loggedInFactoryId: string
   loadBuyerOptions: OrderStatusOptionLoader
   loadJobOptions: OrderStatusOptionLoader
   loadStyleOptions: OrderStatusOptionLoader
@@ -79,9 +88,44 @@ export function OrderStatusFilters({
     }
   }
 
+  const factoryId = filters.factoryId || loggedInFactoryId
+  const factoryValue = factoryOptions.find((option) => option.value === factoryId) ?? null
+  const loadFactoryOptions = useCallback(
+    async ({ query }: AppComboboxLoadParams) => {
+      const needle = query.trim().toLowerCase()
+      return {
+        items: needle ? factoryOptions.filter((option) => option.label.toLowerCase().includes(needle)) : factoryOptions,
+        hasNextPage: false,
+      }
+    },
+    [factoryOptions],
+  )
+
   return (
     <AppDataFilterForm
       fields={[
+        {
+          id: "orderStatusFilter-factoryId",
+          label: "Factory",
+          kind: "custom",
+          control: (
+            <AppCombobox
+              value={factoryValue}
+              onValueChange={(option) => {
+                const next = option?.value && option.value !== loggedInFactoryId ? option.value : ""
+                if (next === filters.factoryId) return
+                onFilterChange({ ...filters, factoryId: next, jobId: "" })
+              }}
+              loadItems={loadFactoryOptions}
+              inputProps={{ id: "orderStatusFilter-factoryId" }}
+              placeholder="Select factory"
+              loadingMessage="Loading factories..."
+              emptyMessage="No factory matches your search."
+              showClear={Boolean(filters.factoryId)}
+              inputClassName={CONTROL_CLASS}
+            />
+          ),
+        },
         lookup("buyerId", "Buyer", "All buyers", loadBuyerOptions, "buyers"),
         lookup("jobId", "Job", "All jobs", loadJobOptions, "jobs"),
         {

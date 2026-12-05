@@ -107,6 +107,8 @@ export type OrderKey = { jobId: string; poId: string; styleId: string }
 
 /** Only properties of the backend's OrderStatusParams ("" = no filter). */
 export type OrderStatusFilterValues = {
+  /** The factory whose jobs are listed; "" = the one selected in the top bar (the logged-in factory). */
+  factoryId: string
   buyerId: string
   jobId: string
   poNo: string
@@ -117,6 +119,7 @@ export type OrderStatusFilterValues = {
 }
 
 export const EMPTY_FILTERS: OrderStatusFilterValues = {
+  factoryId: "",
   buyerId: "",
   jobId: "",
   poNo: "",

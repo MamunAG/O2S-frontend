@@ -3,13 +3,15 @@
 import { useCallback, useEffect, useMemo, useState } from "react"
 import { toast } from "sonner"
 
-import type { AppComboboxLoadParams } from "@/components/app-combobox"
+import type { AppComboboxLoadParams, AppComboboxOption } from "@/components/app-combobox"
 import { AppReportToolbar } from "@/components/app-report-toolbar"
 import { ModulePageHeader } from "@/components/module-page-header"
 import { Card, CardContent } from "@/components/ui/card"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { fetchCurrentMenuPermission } from "@/features/iam/menu-permissions/menu-permission.service"
 import { endSession, parseStoredAuthUser } from "@/lib/auth-session"
+import { readSelectedFactoryId } from "@/lib/factory-selection"
+import { loadMyFactories } from "@/lib/my-factories"
 import { readSelectedOrganizationId, SELECTED_ORGANIZATION_CHANGED_EVENT } from "@/lib/organization-selection"
 import { cn } from "@/lib/utils"
 
@@ -91,12 +93,12 @@ function PageSkeleton() {
       </Card>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
         {Array.from({ length: 6 }, (_, index) => (
-          <div key={index} className="h-16 rounded-2xl bg-slate-200 dark:bg-slate-800" />
+          <div key={index} className="h-16 rounded-lg bg-slate-200 dark:bg-slate-800" />
         ))}
       </div>
       <Card className={CARD_CLASS}>
         <CardContent className="p-6">
-          <div className="h-72 rounded-2xl bg-slate-100 dark:bg-slate-900" />
+          <div className="h-72 rounded-lg bg-slate-100 dark:bg-slate-900" />
         </CardContent>
       </Card>
     </>
@@ -136,7 +138,7 @@ function SummaryTiles({
           </>
         )
         const className = cn(
-          "min-w-0 rounded-2xl border bg-white/85 px-3 py-2 text-left shadow-sm backdrop-blur dark:bg-slate-950/75",
+          "min-w-0 rounded-lg border bg-white/85 px-3 py-2 text-left shadow-sm backdrop-blur dark:bg-slate-950/75",
           selected ? "border-blue-500 ring-1 ring-blue-500/40" : "border-slate-200/70 dark:border-white/10",
         )
         return clickable ? (
@@ -178,8 +180,20 @@ export function OrderStatusWorkspace({ apiUrl }: { apiUrl: string }) {
   const [progressTarget, setProgressTarget] = useState<OrderProgressTarget | null>(null)
 
   const organizationId = selectedOrganizationId || undefined
-  // Stable while the organization stays, so the dialogs' effects do not reload on every render.
-  const ctx = useMemo<ApiContext>(() => ({ apiUrl, organizationId: selectedOrganizationId }), [apiUrl, selectedOrganizationId])
+  // The Factory filter's choice goes as x-factory-id on every call of the page (list, export, job picker, dialogs);
+  // none = the top bar's factory. Stable while both stay, so the dialogs' effects do not reload on every render.
+  const filterFactoryId = filters.factoryId
+  const ctx = useMemo<ApiContext>(
+    () => ({ apiUrl, organizationId: selectedOrganizationId, factoryId: filterFactoryId || undefined }),
+    [apiUrl, filterFactoryId, selectedOrganizationId],
+  )
+  // The factory selected in the top bar (the logged-in factory) and the user's factories for the Factory filter.
+  const loggedInFactoryId = typeof window === "undefined" ? "" : readSelectedFactoryId(selectedOrganizationId)
+  const [factoryList, setFactoryList] = useState<{ organizationId: string; options: AppComboboxOption[] } | null>(null)
+  const factoryOptions = useMemo(
+    () => (factoryList?.organizationId === selectedOrganizationId ? factoryList.options : []),
+    [factoryList, selectedOrganizationId],
+  )
 
   const accessKey = JSON.stringify([organizationId, refreshVersion])
   const [loadedAccess, setLoadedAccess] = useState<{ key: string; rules: OrderStatusAccessRules; error: string } | null>(null)
@@ -249,6 +263,25 @@ export function OrderStatusWorkspace({ apiUrl }: { apiUrl: string }) {
   }, [accessKey, apiUrl, handleAuthFailure, organizationId, readToken])
 
   const canLoad = loadedAccess?.key === accessKey && loadedAccess.rules.canView
+
+  // The user's factories (the top bar's list, cached for a minute) for the Factory filter.
+  useEffect(() => {
+    if (!selectedOrganizationId) return
+    let cancelled = false
+    void loadMyFactories(selectedOrganizationId).then((mine) => {
+      if (cancelled) return
+      setFactoryList({
+        organizationId: selectedOrganizationId,
+        options: (mine?.factories ?? []).map((factory) => ({
+          value: factory.id,
+          label: factory.displayName?.trim() || factory.name,
+        })),
+      })
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [selectedOrganizationId])
 
   // Loads the page and the summary tiles; a newer request cancels the older one's result.
   useEffect(() => {
@@ -399,6 +432,8 @@ export function OrderStatusWorkspace({ apiUrl }: { apiUrl: string }) {
                   filters={
                     <OrderStatusFilters
                       filters={filters}
+                      factoryOptions={factoryOptions}
+                      loggedInFactoryId={loggedInFactoryId}
                       loadBuyerOptions={buyerOptions}
                       loadJobOptions={jobOptions}
                       loadStyleOptions={styleOptions}

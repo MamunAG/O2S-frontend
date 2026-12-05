@@ -294,7 +294,7 @@ function OrderProgressForm({ ctx, target, access, onClose, onSaved, onAuthFailur
               <Skeleton className="h-8 w-full rounded-lg" />
             </div>
           ) : lines.length > 0 ? (
-            <div className="min-w-0 overflow-x-auto rounded-xl border border-slate-200 [contain:inline-size] dark:border-white/10">
+            <div className="min-w-0 overflow-x-auto rounded-md border border-slate-200 [contain:inline-size] dark:border-white/10">
               <table className="table-fixed border-collapse text-xs" style={grid.tableStyle}>
                 {grid.colGroup}
                 <thead className="bg-slate-50 dark:bg-white/5">
@@ -350,7 +350,7 @@ function OrderProgressForm({ ctx, target, access, onClose, onSaved, onAuthFailur
               </table>
             </div>
           ) : !loadError ? (
-            <p className="rounded-xl border border-dashed border-slate-200 px-4 py-6 text-center text-xs text-slate-500 dark:border-white/10">
+            <p className="rounded-md border border-dashed border-slate-200 px-4 py-6 text-center text-xs text-slate-500 dark:border-white/10">
               No colours on the job lines.
             </p>
           ) : null}
