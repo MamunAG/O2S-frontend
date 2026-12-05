@@ -517,6 +517,8 @@ export const MODULE_NAVIGATION: ModuleNavigationItem[] = [
               {
                 label: "Status",
                 href: "/merchandising/production/orders/status",
+                // The page and its API check the O2S menu "Order Status" (OrderStatusEndpoints.menuName).
+                permissionMenuName: "Order Status",
               },
             ],
           },

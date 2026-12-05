@@ -22,7 +22,7 @@ accessories locks (ClickERP port leftovers).
 | Id | Item | Notes | Status |
 |----|------|-------|--------|
 | M-01 | Fabric Source, Special Treatment, Technical Sheet setup pages | Pages on the existing APIs: `/merchandising/masters/fabric-sources`, `/special-treatments`, `/technical-sheets` (sidebar: Fabric Source Setup, Special Treatment Setup, Technical Sheet Entry). | done (2026-12-04) |
-| M-02 | "Work Orders" and "Order Status" menus | In the sidebar (`/merchandising/production/orders/work-orders`, `/status`) but fall through to the `[...slug]` placeholder page. See M-10 and M-11. | todo |
+| M-02 | "Work Orders" and "Order Status" menus | In the sidebar (`/merchandising/production/orders/work-orders`, `/status`) but fell through to the `[...slug]` placeholder page. See M-10 and M-11. Order Status done 2026-12-05 (M-11); Work Orders still the placeholder. | in progress |
 
 ## Pre-order / development
 
@@ -46,7 +46,7 @@ accessories locks (ClickERP port leftovers).
 
 | Id | Item | Notes | Status |
 |----|------|-------|--------|
-| M-11 | Order status / production follow-up | Daily cutting / sewing / finishing / packing quantities per PO against plan, delay flags, tied to TNA. Fills the "Order Status" placeholder (M-02). Backend done 2026-12-04 (`/merchandising/order-status`: progress per colour per day, TNA actual dates, status ON_TRACK / AT_RISK / DELAYED / SHIPPED); page to build. | in progress |
+| M-11 | Order status / production follow-up | Daily cutting / sewing / finishing / packing quantities per PO against plan, delay flags, tied to TNA. Fills the "Order Status" placeholder (M-02). Backend done 2026-12-04 (`/merchandising/order-status`: progress per colour per day, TNA actual dates, status ON_TRACK / AT_RISK / DELAYED / SHIPPED); page done 2026-12-05 (`/merchandising/production/orders/status`: summary tiles, filtered list with Excel export / print, detail dialog with TNA actual dates, progress log and colour / size breakdown, daily progress dialog per colour). | done |
 | M-12 | Quality inspections | Inline / mid / final (AQL), defect list, inspector, result, pass / fail per shipment. | todo |
 | M-13 | Order amendments | Tracked quantity / price / delivery changes with buyer confirmation history. | todo |
 

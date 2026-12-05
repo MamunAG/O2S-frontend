@@ -306,6 +306,10 @@ export const merchandisingRules: O2sRule[] = [
   }),
 
   // --- TNA ---
+  // Order Status calls its O2S routes directly (features/merchandising/order-status/order-status.api.ts); only the
+  // .xlsx export needs a rule, so the file passes through instead of being read as JSON.
+  { methods: ["GET"], match: /^\/api\/v1\/[^/]+\/merchandising\/order-status\/export$/, file: true },
+
   ...crudRules("tna", `${MERCH}/tna`, {
     label: "This TNA",
     fromO2s: tnaFromO2s,

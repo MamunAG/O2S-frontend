@@ -98,18 +98,21 @@ export function isO2sPage(value: unknown): value is O2sPage {
   return isRecord(value) && Array.isArray(value.data) && typeof value.totalItems === "number"
 }
 
-/** O2S page -> code-crafter `{ items, meta }` (extra fields, e.g. unreadCount, are kept). */
+/**
+ * O2S page -> code-crafter `{ items, meta }` (extra fields, e.g. unreadCount, are kept). A page's `metaData` (Order
+ * Status's summary tiles) is kept when the API sends one.
+ */
 export function toCodeCrafterPage(page: O2sPage, query?: URLSearchParams) {
   const limit = page.pageSize ?? (Number(query?.get("limit") ?? query?.get("pageSize") ?? 0) || page.data.length)
   const current = page.pageNumber ?? (Number(query?.get("page") ?? query?.get("pageNumber") ?? 1) || 1)
   const totalPages = page.totalPages || (limit ? Math.ceil(page.totalItems / limit) : 1)
-  const { data, totalItems, pageNumber, pageSize, totalPages: _t, metaData: _m, ...rest } = page as O2sPage & Record<string, unknown>
+  const { data, totalItems, pageNumber, pageSize, totalPages: _t, metaData, ...rest } = page as O2sPage & Record<string, unknown>
   void pageNumber
   void pageSize
   void _t
-  void _m
   return {
     ...rest,
+    ...(metaData != null ? { metaData } : {}),
     items: data,
     meta: {
       total: totalItems,
