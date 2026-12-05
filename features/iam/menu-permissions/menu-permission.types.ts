@@ -57,7 +57,7 @@ export type MenuFactoryChoice = {
 export type MenuFactoryLimits = {
   /** The factories a limit can name: the user's own (all of the organization's for an admin). */
   choices: MenuFactoryChoice[]
-  /** The menus that work per factory (Employee Setup, Payroll Processing, Job, Order Placement, Create Budget, Order Status). */
+  /** The menus that work per factory (Employee Setup, Payroll Processing, Job, Order Placement, Create Budget, Order Status, Work Order). */
   scopedMenuIds: string[]
   /** menuId -> factory ids; a missing or empty list = every factory the user has. */
   limits: Record<string, string[]>

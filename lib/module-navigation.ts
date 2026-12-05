@@ -511,8 +511,10 @@ export const MODULE_NAVIGATION: ModuleNavigationItem[] = [
                 permissionMenuName: "Order Placement",
               },
               {
-                label: "Work orders",
+                label: "Work Orders",
                 href: "/merchandising/production/orders/work-orders",
+                // The page and its API check the O2S menu "Work Order" (WorkOrderEndpoints.menuName).
+                permissionMenuName: "Work Order",
               },
               {
                 label: "Status",

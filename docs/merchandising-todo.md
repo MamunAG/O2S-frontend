@@ -22,7 +22,7 @@ accessories locks (ClickERP port leftovers).
 | Id | Item | Notes | Status |
 |----|------|-------|--------|
 | M-01 | Fabric Source, Special Treatment, Technical Sheet setup pages | Pages on the existing APIs: `/merchandising/masters/fabric-sources`, `/special-treatments`, `/technical-sheets` (sidebar: Fabric Source Setup, Special Treatment Setup, Technical Sheet Entry). | done (2026-12-04) |
-| M-02 | "Work Orders" and "Order Status" menus | In the sidebar (`/merchandising/production/orders/work-orders`, `/status`) but fell through to the `[...slug]` placeholder page. See M-10 and M-11. Order Status done 2026-12-05 (M-11); Work Orders still the placeholder. | in progress |
+| M-02 | "Work Orders" and "Order Status" menus | In the sidebar (`/merchandising/production/orders/work-orders`, `/status`) but fell through to the `[...slug]` placeholder page. See M-10 and M-11. Order Status done 2026-12-05 (M-11); Work Orders done 2026-12-05 (M-10). | done |
 
 ## Pre-order / development
 
@@ -40,7 +40,7 @@ accessories locks (ClickERP port leftovers).
 |----|------|-------|--------|
 | M-08 | Vendor (factory) profile & compliance | Capacity, product categories, audits (BSCI, WRAP, Sedex, Accord), certificate expiry, vendor rating. | todo |
 | M-09 | Factory quotation comparison | Several factories quote the same style, one is chosen (Order Placement picks a factory directly today). | todo |
-| M-10 | Factory PO / work order document | Printable / PDF order to the factory with terms. Fills the "Work Orders" placeholder (M-02). | todo |
+| M-10 | Factory PO / work order document | Printable / PDF order to the factory with terms. Fills the "Work Orders" placeholder (M-02). Backend done 2026-12-05 (`/merchandising/work-order`: made from an order placement, a placement line's quantity split over work orders but never exceeded, number from the "Work Order" format `WO-<serial>`, DRAFT -> ISSUED -> ACKNOWLEDGED / CANCELLED, a change after issue is a revision with a reason, PDF letterhead document, Excel, list export); page done 2026-12-05 (`/merchandising/production/orders/work-orders`: filtered list with Export, editor with keyboard line grid, terms, revisions, issue / acknowledge / cancel, PDF / Excel downloads, deleted drafts). | done |
 
 ## Execution / follow-up
 

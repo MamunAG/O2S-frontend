@@ -29,8 +29,11 @@ export { loadBuyerOptions, loadStyleOptions, saveBlob } from "@/features/merchan
 
 const ROOT = "/merchandising/order-status"
 
+// The factory is not a query parameter: it goes as x-factory-id (ctx.factoryId), which the API scopes the screen by.
 function filterQuery(filters: OrderStatusFilterValues): Query {
-  return { ...filters }
+  const query: Query = { ...filters }
+  delete query.factoryId
+  return query
 }
 
 export async function fetchOrderStatusPage(
@@ -55,7 +58,9 @@ export async function downloadOrderStatusExport(ctx: ApiContext, filters: OrderS
   Object.entries(filterQuery(filters)).forEach(([key, value]) => {
     if (value) url.searchParams.set(key, String(value))
   })
-  const response = await fetch(url, { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" })
+  const headers: Record<string, string> = { Authorization: `Bearer ${token}` }
+  if (ctx.factoryId) headers["x-factory-id"] = ctx.factoryId
+  const response = await fetch(url, { headers, cache: "no-store" })
   if (response.status === 401) throw new Error("Your session expired. Please sign in again.")
   const contentType = response.headers.get("Content-Type") ?? ""
   if (!response.ok || contentType.includes("json")) {
@@ -107,12 +112,12 @@ export const setTnaActualDate = (ctx: ApiContext, tnaDetailId: string, actualDat
     fallback: "Unable to save the task's actual date.",
   })
 
-/** The jobs of the factory selected in the top bar (and of the buyer, when one is picked), by job number. */
+/** The jobs of the filtered factory (else the top bar's; and of the buyer, when one is picked), by job number. */
 export const loadJobOptions = (ctx: ApiContext, p: LoadParams, buyerId?: string) =>
   selectOptions(ctx, "/merchandising/job", (r) => String(r.jobNo ?? ""), {
     jobNo: p.query,
     buyerId: buyerId || undefined,
-    factoryId: readSelectedFactoryId() || undefined,
+    factoryId: ctx.factoryId || readSelectedFactoryId() || undefined,
     pageNumber: p.page,
     pageSize: p.limit,
   })

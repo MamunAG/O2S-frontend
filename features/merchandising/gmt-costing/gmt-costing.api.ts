@@ -18,7 +18,11 @@ import type {
   StyleInfo,
 } from "./gmt-costing.types"
 
-export type ApiContext = { apiUrl: string; organizationId: string }
+/**
+ * `factoryId`: a page that lets the user pick the factory it works in (Order Status's Factory filter) sends it as
+ * x-factory-id instead of the top bar's; the API checks the user may use the screen there.
+ */
+export type ApiContext = { apiUrl: string; organizationId: string; factoryId?: string }
 
 type Envelope<T> = { success?: boolean; message?: string | string[]; data?: T }
 export type Query = Record<string, string | number | boolean | null | undefined>
@@ -55,6 +59,7 @@ export async function request<T>(
   options: { method?: string; body?: unknown; query?: Query; fallback?: string } = {},
 ): Promise<T> {
   const headers = new Headers({ Authorization: `Bearer ${token()}`, Accept: "application/json" })
+  if (ctx.factoryId) headers.set("x-factory-id", ctx.factoryId)
   let body: BodyInit | undefined
   if (options.body instanceof FormData) body = options.body
   else if (options.body !== undefined) {
