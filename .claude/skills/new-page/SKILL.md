@@ -614,23 +614,35 @@ active section **and** the deleted section — new or existing.
 - Reference: `features/app-config/factory/component/active-factory-section.tsx` and `deleted-factory-section.tsx`
   (2026-12-04); the templates use the helper.
 
-**R28 — Every table column can be resized.** Set 2026-12-04 at the user's request. Every table on every page — the
-index tables (active and deleted sections), and the tables in dialogs, grids, reports and upload reports — new or
-existing: the user drags a column's right edge to make it wider or narrower.
+**R28 — Every table column can be resized: every table inside a page, no exceptions.** Set 2026-12-04 at the user's
+request; restated 2026-12-05 ("all table inside page should have column resize option"). Every table on every page —
+the index tables (active and deleted sections), and every table inside the page, its dialogs, editors, grids, reports,
+upload reports, detail / summary / history tables and pickers — new or existing: the user drags a column's right edge
+to make it wider or narrower.
+- **What counts as a table**: anything rendered as rows and columns with a header row (`AppDataTable`, `<table>`,
+  shadcn `<Table>`, a CSS grid laid out as a table). Editable or read-only, big or a three-row summary, on a page or in
+  a dialog: each one resizes. Only a mobile card list (no columns) is not a table.
+- **When a page is touched, every table in it is brought to R28** in the same change ("Applying the rules"), not only
+  the table the request was about; a table that still can't resize is listed as a break in the page's report.
 - **Index tables get it from the shared table** (R1): `AppDataSection` → `AppDataTable` has `enableColumnResizing`
   on by default, with a drag handle on each header, a min / max width, and the widths kept per page and column set
   in `localStorage` (`app-data-table:column-widths:…`). Never pass `enableColumnResizing={false}`.
 - **Only `select` / `selection` / `actions` stay fixed** (`DEFAULT_NON_RESIZABLE_COLUMN_IDS`): a checkbox or the
   row's action menu has nothing to widen. Don't add other ids to `nonResizableColumnIds`.
 - **Other tables use the shared table too**: a list or read-only grid in a dialog or a report is an `AppDataTable`
-  (it resizes); a hand-written `<table>` / shadcn `<Table>` is not resizable and is not added. An editable entry grid
-  that must stay hand-written (keyboard grids such as GMT costing / budget details) gets the same handle from
+  (it resizes); a new hand-written `<table>` / shadcn `<Table>` without resize handles is never added. A table that must
+  stay hand-written — an editable entry grid (keyboard grids such as GMT costing / budget details, Job's PO Details), or
+  an existing read-only table whose layout `AppDataTable` cannot give (grouped headers, a report laid out for print) —
+  gets the same handle from
   `components/app-grid-column-resize.tsx` (R1; never a hand-written one): `useAppGridColumnWidths("<grid id>",
   COLUMNS)` with each column's id and default width (`resizable: false` for a toggle / checkbox / the row actions),
   the table `table-fixed` with `style={grid.tableStyle}` and `{grid.colGroup}` first inside it, and each header cell
   `cn(TH_CLASS, APP_GRID_HEADER_CELL_CLASS)` ending in `{grid.handle("<column id>")}`. Widths are kept per grid id in
   `localStorage` (`app-grid:column-widths:v1:…`); double-click a handle for the default width. Never a grid whose
   columns can't be widened.
+- **No switch-off**: `enableColumnResizing={false}` and a hand-written table without handles are R28 breaks (Exchange
+  Rates still passes it for its pinned columns: fix it when the page is touched, with the pinned offsets computed from
+  the widths as below).
 - A pinned (sticky) column keeps its offset after a resize: compute `left` from the widths, not a fixed class.
 - Resizing never widens the page (R25): the table scrolls sideways inside its card.
 - References: `components/app-data-table.tsx` (the handle, limits and saved widths); any index table, e.g. Factory;
