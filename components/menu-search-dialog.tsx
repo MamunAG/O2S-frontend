@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { ChevronRight, Search } from "lucide-react"
+import { ChevronRight, Search, X } from "lucide-react"
 import { useRouter } from "next/navigation"
 
 import { Badge } from "@/components/ui/badge"
@@ -310,19 +310,33 @@ export function MenuSearchDialog() {
                   </Badge>
                 </div>
               </div>
-              <div className="hidden shrink-0 items-center gap-2 sm:flex">
+              <div className="flex shrink-0 items-center gap-2">
                 <Badge
                   variant="outline"
-                  className="border-slate-200 bg-white text-[10px] text-slate-500 dark:border-white/10 dark:bg-slate-950 dark:text-slate-400"
+                  className="hidden border-slate-200 bg-white text-[10px] text-slate-500 dark:border-white/10 dark:bg-slate-950 dark:text-slate-400 sm:inline-flex"
                 >
                   {resultCount} results
                 </Badge>
                 <Badge
                   variant="outline"
-                  className="border-slate-200 bg-white text-[10px] text-slate-500 dark:border-white/10 dark:bg-slate-950 dark:text-slate-400"
+                  className="hidden border-slate-200 bg-white text-[10px] text-slate-500 dark:border-white/10 dark:bg-slate-950 dark:text-slate-400 sm:inline-flex"
                 >
                   ESC
                 </Badge>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  onClick={() => {
+                    setOpen(false)
+                    setQuery("")
+                  }}
+                  aria-label="Close"
+                  title="Close (Esc)"
+                  className="size-8 rounded-full border border-slate-200 bg-white text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:border-white/10 dark:bg-slate-950 dark:text-slate-400 dark:hover:bg-white/10 dark:hover:text-white"
+                >
+                  <X className="size-4" aria-hidden="true" />
+                </Button>
               </div>
             </div>
           </div>
