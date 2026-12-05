@@ -55,6 +55,39 @@ import {
 import type { GmtCostingDetail, GmtFabricCost, StyleInfo } from "../gmt-costing.types"
 import { CELL_INPUT_CLASS, LookupCombobox, NumInput, TD_CLASS, TH_CLASS, formatNumber } from "./gmt-ui"
 import { PickLookupDialog } from "./pick-lookup-dialog"
+import { AppGridTable, AppGridTh, type AppGridColumn } from "@/components/app-grid-column-resize"
+
+// R28: every column resizes (checkbox and row actions excepted); default widths in px.
+const DETAIL_COLUMNS: AppGridColumn[] = [
+  { id: "sl", width: 80, resizable: false },
+  { id: "item", width: 224 },
+  { id: "size", width: 128 },
+  { id: "color", width: 128 },
+  { id: "fabricColor", width: 160 },
+  { id: "parts", width: 144 },
+  { id: "gsm", width: 96 },
+  { id: "dia", width: 96 },
+  { id: "form", width: 96 },
+  { id: "reqPcs", width: 96 },
+  { id: "reqDzn", width: 96 },
+  { id: "uom", width: 64 },
+  { id: "cost", width: 112 },
+  { id: "gmtW", width: 80 },
+  { id: "totPcs", width: 96 },
+  { id: "totDzn", width: 96 },
+  { id: "pricePcs", width: 96 },
+  { id: "priceDzn", width: 96 },
+  { id: "importCharge", width: 80 },
+  { id: "additional", width: 96 },
+  { id: "totalPricePcs", width: 96 },
+  { id: "totalPriceDzn", width: 96 },
+  { id: "colorWise", width: 64 },
+  { id: "showInBudget", width: 80 },
+  { id: "collarPct", width: 80 },
+  { id: "collarQty", width: 80 },
+  { id: "remarks", width: 176 },
+  { id: "actions", width: 32, resizable: false },
+]
 
 type Load = (params: AppComboboxLoadParams) => Promise<{ items: AppComboboxOption[]; hasNextPage: boolean }>
 
@@ -291,10 +324,10 @@ export function GmtDetailsGrid({
       </div>
 
       <div className="w-full max-w-full min-w-0 overflow-x-auto overscroll-x-contain rounded-md border border-slate-200/70 pb-2 [scrollbar-gutter:stable] dark:border-white/10">
-        <table className="w-full min-w-[2900px] border-collapse text-xs">
+        <AppGridTable gridId="gmt-costing-details" columns={DETAIL_COLUMNS} className="border-collapse text-xs">
           <thead className="bg-slate-50/80 dark:bg-white/5">
             <tr className="border-b">
-              <th rowSpan={2} className={cn(TH_CLASS, "w-20 min-w-20 sm:sticky sm:left-0 sm:z-10 bg-slate-50 dark:bg-[#17131d]")}>
+              <AppGridTh column="sl" rowSpan={2} className={cn(TH_CLASS, "sm:sticky sm:left-0 sm:z-10 bg-slate-50 dark:bg-[#17131d]")}>
                 <div className={cn("flex items-center gap-1.5", !readOnly && "pl-6")}>
                   <Checkbox
                     checked={allSelected ? true : selected.size ? "indeterminate" : false}
@@ -303,47 +336,47 @@ export function GmtDetailsGrid({
                   />
                   SL
                 </div>
-              </th>
-              <th rowSpan={2} className={cn(TH_CLASS, "min-w-56 sm:sticky sm:left-20 sm:z-10 bg-slate-50 dark:bg-[#17131d]")}>Fabric / Item</th>
-              <th rowSpan={2} className={cn(TH_CLASS, "min-w-32")}>Size</th>
-              <th rowSpan={2} className={cn(TH_CLASS, "min-w-32")}>Color</th>
-              <th rowSpan={2} className={cn(TH_CLASS, "min-w-40")}>Fabric Color</th>
-              <th rowSpan={2} className={cn(TH_CLASS, "min-w-36")}>
+              </AppGridTh>
+              <AppGridTh column="item" rowSpan={2} className={cn(TH_CLASS, "sm:sticky sm:left-20 sm:z-10 bg-slate-50 dark:bg-[#17131d]")}>Fabric / Item</AppGridTh>
+              <AppGridTh column="size" rowSpan={2} className={cn(TH_CLASS, "")}>Size</AppGridTh>
+              <AppGridTh column="color" rowSpan={2} className={cn(TH_CLASS, "")}>Color</AppGridTh>
+              <AppGridTh column="fabricColor" rowSpan={2} className={cn(TH_CLASS, "")}>Fabric Color</AppGridTh>
+              <AppGridTh column="parts" rowSpan={2} className={cn(TH_CLASS, "")}>
                 <span className="inline-flex items-center gap-1">
                   GMT Parts
                   <AppListPageLink href="/merchandising/masters/gmt-parts" label="GMT part" className="size-3.5 [&>svg]:size-3" />
                 </span>
-              </th>
-              <th rowSpan={2} className={cn(TH_CLASS, "w-24")}>Fabric GSM</th>
-              <th rowSpan={2} className={cn(TH_CLASS, "w-24")}>Finish Dia/ Width</th>
-              <th rowSpan={2} className={cn(TH_CLASS, "w-24")}>Fabric Form</th>
+              </AppGridTh>
+              <AppGridTh column="gsm" rowSpan={2} className={cn(TH_CLASS, "")}>Fabric GSM</AppGridTh>
+              <AppGridTh column="dia" rowSpan={2} className={cn(TH_CLASS, "")}>Finish Dia/ Width</AppGridTh>
+              <AppGridTh column="form" rowSpan={2} className={cn(TH_CLASS, "")}>Fabric Form</AppGridTh>
               <th colSpan={2} className={cn(TH_CLASS, "text-center")}>F. Req. Qty</th>
-              <th rowSpan={2} className={cn(TH_CLASS, "w-16")}>UOM</th>
-              <th rowSpan={2} className={cn(TH_CLASS, "w-28")}>Fabric Cost ($)</th>
-              <th rowSpan={2} className={cn(TH_CLASS, "w-20")} title="The sum of the row's GMT wastage (Wastage section)">GMT W%</th>
+              <AppGridTh column="uom" rowSpan={2} className={cn(TH_CLASS, "")}>UOM</AppGridTh>
+              <AppGridTh column="cost" rowSpan={2} className={cn(TH_CLASS, "")}>Fabric Cost ($)</AppGridTh>
+              <AppGridTh column="gmtW" rowSpan={2} className={cn(TH_CLASS, "")} title="The sum of the row's GMT wastage (Wastage section)">GMT W%</AppGridTh>
               <th colSpan={2} className={cn(TH_CLASS, "text-center")}>Total Fabric/Item Qty</th>
               <th colSpan={2} className={cn(TH_CLASS, "text-center")}>Fabric/Item Price ($)</th>
-              <th rowSpan={2} className={cn(TH_CLASS, "w-20")}>Import Charge (%)</th>
-              <th rowSpan={2} className={cn(TH_CLASS, "w-24")}>Import/ Additional Price ($)</th>
+              <AppGridTh column="importCharge" rowSpan={2} className={cn(TH_CLASS, "")}>Import Charge (%)</AppGridTh>
+              <AppGridTh column="additional" rowSpan={2} className={cn(TH_CLASS, "")}>Import/ Additional Price ($)</AppGridTh>
               <th colSpan={2} className={cn(TH_CLASS, "text-center")}>Total Item Price ($)</th>
-              <th rowSpan={2} className={cn(TH_CLASS, "w-16 text-center")}>Color Wise?</th>
-              <th rowSpan={2} className={cn(TH_CLASS, "w-20 text-center")}>Show Cost In Budget?</th>
-              <th rowSpan={2} className={cn(TH_CLASS, "w-20")}>Collar %</th>
-              <th rowSpan={2} className={cn(TH_CLASS, "w-20")}>Collar Qty</th>
-              <th rowSpan={2} className={cn(TH_CLASS, "min-w-44")}>Remarks</th>
-              <th rowSpan={2} className={cn(TH_CLASS, "w-8 px-0.5 sm:sticky sm:right-0 sm:z-10 bg-slate-50 dark:bg-[#17131d]")}>
+              <AppGridTh column="colorWise" rowSpan={2} className={cn(TH_CLASS, "text-center")}>Color Wise?</AppGridTh>
+              <AppGridTh column="showInBudget" rowSpan={2} className={cn(TH_CLASS, "text-center")}>Show Cost In Budget?</AppGridTh>
+              <AppGridTh column="collarPct" rowSpan={2} className={cn(TH_CLASS, "")}>Collar %</AppGridTh>
+              <AppGridTh column="collarQty" rowSpan={2} className={cn(TH_CLASS, "")}>Collar Qty</AppGridTh>
+              <AppGridTh column="remarks" rowSpan={2} className={cn(TH_CLASS, "")}>Remarks</AppGridTh>
+              <AppGridTh column="actions" rowSpan={2} className={cn(TH_CLASS, "px-0.5 sm:sticky sm:right-0 sm:z-10 bg-slate-50 dark:bg-[#17131d]")}>
                 <span className="sr-only">Actions</span>
-              </th>
+              </AppGridTh>
             </tr>
             <tr className="border-b">
-              <th className={cn(TH_CLASS, "w-24")} title="A">Pcs GMT</th>
-              <th className={cn(TH_CLASS, "w-24")} title="B = A x 12">Dzn GMT</th>
-              <th className={cn(TH_CLASS, "w-24")} title="D = A grown by GMT W%">Pcs GMT</th>
-              <th className={cn(TH_CLASS, "w-24")} title="E = B grown by GMT W%">Dzn GMT</th>
-              <th className={cn(TH_CLASS, "w-24")} title="F">Unit</th>
-              <th className={cn(TH_CLASS, "w-24")} title="G = F x 12">Dzn</th>
-              <th className={cn(TH_CLASS, "w-24")} title="H = D x F">Pcs GMT</th>
-              <th className={cn(TH_CLASS, "w-24")} title="I = E x G">Dzn GMT</th>
+              <AppGridTh column="reqPcs" className={cn(TH_CLASS, "")} title="A">Pcs GMT</AppGridTh>
+              <AppGridTh column="reqDzn" className={cn(TH_CLASS, "")} title="B = A x 12">Dzn GMT</AppGridTh>
+              <AppGridTh column="totPcs" className={cn(TH_CLASS, "")} title="D = A grown by GMT W%">Pcs GMT</AppGridTh>
+              <AppGridTh column="totDzn" className={cn(TH_CLASS, "")} title="E = B grown by GMT W%">Dzn GMT</AppGridTh>
+              <AppGridTh column="pricePcs" className={cn(TH_CLASS, "")} title="F">Unit</AppGridTh>
+              <AppGridTh column="priceDzn" className={cn(TH_CLASS, "")} title="G = F x 12">Dzn</AppGridTh>
+              <AppGridTh column="totalPricePcs" className={cn(TH_CLASS, "")} title="H = D x F">Pcs GMT</AppGridTh>
+              <AppGridTh column="totalPriceDzn" className={cn(TH_CLASS, "")} title="I = E x G">Dzn GMT</AppGridTh>
             </tr>
           </thead>
           <tbody>
@@ -576,7 +609,7 @@ export function GmtDetailsGrid({
               )
             })}
           </tbody>
-        </table>
+        </AppGridTable>
       </div>
       {!readOnly ? (
         <p className="text-[11px] text-slate-500">

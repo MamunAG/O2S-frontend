@@ -12,6 +12,7 @@ import {
 } from "react"
 import { ChevronDown, PanelLeftClose, PanelLeftOpen } from "lucide-react"
 
+import { SidebarMenuSkeleton } from "@/components/nav-skeletons"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import {
   Sheet,
@@ -161,7 +162,7 @@ export function AppConfigWorkspace({ children }: { children?: ReactNode }) {
   const [openItems, setOpenItems] = useState<string[]>([])
   const [collapsed, setCollapsed] = useState(false)
   const [mobileOpenPathname, setMobileOpenPathname] = useState<string | null>(null)
-  const [visibleGroups, setVisibleGroups] = useState<ModuleGroup[]>([])
+  const [visibleGroups, setVisibleGroups] = useState<ModuleGroup[] | null>(null)
 
   useEffect(() => {
     let active = true
@@ -229,7 +230,8 @@ export function AppConfigWorkspace({ children }: { children?: ReactNode }) {
     }
   }, [appModule])
 
-  const groups = useMemo(() => visibleGroups, [visibleGroups])
+  // null = still loading: the menu shows a skeleton instead of an empty sidebar.
+  const groups = useMemo(() => visibleGroups ?? [], [visibleGroups])
   const activeOpenItems = useMemo(
     () =>
       Array.from(
@@ -281,6 +283,7 @@ export function AppConfigWorkspace({ children }: { children?: ReactNode }) {
 
         <ScrollArea className="min-h-0 flex-1">
           <div className={cn("px-2 py-3", collapsed && !mobile && "lg:px-1")}>
+            {visibleGroups === null ? <SidebarMenuSkeleton compact={isCompact} /> : null}
             {groups.map((group) => (
               <section key={group.label} className="mb-4">
                 {!collapsed || mobile ? (

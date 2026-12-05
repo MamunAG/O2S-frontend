@@ -175,3 +175,23 @@
     margin: 8mm;
   }
 }
+
+/* The top progress bar of components/server-wait-indicator.tsx (a request is slow). */
+@keyframes o2s-indeterminate {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(300%);
+  }
+}
+
+.o2s-indeterminate {
+  animation: o2s-indeterminate 1.2s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .o2s-indeterminate {
+    animation-duration: 3s;
+  }
+}

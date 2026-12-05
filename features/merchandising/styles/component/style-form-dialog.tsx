@@ -34,7 +34,7 @@ import { Input } from "@/components/ui/input"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Switch } from "@/components/ui/switch"
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table"
 import { Textarea } from "@/components/ui/textarea"
 import { cn } from "@/lib/utils"
 
@@ -44,6 +44,16 @@ import type {
   StyleFormError,
   StyleFormValues,
 } from "../style.types"
+import { AppGridTable, AppGridTh, type AppGridColumn } from "@/components/app-grid-column-resize"
+
+// R28: every column resizes (checkbox and row actions excepted); default widths in px.
+const MAPPING_COLUMNS: AppGridColumn[] = [
+  { id: "sl", width: 48 },
+  { id: "name", width: 200 },
+  { id: "displayName", width: 200 },
+  { id: "status", width: 96 },
+  { id: "actions", width: 96, resizable: false },
+]
 
 type SelectOption = AppComboboxOption
 
@@ -221,14 +231,14 @@ function ChildMappingCard({
         </div>
 
         <div className="hidden overflow-x-auto rounded-md border border-slate-200/70 dark:border-white/10 md:block">
-          <Table className="min-w-[720px]">
+          <AppGridTable gridId={`style-mapping:${title}`} columns={MAPPING_COLUMNS} className="caption-bottom text-xs">
             <TableHeader>
               <TableRow className="h-8 hover:bg-transparent">
-                <TableHead className="h-8 w-12 text-xs">#</TableHead>
-                <TableHead className="h-8 text-xs">{title.replace(" mappings", "")}</TableHead>
-                <TableHead className="h-8 text-xs">Display Name</TableHead>
-                <TableHead className="h-8 text-xs">Status</TableHead>
-                <TableHead className="h-8 w-24 text-right text-xs">Actions</TableHead>
+                <AppGridTh column="sl" className="h-10 px-2 text-left align-middle font-medium whitespace-nowrap text-foreground h-8 text-xs">#</AppGridTh>
+                <AppGridTh column="name" className="h-10 px-2 text-left align-middle font-medium whitespace-nowrap text-foreground h-8 text-xs">{title.replace(" mappings", "")}</AppGridTh>
+                <AppGridTh column="displayName" className="h-10 px-2 text-left align-middle font-medium whitespace-nowrap text-foreground h-8 text-xs">Display Name</AppGridTh>
+                <AppGridTh column="status" className="h-10 px-2 text-left align-middle font-medium whitespace-nowrap text-foreground h-8 text-xs">Status</AppGridTh>
+                <AppGridTh column="actions" className="h-10 px-2 text-left align-middle font-medium whitespace-nowrap text-foreground h-8 text-right text-xs">Actions</AppGridTh>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -277,7 +287,7 @@ function ChildMappingCard({
                 ))
               )}
             </TableBody>
-          </Table>
+          </AppGridTable>
         </div>
       </CardContent>
     </Card>

@@ -399,6 +399,21 @@ export const MODULE_NAVIGATION: ModuleNavigationItem[] = [
                 permissionMenuName: "GMT Part Setup",
               },
               {
+                label: "Fabric Source Setup",
+                href: "/merchandising/masters/fabric-sources",
+                permissionMenuName: "Fabric Source Setup",
+              },
+              {
+                label: "Special Treatment Setup",
+                href: "/merchandising/masters/special-treatments",
+                permissionMenuName: "Special Treatment Setup",
+              },
+              {
+                label: "Technical Sheet Entry",
+                href: "/merchandising/masters/technical-sheets",
+                permissionMenuName: "Technical Sheet Entry",
+              },
+              {
                 label: "Color Setup",
                 href: "/merchandising/masters/colors",
                 permissionMenuName: "Color Setup",
@@ -502,6 +517,8 @@ export const MODULE_NAVIGATION: ModuleNavigationItem[] = [
               {
                 label: "Status",
                 href: "/merchandising/production/orders/status",
+                // The page and its API check the O2S menu "Order Status" (OrderStatusEndpoints.menuName).
+                permissionMenuName: "Order Status",
               },
             ],
           },

@@ -164,6 +164,9 @@ export const merchandisingRules: O2sRule[] = [
   ...crudRules("embellishment", `${MERCH}/embellishment`, { label: "This embellishment" }),
   ...crudRules("gmt-cost-scope", `${MERCH}/gmt-cost-scope`, { label: "This cost scope", queryNames: { costName: "name" } }),
   ...crudRules("gmt-part", `${MERCH}/gmt-part`, { label: "This GMT part" }),
+  ...crudRules("fabric-source", `${MERCH}/fabric-source`, { label: "This fabric source" }),
+  ...crudRules("special-treatment", `${MERCH}/special-treatment`, { label: "This special treatment" }),
+  ...crudRules("technical-sheet", `${MERCH}/technical-sheet`, { label: "This technical sheet" }),
   ...crudRules("tna-task", `${MERCH}/tna-task`, { label: "This TNA task" }),
 
   // --- style ---
@@ -303,6 +306,10 @@ export const merchandisingRules: O2sRule[] = [
   }),
 
   // --- TNA ---
+  // Order Status calls its O2S routes directly (features/merchandising/order-status/order-status.api.ts); only the
+  // .xlsx export needs a rule, so the file passes through instead of being read as JSON.
+  { methods: ["GET"], match: /^\/api\/v1\/[^/]+\/merchandising\/order-status\/export$/, file: true },
+
   ...crudRules("tna", `${MERCH}/tna`, {
     label: "This TNA",
     fromO2s: tnaFromO2s,

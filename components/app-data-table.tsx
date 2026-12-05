@@ -70,6 +70,11 @@ export type AppDataTableProps<TData> = {
   nonResizableColumnIds?: string[]
   minColumnWidth?: number
   maxColumnWidth?: number
+  /**
+   * Columns pinned on the left (their classes carry `sticky` and a fallback `left-*`): each one's `left` is worked out
+   * from the widths of the pinned columns before it, so they stay side by side after a resize (R28).
+   */
+  pinnedLeftColumnIds?: string[]
 }
 
 function clampColumnWidth(value: number, minimum: number, maximum: number) {
@@ -110,6 +115,7 @@ export function AppDataTable<TData>({
   nonResizableColumnIds = [],
   minColumnWidth = DEFAULT_MIN_COLUMN_WIDTH,
   maxColumnWidth = DEFAULT_MAX_COLUMN_WIDTH,
+  pinnedLeftColumnIds,
 }: AppDataTableProps<TData>) {
   const pathname = usePathname()
   const initializationFrameRef = useRef<number | null>(null)
@@ -143,6 +149,24 @@ export function AppDataTable<TData>({
       new Set([...DEFAULT_NON_RESIZABLE_COLUMN_IDS, ...nonResizableColumnIds]),
     [nonResizableColumnIds]
   )
+  // A pinned column's left offset: the widths of the pinned columns before it (none until every one is measured).
+  const pinnedLeft: Record<string, number> = {}
+  if (enableColumnResizing && pinnedLeftColumnIds?.length) {
+    let left = 0
+    for (const column of visibleColumns) {
+      if (!pinnedLeftColumnIds.includes(column.id)) continue
+      const width = columnWidths[column.id]
+      if (width === undefined) break
+      pinnedLeft[column.id] = left
+      left += width
+    }
+  }
+  const cellStyle = (columnId: string) => {
+    const width = enableColumnResizing ? columnWidths[columnId] : undefined
+    const left = pinnedLeft[columnId]
+    if (width === undefined && left === undefined) return undefined
+    return { ...(width !== undefined ? { width } : {}), ...(left !== undefined ? { left } : {}) }
+  }
   const totalColumnWidth = enableColumnResizing
     ? visibleColumns.reduce(
         (total, column) => total + (columnWidths[column.id] ?? 0),
@@ -389,11 +413,7 @@ export function AppDataTable<TData>({
                   <TableHead
                     key={header.id}
                     data-column-id={header.column.id}
-                    style={
-                      enableColumnResizing && columnWidths[header.column.id]
-                        ? { width: columnWidths[header.column.id] }
-                        : undefined
-                    }
+                    style={cellStyle(header.column.id)}
                     className={cn(
                       "group/column-header relative",
                       isLeadingColumn(header.column.id)
@@ -457,11 +477,7 @@ export function AppDataTable<TData>({
                 {row.getVisibleCells().map((cell) => (
                   <TableCell
                     key={cell.id}
-                    style={
-                      enableColumnResizing && columnWidths[cell.column.id]
-                        ? { width: columnWidths[cell.column.id] }
-                        : undefined
-                    }
+                    style={cellStyle(cell.column.id)}
                     className={cn(
                       isLeadingColumn(cell.column.id)
                         ? "pl-4"

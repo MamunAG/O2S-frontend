@@ -23,6 +23,26 @@ import { Label } from "@/components/ui/label"
 import { ScrollArea } from "@/components/ui/scroll-area"
 
 import type { JobPoSummaryResult } from "../job.types"
+import { AppGridTable, AppGridTh, type AppGridColumn } from "@/components/app-grid-column-resize"
+
+// R28: every column resizes (checkbox and row actions excepted); default widths in px.
+const PO_SUMMARY_COLUMNS: AppGridColumn[] = [
+  { id: "jobNo", width: 120 },
+  { id: "po", width: 140 },
+  { id: "style", width: 160 },
+  { id: "size", width: 90 },
+  { id: "color", width: 110 },
+  { id: "qty", width: 80 },
+  { id: "fob", width: 80 },
+  { id: "totalFob", width: 100 },
+  { id: "cm", width: 80 },
+  { id: "delivery", width: 110 },
+  { id: "cutting", width: 100 },
+  { id: "remarks", width: 180 },
+  { id: "factory", width: 140 },
+  { id: "buyer", width: 140 },
+  { id: "status", width: 90 },
+]
 
 type JobPoSummaryDialogProps = {
   open: boolean
@@ -349,54 +369,54 @@ export function JobPoSummaryDialog({
                       </div>
 
                       <div className="max-w-full min-w-0 overflow-x-auto">
-                        <table className="w-full min-w-[1280px] border-collapse text-xs">
+                        <AppGridTable gridId="job-po-summary" columns={PO_SUMMARY_COLUMNS} className="border-collapse text-xs">
                           <thead>
                             <tr className="border-b border-slate-200/70 dark:border-white/10">
-                              <th className="px-2 py-2 text-left font-medium">
+                              <AppGridTh column="jobNo" className="px-2 py-2 text-left font-medium">
                                 Job No
-                              </th>
-                              <th className="px-2 py-2 text-left font-medium">
+                              </AppGridTh>
+                              <AppGridTh column="po" className="px-2 py-2 text-left font-medium">
                                 PO Number
-                              </th>
-                              <th className="px-2 py-2 text-left font-medium">
+                              </AppGridTh>
+                              <AppGridTh column="style" className="px-2 py-2 text-left font-medium">
                                 Style
-                              </th>
-                              <th className="px-2 py-2 text-left font-medium">
+                              </AppGridTh>
+                              <AppGridTh column="size" className="px-2 py-2 text-left font-medium">
                                 Size
-                              </th>
-                              <th className="px-2 py-2 text-left font-medium">
+                              </AppGridTh>
+                              <AppGridTh column="color" className="px-2 py-2 text-left font-medium">
                                 Color
-                              </th>
-                              <th className="px-2 py-2 text-right font-medium">
+                              </AppGridTh>
+                              <AppGridTh column="qty" className="px-2 py-2 text-right font-medium">
                                 Qty
-                              </th>
-                              <th className="px-2 py-2 text-right font-medium">
+                              </AppGridTh>
+                              <AppGridTh column="fob" className="px-2 py-2 text-right font-medium">
                                 FOB
-                              </th>
-                              <th className="px-2 py-2 text-right font-medium">
+                              </AppGridTh>
+                              <AppGridTh column="totalFob" className="px-2 py-2 text-right font-medium">
                                 Total FOB
-                              </th>
-                              <th className="px-2 py-2 text-right font-medium">
+                              </AppGridTh>
+                              <AppGridTh column="cm" className="px-2 py-2 text-right font-medium">
                                 CM/Dzn
-                              </th>
-                              <th className="px-2 py-2 text-left font-medium">
+                              </AppGridTh>
+                              <AppGridTh column="delivery" className="px-2 py-2 text-left font-medium">
                                 Delivery
-                              </th>
-                              <th className="px-2 py-2 text-right font-medium">
+                              </AppGridTh>
+                              <AppGridTh column="cutting" className="px-2 py-2 text-right font-medium">
                                 Cutting Limit %
-                              </th>
-                              <th className="px-2 py-2 text-left font-medium">
+                              </AppGridTh>
+                              <AppGridTh column="remarks" className="px-2 py-2 text-left font-medium">
                                 Remarks
-                              </th>
-                              <th className="px-2 py-2 text-left font-medium">
+                              </AppGridTh>
+                              <AppGridTh column="factory" className="px-2 py-2 text-left font-medium">
                                 Factory
-                              </th>
-                              <th className="px-2 py-2 text-left font-medium">
+                              </AppGridTh>
+                              <AppGridTh column="buyer" className="px-2 py-2 text-left font-medium">
                                 Buyer
-                              </th>
-                              <th className="px-2 py-2 text-left font-medium">
+                              </AppGridTh>
+                              <AppGridTh column="status" className="px-2 py-2 text-left font-medium">
                                 Status
-                              </th>
+                              </AppGridTh>
                             </tr>
                           </thead>
                           <tbody>
@@ -458,7 +478,7 @@ export function JobPoSummaryDialog({
                               </tr>
                             ))}
                           </tbody>
-                        </table>
+                        </AppGridTable>
                       </div>
                     </div>
                   ))

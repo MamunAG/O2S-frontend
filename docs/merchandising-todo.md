@@ -1,0 +1,75 @@
+# Merchandising — to-do (garments buying house)
+
+What the merchandising module still lacks for a garments buying house, written 2026-12-04 after
+reading both repos (`O2S-backend/O2S/Features/Merchandising`, this repo's `features/merchandising` and
+`lib/module-navigation.ts`). Use it as the baseline when comparing progress: move an item to **Done**
+(with the date) when it ships, never renumber — the ids are stable.
+
+Status: `todo` · `in progress` · `done (yyyy-mm-dd)` · `dropped`.
+
+## Built at the time of writing (baseline)
+
+Masters: Buyer, Style, Color, Size, Embellishment, GMT Cost Scope, GMT Parts.
+Orders: Job / Purchase Order (PO details upload, AI Assist, Excel export, PO summary), Order Placement
+(with a factory). Costing: GMT Costing, GMT Budget, GMT Booking. TNA + TNA report (PDF / Excel).
+Merchandising Audit Log.
+
+Deliberately skipped (not to do): costing / budget approval workflows; booking yarn-allocation and
+accessories locks (ClickERP port leftovers).
+
+## Gaps in what exists
+
+| Id | Item | Notes | Status |
+|----|------|-------|--------|
+| M-01 | Fabric Source, Special Treatment, Technical Sheet setup pages | Pages on the existing APIs: `/merchandising/masters/fabric-sources`, `/special-treatments`, `/technical-sheets` (sidebar: Fabric Source Setup, Special Treatment Setup, Technical Sheet Entry). | done (2026-12-04) |
+| M-02 | "Work Orders" and "Order Status" menus | In the sidebar (`/merchandising/production/orders/work-orders`, `/status`) but fell through to the `[...slug]` placeholder page. See M-10 and M-11. Order Status done 2026-12-05 (M-11); Work Orders still the placeholder. | in progress |
+
+## Pre-order / development
+
+| Id | Item | Notes | Status |
+|----|------|-------|--------|
+| M-03 | Buyer enquiry / RFQ | Buyer's request, target price, quantity, status. | todo |
+| M-04 | Price quotation & negotiation | Quote from costing, revisions, buyer counter-offers, agreed FOB. | todo |
+| M-05 | Sample management | Proto / fit / size-set / PP / salesman / shipment samples: request, dispatch (courier, AWB), buyer comments, approval status. | todo |
+| M-06 | Tech pack & measurement spec | POM / grading per size attached to the style (Style has only an image and SMVs today). | todo |
+| M-07 | Approvals tracker | Lab dips, strike-offs, trims / accessories, fabric quality — submission rounds and status. | todo |
+
+## Vendor / factory side
+
+| Id | Item | Notes | Status |
+|----|------|-------|--------|
+| M-08 | Vendor (factory) profile & compliance | Capacity, product categories, audits (BSCI, WRAP, Sedex, Accord), certificate expiry, vendor rating. | todo |
+| M-09 | Factory quotation comparison | Several factories quote the same style, one is chosen (Order Placement picks a factory directly today). | todo |
+| M-10 | Factory PO / work order document | Printable / PDF order to the factory with terms. Fills the "Work Orders" placeholder (M-02). | todo |
+
+## Execution / follow-up
+
+| Id | Item | Notes | Status |
+|----|------|-------|--------|
+| M-11 | Order status / production follow-up | Daily cutting / sewing / finishing / packing quantities per PO against plan, delay flags, tied to TNA. Fills the "Order Status" placeholder (M-02). Backend done 2026-12-04 (`/merchandising/order-status`: progress per colour per day, TNA actual dates, status ON_TRACK / AT_RISK / DELAYED / SHIPPED); page done 2026-12-05 (`/merchandising/production/orders/status`: summary tiles, filtered list with Excel export / print, detail dialog with TNA actual dates, progress log and colour / size breakdown, daily progress dialog per colour). | done |
+| M-12 | Quality inspections | Inline / mid / final (AQL), defect list, inspector, result, pass / fail per shipment. | todo |
+| M-13 | Order amendments | Tracked quantity / price / delivery changes with buyer confirmation history. | todo |
+
+## Shipment & commercial
+
+| Id | Item | Notes | Status |
+|----|------|-------|--------|
+| M-14 | Shipment plan & booking | Ex-factory date, mode (sea / air), forwarder, vessel, ETD / ETA, partial shipments per PO. | todo |
+| M-15 | Packing list & commercial invoice | Carton / ratio packing list, invoice, shipping documents. | todo |
+| M-16 | Export LC / sales contract, back-to-back LC / PI | Buyer's LC, factory proforma invoices, amendments. | todo |
+| M-17 | Payments & commission | Buyer receipts, factory payments, buying-house commission per PO — receivable vs. received. | todo |
+| M-18 | Claims & discounts | Buyer claims, chargebacks (late / short shipment), air-freight penalties recovered from the factory. | todo |
+
+## Masters & reporting
+
+| Id | Item | Notes | Status |
+|----|------|-------|--------|
+| M-19 | Season, Brand / Department masters | Seasons menu is commented out in `lib/module-navigation.ts`. | todo |
+| M-20 | Merchandiser teams | Job's merchandiser is an Employee; no team setup (team leader, members, buyers assigned to a team). | todo |
+| M-21 | Ports, Incoterms, Payment terms masters | Needed by M-14 – M-16. | todo |
+| M-22 | Dashboards & reports | Order book by buyer / season / factory, shipment pending, TNA delay heat-map, sample status, factory capacity booked, commission report. | todo |
+
+## Suggested order
+
+M-01 → M-10 / M-11 (fill the placeholders) → M-05 / M-07 (samples, approvals) → M-14 – M-17 (shipment
+and commercial; commission is where a buying house earns).

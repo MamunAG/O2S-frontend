@@ -16,6 +16,15 @@ import { Switch } from "@/components/ui/switch"
 
 import { createTnaTask, deleteTnaTask, fetchTnaTasks, updateTnaTask } from "../tna.service"
 import type { TnaTaskRecord } from "../tna.types"
+import { AppGridTable, AppGridTh, type AppGridColumn } from "@/components/app-grid-column-resize"
+
+// R28: every column resizes (checkbox and row actions excepted); default widths in px.
+const TNA_TASK_COLUMNS: AppGridColumn[] = [
+  { id: "sl", width: 48 },
+  { id: "task", width: 280 },
+  { id: "status", width: 110 },
+  { id: "actions", width: 96, resizable: false },
+]
 
 type TnaTaskFromDialogProps = {
   open: boolean
@@ -261,13 +270,13 @@ function TnaTaskFromDialogContent({
                   </div>
 
                   <ScrollArea className="min-h-0 w-full flex-1" viewportClassName="overflow-auto">
-                    <table className="w-full min-w-[560px] border-collapse text-xs">
+                    <AppGridTable gridId="tna-tasks" columns={TNA_TASK_COLUMNS} className="border-collapse text-xs">
                       <thead>
                         <tr className="h-9 border-b border-slate-200/70 dark:border-white/10">
-                          <th className={TASK_HEADER_CLASS}>#</th>
-                          <th className={TASK_HEADER_CLASS}>Task</th>
-                          <th className={TASK_HEADER_CLASS}>Status</th>
-                          <th className={`${TASK_HEADER_CLASS} text-right`}>Action</th>
+                          <AppGridTh column="sl" className={TASK_HEADER_CLASS}>#</AppGridTh>
+                          <AppGridTh column="task" className={TASK_HEADER_CLASS}>Task</AppGridTh>
+                          <AppGridTh column="status" className={TASK_HEADER_CLASS}>Status</AppGridTh>
+                          <AppGridTh column="actions" className={`${TASK_HEADER_CLASS} text-right`}>Action</AppGridTh>
                         </tr>
                       </thead>
                       <tbody>
@@ -319,7 +328,7 @@ function TnaTaskFromDialogContent({
                           ))
                         )}
                       </tbody>
-                    </table>
+                    </AppGridTable>
                   </ScrollArea>
                 </div>
               </div>

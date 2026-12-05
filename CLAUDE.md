@@ -13,3 +13,6 @@ Guidance for Claude Code when working in this repository.
 - **"Screenshot" means the `dev-server` skill** (`.claude/skills/dev-server/`): whenever the user says screenshot, use
   it — start the dev server and take the screenshot with its `scripts/preview.js` (mocked API answers when no backend
   runs). The word itself is the request for that browser run.
+- **Merchandising backlog**: `docs/merchandising-todo.md` lists what the merchandising module still lacks for a garments
+  buying house (stable ids M-01 … M-22, with status). Compare against it when asked what is pending, and update an
+  item's status when it ships.

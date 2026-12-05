@@ -24,6 +24,23 @@ import {
   type MaterialUploadRow,
   type MaterialUploadState,
 } from "../material.types"
+import { AppGridTable, AppGridTh, type AppGridColumn } from "@/components/app-grid-column-resize"
+
+// R28: every column resizes (checkbox and row actions excepted); default widths in px.
+const UPLOAD_ERROR_COLUMNS: AppGridColumn[] = [
+  { id: "row", width: 64 },
+  { id: "column", width: 140 },
+  { id: "value", width: 180 },
+  { id: "problem", width: 320 },
+]
+
+const UPLOAD_ROW_COLUMNS: AppGridColumn[] = [
+  { id: "name", width: 200 },
+  { id: "code", width: 110 },
+  { id: "unit", width: 100 },
+  { id: "group", width: 160 },
+  { id: "active", width: 72 },
+]
 
 type MaterialUploadDialogProps = {
   upload: MaterialUploadState | null
@@ -176,13 +193,13 @@ function ErrorsTable({ errors }: { errors: MaterialUploadError[] }) {
   return (
     <div className="space-y-2">
       <div className={TABLE_BOX_CLASS}>
-        <table className="w-full min-w-md table-fixed text-xs">
+        <AppGridTable gridId="material-upload-errors" columns={UPLOAD_ERROR_COLUMNS} className="table-fixed text-xs">
           <thead className="bg-slate-50 dark:bg-white/5">
             <tr>
-              <th className={`${HEAD_CLASS} w-14`}>Row</th>
-              <th className={`${HEAD_CLASS} w-24`}>Column</th>
-              <th className={HEAD_CLASS}>Value</th>
-              <th className={HEAD_CLASS}>Problem</th>
+              <AppGridTh column="row" className={`${HEAD_CLASS} w-14`}>Row</AppGridTh>
+              <AppGridTh column="column" className={`${HEAD_CLASS} w-24`}>Column</AppGridTh>
+              <AppGridTh column="value" className={HEAD_CLASS}>Value</AppGridTh>
+              <AppGridTh column="problem" className={HEAD_CLASS}>Problem</AppGridTh>
             </tr>
           </thead>
           <tbody>
@@ -197,7 +214,7 @@ function ErrorsTable({ errors }: { errors: MaterialUploadError[] }) {
               </tr>
             ))}
           </tbody>
-        </table>
+        </AppGridTable>
       </div>
       {hidden > 0 ? (
         <p className={NOTE_CLASS}>And {plural(hidden, "more error")}. Correct these first, then verify the file again.</p>
@@ -213,14 +230,14 @@ function RowsPreview({ rows }: { rows: MaterialUploadRow[] }) {
   return (
     <div className="space-y-2">
       <div className={TABLE_BOX_CLASS}>
-        <table className="w-full min-w-md table-fixed text-xs">
+        <AppGridTable gridId="material-upload-rows" columns={UPLOAD_ROW_COLUMNS} className="table-fixed text-xs">
           <thead className="bg-slate-50 dark:bg-white/5">
             <tr>
-              <th className={HEAD_CLASS}>Name</th>
-              <th className={HEAD_CLASS}>Code</th>
-              <th className={HEAD_CLASS}>Unit</th>
-              <th className={HEAD_CLASS}>Material group</th>
-              <th className={`${HEAD_CLASS} w-16`}>Active</th>
+              <AppGridTh column="name" className={HEAD_CLASS}>Name</AppGridTh>
+              <AppGridTh column="code" className={HEAD_CLASS}>Code</AppGridTh>
+              <AppGridTh column="unit" className={HEAD_CLASS}>Unit</AppGridTh>
+              <AppGridTh column="group" className={HEAD_CLASS}>Material group</AppGridTh>
+              <AppGridTh column="active" className={`${HEAD_CLASS} w-16`}>Active</AppGridTh>
             </tr>
           </thead>
           <tbody>
@@ -234,7 +251,7 @@ function RowsPreview({ rows }: { rows: MaterialUploadRow[] }) {
               </tr>
             ))}
           </tbody>
-        </table>
+        </AppGridTable>
       </div>
       {hidden > 0 ? <p className={NOTE_CLASS}>And {plural(hidden, "more row")}.</p> : null}
     </div>

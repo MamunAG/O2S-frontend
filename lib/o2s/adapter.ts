@@ -17,6 +17,7 @@
 import { endSession, markPasswordChangeRequired, SET_PASSWORD_PATH } from "@/lib/auth-session"
 import { currentPageMenuName, readSelectedFactoryId } from "@/lib/factory-selection"
 import { readSelectedOrganizationId } from "@/lib/organization-selection"
+import { trackServerRequest } from "@/lib/server-activity"
 
 /** A page sent an organization other than the selected one (its state is from before a switch). */
 export const ORGANIZATION_CHANGED_MESSAGE = "The selected organization changed. Close this form and try again."
@@ -98,18 +99,21 @@ export function isO2sPage(value: unknown): value is O2sPage {
   return isRecord(value) && Array.isArray(value.data) && typeof value.totalItems === "number"
 }
 
-/** O2S page -> code-crafter `{ items, meta }` (extra fields, e.g. unreadCount, are kept). */
+/**
+ * O2S page -> code-crafter `{ items, meta }` (extra fields, e.g. unreadCount, are kept). A page's `metaData` (Order
+ * Status's summary tiles) is kept when the API sends one.
+ */
 export function toCodeCrafterPage(page: O2sPage, query?: URLSearchParams) {
   const limit = page.pageSize ?? (Number(query?.get("limit") ?? query?.get("pageSize") ?? 0) || page.data.length)
   const current = page.pageNumber ?? (Number(query?.get("page") ?? query?.get("pageNumber") ?? 1) || 1)
   const totalPages = page.totalPages || (limit ? Math.ceil(page.totalItems / limit) : 1)
-  const { data, totalItems, pageNumber, pageSize, totalPages: _t, metaData: _m, ...rest } = page as O2sPage & Record<string, unknown>
+  const { data, totalItems, pageNumber, pageSize, totalPages: _t, metaData, ...rest } = page as O2sPage & Record<string, unknown>
   void pageNumber
   void pageSize
   void _t
-  void _m
   return {
     ...rest,
+    ...(metaData != null ? { metaData } : {}),
     items: data,
     meta: {
       total: totalItems,
@@ -284,12 +288,20 @@ async function refreshAccessToken(original: FetchFn): Promise<boolean> {
       // The cookie carries the refresh token. A token a session stored before the cookie existed is sent once more
       // (the answer moves it into the cookie) and then dropped from localStorage.
       const legacy = window.localStorage.getItem("refresh_token")
-      const response = await original(`${sessionBase()}/api/v1/account/refresh`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Accept: "application/json", [REFRESH_TRANSPORT_HEADER]: "cookie" },
-        body: JSON.stringify(legacy ? { refreshToken: legacy } : {}),
-        credentials: "same-origin",
-      })
+      const finished = trackServerRequest("/api/v1/account/refresh")
+      let response: Response
+      try {
+        response = await original(`${sessionBase()}/api/v1/account/refresh`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Accept: "application/json", [REFRESH_TRANSPORT_HEADER]: "cookie" },
+          body: JSON.stringify(legacy ? { refreshToken: legacy } : {}),
+          credentials: "same-origin",
+        })
+      } catch (error) {
+        finished(false)
+        throw error
+      }
+      finished(true)
       const { ok, data } = await readO2s(response)
       if (!ok || !isRecord(data) || typeof data.token !== "string") return false
       window.localStorage.setItem("access_token", data.token)
@@ -318,6 +330,8 @@ async function sendToO2s(original: FetchFn, path: string, init: RequestInit, all
   const isSessionRoute = SESSION_ROUTE.test(path)
   if (isSessionRoute) headers.set(REFRESH_TRANSPORT_HEADER, "cookie")
   let response: Response
+  // The top-of-page indicator shows what is being waited for (a cold server start can take a minute).
+  const finished = trackServerRequest(path)
   try {
     response = await original(`${isSessionRoute ? sessionBase() : sendBase()}${path}`, {
       ...init,
@@ -325,10 +339,13 @@ async function sendToO2s(original: FetchFn, path: string, init: RequestInit, all
       ...(isSessionRoute ? { credentials: "same-origin" as const } : {}),
     })
   } catch (error) {
+    finished(false)
     // No answer at all (offline, DNS, or IIS's own error page without CORS headers): fetch throws a TypeError.
     if (error instanceof TypeError) throw new O2sError(OFFLINE_MESSAGE, 503)
     throw error
   }
+  // A 502/503 is IIS still starting the app (or deploying), not the app answering.
+  finished(response.status !== 502 && response.status !== 503)
   if (response.status === 403 && headers.has("Authorization")) {
     const body = (await response.clone().json().catch(() => null)) as {
       Data?: { mustChangePassword?: boolean; organizationChanged?: boolean }

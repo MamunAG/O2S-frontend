@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useState, useSyncExternalStore } from "react"
 import { ArrowLeftRight, ChevronDown, Factory, Loader2, Send, Star } from "lucide-react"
 import { toast } from "sonner"
 
@@ -14,6 +14,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
+import { FactorySwitcherSkeleton } from "@/components/nav-skeletons"
 import { saveMyDefaultFactory } from "@/features/iam/user-factory-permissions/user-factory-permission.service"
 import type { MyFactoriesRecord } from "@/features/iam/user-factory-permissions/user-factory-permission.types"
 import { RequestFactoryPermissionDialog } from "@/features/onboarding/request-factory-permission-dialog"
@@ -25,6 +26,8 @@ import { readSelectedOrganizationId, SELECTED_ORGANIZATION_CHANGED_EVENT } from 
 import { cn } from "@/lib/utils"
 
 type Loaded = { organizationId: string; organizationName: string; mine: MyFactoriesRecord | null }
+
+const subscribeNothing = () => () => {}
 
 /**
  * The top bar's factory menu (it replaces the organization combobox): the factory the user works in, then "Set
@@ -38,6 +41,7 @@ export function FactorySwitcher({ className }: { className?: string }) {
     typeof window === "undefined" ? "" : readSelectedOrganizationId(),
   )
   const [loaded, setLoaded] = useState<Loaded | null>(null)
+  const hydrated = useSyncExternalStore(subscribeNothing, () => true, () => false)
   const [dialog, setDialog] = useState<"switch" | "request" | null>(null)
   const [savingDefault, setSavingDefault] = useState(false)
 
@@ -85,7 +89,10 @@ export function FactorySwitcher({ className }: { className?: string }) {
   }, [organizationId])
 
   const current = loaded?.organizationId === organizationId ? loaded : null
-  if (!organizationId || !current) return null
+  // The server cannot see the selected organization: render nothing until hydrated, as it did (no mismatch).
+  if (!hydrated || !organizationId) return null
+  // Same size as the switcher, so the top bar shows something is loading instead of a gap.
+  if (!current) return <FactorySwitcherSkeleton className={className} />
 
   const mine = current.mine
   const isAdmin = Boolean(mine?.isUnrestricted)

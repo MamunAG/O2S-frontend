@@ -33,6 +33,31 @@ import {
   type ProcessGroups,
 } from "../gmt-budget.calc"
 import type { BudgetDetail, BudgetFabricCost, BudgetFabricProcess, BudgetYarn, BudgetYarnProcess } from "../gmt-budget.types"
+import { AppGridTable, AppGridTh, type AppGridColumn } from "@/components/app-grid-column-resize"
+
+// R28: every column resizes (checkbox and row actions excepted); default widths in px.
+const YARN_COLUMNS: AppGridColumn[] = [
+  { id: "yarn", width: 224 },
+  { id: "reqQty", width: 112 },
+  { id: "costingPrice", width: 112 },
+  { id: "budgetPrice", width: 112 },
+  { id: "importPct", width: 88 },
+  { id: "totalPrice", width: 112 },
+  { id: "totalQty", width: 120 },
+  { id: "grey", width: 96 },
+  { id: "dyed", width: 96 },
+  { id: "dyeColor", width: 160 },
+  { id: "strip", width: 140 },
+  { id: "priceKg", width: 112 },
+]
+
+const PROCESS_COLUMNS: AppGridColumn[] = [
+  { id: "process", width: 200 },
+  { id: "rateCosting", width: 110 },
+  { id: "rateBudget", width: 110 },
+  { id: "wCosting", width: 110 },
+  { id: "wBudget", width: 110 },
+]
 
 type Load = (params: AppComboboxLoadParams) => Promise<{ items: AppComboboxOption[]; hasNextPage: boolean }>
 
@@ -159,21 +184,21 @@ export function GmtBudgetFabricCostDialog({
                   ) : null}
                 </div>
                 <div className="w-full max-w-full min-w-0 overflow-x-auto rounded-md border border-slate-200/70 dark:border-white/10">
-                  <table className="w-full min-w-[1600px] border-collapse text-xs">
+                  <AppGridTable gridId="gmt-budget-fabric-yarns" columns={YARN_COLUMNS} className="border-collapse text-xs">
                     <thead className="bg-slate-50/80 dark:bg-white/5">
                       <tr className="border-b">
-                        <th className={cn(TH_CLASS, "min-w-56")}>Yarn</th>
-                        <th className={cn(TH_CLASS, "w-24")} title="A">Req Qty/Kg Fabric</th>
-                        <th className={cn(TH_CLASS, "w-24")}>Costing Price/Kg</th>
-                        <th className={cn(TH_CLASS, "w-24")}>Budget Price/Kg</th>
-                        <th className={cn(TH_CLASS, "w-20")}>Import %</th>
-                        <th className={cn(TH_CLASS, "w-24")} title="Budget price / (1 − import %)">Total Price/Kg</th>
-                        <th className={cn(TH_CLASS, "w-24")} title="E = A × (1 + Σ wastage %)">Total Qty/Kg Fabric</th>
-                        <th className={cn(TH_CLASS, "w-24")}>Grey Qty</th>
-                        <th className={cn(TH_CLASS, "w-24")}>Dyed Qty</th>
-                        <th className={cn(TH_CLASS, "min-w-36")}>Yarn Dyeing Color</th>
-                        <th className={cn(TH_CLASS, "w-28")}>Strip Measurement</th>
-                        <th className={cn(TH_CLASS, "w-24")} title="E × (total price + process rates)">Price/Kg Fabric</th>
+                        <AppGridTh column="yarn" className={cn(TH_CLASS, "")}>Yarn</AppGridTh>
+                        <AppGridTh column="reqQty" className={cn(TH_CLASS, "")} title="A">Req Qty/Kg Fabric</AppGridTh>
+                        <AppGridTh column="costingPrice" className={cn(TH_CLASS, "")}>Costing Price/Kg</AppGridTh>
+                        <AppGridTh column="budgetPrice" className={cn(TH_CLASS, "")}>Budget Price/Kg</AppGridTh>
+                        <AppGridTh column="importPct" className={cn(TH_CLASS, "")}>Import %</AppGridTh>
+                        <AppGridTh column="totalPrice" className={cn(TH_CLASS, "")} title="Budget price / (1 − import %)">Total Price/Kg</AppGridTh>
+                        <AppGridTh column="totalQty" className={cn(TH_CLASS, "")} title="E = A × (1 + Σ wastage %)">Total Qty/Kg Fabric</AppGridTh>
+                        <AppGridTh column="grey" className={cn(TH_CLASS, "")}>Grey Qty</AppGridTh>
+                        <AppGridTh column="dyed" className={cn(TH_CLASS, "")}>Dyed Qty</AppGridTh>
+                        <AppGridTh column="dyeColor" className={cn(TH_CLASS, "")}>Yarn Dyeing Color</AppGridTh>
+                        <AppGridTh column="strip" className={cn(TH_CLASS, "")}>Strip Measurement</AppGridTh>
+                        <AppGridTh column="priceKg" className={cn(TH_CLASS, "")} title="E × (total price + process rates)">Price/Kg Fabric</AppGridTh>
                         <th className={cn(TH_CLASS, "w-10")} />
                       </tr>
                     </thead>
@@ -219,7 +244,7 @@ export function GmtBudgetFabricCostDialog({
                         </tr>
                       ))}
                     </tbody>
-                  </table>
+                  </AppGridTable>
                 </div>
                 {cost.yarns.length > 0 && Math.abs(ratio - 1) > 0.0001 ? (
                   <p className="text-[11px] text-amber-700 dark:text-amber-300">The yarns&apos; req qty adds up to {formatNumber(ratio)} kg per kg of fabric (usually 1).</p>
@@ -330,14 +355,14 @@ function ProcessGrid<T extends { clientId: string; processId: string; processNam
 }) {
   return (
     <div className="w-full max-w-full min-w-0 overflow-x-auto rounded-md border border-slate-200/70 dark:border-white/10">
-      <table className="w-full min-w-[640px] table-fixed border-collapse text-xs">
+      <AppGridTable gridId="gmt-budget-fabric-processes" columns={PROCESS_COLUMNS} className="table-fixed border-collapse text-xs">
         <thead className="bg-slate-50/80 dark:bg-white/5">
           <tr className="border-b">
-            <th className={TH_CLASS}>Process</th>
-            <th className={cn(TH_CLASS, "w-24")}>Rate (costing)</th>
-            <th className={cn(TH_CLASS, "w-24")}>Rate (budget)</th>
-            <th className={cn(TH_CLASS, "w-24")}>W % (costing)</th>
-            <th className={cn(TH_CLASS, "w-24")}>W % (budget)</th>
+            <AppGridTh column="process" className={TH_CLASS}>Process</AppGridTh>
+            <AppGridTh column="rateCosting" className={cn(TH_CLASS, "")}>Rate (costing)</AppGridTh>
+            <AppGridTh column="rateBudget" className={cn(TH_CLASS, "")}>Rate (budget)</AppGridTh>
+            <AppGridTh column="wCosting" className={cn(TH_CLASS, "")}>W % (costing)</AppGridTh>
+            <AppGridTh column="wBudget" className={cn(TH_CLASS, "")}>W % (budget)</AppGridTh>
             <th className={cn(TH_CLASS, "w-10")} />
           </tr>
         </thead>
@@ -370,7 +395,7 @@ function ProcessGrid<T extends { clientId: string; processId: string; processNam
             </tr>
           ))}
         </tbody>
-      </table>
+      </AppGridTable>
     </div>
   )
 }

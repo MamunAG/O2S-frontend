@@ -46,6 +46,7 @@ import {
   type YarnGridRow,
 } from "../gmt-booking.calc"
 import type { BookingFabricRow, BudgetedPoStyle, GmtBooking } from "../gmt-booking.types"
+import { AppGridTable, AppGridTh } from "@/components/app-grid-column-resize"
 
 export type GmtBookingDialogMode = "create" | "edit" | "view"
 
@@ -65,10 +66,17 @@ const SECTIONS: Array<{ id: SectionId; label: string; icon: typeof Info }> = [
 
 type Col<T> = { key: string; header: string; letter?: string; title?: string; width?: string; number?: number; value: (row: T) => ReactNode; highlight?: boolean }
 
+/** A Tailwind width class of a column ("min-w-40", "w-24", "w-[130px]") in px; 112 when there is none. */
+function columnWidthPx(width?: string) {
+  const match = width?.match(/(?:^|\s)(?:min-)?w-(\d+(?:\.\d+)?|\[(\d+)px\])(?:\s|$)/)
+  if (!match) return 112
+  return match[2] ? Number(match[2]) : Number(match[1]) * 4
+}
+
 function ReadGrid<T extends { clientId: string }>({
   rows,
   cols,
-  minWidth,
+  gridId,
   empty,
   rowClassName,
   onRowClick,
@@ -76,7 +84,8 @@ function ReadGrid<T extends { clientId: string }>({
 }: {
   rows: T[]
   cols: Col<T>[]
-  minWidth: string
+  /** R28: the columns resize; the widths are kept under this id. */
+  gridId: string
   empty: string
   rowClassName?: (row: T) => string | undefined
   onRowClick?: (row: T) => void
@@ -84,15 +93,19 @@ function ReadGrid<T extends { clientId: string }>({
 }) {
   return (
     <div className="w-full max-w-full min-w-0 overflow-x-auto rounded-md border border-slate-200/70 pb-1 dark:border-white/10">
-      <table className={cn("w-full border-collapse text-xs", minWidth)}>
+      <AppGridTable
+        gridId={gridId}
+        columns={[{ id: "sl", width: 40, resizable: false }, ...cols.map((c) => ({ id: c.key, width: columnWidthPx(c.width) }))]}
+        className="border-collapse text-xs"
+      >
         <thead className="bg-slate-50/80 dark:bg-white/5">
           <tr className="border-b">
-            <th className={cn(TH_CLASS, "w-10")}>SL</th>
+            <AppGridTh column="sl" className={TH_CLASS}>SL</AppGridTh>
             {cols.map((c) => (
-              <th key={c.key} title={c.title} className={cn(TH_CLASS, c.width, c.number !== undefined ? "text-right" : "", c.highlight ? "bg-sky-100 dark:bg-sky-900/60" : "")}>
+              <AppGridTh key={c.key} column={c.key} title={c.title} className={cn(TH_CLASS, c.number !== undefined ? "text-right" : "", c.highlight ? "bg-sky-100 dark:bg-sky-900/60" : "")}>
                 {c.header}
                 {c.letter ? <span className="ml-1 rounded bg-slate-200 px-1 text-[10px] text-slate-600 dark:bg-white/10 dark:text-slate-300">{c.letter}</span> : null}
-              </th>
+              </AppGridTh>
             ))}
           </tr>
         </thead>
@@ -117,7 +130,7 @@ function ReadGrid<T extends { clientId: string }>({
           ))}
         </tbody>
         {footer}
-      </table>
+      </AppGridTable>
     </div>
   )
 }
@@ -528,7 +541,10 @@ export function GmtBookingFormDialog({
                             <Input value={booking.bomNo} readOnly={readOnly} maxLength={100} placeholder="Optional" className={INPUT_CLASS} onChange={(e) => update({ bomNo: e.target.value })} />
                           </div>
                           <div className={FIELD_CLASS}>
-                            <FieldLabel>Fabric Source</FieldLabel>
+                            <div className="flex items-center gap-1">
+                              <FieldLabel>Fabric Source</FieldLabel>
+                              <AppListPageLink href="/merchandising/masters/fabric-sources" label="fabric source" className="size-3.5 [&>svg]:size-3" />
+                            </div>
                             <LookupCombobox value={booking.fabricSourceId} label={booking.fabricSource} loadItems={loadSources} placeholder="Fabric source" disabled={readOnly} inputClassName={INPUT_CLASS} onChange={(o) => update({ fabricSourceId: o ? String(o.value) : null, fabricSource: o?.label ?? "" })} />
                           </div>
                           <label className="flex items-end gap-2 pb-1 text-xs font-semibold text-slate-700 dark:text-slate-300" title="The release date is stamped by the server on the first release">
@@ -547,7 +563,7 @@ export function GmtBookingFormDialog({
                           <ReadGrid
                             rows={fabricRows}
                             cols={FABRIC_COLS}
-                            minWidth="min-w-[2000px]"
+                            gridId="gmt-booking-fabric"
                             empty={booking.poId ? "No fabric rows: Refresh New Data from the budget." : "Pick the PO and style first."}
                             onRowClick={(r) => {
                               const next = selectedFabric === r.clientId ? null : r.clientId
@@ -567,7 +583,7 @@ export function GmtBookingFormDialog({
                         <ReadGrid
                           rows={otherRows}
                           cols={OTHER_COLS}
-                          minWidth="min-w-[1500px]"
+                          gridId="gmt-booking-other"
                           empty="No other items (trims, accessories)."
                           footer={<TotalsFoot cols={OTHER_COLS.length} label="Booking qty" totals={totalsByUom(otherSummary, (r) => r.qty)} />}
                         />,
@@ -580,7 +596,7 @@ export function GmtBookingFormDialog({
                           <ReadGrid
                             rows={yarnRows}
                             cols={YARN_COLS}
-                            minWidth="min-w-[2400px]"
+                            gridId="gmt-booking-yarn"
                             empty="No yarn rows."
                             rowClassName={(r) => (selected && isYarnOfFabric(r, selected) ? "bg-amber-100/70 dark:bg-amber-500/15" : undefined)}
                             footer={<TotalsFoot cols={YARN_COLS.length} label="Yarn qty" totals={totalsByUom(yarnSummary, (r) => r.yarnQty)} />}
@@ -619,7 +635,10 @@ export function GmtBookingFormDialog({
                         "Special Treatments & Comments",
                         <div className="space-y-4">
                           <div className="space-y-1.5">
-                            <FieldLabel>Special Treatments</FieldLabel>
+                            <div className="flex items-center gap-1">
+                              <FieldLabel>Special Treatments</FieldLabel>
+                              <AppListPageLink href="/merchandising/masters/special-treatments" label="special treatment" className="size-3.5 [&>svg]:size-3" />
+                            </div>
                             <SpecialTreatmentSection
                               rows={booking.specialTreatments.map((t) => ({ clientId: t.clientId, id: t.id, masterId: t.masterId, specialTreatmentId: t.specialTreatmId, treatment: t.treatment }))}
                               readOnly={readOnly}
@@ -706,11 +725,15 @@ function SummaryTable({ title, heads, rows, totals }: { title: string; heads: st
         {title}
       </p>
       <div className="overflow-x-auto rounded-md border border-slate-200/70 dark:border-white/10">
-        <table className="w-full border-collapse text-xs">
+        <AppGridTable
+          gridId={`gmt-booking-summary:${title}`}
+          columns={heads.map((h, i) => ({ id: h, width: i < 2 ? 160 : 112 }))}
+          className="border-collapse text-xs"
+        >
           <thead className="bg-slate-50/80 dark:bg-white/5">
             <tr className="border-b">
               {heads.map((h, i) => (
-                <th key={h} className={cn(TH_CLASS, i >= 2 ? "text-right" : "")}>{h}</th>
+                <AppGridTh key={h} column={h} className={cn(TH_CLASS, i >= 2 ? "text-right" : "")}>{h}</AppGridTh>
               ))}
             </tr>
           </thead>
@@ -728,7 +751,7 @@ function SummaryTable({ title, heads, rows, totals }: { title: string; heads: st
               </tr>
             ))}
           </tbody>
-        </table>
+        </AppGridTable>
       </div>
     </div>
   )

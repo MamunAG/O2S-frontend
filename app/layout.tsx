@@ -6,6 +6,7 @@ import { Toaster } from "@/components/ui/sonner"
 import { ThemeProvider } from "@/components/theme-provider"
 import { O2sApiBridge } from "@/components/o2s-api-bridge"
 import { QueryProvider } from "@/components/query-provider"
+import { ServerWaitIndicator } from "@/components/server-wait-indicator"
 import { cn } from "@/lib/utils";
 
 const figtree = Figtree({ subsets: ['latin'], variable: '--font-sans' })
@@ -42,6 +43,7 @@ export default function RootLayout({
           <QueryProvider>{children}</QueryProvider>
         </ThemeProvider>
         <Toaster richColors closeButton />
+        <ServerWaitIndicator />
       </body>
     </html>
   )

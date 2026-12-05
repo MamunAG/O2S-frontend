@@ -15,6 +15,18 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { fetchGmtCostingSheet, type ApiContext } from "../gmt-costing.api"
 import type { GmtCostingListItem, GmtCostingSheet, SheetLine } from "../gmt-costing.types"
 import { CANCEL_BUTTON_CLASS, DIALOG_FOOTER_CLASS, DIALOG_HEADER_CLASS, formatDate, formatNumber, SAVE_BUTTON_CLASS } from "./gmt-ui"
+import { AppGridTable, AppGridTh, type AppGridColumn } from "@/components/app-grid-column-resize"
+
+// R28: the cost lines' columns resize; default widths in px.
+const SHEET_LINE_COLUMNS: Array<AppGridColumn & { label: string }> = [
+  { id: "name", label: "Name", width: 200 },
+  { id: "uom", label: "UOM", width: 72 },
+  { id: "wastage", label: "W %", width: 72 },
+  { id: "actualQty", label: "Actual qty", width: 104 },
+  { id: "qtyWithWastage", label: "Qty with W", width: 104 },
+  { id: "unitPrice", label: "Unit price", width: 104 },
+  { id: "amount", label: "Amount", width: 112 },
+]
 
 const cell = "border border-slate-200 px-1.5 py-1 dark:border-white/10"
 const value = (v: number | null | undefined, digits = 4) => (v === null || v === undefined ? "" : formatNumber(v, digits))
@@ -76,12 +88,16 @@ export function GmtCostingSheetDialog({
                   <section key={group.colorGroupName} className="space-y-3">
                     <h3 className="text-sm font-semibold text-slate-900 dark:text-white">{group.colorGroupName}</h3>
                     <div className="overflow-x-auto">
-                      <table className="w-full min-w-[720px] border-collapse">
+                      <AppGridTable
+                        gridId="gmt-costing-sheet-sizes"
+                        columns={[{ id: "item", width: 220 }, ...sheet.sizes.map((s) => ({ id: `size:${s.sizeId}`, width: 96 }))]}
+                        className="border-collapse"
+                      >
                         <thead>
                           <tr className="bg-slate-50 dark:bg-white/5">
-                            <th className={`${cell} text-left`}>Item</th>
+                            <AppGridTh column="item" className={`${cell} text-left`}>Item</AppGridTh>
                             {sheet.sizes.map((s) => (
-                              <th key={s.sizeId} className={`${cell} text-right`}>{s.sizeName}</th>
+                              <AppGridTh key={s.sizeId} column={`size:${s.sizeId}`} className={`${cell} text-right`}>{s.sizeName}</AppGridTh>
                             ))}
                           </tr>
                         </thead>
@@ -102,7 +118,7 @@ export function GmtCostingSheetDialog({
                             ))}
                           </tr>
                         </tbody>
-                      </table>
+                      </AppGridTable>
                     </div>
                     {group.breakdowns.length ? (
                       <div className="grid gap-3 xl:grid-cols-2">
@@ -111,11 +127,11 @@ export function GmtCostingSheetDialog({
                             <p className="bg-slate-50 px-2 py-1.5 font-semibold dark:bg-white/5">
                               {b.title} · GMT wastage {formatNumber(b.gmtWastagePercentage, 2)}% · total {formatNumber(b.total)}
                             </p>
-                            <table className="w-full min-w-[560px] border-collapse">
+                            <AppGridTable gridId="gmt-costing-sheet-lines" columns={SHEET_LINE_COLUMNS} className="border-collapse">
                               <thead>
                                 <tr>
-                                  {["Name", "UOM", "W %", "Actual qty", "Qty with W", "Unit price", "Amount"].map((h) => (
-                                    <th key={h} className={`${cell} text-left`}>{h}</th>
+                                  {SHEET_LINE_COLUMNS.map((column) => (
+                                    <AppGridTh key={column.id} column={column.id} className={`${cell} text-left`}>{column.label}</AppGridTh>
                                   ))}
                                 </tr>
                               </thead>
@@ -128,7 +144,7 @@ export function GmtCostingSheetDialog({
                                 ) : null}
                                 <Lines lines={b.processLines} />
                               </tbody>
-                            </table>
+                            </AppGridTable>
                           </div>
                         ))}
                       </div>

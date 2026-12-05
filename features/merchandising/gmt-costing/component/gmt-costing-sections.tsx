@@ -40,6 +40,51 @@ import type {
 } from "../gmt-costing.types"
 import { appGridCell } from "@/components/app-grid-keyboard"
 import { CELL_INPUT_CLASS, COMBO_CONTENT_CLASS, FIELD_CLASS, FieldLabel, LookupCombobox, NumInput, TD_CLASS, TH_CLASS, formatNumber } from "./gmt-ui"
+import { AppGridTable, AppGridTh, type AppGridColumn } from "@/components/app-grid-column-resize"
+
+// R28: every column resizes (checkbox and row actions excepted); default widths in px.
+const OTHER_COST_COLUMNS: AppGridColumn[] = [
+  { id: "sl", width: 56, resizable: false },
+  { id: "cost", width: 200 },
+  { id: "pcs", width: 96 },
+  { id: "dzn", width: 96 },
+  { id: "colors", width: 160 },
+  { id: "actions", width: 32, resizable: false },
+]
+
+const COMMISSION_COLUMNS: AppGridColumn[] = [
+  { id: "sl", width: 56, resizable: false },
+  { id: "commission", width: 200 },
+  { id: "percent", width: 104 },
+  { id: "value", width: 104 },
+  { id: "actions", width: 32, resizable: false },
+]
+
+const WASTAGE_COLUMNS: AppGridColumn[] = [
+  { id: "item", width: 200 },
+  { id: "color", width: 140 },
+  { id: "parts", width: 140 },
+  { id: "percent", width: 80 },
+  { id: "double", width: 96 },
+]
+
+const PROCESS_WASTAGE_COLUMNS: AppGridColumn[] = [
+  { id: "process", width: 220 },
+  { id: "percent", width: 112 },
+]
+
+const PRICE_COLUMNS: AppGridColumn[] = [
+  { id: "colorGroup", width: 180 },
+  { id: "sizeGroup", width: 180 },
+  { id: "costing", width: 150 },
+  { id: "confirm", width: 150 },
+]
+
+const SUPPLIER_COLUMNS: AppGridColumn[] = [
+  { id: "sl", width: 48 },
+  { id: "item", width: 240 },
+  { id: "suppliers", width: 360 },
+]
 
 type Load = (params: AppComboboxLoadParams) => Promise<{ items: AppComboboxOption[]; hasNextPage: boolean }>
 
@@ -71,15 +116,26 @@ export function ScopePicker({
   )
 }
 
-export function Table({ minWidth, head, children }: { minWidth: string; head: React.ReactNode; children: React.ReactNode }) {
+/** A section's table (R28: its columns resize, widths kept per `gridId`); the `head` cells are `AppGridTh`s. */
+export function Table({
+  gridId,
+  columns,
+  head,
+  children,
+}: {
+  gridId: string
+  columns: AppGridColumn[]
+  head: React.ReactNode
+  children: React.ReactNode
+}) {
   return (
     <div className="w-full max-w-full min-w-0 overflow-x-auto rounded-md border border-slate-200/70 dark:border-white/10">
-      <table className={cn("w-full border-collapse text-xs", minWidth)}>
+      <AppGridTable gridId={gridId} columns={columns} className="border-collapse text-xs">
         <thead className="bg-slate-50/80 dark:bg-white/5">
           <tr className="border-b">{head}</tr>
         </thead>
         <tbody>{children}</tbody>
-      </table>
+      </AppGridTable>
     </div>
   )
 }
@@ -137,15 +193,15 @@ export function OtherCostSection({
   return (
     <div className="space-y-2">
       <Table
-        minWidth="min-w-[560px]"
+        gridId="gmt-costing-other-cost" columns={OTHER_COST_COLUMNS}
         head={
           <>
-            <th className={cn(TH_CLASS, readOnly ? "w-8" : "w-14 pl-7")}>SL</th>
-            <th className={cn(TH_CLASS, "min-w-40")}>Cost</th>
-            <th className={cn(TH_CLASS, "w-24")}>Cost/Pcs ($)</th>
-            <th className={cn(TH_CLASS, "w-24")}>Cost/Dzn ($)</th>
-            <th className={cn(TH_CLASS, "min-w-32")} title="No color = every color">Colors</th>
-            <th className={cn(TH_CLASS, "w-8")} />
+            <AppGridTh column="sl" className={cn(TH_CLASS, readOnly ? "" : "pl-7")}>SL</AppGridTh>
+            <AppGridTh column="cost" className={cn(TH_CLASS, "")}>Cost</AppGridTh>
+            <AppGridTh column="pcs" className={cn(TH_CLASS, "")}>Cost/Pcs ($)</AppGridTh>
+            <AppGridTh column="dzn" className={cn(TH_CLASS, "")}>Cost/Dzn ($)</AppGridTh>
+            <AppGridTh column="colors" className={cn(TH_CLASS, "")} title="No color = every color">Colors</AppGridTh>
+            <AppGridTh column="actions" className={cn(TH_CLASS, "")} />
           </>
         }
       >
@@ -267,14 +323,14 @@ export function CommissionSection({
   return (
     <div className="space-y-2">
       <Table
-        minWidth="min-w-[420px]"
+        gridId="gmt-costing-commission" columns={COMMISSION_COLUMNS}
         head={
           <>
-            <th className={cn(TH_CLASS, readOnly ? "w-8" : "w-14 pl-7")}>SL</th>
-            <th className={cn(TH_CLASS, "min-w-40")}>Commission</th>
-            <th className={cn(TH_CLASS, "w-24")}>Commission %</th>
-            <th className={cn(TH_CLASS, "w-24")}>Value / Pcs ($)</th>
-            <th className={cn(TH_CLASS, "w-8")} />
+            <AppGridTh column="sl" className={cn(TH_CLASS, readOnly ? "" : "pl-7")}>SL</AppGridTh>
+            <AppGridTh column="commission" className={cn(TH_CLASS, "")}>Commission</AppGridTh>
+            <AppGridTh column="percent" className={cn(TH_CLASS, "")}>Commission %</AppGridTh>
+            <AppGridTh column="value" className={cn(TH_CLASS, "")}>Value / Pcs ($)</AppGridTh>
+            <AppGridTh column="actions" className={cn(TH_CLASS, "")} />
           </>
         }
       >
@@ -376,14 +432,14 @@ export function WastageSection({
   return (
     <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
       <Table
-        minWidth="min-w-[480px]"
+        gridId="gmt-costing-wastage" columns={WASTAGE_COLUMNS}
         head={
           <>
-            <th className={TH_CLASS}>Fabric / Item</th>
-            <th className={TH_CLASS}>Color</th>
-            <th className={TH_CLASS}>Parts</th>
-            <th className={cn(TH_CLASS, "w-20 text-right")}>W %</th>
-            <th className={cn(TH_CLASS, "w-20 text-center")}>Double Pcs Qty</th>
+            <AppGridTh column="item" className={TH_CLASS}>Fabric / Item</AppGridTh>
+            <AppGridTh column="color" className={TH_CLASS}>Color</AppGridTh>
+            <AppGridTh column="parts" className={TH_CLASS}>Parts</AppGridTh>
+            <AppGridTh column="percent" className={cn(TH_CLASS, "text-right")}>W %</AppGridTh>
+            <AppGridTh column="double" className={cn(TH_CLASS, "text-center")}>Double Pcs Qty</AppGridTh>
           </>
         }
       >
@@ -419,11 +475,11 @@ export function WastageSection({
           </p>
         ) : null}
         <Table
-          minWidth="min-w-[320px]"
+          gridId="gmt-costing-process-wastage" columns={PROCESS_WASTAGE_COLUMNS}
           head={
             <>
-              <th className={TH_CLASS}>GMT Process</th>
-              <th className={cn(TH_CLASS, "w-28")}>Wastage %</th>
+              <AppGridTh column="process" className={TH_CLASS}>GMT Process</AppGridTh>
+              <AppGridTh column="percent" className={cn(TH_CLASS, "")}>Wastage %</AppGridTh>
             </>
           }
         >
@@ -465,13 +521,13 @@ export function PriceSection({
   return (
     <div className="space-y-2">
       <Table
-        minWidth="min-w-[560px]"
+        gridId="gmt-costing-price" columns={PRICE_COLUMNS}
         head={
           <>
-            <th className={TH_CLASS}>Color Group</th>
-            <th className={TH_CLASS}>Size Group</th>
-            <th className={cn(TH_CLASS, "w-36 text-right")}>Costing Price / Pcs ($)</th>
-            <th className={cn(TH_CLASS, "w-36")}>Confirm Price / Pcs ($)</th>
+            <AppGridTh column="colorGroup" className={TH_CLASS}>Color Group</AppGridTh>
+            <AppGridTh column="sizeGroup" className={TH_CLASS}>Size Group</AppGridTh>
+            <AppGridTh column="costing" className={cn(TH_CLASS, "text-right")}>Costing Price / Pcs ($)</AppGridTh>
+            <AppGridTh column="confirm" className={cn(TH_CLASS, "")}>Confirm Price / Pcs ($)</AppGridTh>
           </>
         }
       >
@@ -561,17 +617,17 @@ export function SupplierSection({
   return (
     <div className="space-y-2">
       <Table
-        minWidth="min-w-[640px]"
+        gridId="gmt-costing-suppliers" columns={SUPPLIER_COLUMNS}
         head={
           <>
-            <th className={cn(TH_CLASS, "w-10")}>SL</th>
-            <th className={cn(TH_CLASS, "min-w-56")}>Item / Yarn</th>
-            <th className={TH_CLASS}>
+            <AppGridTh column="sl" className={cn(TH_CLASS, "")}>SL</AppGridTh>
+            <AppGridTh column="item" className={cn(TH_CLASS, "")}>Item / Yarn</AppGridTh>
+            <AppGridTh column="suppliers" className={TH_CLASS}>
               <span className="inline-flex items-center gap-1">
                 Suppliers
                 <AppListPageLink href="/app-config/data/suppliers" label="Supplier" className="size-3.5 [&>svg]:size-3" />
               </span>
-            </th>
+            </AppGridTh>
           </>
         }
       >

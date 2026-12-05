@@ -31,6 +31,57 @@ import type {
   BudgetWastage,
   PoStyleContext,
 } from "../gmt-budget.types"
+import { AppGridTh, type AppGridColumn } from "@/components/app-grid-column-resize"
+
+// R28: every column resizes (checkbox and row actions excepted); default widths in px.
+const WASTAGE_COLUMNS: AppGridColumn[] = [
+  { id: "item", width: 200 },
+  { id: "color", width: 140 },
+  { id: "parts", width: 140 },
+  { id: "percent", width: 96 },
+  { id: "double", width: 96 },
+]
+
+const PROCESS_WASTAGE_COLUMNS: AppGridColumn[] = [
+  { id: "process", width: 200 },
+  { id: "costing", width: 104 },
+  { id: "budget", width: 112 },
+]
+
+const OTHER_COST_COLUMNS: AppGridColumn[] = [
+  { id: "sl", width: 40, resizable: false },
+  { id: "cost", width: 208 },
+  { id: "costingPcs", width: 112 },
+  { id: "budgetPcs", width: 112 },
+  { id: "budgetDzn", width: 112 },
+  { id: "colors", width: 208 },
+  { id: "actions", width: 40, resizable: false },
+]
+
+const COMMISSION_COLUMNS: AppGridColumn[] = [
+  { id: "sl", width: 40, resizable: false },
+  { id: "commission", width: 208 },
+  { id: "costingPct", width: 96 },
+  { id: "budgetPct", width: 112 },
+  { id: "costingValue", width: 104 },
+  { id: "budgetValue", width: 120 },
+  { id: "actions", width: 40, resizable: false },
+]
+
+const PRICE_COLUMNS: AppGridColumn[] = [
+  { id: "colorGroup", width: 180 },
+  { id: "sizeGroup", width: 180 },
+  { id: "budget", width: 150 },
+  { id: "confirm", width: 150 },
+]
+
+const REVISION_COLUMNS: AppGridColumn[] = [
+  { id: "no", width: 64 },
+  { id: "date", width: 128 },
+  { id: "reason", width: 280 },
+  { id: "by", width: 160 },
+  { id: "actions", width: 40, resizable: false },
+]
 
 type Load = (params: AppComboboxLoadParams) => Promise<{ items: AppComboboxOption[]; hasNextPage: boolean }>
 const n = (v: unknown) => Number(v ?? 0) || 0
@@ -103,14 +154,14 @@ export function BudgetWastageSection({
   return (
     <div className="grid gap-3 lg:grid-cols-2">
       <Table
-        minWidth="min-w-[520px]"
+        gridId="gmt-budget-wastage" columns={WASTAGE_COLUMNS}
         head={
           <>
-            <th className={TH_CLASS}>Fabric / Item</th>
-            <th className={TH_CLASS}>Color</th>
-            <th className={TH_CLASS}>Parts</th>
-            <th className={cn(TH_CLASS, "w-20 text-right")}>W % (budget)</th>
-            <th className={cn(TH_CLASS, "w-20 text-center")}>Double Pcs Qty</th>
+            <AppGridTh column="item" className={TH_CLASS}>Fabric / Item</AppGridTh>
+            <AppGridTh column="color" className={TH_CLASS}>Color</AppGridTh>
+            <AppGridTh column="parts" className={TH_CLASS}>Parts</AppGridTh>
+            <AppGridTh column="percent" className={cn(TH_CLASS, "text-right")}>W % (budget)</AppGridTh>
+            <AppGridTh column="double" className={cn(TH_CLASS, "text-center")}>Double Pcs Qty</AppGridTh>
           </>
         }
       >
@@ -133,12 +184,12 @@ export function BudgetWastageSection({
           </p>
         ) : null}
         <Table
-          minWidth="min-w-[360px]"
+          gridId="gmt-budget-process-wastage" columns={PROCESS_WASTAGE_COLUMNS}
           head={
             <>
-              <th className={TH_CLASS}>GMT Process</th>
-              <th className={cn(TH_CLASS, "w-24")}>W % (costing)</th>
-              <th className={cn(TH_CLASS, "w-28")}>W % (budget)</th>
+              <AppGridTh column="process" className={TH_CLASS}>GMT Process</AppGridTh>
+              <AppGridTh column="costing" className={cn(TH_CLASS, "")}>W % (costing)</AppGridTh>
+              <AppGridTh column="budget" className={cn(TH_CLASS, "")}>W % (budget)</AppGridTh>
             </>
           }
         >
@@ -181,16 +232,16 @@ export function BudgetOtherCostSection({
   return (
     <div className="space-y-2">
       <Table
-        minWidth="min-w-[900px]"
+        gridId="gmt-budget-other-cost" columns={OTHER_COST_COLUMNS}
         head={
           <>
-            <th className={cn(TH_CLASS, "w-10")}>SL</th>
-            <th className={cn(TH_CLASS, "min-w-52")}>Cost</th>
-            <th className={cn(TH_CLASS, "w-28")}>Costing /Pcs</th>
-            <th className={cn(TH_CLASS, "w-28")}>Budget /Pcs ($)</th>
-            <th className={cn(TH_CLASS, "w-28")}>Budget /Dzn ($)</th>
-            <th className={cn(TH_CLASS, "min-w-52")} title="No color = every color">Colors</th>
-            <th className={cn(TH_CLASS, "w-10")} />
+            <AppGridTh column="sl" className={cn(TH_CLASS, "")}>SL</AppGridTh>
+            <AppGridTh column="cost" className={cn(TH_CLASS, "")}>Cost</AppGridTh>
+            <AppGridTh column="costingPcs" className={cn(TH_CLASS, "")}>Costing /Pcs</AppGridTh>
+            <AppGridTh column="budgetPcs" className={cn(TH_CLASS, "")}>Budget /Pcs ($)</AppGridTh>
+            <AppGridTh column="budgetDzn" className={cn(TH_CLASS, "")}>Budget /Dzn ($)</AppGridTh>
+            <AppGridTh column="colors" className={cn(TH_CLASS, "")} title="No color = every color">Colors</AppGridTh>
+            <AppGridTh column="actions" className={cn(TH_CLASS, "")} />
           </>
         }
       >
@@ -264,16 +315,16 @@ export function BudgetCommissionSection({
   return (
     <div className="space-y-2">
       <Table
-        minWidth="min-w-[760px]"
+        gridId="gmt-budget-commission" columns={COMMISSION_COLUMNS}
         head={
           <>
-            <th className={cn(TH_CLASS, "w-10")}>SL</th>
-            <th className={cn(TH_CLASS, "min-w-52")}>Commission</th>
-            <th className={cn(TH_CLASS, "w-24")}>Costing %</th>
-            <th className={cn(TH_CLASS, "w-28")}>Budget %</th>
-            <th className={cn(TH_CLASS, "w-24")}>Costing value</th>
-            <th className={cn(TH_CLASS, "w-28")}>Budget value ($)</th>
-            <th className={cn(TH_CLASS, "w-10")} />
+            <AppGridTh column="sl" className={cn(TH_CLASS, "")}>SL</AppGridTh>
+            <AppGridTh column="commission" className={cn(TH_CLASS, "")}>Commission</AppGridTh>
+            <AppGridTh column="costingPct" className={cn(TH_CLASS, "")}>Costing %</AppGridTh>
+            <AppGridTh column="budgetPct" className={cn(TH_CLASS, "")}>Budget %</AppGridTh>
+            <AppGridTh column="costingValue" className={cn(TH_CLASS, "")}>Costing value</AppGridTh>
+            <AppGridTh column="budgetValue" className={cn(TH_CLASS, "")}>Budget value ($)</AppGridTh>
+            <AppGridTh column="actions" className={cn(TH_CLASS, "")} />
           </>
         }
       >
@@ -321,13 +372,13 @@ export function BudgetPriceSection({ rows, readOnly, onChange }: { rows: BudgetC
   return (
     <div className="space-y-2">
       <Table
-        minWidth="min-w-[560px]"
+        gridId="gmt-budget-price" columns={PRICE_COLUMNS}
         head={
           <>
-            <th className={TH_CLASS}>Color Group</th>
-            <th className={TH_CLASS}>Size Group</th>
-            <th className={cn(TH_CLASS, "w-36 text-right")}>Budget Price / Pcs ($)</th>
-            <th className={cn(TH_CLASS, "w-36")}>Confirm Price / Pcs ($)</th>
+            <AppGridTh column="colorGroup" className={TH_CLASS}>Color Group</AppGridTh>
+            <AppGridTh column="sizeGroup" className={TH_CLASS}>Size Group</AppGridTh>
+            <AppGridTh column="budget" className={cn(TH_CLASS, "text-right")}>Budget Price / Pcs ($)</AppGridTh>
+            <AppGridTh column="confirm" className={cn(TH_CLASS, "")}>Confirm Price / Pcs ($)</AppGridTh>
           </>
         }
       >
@@ -402,14 +453,14 @@ export function RevisionSection({ rows, readOnly, isSaved, onChange }: { rows: B
   return (
     <div className="space-y-2">
       <Table
-        minWidth="min-w-[560px]"
+        gridId="gmt-budget-revisions" columns={REVISION_COLUMNS}
         head={
           <>
-            <th className={cn(TH_CLASS, "w-16")}>No</th>
-            <th className={cn(TH_CLASS, "w-32")}>Date</th>
-            <th className={TH_CLASS}>Reason</th>
-            <th className={cn(TH_CLASS, "w-40")}>By</th>
-            <th className={cn(TH_CLASS, "w-10")} />
+            <AppGridTh column="no" className={cn(TH_CLASS, "")}>No</AppGridTh>
+            <AppGridTh column="date" className={cn(TH_CLASS, "")}>Date</AppGridTh>
+            <AppGridTh column="reason" className={TH_CLASS}>Reason</AppGridTh>
+            <AppGridTh column="by" className={cn(TH_CLASS, "")}>By</AppGridTh>
+            <AppGridTh column="actions" className={cn(TH_CLASS, "")} />
           </>
         }
       >

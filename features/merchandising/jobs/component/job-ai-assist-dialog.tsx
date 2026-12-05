@@ -13,6 +13,20 @@ import { cn } from "@/lib/utils"
 import type { JobAiAssistRow } from "../job.types"
 import { getAiAssistRowKey, type AiAssistFocusColumn, useJobAiAssistStore } from "./job-ai-assist.store"
 import { AppDatePicker } from "@/components/app-date-picker"
+import { AppGridTable, AppGridTh, type AppGridColumn } from "@/components/app-grid-column-resize"
+
+// R28: every column resizes (checkbox and row actions excepted); default widths in px.
+const AI_ASSIST_COLUMNS: AppGridColumn[] = [
+  { id: "po", width: 160 },
+  { id: "styleNo", width: 140 },
+  { id: "styleName", width: 180 },
+  { id: "color", width: 120 },
+  { id: "size", width: 100 },
+  { id: "qty", width: 80 },
+  { id: "fob", width: 80 },
+  { id: "delivery", width: 136 },
+  { id: "actions", width: 80, resizable: false },
+]
 
 type JobAiAssistDialogProps = {
   tableInputClassName: string
@@ -137,18 +151,18 @@ export function JobAiAssistDialog({
                   </div>
                 </div>
                 <ScrollArea className="min-h-0 flex-1">
-                  <table className="w-full min-w-[1120px] table-auto border-collapse text-xs sm:text-sm">
+                  <AppGridTable gridId="job-ai-assist" columns={AI_ASSIST_COLUMNS} className="table-auto border-collapse text-xs sm:text-sm">
                     <thead className="sticky top-0 z-10 bg-white dark:bg-[#17131d]">
                       <tr className="border-b border-slate-200 dark:border-white/10">
-                        <th className="min-w-36 px-2 py-2 text-left font-medium">PO Number</th>
-                        <th className="min-w-32 px-2 py-2 text-left font-medium">Style No</th>
-                        <th className="min-w-56 px-2 py-2 text-left font-medium">Style Name</th>
-                        <th className="min-w-36 px-2 py-2 text-left font-medium">Color</th>
-                        <th className="w-14 px-2 py-2 text-left font-medium">Size</th>
-                        <th className="w-16 px-2 py-2 text-right font-medium">Qty</th>
-                        <th className="w-16 px-2 py-2 text-right font-medium">FOB</th>
-                        <th className="w-28 px-2 py-2 text-left font-medium">Delivery Date</th>
-                        <th className="sticky right-0 w-20 bg-white px-2 py-2 text-right font-medium shadow-[-8px_0_12px_-12px_rgba(15,23,42,0.45)] dark:bg-[#17131d]">Action</th>
+                        <AppGridTh column="po" className="px-2 py-2 text-left font-medium">PO Number</AppGridTh>
+                        <AppGridTh column="styleNo" className="px-2 py-2 text-left font-medium">Style No</AppGridTh>
+                        <AppGridTh column="styleName" className="px-2 py-2 text-left font-medium">Style Name</AppGridTh>
+                        <AppGridTh column="color" className="px-2 py-2 text-left font-medium">Color</AppGridTh>
+                        <AppGridTh column="size" className="px-2 py-2 text-left font-medium">Size</AppGridTh>
+                        <AppGridTh column="qty" className="px-2 py-2 text-right font-medium">Qty</AppGridTh>
+                        <AppGridTh column="fob" className="px-2 py-2 text-right font-medium">FOB</AppGridTh>
+                        <AppGridTh column="delivery" className="px-2 py-2 text-left font-medium">Delivery Date</AppGridTh>
+                        <AppGridTh column="actions" className="sticky right-0 bg-white px-2 py-2 text-right font-medium shadow-[-8px_0_12px_-12px_rgba(15,23,42,0.45)] dark:bg-[#17131d]">Action</AppGridTh>
                       </tr>
                     </thead>
                     <tbody>
@@ -193,7 +207,7 @@ export function JobAiAssistDialog({
                         )
                       })}
                     </tbody>
-                  </table>
+                  </AppGridTable>
                 </ScrollArea>
               </div>
             ) : null}
