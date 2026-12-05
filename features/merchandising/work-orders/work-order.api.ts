@@ -138,7 +138,7 @@ export const downloadWorkOrderPdf = (ctx: ApiContext, id: string) =>
 export const downloadWorkOrderExcel = (ctx: ApiContext, id: string) =>
   downloadWorkOrderFile(ctx, `/${encodeURIComponent(id)}/excel`, {}, "The work order could not be exported.")
 
-/** The jobs of the factory selected in the top bar, by job number (the list's Job filter). */
+/** The jobs of the factory selected in the top bar, by job number (the lists' Job filter and the dialogs' Job). */
 export const loadJobOptions = (ctx: ApiContext, p: LoadParams) =>
   selectOptions(ctx, "/merchandising/job", (r) => String(r.jobNo ?? ""), {
     jobNo: p.query,
