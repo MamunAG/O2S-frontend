@@ -23,14 +23,15 @@ export type PendingRequest = {
 
 export type ServerActivity = { pending: PendingRequest[] }
 
-const STEPS: { match: RegExp; label: string }[] = [
-  { match: /\/account\/refresh/, label: "Restoring your session" },
-  { match: /\/account\/login/, label: "Signing you in" },
-  { match: /\/account\/organizations(\?|$)/, label: "Loading your organizations" },
-  { match: /\/account\/switch-organization/, label: "Opening your organization" },
-  { match: /\/user-factory-permission\/mine/, label: "Loading your factories" },
-  { match: /\/user-menu-permission\/current/, label: "Loading your modules and menus" },
-  { match: /\/notifications/, label: "Loading notifications" },
+/** `isStartup`: a step of building the workspace (the card names it); the others only get a label. */
+const STEPS: { match: RegExp; label: string; isStartup: boolean }[] = [
+  { match: /\/account\/refresh/, label: "Restoring your session", isStartup: true },
+  { match: /\/account\/login/, label: "Signing you in", isStartup: true },
+  { match: /\/account\/organizations(\?|$)/, label: "Loading your organizations", isStartup: true },
+  { match: /\/account\/switch-organization/, label: "Opening your organization", isStartup: true },
+  { match: /\/user-factory-permission\/mine/, label: "Loading your factories", isStartup: true },
+  { match: /\/user-menu-permission\/current/, label: "Loading your modules and menus", isStartup: true },
+  { match: /\/notifications/, label: "Loading notifications", isStartup: false },
 ]
 
 let nextId = 1
@@ -67,7 +68,7 @@ export function trackServerRequest(path: string): (answered: boolean) => void {
     id: nextId++,
     path,
     label: step?.label ?? "Loading data",
-    isStartup: Boolean(step),
+    isStartup: step?.isStartup ?? false,
     startedAt: now,
     coldLikely: now - readLastAnswerAt() > COLD_AFTER_MS,
   }

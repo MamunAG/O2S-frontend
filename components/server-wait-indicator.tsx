@@ -141,7 +141,7 @@ export function ServerWaitIndicator() {
       >
         {card ? (
           <div className="rounded-2xl border border-slate-200 bg-white/95 p-4 shadow-[0_20px_60px_rgba(15,23,42,0.18)] backdrop-blur dark:border-white/10 dark:bg-slate-950/95 dark:shadow-[0_20px_60px_rgba(0,0,0,0.45)]">
-            <div className="flex items-start gap-3">
+            <div className={cn("flex gap-3", showReady ? "items-center" : "items-start")}>
               <div
                 className={cn(
                   "flex size-9 shrink-0 items-center justify-center rounded-xl text-white",

@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useState, useSyncExternalStore } from "react"
 import { ArrowLeftRight, ChevronDown, Factory, Loader2, Send, Star } from "lucide-react"
 import { toast } from "sonner"
 
@@ -27,6 +27,8 @@ import { cn } from "@/lib/utils"
 
 type Loaded = { organizationId: string; organizationName: string; mine: MyFactoriesRecord | null }
 
+const subscribeNothing = () => () => {}
+
 /**
  * The top bar's factory menu (it replaces the organization combobox): the factory the user works in, then "Set
  * selected factory as default" (saved on the user, selected on their next sign-in), "Request factory permission" for
@@ -39,6 +41,7 @@ export function FactorySwitcher({ className }: { className?: string }) {
     typeof window === "undefined" ? "" : readSelectedOrganizationId(),
   )
   const [loaded, setLoaded] = useState<Loaded | null>(null)
+  const hydrated = useSyncExternalStore(subscribeNothing, () => true, () => false)
   const [dialog, setDialog] = useState<"switch" | "request" | null>(null)
   const [savingDefault, setSavingDefault] = useState(false)
 
@@ -86,7 +89,8 @@ export function FactorySwitcher({ className }: { className?: string }) {
   }, [organizationId])
 
   const current = loaded?.organizationId === organizationId ? loaded : null
-  if (!organizationId) return null
+  // The server cannot see the selected organization: render nothing until hydrated, as it did (no mismatch).
+  if (!hydrated || !organizationId) return null
   // Same size as the switcher, so the top bar shows something is loading instead of a gap.
   if (!current) return <FactorySwitcherSkeleton className={className} />
 
