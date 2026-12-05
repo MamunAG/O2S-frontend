@@ -3,14 +3,28 @@
 // Column resizing for a hand-written grid (new-page skill, R28): the same handle as AppDataTable's — drag a header's
 // right edge, the arrow keys on the focused handle (Shift = bigger steps), double-click to go back to the default
 // width — with the widths kept per grid in localStorage. AppDataTable keeps doing this for every TanStack table; use
-// this only for an editable grid that has to stay a plain <table> (GMT fabric costing, …).
+// this for every table that has to stay a plain <table> (editable grids, reports, upload reports, summaries).
 //
+// The short way, AppGridTable + AppGridTh (the hook runs inside, so a table in a loop or a branch needs no hook of
+// its own in the page):
+//   <AppGridTable gridId="job-details" columns={JOB_DETAIL_COLUMNS} className="text-xs">
+//     <thead><tr><AppGridTh column="po" className={TH_CLASS}>PO Number</AppGridTh>…
+//
+// Or the hook itself:
 //   const grid = useAppGridColumnWidths("gmt-fabric-yarns", YARN_COLUMNS)
 //   <table className="table-fixed …" style={grid.tableStyle}>
 //     {grid.colGroup}
 //     <th className={cn(TH_CLASS, APP_GRID_HEADER_CELL_CLASS)}>Yarn{grid.handle("yarn")}</th>
 
-import { useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react"
+import {
+  createContext,
+  useContext,
+  useState,
+  type ComponentProps,
+  type KeyboardEvent,
+  type PointerEvent as ReactPointerEvent,
+  type ReactNode,
+} from "react"
 
 import { cn } from "@/lib/utils"
 
@@ -149,5 +163,58 @@ export function useAppGridColumnWidths(storageKey: string, columns: AppGridColum
     /** The table is the sum of its columns, and never narrower than its card: it scrolls inside the card (R25). */
     tableStyle: { width: tableWidth, minWidth: "100%" } as const,
     handle,
+    /**
+     * One column's width (its default for an id not in `columns`): for several tables sharing one set of widths, each
+     * showing some of the columns (TNA report: a table per TNA), which build their own `<colgroup>` from it.
+     */
+    width: (columnId: string) => {
+      const column = columns.find((item) => item.id === columnId)
+      return column ? widthOf(column) : MIN_WIDTH
+    },
   }
+}
+
+type AppGrid = ReturnType<typeof useAppGridColumnWidths>
+
+const AppGridContext = createContext<AppGrid | null>(null)
+
+/**
+ * A plain `<table>` whose columns resize (R28): `table-fixed`, sized by `columns` (one per header cell, in order; a
+ * column shown only sometimes is left out of the list while it is hidden), widths kept per `gridId`. Its header
+ * cells are `AppGridTh`. The table scrolls inside its own container, never the page (R25).
+ */
+export function AppGridTable({
+  gridId,
+  columns,
+  className,
+  style,
+  children,
+  ...props
+}: { gridId: string; columns: AppGridColumn[] } & ComponentProps<"table">) {
+  const grid = useAppGridColumnWidths(gridId, columns)
+  return (
+    <AppGridContext.Provider value={grid}>
+      <table
+        {...props}
+        // a narrowed column cuts its header with "…" and wraps long words in its cells, never spilling into the next
+        className={cn("table-fixed [&_td]:wrap-break-word [&_th]:overflow-hidden [&_th]:text-ellipsis", className)}
+        style={{ ...grid.tableStyle, ...style }}
+      >
+        {grid.colGroup}
+        {children}
+      </table>
+    </AppGridContext.Provider>
+  )
+}
+
+/** A header cell of an `AppGridTable` with its column's resize handle (none for a `resizable: false` column). */
+export function AppGridTh({ column, className, children, ...props }: { column: string } & ComponentProps<"th">) {
+  const grid = useContext(AppGridContext)
+  return (
+    // the cell's own position (sticky for a pinned column) wins over `relative`
+    <th {...props} className={cn(APP_GRID_HEADER_CELL_CLASS, className)}>
+      {children}
+      {grid?.handle(column)}
+    </th>
+  )
 }

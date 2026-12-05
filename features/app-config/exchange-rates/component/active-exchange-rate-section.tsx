@@ -303,12 +303,13 @@ export function ActiveExchangeRateSection({
       }}
       getRowId={matrixRowKey}
       emptyState={emptyState}
-      enableColumnResizing={false}
       leadingColumnIds={["select"]}
+      // R28: every column resizes; the pinned ones keep side by side (their left offsets follow the widths)
+      pinnedLeftColumnIds={["select", "date", "currency"]}
       trailingColumnIds={["actions"]}
       // Every currency column has a fixed width, so with many currencies the table scrolls sideways (the table is
       // table-fixed: its width grows to the columns' sum) instead of squeezing the rates; select, date and currency
-      // stay pinned on the left while it scrolls.
+      // stay pinned on the left while it scrolls (the left-* classes until the widths are measured).
       columnClassNames={{
         select: `${PINNED} left-0 h-8 w-10 py-1`,
         date: `${PINNED} left-10 h-8 w-24 py-1`,

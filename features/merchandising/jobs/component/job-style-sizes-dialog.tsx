@@ -23,6 +23,14 @@ import {
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { AppGridTable, AppGridTh, type AppGridColumn } from "@/components/app-grid-column-resize"
+
+// R28: every column resizes (checkbox and row actions excepted); default widths in px.
+const STYLE_SIZE_COLUMNS: AppGridColumn[] = [
+  { id: "select", width: 40, resizable: false },
+  { id: "size", width: 200 },
+  { id: "qty", width: 140 },
+]
 
 type OptionLoader = (params: AppComboboxLoadParams) => Promise<AppComboboxLoadResult<AppComboboxOption>>
 
@@ -200,10 +208,10 @@ export function JobStyleSizesDialog({
             </div>
 
             <div className="overflow-hidden rounded-md border border-slate-200/70 dark:border-white/10">
-              <table className="w-full border-collapse text-xs">
+              <AppGridTable gridId="job-style-sizes" columns={STYLE_SIZE_COLUMNS} className="border-collapse text-xs">
                 <thead>
                   <tr className="h-8 border-b bg-slate-50/80 dark:bg-white/[0.03]">
-                    <th className="w-10 px-2 text-left">
+                    <AppGridTh column="select" className="px-2 text-left">
                       <Checkbox
                         aria-label="Tick every size"
                         checked={allChecked ? true : checkedLines.length > 0 ? "indeterminate" : false}
@@ -212,9 +220,9 @@ export function JobStyleSizesDialog({
                           setLines((current) => current.map((line) => ({ ...line, checked: checked === true })))
                         }
                       />
-                    </th>
-                    <th className="px-2 text-left font-medium">Size</th>
-                    <th className="w-32 px-2 text-left font-medium">Quantity</th>
+                    </AppGridTh>
+                    <AppGridTh column="size" className="px-2 text-left font-medium">Size</AppGridTh>
+                    <AppGridTh column="qty" className="px-2 text-left font-medium">Quantity</AppGridTh>
                   </tr>
                 </thead>
                 <tbody>
@@ -256,7 +264,7 @@ export function JobStyleSizesDialog({
                     ))
                   )}
                 </tbody>
-              </table>
+              </AppGridTable>
             </div>
             {error && lines.length > 0 ? <p className="text-xs text-red-600 dark:text-red-300">{error}</p> : null}
           </div>

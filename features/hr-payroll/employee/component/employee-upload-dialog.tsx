@@ -24,6 +24,24 @@ import {
   type EmployeeUploadRow,
   type EmployeeUploadState,
 } from "../employee.types"
+import { AppGridTable, AppGridTh, type AppGridColumn } from "@/components/app-grid-column-resize"
+
+// R28: every column resizes (checkbox and row actions excepted); default widths in px.
+const UPLOAD_ERROR_COLUMNS: AppGridColumn[] = [
+  { id: "row", width: 64 },
+  { id: "column", width: 140 },
+  { id: "value", width: 180 },
+  { id: "problem", width: 320 },
+]
+
+const UPLOAD_ROW_COLUMNS: AppGridColumn[] = [
+  { id: "code", width: 100 },
+  { id: "name", width: 180 },
+  { id: "designation", width: 150 },
+  { id: "department", width: 150 },
+  { id: "joining", width: 110 },
+  { id: "active", width: 72 },
+]
 
 type EmployeeUploadDialogProps = {
   upload: EmployeeUploadState | null
@@ -176,13 +194,13 @@ function ErrorsTable({ errors }: { errors: EmployeeUploadError[] }) {
   return (
     <div className="space-y-2">
       <div className={TABLE_BOX_CLASS}>
-        <table className="w-full min-w-md table-fixed text-xs">
+        <AppGridTable gridId="employee-upload-errors" columns={UPLOAD_ERROR_COLUMNS} className="table-fixed text-xs">
           <thead className="bg-slate-50 dark:bg-white/5">
             <tr>
-              <th className={`${HEAD_CLASS} w-14`}>Row</th>
-              <th className={`${HEAD_CLASS} w-24`}>Column</th>
-              <th className={HEAD_CLASS}>Value</th>
-              <th className={HEAD_CLASS}>Problem</th>
+              <AppGridTh column="row" className={`${HEAD_CLASS} w-14`}>Row</AppGridTh>
+              <AppGridTh column="column" className={`${HEAD_CLASS} w-24`}>Column</AppGridTh>
+              <AppGridTh column="value" className={HEAD_CLASS}>Value</AppGridTh>
+              <AppGridTh column="problem" className={HEAD_CLASS}>Problem</AppGridTh>
             </tr>
           </thead>
           <tbody>
@@ -197,7 +215,7 @@ function ErrorsTable({ errors }: { errors: EmployeeUploadError[] }) {
               </tr>
             ))}
           </tbody>
-        </table>
+        </AppGridTable>
       </div>
       {hidden > 0 ? (
         <p className={NOTE_CLASS}>And {plural(hidden, "more error")}. Correct these first, then verify the file again.</p>
@@ -213,15 +231,15 @@ function RowsPreview({ rows }: { rows: EmployeeUploadRow[] }) {
   return (
     <div className="space-y-2">
       <div className={TABLE_BOX_CLASS}>
-        <table className="w-full min-w-xl table-fixed text-xs">
+        <AppGridTable gridId="employee-upload-rows" columns={UPLOAD_ROW_COLUMNS} className="table-fixed text-xs">
           <thead className="bg-slate-50 dark:bg-white/5">
             <tr>
-              <th className={`${HEAD_CLASS} w-24`}>Code</th>
-              <th className={HEAD_CLASS}>Name</th>
-              <th className={HEAD_CLASS}>Designation</th>
-              <th className={HEAD_CLASS}>Department</th>
-              <th className={`${HEAD_CLASS} w-24`}>Joining</th>
-              <th className={`${HEAD_CLASS} w-16`}>Active</th>
+              <AppGridTh column="code" className={`${HEAD_CLASS} w-24`}>Code</AppGridTh>
+              <AppGridTh column="name" className={HEAD_CLASS}>Name</AppGridTh>
+              <AppGridTh column="designation" className={HEAD_CLASS}>Designation</AppGridTh>
+              <AppGridTh column="department" className={HEAD_CLASS}>Department</AppGridTh>
+              <AppGridTh column="joining" className={`${HEAD_CLASS} w-24`}>Joining</AppGridTh>
+              <AppGridTh column="active" className={`${HEAD_CLASS} w-16`}>Active</AppGridTh>
             </tr>
           </thead>
           <tbody>
@@ -236,7 +254,7 @@ function RowsPreview({ rows }: { rows: EmployeeUploadRow[] }) {
               </tr>
             ))}
           </tbody>
-        </table>
+        </AppGridTable>
       </div>
       {hidden > 0 ? <p className={NOTE_CLASS}>And {plural(hidden, "more row")}.</p> : null}
     </div>

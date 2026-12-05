@@ -54,6 +54,8 @@ export type AppDataSectionProps<TData> = {
   nonResizableColumnIds?: string[]
   minColumnWidth?: number
   maxColumnWidth?: number
+  /** Left-pinned columns whose offsets follow the resized widths (AppDataTable). */
+  pinnedLeftColumnIds?: string[]
   /** Clicking the header (or the chevron on its right) shows / hides the filters and the table. */
   collapsible?: boolean
   /** With `collapsible`: start collapsed. */
@@ -89,6 +91,7 @@ export function AppDataSection<TData>({
   enableColumnResizing = true,
   columnResizeStorageKey,
   nonResizableColumnIds,
+  pinnedLeftColumnIds,
   minColumnWidth,
   maxColumnWidth,
   collapsible = false,
@@ -229,6 +232,7 @@ export function AppDataSection<TData>({
             nonResizableColumnIds={nonResizableColumnIds}
             minColumnWidth={minColumnWidth}
             maxColumnWidth={maxColumnWidth}
+            pinnedLeftColumnIds={pinnedLeftColumnIds}
           />
         </div>
       </CardContent>

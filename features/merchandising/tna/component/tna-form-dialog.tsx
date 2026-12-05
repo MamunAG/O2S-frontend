@@ -30,6 +30,17 @@ import type { TnaDetailFormValues, TnaDetailRevisionRecord, TnaFormValues, TnaRe
 import { TnaFormulaDialog } from "./tna-formula-dialog"
 import { TnaImportDialog, type ImportTnaOption, type LoadImportTnaOptionsParams } from "./tna-import-dialog"
 import { TnaRevisionDialog, type TnaRevisionDraft } from "./tna-revision-dialog"
+import { AppGridTable, AppGridTh, type AppGridColumn } from "@/components/app-grid-column-resize"
+
+// R28: every column resizes (checkbox and row actions excepted); default widths in px.
+const TNA_DETAIL_COLUMNS: AppGridColumn[] = [
+  { id: "sl", width: 56 },
+  { id: "task", width: 260 },
+  { id: "date", width: 150 },
+  { id: "days", width: 90 },
+  { id: "formula", width: 200 },
+  { id: "actions", width: 64, resizable: false },
+]
 
 type TnaEditorMode = "create" | "edit"
 
@@ -1293,12 +1304,12 @@ function TnaForm({
                       </div>
 
                       <div className="hidden w-full max-w-full min-w-0 overflow-auto overscroll-contain rounded-md border border-slate-200/70 bg-white pb-2 [scrollbar-gutter:stable] lg:block lg:min-h-0 lg:flex-1 dark:border-white/10 dark:bg-slate-950/40">
-                        <table className="w-full min-w-230 border-collapse text-xs">
+                        <AppGridTable gridId="tna-details" columns={TNA_DETAIL_COLUMNS} className="border-collapse text-xs">
                           <thead>
                             <tr className="h-9 border-b align-middle hover:bg-transparent">
-                              <th className={`${DETAIL_HEADER_CLASS} w-12`}>#</th>
-                              <th className={`${DETAIL_HEADER_CLASS} min-w-56`}>Task <span className="text-destructive">*</span></th>
-                              <th className={`${DETAIL_HEADER_CLASS} min-w-40`}>
+                              <AppGridTh column="sl" className={`${DETAIL_HEADER_CLASS} w-12`}>#</AppGridTh>
+                              <AppGridTh column="task" className={`${DETAIL_HEADER_CLASS} min-w-56`}>Task <span className="text-destructive">*</span></AppGridTh>
+                              <AppGridTh column="date" className={`${DETAIL_HEADER_CLASS} min-w-40`}>
                                 <button
                                   type="button"
                                   className="inline-flex items-center gap-1 rounded-md text-left font-medium transition-colors hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
@@ -1308,10 +1319,10 @@ function TnaForm({
                                   <span>Execution date <span className="text-destructive">*</span></span>
                                   <ArrowDownNarrowWide className="size-3.5" aria-hidden="true" />
                                 </button>
-                              </th>
-                              <th className={`${DETAIL_HEADER_CLASS} w-28`}>Days <span className="text-destructive">*</span></th>
-                              <th className={`${DETAIL_HEADER_CLASS} min-w-64`}>Formula</th>
-                              <th className={PINNED_ACTIONS_HEADER_CLASS}><span className="sr-only">Actions</span></th>
+                              </AppGridTh>
+                              <AppGridTh column="days" className={`${DETAIL_HEADER_CLASS} w-28`}>Days <span className="text-destructive">*</span></AppGridTh>
+                              <AppGridTh column="formula" className={`${DETAIL_HEADER_CLASS} min-w-64`}>Formula</AppGridTh>
+                              <AppGridTh column="actions" className={PINNED_ACTIONS_HEADER_CLASS}><span className="sr-only">Actions</span></AppGridTh>
                             </tr>
                           </thead>
                           <tbody>
@@ -1393,7 +1404,7 @@ function TnaForm({
                               </tr>
                             ))}
                           </tbody>
-                        </table>
+                        </AppGridTable>
                       </div>
                     </div>
                   </Card>

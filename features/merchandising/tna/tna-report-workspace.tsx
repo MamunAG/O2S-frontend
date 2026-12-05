@@ -21,6 +21,9 @@ import { endSession, parseStoredAuthUser } from "@/lib/auth-session"
 import { readSelectedOrganizationId, SELECTED_ORGANIZATION_CHANGED_EVENT } from "@/lib/organization-selection"
 import { toast } from "sonner"
 
+import { APP_GRID_HEADER_CELL_CLASS, useAppGridColumnWidths, type AppGridColumn } from "@/components/app-grid-column-resize"
+import { cn } from "@/lib/utils"
+
 import { TnaFormDialog } from "./component/tna-form-dialog"
 import type { ImportTnaOption, LoadImportTnaOptionsParams } from "./component/tna-import-dialog"
 import { downloadTnaReportExcel, downloadTnaReportPdf, fetchTnaDetailRevisions, fetchTnaRecord, fetchTnaRecords, fetchTnaReport, fetchTnaTasks, updateTna } from "./tna.service"
@@ -74,6 +77,11 @@ function formatReportDate(value?: string | Date | null) {
   const month = new Intl.DateTimeFormat("en-US", { month: "short" }).format(parsed)
   const year = String(parsed.getFullYear()).slice(-2)
   return `${day}-${month}-${year}`
+}
+
+/** The report grid's column id of a task (R28). */
+function taskColumnId(taskId: string) {
+  return `task:${taskId}`
 }
 
 function buildTaskColumns(records: TnaRecord[]) {
@@ -185,6 +193,14 @@ export function TnaReportWorkspace({ apiUrl }: { apiUrl: string }) {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState("")
   const [refreshVersion, setRefreshVersion] = useState(0)
+  // R28: one set of column widths for every TNA's table (Buyer, Job, Lead and a column per task of any TNA shown)
+  const reportColumns: AppGridColumn[] = [
+    { id: "buyer", width: 96 },
+    { id: "job", width: 96 },
+    { id: "lead", width: 64 },
+    ...buildTaskColumns(records).map((task) => ({ id: taskColumnId(task.taskId), width: 104 })),
+  ]
+  const reportGrid = useAppGridColumnWidths("tna-report", reportColumns)
   const [draftFilters, setDraftFilters] = useState<TnaFilterValues>(DEFAULT_REPORT_FILTERS)
   const [activeFilters, setActiveFilters] = useState<TnaFilterValues>(DEFAULT_REPORT_FILTERS)
   const [selectedBuyer, setSelectedBuyer] = useState<AppComboboxOption | null>(null)
@@ -834,7 +850,9 @@ export function TnaReportWorkspace({ apiUrl }: { apiUrl: string }) {
               {records.map((record) => {
                 const detailsByTaskId = getDetailsByTaskId(record)
                 const recordTaskColumns = buildTaskColumns([record])
-                const recordTableMinWidth = Math.max(520, 200 + recordTaskColumns.length * 104)
+                // R28: the columns of every TNA's table share one set of widths (reportGrid)
+                const recordColumnIds = ["buyer", "job", "lead", ...recordTaskColumns.map((task) => taskColumnId(task.taskId))]
+                const recordTableWidth = recordColumnIds.reduce((total, id) => total + reportGrid.width(id), 0)
 
                 return (
                   <ContextMenu key={record.id}>
@@ -843,15 +861,24 @@ export function TnaReportWorkspace({ apiUrl }: { apiUrl: string }) {
                         className="group w-full max-w-full min-w-0 select-text rounded-none bg-white print:break-inside-avoid print:overflow-visible dark:bg-slate-950/50"
                         viewportClassName="w-full pb-3 print:overflow-visible print:pb-0"
                       >
-                        <table className="w-full table-fixed select-text border-separate border-spacing-0 text-xs print:text-[8px]" style={{ minWidth: recordTableMinWidth }}>
+                        <table
+                          className="table-fixed select-text border-separate border-spacing-0 text-xs print:w-full! print:text-[8px] print:[&_col]:w-auto! [&_th]:overflow-hidden [&_th]:text-ellipsis"
+                          style={{ width: recordTableWidth, minWidth: "100%" }}
+                        >
+                          <colgroup>
+                            {recordColumnIds.map((id) => (
+                              <col key={id} style={{ width: reportGrid.width(id) }} />
+                            ))}
+                          </colgroup>
                           <thead>
                             <tr className="bg-slate-50 text-slate-950 dark:bg-white/4 dark:text-slate-50">
-                              <th className="w-20 border-b border-r border-t border-slate-300 px-1.5 py-1 text-center text-xs font-bold first:border-l print:w-14 print:px-0.5 print:py-0.5 print:text-[8px] dark:border-white/15">Buyer</th>
-                              <th className="w-20 border-b border-r border-t border-slate-300 px-1.5 py-1 text-center text-xs font-bold print:w-14 print:px-0.5 print:py-0.5 print:text-[8px] dark:border-white/15">Job</th>
-                              <th className="w-16 border-b border-r border-t border-slate-300 px-1.5 py-1 text-center text-xs font-bold print:w-10 print:px-0.5 print:py-0.5 print:text-[8px] dark:border-white/15">Lead</th>
+                              <th className={cn(APP_GRID_HEADER_CELL_CLASS, "border-b border-r border-t border-slate-300 px-1.5 py-1 text-center text-xs font-bold first:border-l print:w-14 print:px-0.5 print:py-0.5 print:text-[8px] dark:border-white/15")}>Buyer{reportGrid.handle("buyer")}</th>
+                              <th className={cn(APP_GRID_HEADER_CELL_CLASS, "border-b border-r border-t border-slate-300 px-1.5 py-1 text-center text-xs font-bold print:w-14 print:px-0.5 print:py-0.5 print:text-[8px] dark:border-white/15")}>Job{reportGrid.handle("job")}</th>
+                              <th className={cn(APP_GRID_HEADER_CELL_CLASS, "border-b border-r border-t border-slate-300 px-1.5 py-1 text-center text-xs font-bold print:w-10 print:px-0.5 print:py-0.5 print:text-[8px] dark:border-white/15")}>Lead{reportGrid.handle("lead")}</th>
                               {recordTaskColumns.map((task) => (
-                                <th key={task.taskId} className="border-b border-r border-t border-slate-300 px-1.5 py-1 text-center text-xs font-bold print:px-0.5 print:py-0.5 print:text-[8px] dark:border-white/15">
+                                <th key={task.taskId} className={cn(APP_GRID_HEADER_CELL_CLASS, "border-b border-r border-t border-slate-300 px-1.5 py-1 text-center text-xs font-bold print:px-0.5 print:py-0.5 print:text-[8px] dark:border-white/15")}>
                                   {task.label}
+                                  {reportGrid.handle(taskColumnId(task.taskId))}
                                 </th>
                               ))}
                             </tr>

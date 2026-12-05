@@ -78,6 +78,25 @@ import {
 } from "./job-style-sizes-dialog"
 import { AppDatePicker } from "@/components/app-date-picker"
 import { appGridCell } from "@/components/app-grid-keyboard"
+import { AppGridTable, AppGridTh, type AppGridColumn } from "@/components/app-grid-column-resize"
+
+// R28: every column resizes (checkbox and row actions excepted); default widths in px.
+const JOB_DETAIL_COLUMNS: AppGridColumn[] = [
+  { id: "select", width: 32, resizable: false },
+  { id: "sl", width: 48 },
+  { id: "po", width: 176 },
+  { id: "style", width: 192 },
+  { id: "size", width: 112 },
+  { id: "color", width: 128 },
+  { id: "qty", width: 72 },
+  { id: "fob", width: 72 },
+  { id: "totalFob", width: 96 },
+  { id: "cm", width: 80 },
+  { id: "delivery", width: 136 },
+  { id: "cutting", width: 112 },
+  { id: "remarks", width: 224 },
+  { id: "actions", width: 80, resizable: false },
+]
 
 type SelectOption = AppComboboxOption
 type JobFormDialogProps = {
@@ -1610,10 +1629,10 @@ export function JobFormDialog({
                               </div>
 
                               <div className="hidden w-full max-w-full min-w-0 overflow-x-auto overscroll-x-contain rounded-md border border-slate-200/70 pb-2 [scrollbar-gutter:stable] lg:block dark:border-white/10">
-                                <table className="w-full min-w-[1300px] border-collapse text-xs">
+                                <AppGridTable gridId="job-details" columns={JOB_DETAIL_COLUMNS} className="border-collapse text-xs">
                                   <thead>
                                     <tr className="h-9 border-b hover:bg-transparent">
-                                      <th className="w-8 px-1.5 py-2 text-left">
+                                      <AppGridTh column="select" className="px-1.5 py-2 text-left">
                                         <Checkbox
                                           aria-label="Select every row"
                                           checked={
@@ -1629,46 +1648,46 @@ export function JobFormDialog({
                                             )
                                           }
                                         />
-                                      </th>
-                                      <th className="w-12 px-1.5 py-2 text-left font-medium whitespace-nowrap text-foreground">
+                                      </AppGridTh>
+                                      <AppGridTh column="sl" className="px-1.5 py-2 text-left font-medium whitespace-nowrap text-foreground">
                                         #
-                                      </th>
-                                      <th className="min-w-44 px-1.5 py-2 text-left font-medium whitespace-nowrap text-foreground">
+                                      </AppGridTh>
+                                      <AppGridTh column="po" className="px-1.5 py-2 text-left font-medium whitespace-nowrap text-foreground">
                                         PO Number
-                                      </th>
-                                      <th className="min-w-48 px-1.5 py-2 text-left font-medium whitespace-nowrap text-foreground">
+                                      </AppGridTh>
+                                      <AppGridTh column="style" className="px-1.5 py-2 text-left font-medium whitespace-nowrap text-foreground">
                                         Style
-                                      </th>
-                                      <th className="min-w-28 px-1.5 py-2 text-left font-medium whitespace-nowrap text-foreground">
+                                      </AppGridTh>
+                                      <AppGridTh column="size" className="px-1.5 py-2 text-left font-medium whitespace-nowrap text-foreground">
                                         Size
-                                      </th>
-                                      <th className="min-w-32 px-1.5 py-2 text-left font-medium whitespace-nowrap text-foreground">
+                                      </AppGridTh>
+                                      <AppGridTh column="color" className="px-1.5 py-2 text-left font-medium whitespace-nowrap text-foreground">
                                         Color
-                                      </th>
-                                      <th className="w-16 min-w-16 px-1.5 py-2 text-left font-medium whitespace-nowrap text-foreground">
+                                      </AppGridTh>
+                                      <AppGridTh column="qty" className="px-1.5 py-2 text-left font-medium whitespace-nowrap text-foreground">
                                         Qty
-                                      </th>
-                                      <th className="w-16 min-w-16 px-1.5 py-2 text-left font-medium whitespace-nowrap text-foreground">
+                                      </AppGridTh>
+                                      <AppGridTh column="fob" className="px-1.5 py-2 text-left font-medium whitespace-nowrap text-foreground">
                                         FOB
-                                      </th>
-                                      <th className="px-1.5 py-2 text-left font-medium whitespace-nowrap text-foreground">
+                                      </AppGridTh>
+                                      <AppGridTh column="totalFob" className="px-1.5 py-2 text-left font-medium whitespace-nowrap text-foreground">
                                         Total FOB
-                                      </th>
-                                      <th className="w-20 px-1.5 py-2 text-left font-medium whitespace-nowrap text-foreground">
+                                      </AppGridTh>
+                                      <AppGridTh column="cm" className="px-1.5 py-2 text-left font-medium whitespace-nowrap text-foreground">
                                         CM/Dzn
-                                      </th>
-                                      <th className="min-w-32 px-1.5 py-2 text-left font-medium whitespace-nowrap text-foreground">
+                                      </AppGridTh>
+                                      <AppGridTh column="delivery" className="px-1.5 py-2 text-left font-medium whitespace-nowrap text-foreground">
                                         Delivery
-                                      </th>
-                                      <th className="min-w-32 px-1.5 py-2 text-left font-medium whitespace-nowrap text-foreground">
+                                      </AppGridTh>
+                                      <AppGridTh column="cutting" className="px-1.5 py-2 text-left font-medium whitespace-nowrap text-foreground">
                                         Cutting Limit %
-                                      </th>
-                                      <th className="min-w-56 px-1.5 py-2 text-left font-medium whitespace-nowrap text-foreground">
+                                      </AppGridTh>
+                                      <AppGridTh column="remarks" className="px-1.5 py-2 text-left font-medium whitespace-nowrap text-foreground">
                                         Remarks
-                                      </th>
-                                      <th className="w-20 px-1.5 py-2 text-right font-medium whitespace-nowrap text-foreground">
+                                      </AppGridTh>
+                                      <AppGridTh column="actions" className="px-1.5 py-2 text-right font-medium whitespace-nowrap text-foreground">
                                         Action
-                                      </th>
+                                      </AppGridTh>
                                     </tr>
                                   </thead>
                                   <tbody>
@@ -2000,7 +2019,7 @@ export function JobFormDialog({
                                       </tr>
                                     ))}
                                   </tbody>
-                                </table>
+                                </AppGridTable>
                               </div>
 
                               <div className="flex flex-wrap items-center gap-3 rounded-md border border-slate-200/70 bg-slate-50/80 px-3 py-2 text-xs text-slate-700 dark:border-white/10 dark:bg-white/[0.03] dark:text-slate-200">

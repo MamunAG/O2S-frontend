@@ -14,6 +14,16 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 
 import { renderTnaRelationFormula } from "../tna-formula.utils"
 import type { TnaDetailFormValues, TnaRecord } from "../tna.types"
+import { AppGridTable, AppGridTh, type AppGridColumn } from "@/components/app-grid-column-resize"
+
+// R28: every column resizes (checkbox and row actions excepted); default widths in px.
+const TNA_IMPORT_COLUMNS: AppGridColumn[] = [
+  { id: "sl", width: 48 },
+  { id: "task", width: 240 },
+  { id: "date", width: 130 },
+  { id: "days", width: 80 },
+  { id: "formula", width: 200 },
+]
 
 type BuyerOption = AppComboboxOption
 type JobOption = AppComboboxOption
@@ -473,14 +483,14 @@ export function TnaImportDialog({
                     </div>
 
                     <div className="overflow-hidden rounded-md border border-slate-200 dark:border-white/10">
-                      <table className="w-full min-w-[680px] border-collapse text-xs">
+                      <AppGridTable gridId="tna-import" columns={TNA_IMPORT_COLUMNS} className="border-collapse text-xs">
                         <thead className="bg-slate-50 text-left text-[10px] uppercase text-slate-500 dark:bg-white/[0.03] dark:text-slate-400">
                           <tr>
-                            <th className="w-12 px-2 py-2 font-semibold">#</th>
-                            <th className="px-2 py-2 font-semibold">Task</th>
-                            <th className="px-2 py-2 font-semibold">Execution date</th>
-                            <th className="px-2 py-2 font-semibold">Days</th>
-                            <th className="px-2 py-2 font-semibold">Formula</th>
+                            <AppGridTh column="sl" className="px-2 py-2 font-semibold">#</AppGridTh>
+                            <AppGridTh column="task" className="px-2 py-2 font-semibold">Task</AppGridTh>
+                            <AppGridTh column="date" className="px-2 py-2 font-semibold">Execution date</AppGridTh>
+                            <AppGridTh column="days" className="px-2 py-2 font-semibold">Days</AppGridTh>
+                            <AppGridTh column="formula" className="px-2 py-2 font-semibold">Formula</AppGridTh>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-100 dark:divide-white/10">
@@ -494,7 +504,7 @@ export function TnaImportDialog({
                             </tr>
                           ))}
                         </tbody>
-                      </table>
+                      </AppGridTable>
                     </div>
                   </div>
                 ) : (

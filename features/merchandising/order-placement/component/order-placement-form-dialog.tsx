@@ -26,6 +26,24 @@ import { Switch } from "@/components/ui/switch"
 import { cn } from "@/lib/utils"
 
 import type { OrderPlacementDetailFormValues, OrderPlacementDialogSectionId, OrderPlacementFormError, OrderPlacementFormValues } from "../order-placement.types"
+import { AppGridTable, AppGridTh, type AppGridColumn } from "@/components/app-grid-column-resize"
+
+// R28: every column resizes (checkbox and row actions excepted); default widths in px.
+const PLACEMENT_LINE_COLUMNS: AppGridColumn[] = [
+  { id: "po", width: 140 },
+  { id: "style", width: 150 },
+  { id: "size", width: 90 },
+  { id: "color", width: 110 },
+  { id: "qty", width: 80 },
+  { id: "fob", width: 80 },
+  { id: "cm", width: 80 },
+  { id: "delivery", width: 110 },
+  { id: "factoryCm", width: 110 },
+  { id: "factoryFob", width: 110 },
+  { id: "shipment", width: 140 },
+  { id: "totalCm", width: 100 },
+  { id: "totalFob", width: 100 },
+]
 
 type SelectOption = AppComboboxOption
 type FactoryEditableField = "factoryCmPerDzn" | "factoryFob" | "factoryShipmentDate"
@@ -441,22 +459,22 @@ export function OrderPlacementFormDialog({
                           ) : (
                             <>
                               <div className="max-w-full min-w-0 overflow-x-auto rounded-lg border border-slate-200/70 dark:border-white/10">
-                                <table className="min-w-[1280px] table-fixed text-left text-xs">
+                                <AppGridTable gridId="order-placement-lines" columns={PLACEMENT_LINE_COLUMNS} className="table-fixed text-left text-xs">
                                   <thead className="bg-slate-50 text-[11px] uppercase tracking-[0.12em] text-slate-500 dark:bg-white/[0.04] dark:text-slate-400">
                                     <tr>
-                                      <th className="w-28 px-2 py-2">PO</th>
-                                      <th className="w-44 px-2 py-2">Style</th>
-                                      <th className="w-24 px-2 py-2">Size</th>
-                                      <th className="w-28 px-2 py-2">Color</th>
-                                      <th className="w-24 px-2 py-2">Qty</th>
-                                      <th className="w-24 px-2 py-2">FOB</th>
-                                      <th className="w-24 px-2 py-2">CM/Dzn</th>
-                                      <th className="w-32 px-2 py-2">Delivery</th>
-                                      <th className="w-24 px-2 py-2">Factory CM/Dzn</th>
-                                      <th className="w-24 px-2 py-2">Factory FOB</th>
-                                      <th className="w-32 px-2 py-2">Shipment</th>
-                                      <th className="w-28 px-2 py-2">Total CM</th>
-                                      <th className="w-28 px-2 py-2">Total FOB</th>
+                                      <AppGridTh column="po" className="px-2 py-2">PO</AppGridTh>
+                                      <AppGridTh column="style" className="px-2 py-2">Style</AppGridTh>
+                                      <AppGridTh column="size" className="px-2 py-2">Size</AppGridTh>
+                                      <AppGridTh column="color" className="px-2 py-2">Color</AppGridTh>
+                                      <AppGridTh column="qty" className="px-2 py-2">Qty</AppGridTh>
+                                      <AppGridTh column="fob" className="px-2 py-2">FOB</AppGridTh>
+                                      <AppGridTh column="cm" className="px-2 py-2">CM/Dzn</AppGridTh>
+                                      <AppGridTh column="delivery" className="px-2 py-2">Delivery</AppGridTh>
+                                      <AppGridTh column="factoryCm" className="px-2 py-2">Factory CM/Dzn</AppGridTh>
+                                      <AppGridTh column="factoryFob" className="px-2 py-2">Factory FOB</AppGridTh>
+                                      <AppGridTh column="shipment" className="px-2 py-2">Shipment</AppGridTh>
+                                      <AppGridTh column="totalCm" className="px-2 py-2">Total CM</AppGridTh>
+                                      <AppGridTh column="totalFob" className="px-2 py-2">Total FOB</AppGridTh>
                                     </tr>
                                   </thead>
                                   <tbody className="divide-y divide-slate-200/70 dark:divide-white/10">
@@ -478,7 +496,7 @@ export function OrderPlacementFormDialog({
                                       </tr>
                                     ))}
                                   </tbody>
-                                </table>
+                                </AppGridTable>
                               </div>
                               <div className="flex flex-wrap items-center gap-3 rounded-md border border-slate-200/70 bg-slate-50/80 px-3 py-2 text-xs text-slate-700 dark:border-white/10 dark:bg-white/[0.03] dark:text-slate-200">
                                 <Label className="text-xs font-semibold text-slate-500 dark:text-slate-400">Total Quantity:</Label>

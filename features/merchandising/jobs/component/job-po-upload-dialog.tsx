@@ -24,6 +24,24 @@ import {
   type JobPoUploadQuickAdd,
   type JobPoUploadState,
 } from "../job.types"
+import { AppGridTable, AppGridTh, type AppGridColumn } from "@/components/app-grid-column-resize"
+
+// R28: every column resizes (checkbox and row actions excepted); default widths in px.
+const UPLOAD_ERROR_COLUMNS: AppGridColumn[] = [
+  { id: "row", width: 64 },
+  { id: "column", width: 140 },
+  { id: "value", width: 180 },
+  { id: "problem", width: 320 },
+]
+
+const UPLOAD_LINE_COLUMNS: AppGridColumn[] = [
+  { id: "po", width: 140 },
+  { id: "style", width: 160 },
+  { id: "color", width: 120 },
+  { id: "size", width: 100 },
+  { id: "qty", width: 80 },
+  { id: "delivery", width: 110 },
+]
 
 type JobPoUploadDialogProps = {
   upload: JobPoUploadState | null
@@ -177,13 +195,13 @@ function ErrorsTable({ errors }: { errors: JobPoUploadError[] }) {
   return (
     <div className="space-y-2">
       <div className={TABLE_BOX_CLASS}>
-        <table className="w-full min-w-md table-fixed text-xs">
+        <AppGridTable gridId="job-po-upload-errors" columns={UPLOAD_ERROR_COLUMNS} className="table-fixed text-xs">
           <thead className="bg-slate-50 dark:bg-white/5">
             <tr>
-              <th className={`${HEAD_CLASS} w-14`}>Row</th>
-              <th className={`${HEAD_CLASS} w-28`}>Column</th>
-              <th className={HEAD_CLASS}>Value</th>
-              <th className={HEAD_CLASS}>Problem</th>
+              <AppGridTh column="row" className={`${HEAD_CLASS} w-14`}>Row</AppGridTh>
+              <AppGridTh column="column" className={`${HEAD_CLASS} w-28`}>Column</AppGridTh>
+              <AppGridTh column="value" className={HEAD_CLASS}>Value</AppGridTh>
+              <AppGridTh column="problem" className={HEAD_CLASS}>Problem</AppGridTh>
             </tr>
           </thead>
           <tbody>
@@ -198,7 +216,7 @@ function ErrorsTable({ errors }: { errors: JobPoUploadError[] }) {
               </tr>
             ))}
           </tbody>
-        </table>
+        </AppGridTable>
       </div>
       {hidden > 0 ? (
         <p className={NOTE_CLASS}>And {plural(hidden, "more error")}. Correct these first, then verify the file again.</p>
@@ -214,15 +232,15 @@ function RowsPreview({ rows }: { rows: JobPoDetailsUploadRow[] }) {
   return (
     <div className="space-y-2">
       <div className={TABLE_BOX_CLASS}>
-        <table className="w-full min-w-lg table-fixed text-xs">
+        <AppGridTable gridId="job-po-upload-lines" columns={UPLOAD_LINE_COLUMNS} className="table-fixed text-xs">
           <thead className="bg-slate-50 dark:bg-white/5">
             <tr>
-              <th className={HEAD_CLASS}>PO</th>
-              <th className={HEAD_CLASS}>Style</th>
-              <th className={HEAD_CLASS}>Color</th>
-              <th className={`${HEAD_CLASS} w-16`}>Size</th>
-              <th className={`${HEAD_CLASS} w-16 text-right`}>Qty</th>
-              <th className={`${HEAD_CLASS} w-24`}>Delivery</th>
+              <AppGridTh column="po" className={HEAD_CLASS}>PO</AppGridTh>
+              <AppGridTh column="style" className={HEAD_CLASS}>Style</AppGridTh>
+              <AppGridTh column="color" className={HEAD_CLASS}>Color</AppGridTh>
+              <AppGridTh column="size" className={`${HEAD_CLASS} w-16`}>Size</AppGridTh>
+              <AppGridTh column="qty" className={`${HEAD_CLASS} w-16 text-right`}>Qty</AppGridTh>
+              <AppGridTh column="delivery" className={`${HEAD_CLASS} w-24`}>Delivery</AppGridTh>
             </tr>
           </thead>
           <tbody>
@@ -237,7 +255,7 @@ function RowsPreview({ rows }: { rows: JobPoDetailsUploadRow[] }) {
               </tr>
             ))}
           </tbody>
-        </table>
+        </AppGridTable>
       </div>
       {hidden > 0 ? <p className={NOTE_CLASS}>And {plural(hidden, "more row")}.</p> : null}
     </div>
