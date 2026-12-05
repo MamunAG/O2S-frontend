@@ -14,17 +14,6 @@ export const WORK_ORDER_STATUS_LABELS: Record<WorkOrderStatus, string> = {
   CANCELLED: "Cancelled",
 }
 
-/** WorkOrderShipModes on the API. */
-export const WORK_ORDER_SHIP_MODES = [
-  { value: "SEA", label: "Sea" },
-  { value: "AIR", label: "Air" },
-  { value: "ROAD", label: "Road" },
-  { value: "SEA_AIR", label: "Sea-Air" },
-  { value: "COURIER", label: "Courier" },
-] as const
-
-export const DELIVERY_TERMS = ["FOB", "CFR", "CIF", "CPT", "DAP", "DDP", "EXW", "FCA"] as const
-
 export type WorkOrderDetail = {
   id: string
   workOrderId?: string | null
@@ -79,10 +68,15 @@ export type WorkOrderRecord = {
   suppliers?: { name?: string | null; code?: string | null } | null
   currencyId?: string | null
   currencies?: { currencyCode?: string | null; currencyName?: string | null } | null
-  deliveryTerms?: string | null
-  paymentTerms?: string | null
-  shipMode?: string | null
-  portOfLoading?: string | null
+  /** The organization's term lists (Delivery Term, Payment Term, Ship Mode, Port of Loading screens); *Name read only. */
+  deliveryTermId?: string | null
+  deliveryTermName?: string | null
+  paymentTermId?: string | null
+  paymentTermName?: string | null
+  shipModeId?: string | null
+  shipModeName?: string | null
+  portOfLoadingId?: string | null
+  portOfLoadingName?: string | null
   finalDestination?: string | null
   termsAndConditions?: string | null
   remarks?: string | null
@@ -165,10 +159,10 @@ export type WorkOrderFormValues = {
   buyerName: string
   supplier: Lookup
   currency: Lookup
-  deliveryTerms: string
-  paymentTerms: string
-  shipMode: string
-  portOfLoading: string
+  deliveryTerm: Lookup
+  paymentTerm: Lookup
+  shipMode: Lookup
+  portOfLoading: Lookup
   finalDestination: string
   termsAndConditions: string
   remarks: string
@@ -233,10 +227,6 @@ export function statusLabel(status?: string | null) {
   return WORK_ORDER_STATUS_LABELS[status as WorkOrderStatus] ?? status ?? ""
 }
 
-export function shipModeLabel(value?: string | null) {
-  return WORK_ORDER_SHIP_MODES.find((mode) => mode.value === value)?.label ?? value ?? ""
-}
-
 export function buyerLabel(record: Pick<WorkOrderRecord, "buyers">) {
   return record.buyers?.displayName?.trim() || record.buyers?.name?.trim() || "-"
 }
@@ -281,10 +271,10 @@ export function emptyFormValues(): WorkOrderFormValues {
     buyerName: "",
     supplier: null,
     currency: null,
-    deliveryTerms: "FOB",
-    paymentTerms: "",
-    shipMode: "SEA",
-    portOfLoading: "",
+    deliveryTerm: null,
+    paymentTerm: null,
+    shipMode: null,
+    portOfLoading: null,
     finalDestination: "",
     termsAndConditions: "",
     remarks: "",
@@ -302,10 +292,10 @@ export function recordToFormValues(record: WorkOrderRecord): WorkOrderFormValues
     buyerName: buyerLabel(record),
     supplier: option(record.supplierId, record.suppliers?.name),
     currency: option(record.currencyId, record.currencies?.currencyName || record.currencies?.currencyCode),
-    deliveryTerms: record.deliveryTerms ?? "",
-    paymentTerms: record.paymentTerms ?? "",
-    shipMode: record.shipMode ?? "",
-    portOfLoading: record.portOfLoading ?? "",
+    deliveryTerm: option(record.deliveryTermId, record.deliveryTermName),
+    paymentTerm: option(record.paymentTermId, record.paymentTermName),
+    shipMode: option(record.shipModeId, record.shipModeName),
+    portOfLoading: option(record.portOfLoadingId, record.portOfLoadingName),
     finalDestination: record.finalDestination ?? "",
     termsAndConditions: record.termsAndConditions ?? "",
     remarks: record.remarks ?? "",
@@ -393,10 +383,10 @@ export function buildWorkOrderPayload(type: WorkOrderType, values: WorkOrderForm
     jobId: id(values.job),
     supplierId: id(values.supplier),
     currencyId: id(values.currency),
-    deliveryTerms: optional(values.deliveryTerms),
-    paymentTerms: optional(values.paymentTerms),
-    shipMode: optional(values.shipMode),
-    portOfLoading: optional(values.portOfLoading),
+    deliveryTermId: id(values.deliveryTerm),
+    paymentTermId: id(values.paymentTerm),
+    shipModeId: id(values.shipMode),
+    portOfLoadingId: id(values.portOfLoading),
     finalDestination: optional(values.finalDestination),
     termsAndConditions: optional(values.termsAndConditions),
     remarks: optional(values.remarks),

@@ -42,7 +42,11 @@ import {
   loadCurrencyOptions as loadCurrencies,
   loadEmbellishmentOptions as loadEmbellishments,
   loadJobOptions as loadJobs,
+  loadDeliveryTermOptions as loadDeliveryTerms,
   loadMaterialOptions as loadMaterials,
+  loadPaymentTermOptions as loadPaymentTerms,
+  loadPortOfLoadingOptions as loadPortsOfLoading,
+  loadShipModeOptions as loadShipModes,
   loadPartOptions as loadParts,
   loadStyleOptions as loadStyles,
   loadSupplierOptions as loadSuppliers,
@@ -53,6 +57,7 @@ import {
   updateWorkOrder,
   type ApiContext,
 } from "./work-order.api"
+import { useWorkOrderItemGroupNames } from "./work-order.settings"
 import {
   buildWorkOrderPayload,
   EMPTY_FILTERS,
@@ -70,6 +75,7 @@ import {
 } from "./work-order.types"
 import {
   DEFAULT_WORK_ORDER_TYPE,
+  ordersMaterial,
   readLastWorkOrderType,
   WORK_ORDER_TYPES,
   workOrderTypeLabel,
@@ -342,6 +348,19 @@ export function WorkOrderWorkspace({ apiUrl }: { apiUrl: string }) {
   const loadJobOptions = useCallback((params: AppComboboxLoadParams) => loadJobs(ctx, params), [ctx])
   const loadSupplierOptions = useCallback((params: AppComboboxLoadParams) => loadSuppliers(ctx, params), [ctx])
 
+  // The open type's Item picker groups (its Configuration): the material loader changes with them, so the pickers reload.
+  const itemGroupSetting = useWorkOrderItemGroupNames(ctx, editorType)
+  const itemGroupNames = ordersMaterial(editorType) ? itemGroupSetting.value : ""
+  const { save: saveItemGroupNames } = itemGroupSetting
+  const changeItemGroupNames = useCallback(
+    (value: string) => {
+      saveItemGroupNames(value)
+        .then(() => toast.success(value ? `The Item picker now lists the groups ${value}.` : "The Item picker now lists every material."))
+        .catch((caught: unknown) => toast.error(caught instanceof Error ? caught.message : "The item groups could not be saved."))
+    },
+    [saveItemGroupNames],
+  )
+
   // The dialogs' pickers. Styles are the job's buyer's, so their loader changes (and the pickers reload) with the buyer.
   const editorBuyerId = editorValues.buyerId
   const lookups = useMemo<WorkOrderLookups>(
@@ -349,11 +368,15 @@ export function WorkOrderWorkspace({ apiUrl }: { apiUrl: string }) {
       job: (params) => loadJobs(ctx, params),
       supplier: (params) => loadSuppliers(ctx, params),
       currency: (params) => loadCurrencies(ctx, params),
-      material: (params) => loadMaterials(ctx, params),
+      material: (params) => loadMaterials(ctx, params, itemGroupNames),
       color: (params) => loadColors(ctx, params),
       unit: (params) => loadUnits(ctx, params),
       embellishment: (params) => loadEmbellishments(ctx, params),
       part: (params) => loadParts(ctx, params),
+      deliveryTerm: (params) => loadDeliveryTerms(ctx, params),
+      paymentTerm: (params) => loadPaymentTerms(ctx, params),
+      shipMode: (params) => loadShipModes(ctx, params),
+      portOfLoading: (params) => loadPortsOfLoading(ctx, params),
       style: (params) =>
         editorBuyerId ? loadStyles(ctx, params, editorBuyerId) : Promise.resolve({ items: [], hasNextPage: false }),
       materialUnit: async (materialId) => {
@@ -361,7 +384,7 @@ export function WorkOrderWorkspace({ apiUrl }: { apiUrl: string }) {
         return info?.unitId ? { value: info.unitId, label: info.unitName || info.unitId } : null
       },
     }),
-    [ctx, editorBuyerId],
+    [ctx, editorBuyerId, itemGroupNames],
   )
 
   // ---------- editor ----------
@@ -788,6 +811,11 @@ export function WorkOrderWorkspace({ apiUrl }: { apiUrl: string }) {
         onExport={editorRecord ? (kind) => void downloadDocument(editorRecord, kind) : undefined}
         exporting={downloading && downloading.id === editingId ? downloading.kind : null}
         configurationCtx={selectedOrganizationId && !editorReadOnly ? ctx : undefined}
+        itemGroupNames={
+          ordersMaterial(editorType)
+            ? { value: itemGroupSetting.value, canEdit: itemGroupSetting.canEdit, onChange: changeItemGroupNames }
+            : undefined
+        }
         onOpenChange={(open) => {
           if (!open) closeEditor()
         }}

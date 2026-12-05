@@ -16,7 +16,6 @@ import {
 import { AppGridTable, AppGridTh, type AppGridColumn } from "@/components/app-grid-column-resize"
 import { appGridCell } from "@/components/app-grid-keyboard"
 import { AppListPageLink } from "@/components/app-list-page-link"
-import { AppSelect } from "@/components/app-select"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -27,17 +26,15 @@ import { ScrollArea } from "@/components/ui/scroll-area"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Textarea } from "@/components/ui/textarea"
 import type { ApiContext } from "@/features/merchandising/gmt-costing/gmt-costing.api"
+import { SettingText } from "@/features/merchandising/gmt-costing/component/gmt-ui"
 import { cn } from "@/lib/utils"
 
 import {
-  DELIVERY_TERMS,
   emptyLine,
   formatDay,
   formatMoney,
   formatQty,
   lineAmount,
-  shipModeLabel,
-  WORK_ORDER_SHIP_MODES,
   type WorkOrderFormInfo,
   type WorkOrderFormValues,
   type WorkOrderLineFormValues,
@@ -58,6 +55,11 @@ export type WorkOrderLookups = {
   embellishment: WorkOrderLoader
   style: WorkOrderLoader
   part: WorkOrderLoader
+  /** The organization's term lists (Delivery Term, Payment Term, Ship Mode and Port of Loading screens). */
+  deliveryTerm: WorkOrderLoader
+  paymentTerm: WorkOrderLoader
+  shipMode: WorkOrderLoader
+  portOfLoading: WorkOrderLoader
   /** The material's unit, to fill an empty Unit cell when an item is picked; null when it has none. */
   materialUnit: (materialId: string) => Promise<AppComboboxOption | null>
 }
@@ -120,6 +122,11 @@ export type WorkOrderFormDialogProps = {
    * setting "<workOrderType>-document-number-format". Left out (read-only dialog, no organization) to hide it.
    */
   configurationCtx?: ApiContext
+  /**
+   * The type's Item picker groups in the same Configuration: the organization's page setting
+   * "<workOrderType>-item-group-names" (workOrderConfigKey). Left out for a type that orders no material.
+   */
+  itemGroupNames?: { value: string; canEdit: boolean; onChange: (value: string) => void }
   onOpenChange: (open: boolean) => void
   onSubmit: () => void
 }
@@ -131,7 +138,6 @@ const TD_CLASS = "px-2 py-1.5 align-middle text-xs text-slate-700 dark:text-slat
 const NUM_CELL_CLASS = cn(TD_CLASS, "text-right tabular-nums")
 const TEXT_CELL_CLASS = cn(TD_CLASS, "truncate")
 const EDIT_CELL_CLASS = "px-1 py-1 align-middle"
-const NONE_VALUE = "__none__"
 // R16 + R30: full size on mobile, compact and one fixed width on desktop.
 const CANCEL_BUTTON_CLASS = "h-9 min-w-24 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed sm:w-20"
 const SAVE_BUTTON_CLASS = "h-9 min-w-28 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed sm:w-20"
@@ -243,6 +249,7 @@ export function WorkOrderFormDialog({
   onExport,
   exporting,
   configurationCtx,
+  itemGroupNames,
   onOpenChange,
   onSubmit,
 }: WorkOrderFormDialogProps & { config: WorkOrderTypeConfig }) {
@@ -325,7 +332,7 @@ export function WorkOrderFormDialog({
         ? "ইস্যু করা ওয়ার্ক অর্ডার সেভ করলে নতুন রিভিশন হয় এবং এটি আবার ইস্যু হয়; Revision Reason লিখতে হবে।"
         : "লাইন, দাম ও শর্তাবলি পরিবর্তন করুন। ইস্যু করার আগে ড্রাফট যতবার খুশি সেভ করা যায়।"
 
-  function textField(key: "paymentTerms" | "portOfLoading" | "finalDestination", label: string, maxLength: number) {
+  function textField(key: "finalDestination", label: string, maxLength: number) {
     return (
       <div className={FIELD_CLASS}>
         <FieldLabel>{label}</FieldLabel>
@@ -347,12 +354,14 @@ export function WorkOrderFormDialog({
     loadItems: WorkOrderLoader
     placeholder: string
     locked?: boolean
+    /** Default true; an optional lookup can be cleared. */
+    required?: boolean
   }) {
     const fixed = readOnly || props.locked
     return (
       <div className={FIELD_CLASS}>
         <div className="flex items-center gap-1">
-          <FieldLabel required>{props.label}</FieldLabel>
+          <FieldLabel required={props.required ?? true}>{props.label}</FieldLabel>
           <AppListPageLink href={props.href} label={props.noun} className={LINK_CLASS} />
         </div>
         {fixed ? (
@@ -630,36 +639,49 @@ export function WorkOrderFormDialog({
                       <CardTitle className="text-sm">Terms</CardTitle>
                     </CardHeader>
                     <CardContent className="grid max-w-full min-w-0 gap-x-3 gap-y-1.5 px-3 pb-3 sm:grid-cols-2 sm:px-4 xl:grid-cols-4">
-                      <div className={FIELD_CLASS}>
-                        <FieldLabel>Delivery Terms</FieldLabel>
-                        {readOnly ? (
-                          <p className="flex h-7 items-center text-xs">{values.deliveryTerms || "-"}</p>
-                        ) : (
-                          <AppSelect
-                            value={values.deliveryTerms || NONE_VALUE}
-                            onValueChange={(value) => update("deliveryTerms", value === NONE_VALUE ? "" : value)}
-                            options={[
-                              { value: NONE_VALUE, label: "None" },
-                              ...[...DELIVERY_TERMS, ...(values.deliveryTerms && !DELIVERY_TERMS.includes(values.deliveryTerms as (typeof DELIVERY_TERMS)[number]) ? [values.deliveryTerms] : [])].map((term) => ({ value: term, label: term })),
-                            ]}
-                          />
-                        )}
-                      </div>
-                      <div className={FIELD_CLASS}>
-                        <FieldLabel>Ship Mode</FieldLabel>
-                        {readOnly ? (
-                          <p className="flex h-7 items-center text-xs">{shipModeLabel(values.shipMode) || "-"}</p>
-                        ) : (
-                          <AppSelect
-                            value={values.shipMode || NONE_VALUE}
-                            onValueChange={(value) => update("shipMode", value === NONE_VALUE ? "" : value)}
-                            options={[{ value: NONE_VALUE, label: "None" }, ...WORK_ORDER_SHIP_MODES.map((mode) => ({ value: mode.value, label: mode.label }))]}
-                          />
-                        )}
-                      </div>
-                      {textField("portOfLoading", "Port of Loading", 100)}
+                      {lookupField({
+                        label: "Delivery Term",
+                        href: "/merchandising/masters/delivery-terms",
+                        noun: "delivery term",
+                        value: values.deliveryTerm,
+                        onChange: (deliveryTerm) => update("deliveryTerm", deliveryTerm),
+                        loadItems: lookups.deliveryTerm,
+                        placeholder: "Search delivery term",
+                        required: false,
+                      })}
+                      {lookupField({
+                        label: "Ship Mode",
+                        href: "/merchandising/masters/ship-modes",
+                        noun: "ship mode",
+                        value: values.shipMode,
+                        onChange: (shipMode) => update("shipMode", shipMode),
+                        loadItems: lookups.shipMode,
+                        placeholder: "Search ship mode",
+                        required: false,
+                      })}
+                      {lookupField({
+                        label: "Port of Loading",
+                        href: "/merchandising/masters/ports-of-loading",
+                        noun: "port of loading",
+                        value: values.portOfLoading,
+                        onChange: (portOfLoading) => update("portOfLoading", portOfLoading),
+                        loadItems: lookups.portOfLoading,
+                        placeholder: "Search port of loading",
+                        required: false,
+                      })}
                       {textField("finalDestination", "Final Destination", 100)}
-                      <div className={cn(FIELD_CLASS, "sm:col-span-2 xl:col-span-4")}>{textField("paymentTerms", "Payment Terms", 200)}</div>
+                      <div className={cn(FIELD_CLASS, "sm:col-span-2")}>
+                        {lookupField({
+                          label: "Payment Term",
+                          href: "/merchandising/masters/payment-terms",
+                          noun: "payment term",
+                          value: values.paymentTerm,
+                          onChange: (paymentTerm) => update("paymentTerm", paymentTerm),
+                          loadItems: lookups.paymentTerm,
+                          placeholder: "Search payment term",
+                          required: false,
+                        })}
+                      </div>
                       <div className={cn(FIELD_CLASS, "sm:col-span-2")}>
                         <FieldLabel>Terms and Conditions</FieldLabel>
                         {readOnly ? (
@@ -723,7 +745,17 @@ export function WorkOrderFormDialog({
                     pageName={typeInfo.documentNumberFormat}
                     title={`${typeLabel} work order number format (for the whole organization)`}
                     defaultFormat={typeInfo.defaultDocumentNumberFormat}
-                  />
+                  >
+                    {itemGroupNames ? (
+                      <SettingText
+                        label="Item groups"
+                        hint="Item কলামে শুধু এই গ্রুপগুলোর ম্যাটেরিয়াল দেখাবে (কমা দিয়ে আলাদা করুন, নামের যেকোনো অংশ)। খালি রাখলে সব ম্যাটেরিয়াল দেখাবে।"
+                        value={itemGroupNames.value}
+                        disabled={!itemGroupNames.canEdit}
+                        onChange={itemGroupNames.onChange}
+                      />
+                    ) : null}
+                  </DocumentNumberFormatPopover>
                 ) : null}
                 <Badge variant="outline" className="rounded-full px-2.5 py-0.5 text-[11px]">Qty {formatQty(totalQuantity)}</Badge>
                 <Badge variant="outline" className="rounded-full px-2.5 py-0.5 text-[11px]">

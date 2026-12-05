@@ -409,6 +409,26 @@ export const MODULE_NAVIGATION: ModuleNavigationItem[] = [
                 permissionMenuName: "Special Treatment Setup",
               },
               {
+                label: "Delivery Term Setup",
+                href: "/merchandising/masters/delivery-terms",
+                permissionMenuName: "Delivery Term Setup",
+              },
+              {
+                label: "Ship Mode Setup",
+                href: "/merchandising/masters/ship-modes",
+                permissionMenuName: "Ship Mode Setup",
+              },
+              {
+                label: "Port of Loading Setup",
+                href: "/merchandising/masters/ports-of-loading",
+                permissionMenuName: "Port of Loading Setup",
+              },
+              {
+                label: "Payment Term Setup",
+                href: "/merchandising/masters/payment-terms",
+                permissionMenuName: "Payment Term Setup",
+              },
+              {
                 label: "Technical Sheet Entry",
                 href: "/merchandising/masters/technical-sheets",
                 permissionMenuName: "Technical Sheet Entry",
