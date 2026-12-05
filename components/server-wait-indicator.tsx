@@ -172,7 +172,7 @@ export function ServerWaitIndicator() {
                     ) : card.cold && elapsedSeconds >= 3 ? (
                       <>
                         <p className="mt-2 text-xs leading-5 text-slate-500 dark:text-slate-400">
-                          The server was resting after a quiet period and is starting up. The first load can take up to a
+                          The server was idle after a quiet period and is starting up. The first load can take up to a
                           minute — no need to reload.
                         </p>
                         <p lang="bn" className="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-400">

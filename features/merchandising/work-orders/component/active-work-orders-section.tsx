@@ -138,8 +138,8 @@ function RowActions({ record, access, onAction }: RowActionHandlers & { record: 
           </DropdownMenuItem>
         ) : null}
         <DropdownMenuSeparator />
-        <DropdownMenuItem onSelect={() => onAction(record, "pdf")}>Download PDF</DropdownMenuItem>
-        <DropdownMenuItem onSelect={() => onAction(record, "excel")}>Download Excel</DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => onAction(record, "pdf")}>Export PDF</DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => onAction(record, "excel")}>Export Excel</DropdownMenuItem>
         {canDelete ? (
           <>
             <DropdownMenuSeparator />

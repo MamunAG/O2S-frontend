@@ -1,6 +1,6 @@
 // O2S calls of the Work Order screen: O2S routes (/api/v1/{organizationId}/merchandising/work-order/...) through GMT
 // costing's `request`, so lib/o2s passes them through and only turns the answer into { success, message, data } (a page
-// into { items, meta }). The files (list export, one work order's PDF / Excel) pass through by their own rules
+// into { items, meta }). The files (one work order's PDF / Excel) pass through by their own rules
 // (rules/merchandising.ts).
 
 import {
@@ -110,8 +110,8 @@ export const permanentlyDeleteWorkOrder = (ctx: ApiContext, id: string) =>
   })
 
 /**
- * A file of the screen (the list's .xlsx, one work order's PDF / .xlsx) as a Blob. A JSON answer is the API's refusal
- * ("No work orders match…"), thrown with its message.
+ * A file of one work order (its PDF / .xlsx) as a Blob. A JSON answer is the API's refusal
+ *, thrown with its message.
  */
 async function downloadWorkOrderFile(ctx: ApiContext, path: string, query: Query, fallback: string) {
   const token = window.localStorage.getItem("access_token")
@@ -137,9 +137,6 @@ async function downloadWorkOrderFile(ctx: ApiContext, path: string, query: Query
   }
   return response.blob()
 }
-
-export const downloadWorkOrderExport = (ctx: ApiContext, filters: WorkOrderFilterValues) =>
-  downloadWorkOrderFile(ctx, "/export", filterQuery(filters), "The work orders could not be exported.")
 
 export const downloadWorkOrderPdf = (ctx: ApiContext, id: string) =>
   downloadWorkOrderFile(ctx, `/${encodeURIComponent(id)}/pdf`, {}, "The work order PDF could not be made.")

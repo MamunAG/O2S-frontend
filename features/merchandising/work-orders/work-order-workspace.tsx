@@ -1,7 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
-import { Download, Loader2, Trash2, Undo2 } from "lucide-react"
+import { Trash2, Undo2 } from "lucide-react"
 import { toast } from "sonner"
 
 import type { AppComboboxLoadParams, AppComboboxOption } from "@/components/app-combobox"
@@ -30,7 +30,6 @@ import {
   createWorkOrder,
   deleteWorkOrder,
   downloadWorkOrderExcel,
-  downloadWorkOrderExport,
   downloadWorkOrderPdf,
   fetchWorkOrder,
   fetchWorkOrderDraft,
@@ -193,7 +192,6 @@ export function WorkOrderWorkspace({ apiUrl }: { apiUrl: string }) {
   const [statusWorking, setStatusWorking] = useState(false)
   const [statusError, setStatusError] = useState("")
   const [downloading, setDownloading] = useState<{ id: string; kind: "pdf" | "excel" } | null>(null)
-  const [exporting, setExporting] = useState(false)
 
   const [deleteTarget, setDeleteTarget] = useState<WorkOrderRecord | null>(null)
   const [deleteWorking, setDeleteWorking] = useState(false)
@@ -588,20 +586,6 @@ export function WorkOrderWorkspace({ apiUrl }: { apiUrl: string }) {
     }
   }
 
-  async function exportList() {
-    if (exporting) return
-    setExporting(true)
-    try {
-      const blob = await downloadWorkOrderExport(ctx, activeFilters)
-      saveBlob(blob, `work-orders-${todayValue()}.xlsx`)
-      toast.success("Work orders exported.")
-    } catch (caught) {
-      reportError(caught, "The work orders could not be exported.")
-    } finally {
-      setExporting(false)
-    }
-  }
-
   // ---------- delete / restore ----------
 
   async function confirmSoftDelete() {
@@ -707,14 +691,6 @@ export function WorkOrderWorkspace({ apiUrl }: { apiUrl: string }) {
             ]
       }
       onRefresh={triggerRefresh}
-      actions={
-        problem ? null : (
-          <Button type="button" variant="outline" size="sm" className="rounded-xl" disabled={exporting} onClick={() => void exportList()}>
-            {exporting ? <Loader2 className="size-3.5 animate-spin" /> : <Download className="size-3.5" />}
-            Export
-          </Button>
-        )
-      }
       onCreate={!problem && access?.canCreate ? openCreateDialog : undefined}
       createLabel="New work order"
     />
