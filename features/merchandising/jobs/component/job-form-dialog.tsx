@@ -137,6 +137,8 @@ type JobFormDialogProps = {
   onExport?: () => void
   exporting?: boolean
   onUseSuggestedJobNo?: (jobNo: string) => void
+  /** The footer's left side (R29): the Configuration popover with the job number format. */
+  footerStart?: ReactNode
   onOpenChange: (open: boolean) => void
   onSubmit: () => void
 }
@@ -424,6 +426,7 @@ export function JobFormDialog({
   onExport,
   exporting = false,
   onUseSuggestedJobNo,
+  footerStart,
   onOpenChange,
   onSubmit,
 }: JobFormDialogProps) {
@@ -958,7 +961,7 @@ export function JobFormDialog({
             <DialogHeader className="gap-0.5">
               <DialogTitle>{mode === "create" ? "Create job entry" : "Edit job entry"}</DialogTitle>
               <DialogDescription>
-                Manage order header data and PO detail rows. PO numbers are resolved automatically by the backend.
+                অর্ডারের মূল তথ্য আর PO-র লাইনগুলো এখানে লিখুন। PO নম্বর সার্ভার নিজেই মিলিয়ে নেয়।
               </DialogDescription>
             </DialogHeader>
             {errors.length > 0 ? (
@@ -2041,8 +2044,7 @@ export function JobFormDialog({
                               <div>
                                 <p className="text-sm font-medium">Active</p>
                                 <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                                  Active purchase orders are available in
-                                  merchandising flows.
+                                  Active থাকলে এই PO-গুলো মার্চেন্ডাইজিংয়ের অন্য স্ক্রিনে পাওয়া যাবে।
                                 </p>
                               </div>
                               <Switch
@@ -2063,19 +2065,24 @@ export function JobFormDialog({
           </div>
 
           <div className="border-t border-slate-200/70 bg-white/80 px-6 py-2 dark:border-white/10 dark:bg-[#0a0d19]/95">
-            <DialogFooter className="flex-col-reverse gap-2 sm:flex-row sm:justify-end sm:gap-2">
+            <DialogFooter className="flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-end sm:gap-2">
+              {footerStart ? (
+                <div className="order-last flex min-w-0 flex-wrap items-center gap-2 sm:order-none sm:mr-auto [&>button]:w-full sm:[&>button]:w-auto">
+                  {footerStart}
+                </div>
+              ) : null}
               <Button
                 type="button"
                 variant="outline"
                 onClick={() => onOpenChange(false)}
-                className="h-9 min-w-24 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed"
+                className="h-9 min-w-24 rounded-xl px-4 text-sm sm:h-7 sm:w-32 sm:min-w-0 sm:px-2 sm:text-xs/relaxed"
               >
                 Cancel
               </Button>
               <Button
                 type="submit"
                 disabled={loading || submitting}
-                className="h-9 min-w-28 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed"
+                className="h-9 min-w-28 rounded-xl px-4 text-sm sm:h-7 sm:w-32 sm:min-w-0 sm:px-2 sm:text-xs/relaxed"
               >
                 {submitting ? <Loader2 className="size-4 animate-spin sm:size-3.5" /> : <FileText className="size-4 sm:size-3.5" />}
                 {mode === "create" ? "Save Job Entry" : "Save Changes"}
@@ -2138,8 +2145,7 @@ export function JobFormDialog({
                   : "Change delivery date"}
               </DialogTitle>
               <DialogDescription className="text-xs">
-                Applies to the {selectedIds.length} selected row
-                {selectedIds.length === 1 ? "" : "s"}.
+                বাছাই করা {selectedIds.length}টি সারিতে প্রযোজ্য।
               </DialogDescription>
             </DialogHeader>
             <div className="space-y-1">

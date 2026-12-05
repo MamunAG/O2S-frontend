@@ -5,6 +5,7 @@ import { Loader2, Search, Trash2, Undo2 } from "lucide-react"
 import { toast } from "sonner"
 
 import type { AppComboboxLoadParams, AppComboboxOption } from "@/components/app-combobox"
+import { DocumentNumberFormatPopover } from "@/components/app-document-number-format"
 import { ModulePageHeader } from "@/components/module-page-header"
 import {
   AlertDialog,
@@ -102,6 +103,11 @@ function isAuthFailure(message: string) {
   const lower = message.toLowerCase()
   return lower.includes("session expired") || lower.includes("unauthorized")
 }
+
+/** The API's document number format name for jobs (JobEndpoints.menuName): key "job-document-number-format". */
+const JOB_DOCUMENT_NUMBER_FORMAT_PAGE = "Job"
+/** The format the API uses while the organization has saved none (CONFIG_APP_PAGE_CONFIGURATION "Job"). */
+const JOB_DEFAULT_DOCUMENT_NUMBER_FORMAT = "JOB-{{OrganizationWiseSerial}}"
 
 function errorMessage(caught: unknown, fallback: string) {
   return caught instanceof Error ? caught.message : fallback
@@ -677,6 +683,31 @@ export function JobWorkspace({ apiUrl }: { apiUrl: string }) {
       })
   }
 
+  // After the organization's job number format is saved (Configuration): the preview number again, and the Job No field
+  // too while it still holds the old preview (a number the user typed is kept).
+  function refreshNextJobNumber() {
+    if (editorMode !== "create") return
+    const session = editorSessionRef.current
+    const previous = editorJobNo
+    const token = readToken()
+    if (!token) return
+
+    fetchNextJobNumber({ apiUrl, accessToken: token, organizationId })
+      .then((next) => {
+        if (editorSessionRef.current !== session) return
+        setEditorJobNo(next.jobNo)
+        setEditorValues((current) =>
+          !current.jobNo.trim() || current.jobNo.trim() === previous.trim() ? { ...current, jobNo: next.jobNo } : current,
+        )
+      })
+      .catch((caught: unknown) => {
+        if (editorSessionRef.current !== session) return
+        const message = errorMessage(caught, "Unable to load the next job number right now.")
+        if (handleAuthFailure(message)) return
+        toast.error(message)
+      })
+  }
+
   const openEditDialog = useCallback(async (id: string) => {
     const session = ++editorSessionRef.current
     const isCurrent = () => editorSessionRef.current === session
@@ -761,15 +792,23 @@ export function JobWorkspace({ apiUrl }: { apiUrl: string }) {
       const token = readToken()
       if (!token) return
 
+      // R32: the dialog stays open; a new job reopens as its edit form, an edited one is read back from the API.
+      let savedId: string | null = null
       if (editorMode === "create") {
         const created = await createJob({ apiUrl, accessToken: token, payload: nextValues, organizationId })
+        savedId = created.id == null ? null : String(created.id)
         toast.success(`Job ${created.jobNo || "record"} has been created successfully.`)
       } else if (editingId) {
         await updateJob({ apiUrl, accessToken: token, id: editingId, payload: nextValues, organizationId })
+        savedId = editingId
         toast.success("Job updated successfully.")
       }
-      if (isCurrent()) closeEditor()
       triggerRefresh()
+      if (isCurrent()) {
+        setEditorSubmitting(false)
+        if (savedId) void openEditDialog(savedId)
+        else closeEditor()
+      }
     } catch (caught) {
       const message = errorMessage(caught, "Unable to save the job right now.")
       if (handleAuthFailure(message)) return
@@ -1161,7 +1200,7 @@ export function JobWorkspace({ apiUrl }: { apiUrl: string }) {
     <ModulePageHeader
       eyebrow="Merchandising orders"
       title="Job Entry"
-      description="Create, review, and maintain job entry records for the selected organization."
+      description="বাছাই করা অর্গানাইজেশনের জব তৈরি, দেখা ও হালনাগাদ করুন।"
       badges={
         problem
           ? []
@@ -1341,6 +1380,17 @@ export function JobWorkspace({ apiUrl }: { apiUrl: string }) {
         onPoSummaryExport={exportPoSummary}
         onExport={editorMode === "edit" && editingId ? () => void exportJob(editingId, editorValues.jobNo || editorJobNo || "") : undefined}
         exporting={exporting}
+        footerStart={
+          selectedOrganizationId ? (
+            <DocumentNumberFormatPopover
+              ctx={{ apiUrl, organizationId: selectedOrganizationId }}
+              pageName={JOB_DOCUMENT_NUMBER_FORMAT_PAGE}
+              title="Job number format (for the whole organization)"
+              defaultFormat={JOB_DEFAULT_DOCUMENT_NUMBER_FORMAT}
+              onSaved={refreshNextJobNumber}
+            />
+          ) : null
+        }
         onUseSuggestedJobNo={(nextJobNo) => {
           setEditorValues((current) => ({ ...current, jobNo: nextJobNo }))
           setEditorSuggestedJobNo("")
