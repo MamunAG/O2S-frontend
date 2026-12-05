@@ -14,6 +14,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
+import { FactorySwitcherSkeleton } from "@/components/nav-skeletons"
 import { saveMyDefaultFactory } from "@/features/iam/user-factory-permissions/user-factory-permission.service"
 import type { MyFactoriesRecord } from "@/features/iam/user-factory-permissions/user-factory-permission.types"
 import { RequestFactoryPermissionDialog } from "@/features/onboarding/request-factory-permission-dialog"
@@ -85,7 +86,9 @@ export function FactorySwitcher({ className }: { className?: string }) {
   }, [organizationId])
 
   const current = loaded?.organizationId === organizationId ? loaded : null
-  if (!organizationId || !current) return null
+  if (!organizationId) return null
+  // Same size as the switcher, so the top bar shows something is loading instead of a gap.
+  if (!current) return <FactorySwitcherSkeleton className={className} />
 
   const mine = current.mine
   const isAdmin = Boolean(mine?.isUnrestricted)

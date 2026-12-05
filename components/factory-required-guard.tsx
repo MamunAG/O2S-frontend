@@ -45,9 +45,10 @@ export function FactoryRequiredGuard({ children }: { children: ReactNode }) {
 
   if (checked?.organizationId !== organizationId) {
     return (
-      <div className="flex h-full items-center justify-center gap-2 text-sm text-slate-500 dark:text-slate-400">
-        <Loader2 className="size-4 animate-spin" />
-        Loading
+      <div role="status" className="flex h-full flex-col items-center justify-center gap-2 p-4 text-center">
+        <Loader2 className="size-5 animate-spin text-sky-500" />
+        <p className="text-sm font-medium text-slate-700 dark:text-slate-200">Preparing your workspace…</p>
+        <p className="text-xs text-slate-500 dark:text-slate-400">Checking your factories and permissions</p>
       </div>
     )
   }

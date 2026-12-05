@@ -7,6 +7,7 @@ import { useEffect, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { FactorySwitcher } from "@/components/factory-switcher"
+import { ModuleTabsSkeleton } from "@/components/nav-skeletons"
 import {
   NavigationMenu,
   NavigationMenuContent,
@@ -163,7 +164,11 @@ export function ModuleNavMenu({ current, variant = "header" }: ModuleNavMenuProp
   if (variant === "header") {
     return (
       <>
-        {isLoadingVisibleModules ? null : hasVisibleModules ? (
+        {isLoadingVisibleModules ? (
+          <div className="hidden lg:flex">
+            <ModuleTabsSkeleton />
+          </div>
+        ) : hasVisibleModules ? (
           <nav className="hidden items-center gap-1 lg:flex" aria-label="Modules">
             {visibleModules.map((module) => {
               const isActive = current === module.key
@@ -221,7 +226,7 @@ export function ModuleNavMenu({ current, variant = "header" }: ModuleNavMenuProp
                   <div className="p-4">
                     {isLoadingVisibleModules ? (
                       <p className="rounded-xl border border-dashed border-slate-200 px-3 py-4 text-sm text-slate-500 dark:border-white/10 dark:text-slate-400">
-                        Loading modules...
+                        Loading your modules…
                       </p>
                     ) : hasVisibleModules ? (
                       <div className="space-y-2">
@@ -262,7 +267,9 @@ export function ModuleNavMenu({ current, variant = "header" }: ModuleNavMenuProp
   return (
       <>
         <div className="hidden items-center lg:flex">
-          {isLoadingVisibleModules ? null : hasVisibleModules ? (
+          {isLoadingVisibleModules ? (
+            <ModuleTabsSkeleton />
+          ) : hasVisibleModules ? (
             <NavigationMenu className="max-w-none">
               <NavigationMenuList className="gap-1">
                 {visibleModules.map((module) => {
@@ -401,7 +408,7 @@ export function ModuleNavMenu({ current, variant = "header" }: ModuleNavMenuProp
                   <div className="p-4">
                     {isLoadingVisibleModules ? (
                       <p className="rounded-xl border border-dashed border-slate-200 px-3 py-4 text-sm text-slate-500 dark:border-white/10 dark:text-slate-400">
-                        Loading modules...
+                        Loading your modules…
                       </p>
                     ) : hasVisibleModules ? (
                       <div className="space-y-2">
