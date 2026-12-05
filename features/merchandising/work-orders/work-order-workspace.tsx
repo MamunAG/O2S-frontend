@@ -6,7 +6,7 @@ import { toast } from "sonner"
 
 import type { AppComboboxLoadParams, AppComboboxOption } from "@/components/app-combobox"
 import { AppConfirmDialog } from "@/components/app-confirm-dialog"
-import { DocumentNumberFormatPopover } from "@/components/app-document-number-format"
+import { AppSplitAddButton } from "@/components/app-split-add-button"
 import { ModulePageHeader } from "@/components/module-page-header"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
@@ -17,7 +17,8 @@ import { readSelectedOrganizationId, SELECTED_ORGANIZATION_CHANGED_EVENT } from 
 
 import { ActiveWorkOrdersSection, EmptyState, workOrderLabel, type WorkOrderRowAction } from "./component/active-work-orders-section"
 import { DeletedWorkOrdersSection, type DeletedWorkOrderActionMode } from "./component/deleted-work-orders-section"
-import { WorkOrderFormDialog } from "./component/work-order-form-dialog"
+import type { WorkOrderLookups } from "./component/work-order-form-dialog"
+import { WorkOrderTypeDialog } from "./component/work-order-type-dialogs"
 import {
   emptyStatusValues,
   WorkOrderStatusDialog,
@@ -31,14 +32,21 @@ import {
   deleteWorkOrder,
   downloadWorkOrderExcel,
   downloadWorkOrderPdf,
+  fetchJobBuyer,
+  fetchMaterialInfo,
   fetchWorkOrder,
-  fetchWorkOrderDraft,
-  fetchWorkOrderPlacements,
   fetchWorkOrders,
   issueWorkOrder,
   loadBuyerOptions as loadBuyers,
+  loadColorOptions as loadColors,
+  loadCurrencyOptions as loadCurrencies,
+  loadEmbellishmentOptions as loadEmbellishments,
   loadJobOptions as loadJobs,
+  loadMaterialOptions as loadMaterials,
+  loadPartOptions as loadParts,
+  loadStyleOptions as loadStyles,
   loadSupplierOptions as loadSuppliers,
+  loadUnitOptions as loadUnits,
   permanentlyDeleteWorkOrder,
   restoreWorkOrder,
   saveBlob,
@@ -48,11 +56,11 @@ import {
 import {
   buildWorkOrderPayload,
   EMPTY_FILTERS,
-  formatDay,
-  formatQty,
+  emptyFormValues,
+  isBlankLine,
+  lineProblems,
   recordToFormInfo,
   recordToFormValues,
-  todayValue,
   type PaginationMeta,
   type WorkOrderAccessRules,
   type WorkOrderFilterValues,
@@ -60,13 +68,18 @@ import {
   type WorkOrderFormValues,
   type WorkOrderRecord,
 } from "./work-order.types"
+import {
+  DEFAULT_WORK_ORDER_TYPE,
+  readLastWorkOrderType,
+  WORK_ORDER_TYPES,
+  workOrderTypeLabel,
+  writeLastWorkOrderType,
+  type WorkOrderType,
+} from "./work-order.const"
 
 type EditorMode = "create" | "edit"
 
 const MENU_NAME = "Work Order"
-// The number format's page setting: "work-order-document-number-format" (DocumentNumberFormat.Known on the API).
-const DOCUMENT_NUMBER_FORMAT_PAGE = "Work Order"
-const DEFAULT_DOCUMENT_NUMBER_FORMAT = "WO-{{OrganizationWiseSerial}}"
 
 const NO_ACCESS: WorkOrderAccessRules = { canView: false, canCreate: false, canUpdate: false, canDelete: false }
 const FULL_ACCESS: WorkOrderAccessRules = { canView: true, canCreate: true, canUpdate: true, canDelete: true }
@@ -76,22 +89,6 @@ const CARD_CLASS =
 
 // Inline-size containment: one-line text and the table never widen the page on a phone.
 const PAGE_CLASS = "min-w-0 space-y-4 p-2 [contain:inline-size] sm:p-3 lg:p-4"
-
-function emptyFormValues(): WorkOrderFormValues {
-  return {
-    orderPlacementId: "",
-    woDate: todayValue(),
-    deliveryTerms: "FOB",
-    paymentTerms: "",
-    shipMode: "SEA",
-    portOfLoading: "",
-    finalDestination: "",
-    termsAndConditions: "",
-    remarks: "",
-    revisionReason: "",
-    lines: [],
-  }
-}
 
 function isAuthFailure(message: string) {
   const lower = message.toLowerCase()
@@ -106,21 +103,18 @@ function fileSafe(value?: string | null) {
   return (value || "draft").replace(/[^A-Za-z0-9-]+/g, "-")
 }
 
-function formErrors(values: WorkOrderFormValues, revision: boolean) {
+function formErrors(type: WorkOrderType, values: WorkOrderFormValues, revision: boolean) {
   const errors: string[] = []
-  if (!values.orderPlacementId) errors.push("Order placement is required.")
   if (!values.woDate) errors.push("WO date is required.")
+  if (!values.job) errors.push("Job is required.")
+  if (!values.supplier) errors.push("Supplier is required.")
+  if (!values.currency) errors.push("Currency is required.")
   if (revision && !values.revisionReason.trim()) errors.push("Revision reason is required to change an issued work order.")
-  if (values.lines.length === 0) errors.push("At least one line is required.")
-  values.lines.forEach((line, index) => {
-    const label = `Row ${index + 1} (${[line.poNo, line.style, line.color, line.size].filter(Boolean).join(" / ")})`
-    const quantity = Number(line.quantity)
-    if (!Number.isFinite(quantity) || quantity <= 0) errors.push(`${label}: quantity must be more than 0.`)
-    else if (quantity > line.availableQuantity) {
-      errors.push(`${label}: quantity is more than the ${formatQty(line.availableQuantity)} available.`)
-    }
-    if (!Number.isFinite(Number(line.unitPrice)) || Number(line.unitPrice) < 0) errors.push(`${label}: unit price cannot be negative.`)
-    if (!Number.isFinite(Number(line.cmPerDzn)) || Number(line.cmPerDzn) < 0) errors.push(`${label}: CM/Dzn cannot be negative.`)
+  const lines = values.lines.map((line, index) => ({ line, row: index + 1 })).filter(({ line }) => !isBlankLine(line))
+  if (lines.length === 0) errors.push("At least one line is required.")
+  lines.forEach(({ line, row }) => {
+    const problems = lineProblems(type, line)
+    if (problems.length) errors.push(`Row ${row}: ${problems.join(", ")}.`)
   })
   return errors
 }
@@ -173,14 +167,18 @@ export function WorkOrderWorkspace({ apiUrl }: { apiUrl: string }) {
 
   const [editorOpen, setEditorOpen] = useState(false)
   const [editorMode, setEditorMode] = useState<EditorMode>("create")
+  // The dialog shown: the New button's pick in create mode, the record's type in edit mode.
+  const [editorType, setEditorType] = useState<WorkOrderType>(DEFAULT_WORK_ORDER_TYPE)
+  // The New button's type: the one picked last in this browser.
+  const [lastType, setLastType] = useState<WorkOrderType>(() =>
+    typeof window === "undefined" ? DEFAULT_WORK_ORDER_TYPE : readLastWorkOrderType(),
+  )
   const [editingId, setEditingId] = useState<string | null>(null)
   const [editorLoading, setEditorLoading] = useState(false)
   const [editorSubmitting, setEditorSubmitting] = useState(false)
-  const [editorLoadingLines, setEditorLoadingLines] = useState(false)
   const [editorValues, setEditorValues] = useState<WorkOrderFormValues>(emptyFormValues)
   const [editorInfo, setEditorInfo] = useState<WorkOrderFormInfo | null>(null)
   const [editorErrors, setEditorErrors] = useState<string[]>([])
-  const [selectedPlacement, setSelectedPlacement] = useState<AppComboboxOption | null>(null)
   // Goes up whenever the editor opens, closes or reloads, so a slow answer for an earlier one is dropped.
   const editorSessionRef = useRef(0)
 
@@ -245,10 +243,8 @@ export function WorkOrderWorkspace({ apiUrl }: { apiUrl: string }) {
     setEditorValues(emptyFormValues())
     setEditorInfo(null)
     setEditorErrors([])
-    setSelectedPlacement(null)
     setEditorLoading(false)
     setEditorSubmitting(false)
-    setEditorLoadingLines(false)
     setEditingId(null)
   }, [])
 
@@ -344,32 +340,28 @@ export function WorkOrderWorkspace({ apiUrl }: { apiUrl: string }) {
 
   const loadBuyerOptions = useCallback((params: AppComboboxLoadParams) => loadBuyers(ctx, params), [ctx])
   const loadJobOptions = useCallback((params: AppComboboxLoadParams) => loadJobs(ctx, params), [ctx])
-  // The "Factory" of a work order is the supplier its placement is placed with.
   const loadSupplierOptions = useCallback((params: AppComboboxLoadParams) => loadSuppliers(ctx, params), [ctx])
 
-  const loadPlacementOptions = useCallback(
-    async ({ query }: AppComboboxLoadParams) => {
-      const placements = await fetchWorkOrderPlacements(ctx, query.trim())
-      return {
-        items: (placements ?? []).map((placement) => {
-          const left = Math.max(0, placement.placedQuantity - placement.workOrderQuantity)
-          return {
-            value: placement.id,
-            label: [
-              placement.jobNo || "No job",
-              placement.factoryName,
-              placement.buyerName,
-              formatDay(placement.placementDate),
-              `${formatQty(left)} of ${formatQty(placement.placedQuantity)} left`,
-            ]
-              .filter(Boolean)
-              .join(" · "),
-          }
-        }),
-        hasNextPage: false,
-      }
-    },
-    [ctx],
+  // The dialogs' pickers. Styles are the job's buyer's, so their loader changes (and the pickers reload) with the buyer.
+  const editorBuyerId = editorValues.buyerId
+  const lookups = useMemo<WorkOrderLookups>(
+    () => ({
+      job: (params) => loadJobs(ctx, params),
+      supplier: (params) => loadSuppliers(ctx, params),
+      currency: (params) => loadCurrencies(ctx, params),
+      material: (params) => loadMaterials(ctx, params),
+      color: (params) => loadColors(ctx, params),
+      unit: (params) => loadUnits(ctx, params),
+      embellishment: (params) => loadEmbellishments(ctx, params),
+      part: (params) => loadParts(ctx, params),
+      style: (params) =>
+        editorBuyerId ? loadStyles(ctx, params, editorBuyerId) : Promise.resolve({ items: [], hasNextPage: false }),
+      materialUnit: async (materialId) => {
+        const info = await fetchMaterialInfo(ctx, materialId)
+        return info?.unitId ? { value: info.unitId, label: info.unitName || info.unitId } : null
+      },
+    }),
+    [ctx, editorBuyerId],
   )
 
   // ---------- editor ----------
@@ -396,83 +388,61 @@ export function WorkOrderWorkspace({ apiUrl }: { apiUrl: string }) {
     [ctx, reportError],
   )
 
-  function openCreateDialog() {
+  /** The New button (or its menu): remembers the type in this browser and opens that type's dialog. */
+  function openCreateDialog(type: WorkOrderType) {
     if (!access?.canCreate) {
       toast.error("You do not have permission to create work orders.")
       return
     }
+    writeLastWorkOrderType(type)
+    setLastType(type)
     closeEditor()
     editorSessionRef.current += 1
+    setEditorType(type)
     setEditorMode("create")
     setEditorOpen(true)
   }
 
+  /** Edit / View: the dialog of the record's own type. */
   const openEditDialog = useCallback(
-    (id: string) => {
+    (record: Pick<WorkOrderRecord, "id" | "woType">) => {
+      setEditorType(record.woType)
       setEditorMode("edit")
-      setEditingId(id)
+      setEditingId(record.id)
       setEditorInfo(null)
-      setSelectedPlacement(null)
       setEditorOpen(true)
-      void loadEditor(id)
+      void loadEditor(record.id)
     },
     [loadEditor],
   )
 
-  async function handlePlacementChange(option: AppComboboxOption | null) {
-    setSelectedPlacement(option)
-    setEditorErrors([])
-    if (!option) {
-      setEditorValues((current) => ({ ...current, orderPlacementId: "", lines: [] }))
-      return
-    }
+  /** A picked job: its buyer is shown, and an embellishment line's style of another buyer is cleared. */
+  async function handleJobChange(option: AppComboboxOption | null) {
+    setEditorValues((current) => ({ ...current, job: option, buyerId: "", buyerName: "" }))
+    if (!option) return
     const session = editorSessionRef.current
-    setEditorLoadingLines(true)
-    setEditorValues((current) => ({ ...current, orderPlacementId: option.value, lines: [] }))
     try {
-      const draft = await fetchWorkOrderDraft(ctx, option.value)
+      const buyer = await fetchJobBuyer(ctx, option.value)
       if (editorSessionRef.current !== session) return
-      const lines = recordToFormValues(draft).lines
-      setEditorValues((current) => (current.orderPlacementId === option.value ? { ...current, lines } : current))
-      setEditorInfo(null)
-      if (lines.length === 0) toast.warning("Every line of this placement is already on a work order.")
+      setEditorValues((current) => {
+        if (current.job?.value !== option.value) return current
+        const sameBuyer = buyer.buyerId === current.buyerId
+        return {
+          ...current,
+          buyerId: buyer.buyerId,
+          buyerName: buyer.buyerName,
+          lines: sameBuyer ? current.lines : current.lines.map((line) => (line.style ? { ...line, style: null } : line)),
+        }
+      })
     } catch (caught) {
       if (editorSessionRef.current !== session) return
-      setEditorErrors([reportError(caught, "Unable to load the placement's lines.")])
-    } finally {
-      if (editorSessionRef.current === session) setEditorLoadingLines(false)
-    }
-  }
-
-  async function addRemainingLines() {
-    const placementId = editorValues.orderPlacementId
-    if (!placementId) return
-    const session = editorSessionRef.current
-    setEditorLoadingLines(true)
-    try {
-      const draft = await fetchWorkOrderDraft(ctx, placementId)
-      if (editorSessionRef.current !== session) return
-      const present = new Set(editorValues.lines.map((line) => line.orderPlacementDetailId))
-      const missing = recordToFormValues(draft).lines.filter((line) => !present.has(line.orderPlacementDetailId))
-      const added = missing.length
-      if (added) {
-        setEditorValues((current) =>
-          current.orderPlacementId === placementId ? { ...current, lines: [...current.lines, ...missing] } : current,
-        )
-      }
-      if (added) toast.success(`${added} line${added === 1 ? "" : "s"} added.`)
-      else toast.info("No other line of this placement has quantity left.")
-    } catch (caught) {
-      if (editorSessionRef.current !== session) return
-      reportError(caught, "Unable to load the placement's lines.")
-    } finally {
-      if (editorSessionRef.current === session) setEditorLoadingLines(false)
+      reportError(caught, "Unable to read the job's buyer.")
     }
   }
 
   async function submitEditor() {
     const isRevision = editorMode === "edit" && (editorInfo?.status === "ISSUED" || editorInfo?.status === "ACKNOWLEDGED")
-    const validationErrors = formErrors(editorValues, isRevision)
+    const validationErrors = formErrors(editorType, editorValues, isRevision)
     if (validationErrors.length) {
       setEditorErrors(validationErrors)
       toast.error("Please complete the work order before saving.")
@@ -484,12 +454,12 @@ export function WorkOrderWorkspace({ apiUrl }: { apiUrl: string }) {
     setEditorSubmitting(true)
     setEditorErrors([])
     try {
-      const payload = buildWorkOrderPayload(editorValues)
+      const payload = buildWorkOrderPayload(editorType, editorValues)
       let id = editingId
       if (editorMode === "create") {
         const created = await createWorkOrder(ctx, payload)
         id = String(created.id)
-        toast.success(`Work order ${created.woNo ?? ""} created successfully.`)
+        toast.success(`${workOrderTypeLabel(editorType)} work order ${created.woNo ?? ""} created successfully.`)
       } else if (editingId) {
         await updateWorkOrder(ctx, editingId, payload)
         toast.success(isRevision ? "Work order revised and issued again." : "Work order updated successfully.")
@@ -636,7 +606,7 @@ export function WorkOrderWorkspace({ apiUrl }: { apiUrl: string }) {
   function handleRowAction(record: WorkOrderRecord, action: WorkOrderRowAction) {
     switch (action) {
       case "open":
-        openEditDialog(record.id)
+        openEditDialog(record)
         break
       case "issue":
         setIssueTarget(record)
@@ -680,7 +650,7 @@ export function WorkOrderWorkspace({ apiUrl }: { apiUrl: string }) {
     <ModulePageHeader
       eyebrow="Merchandising orders"
       title="Work Orders"
-      description="অর্ডার প্লেসমেন্ট থেকে ফ্যাক্টরির জন্য ওয়ার্ক অর্ডার তৈরি, ইস্যু, রিভিশন ও প্রিন্ট করুন; ফ্যাক্টরির acknowledgement এখানেই লিখে রাখুন।"
+      description="জবের জন্য সাপ্লায়ারকে এক্সেসরিজ, ফেব্রিক, ইয়ার্ন ও এমবেলিশমেন্টের ওয়ার্ক অর্ডার তৈরি, ইস্যু, রিভিশন ও এক্সপোর্ট করুন; সাপ্লায়ারের acknowledgement এখানেই লিখে রাখুন।"
       badges={
         problem
           ? []
@@ -691,8 +661,18 @@ export function WorkOrderWorkspace({ apiUrl }: { apiUrl: string }) {
             ]
       }
       onRefresh={triggerRefresh}
-      onCreate={!problem && access?.canCreate ? openCreateDialog : undefined}
-      createLabel="New work order"
+      actions={
+        !problem && access?.canCreate ? (
+          // The type picked last (this browser) is the button; the arrow lists every type and opens the one picked.
+          <AppSplitAddButton
+            options={WORK_ORDER_TYPES.map((type) => ({ value: type.value, label: type.label }))}
+            value={lastType}
+            onCreate={openCreateDialog}
+            formatLabel={(option) => `${option.label} work order`}
+            menuLabel="New work order"
+          />
+        ) : null
+      }
     />
   )
 
@@ -785,39 +765,29 @@ export function WorkOrderWorkspace({ apiUrl }: { apiUrl: string }) {
         </div>
       </ScrollArea>
 
-      <WorkOrderFormDialog
+      {/* The dialog of the type: the New button's pick, or the edited record's own type. */}
+      <WorkOrderTypeDialog
+        type={editorType}
         open={editorOpen}
         mode={editorMode}
         readOnly={editorReadOnly}
         loading={editorLoading}
         submitting={editorSubmitting}
-        loadingLines={editorLoadingLines}
         values={editorValues}
         info={editorInfo}
         errors={editorErrors}
-        selectedPlacement={selectedPlacement}
-        loadPlacementOptions={loadPlacementOptions}
-        onPlacementChange={(option) => void handlePlacementChange(option)}
+        lookups={lookups}
         onValuesChange={setEditorValues}
-        onAddLines={() => void addRemainingLines()}
+        onJobChange={(option) => void handleJobChange(option)}
         onIssue={
           editorRecord && editorInfo?.status === "DRAFT" && access?.canUpdate
             ? () => setIssueTarget(editorRecord)
             : undefined
         }
         issuing={issueWorking}
-        onDownload={editorRecord ? (kind) => void downloadDocument(editorRecord, kind) : undefined}
-        downloading={downloading && downloading.id === editingId ? downloading.kind : null}
-        footerStart={
-          selectedOrganizationId && !editorReadOnly ? (
-            <DocumentNumberFormatPopover
-              ctx={ctx}
-              pageName={DOCUMENT_NUMBER_FORMAT_PAGE}
-              title="Work order number format (for the whole organization)"
-              defaultFormat={DEFAULT_DOCUMENT_NUMBER_FORMAT}
-            />
-          ) : null
-        }
+        onExport={editorRecord ? (kind) => void downloadDocument(editorRecord, kind) : undefined}
+        exporting={downloading && downloading.id === editingId ? downloading.kind : null}
+        configurationCtx={selectedOrganizationId && !editorReadOnly ? ctx : undefined}
         onOpenChange={(open) => {
           if (!open) closeEditor()
         }}

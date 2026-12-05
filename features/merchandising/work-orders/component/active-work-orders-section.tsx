@@ -20,11 +20,10 @@ import { cn } from "@/lib/utils"
 import {
   buyerLabel,
   EMPTY_FILTERS,
-  factoryLabel,
+  supplierLabel,
   formatDay,
   formatMoney,
   formatQty,
-  poLabel,
   statusLabel,
   type PaginationMeta,
   type WorkOrderAccessRules,
@@ -32,6 +31,7 @@ import {
   type WorkOrderRecord,
   type WorkOrderStatus,
 } from "../work-order.types"
+import { workOrderTypeLabel, type WorkOrderType } from "../work-order.const"
 import { WorkOrderFilters, type WorkOrderOptionLoader } from "./work-order-filters"
 
 export type WorkOrderRowAction = "open" | "issue" | "acknowledge" | "cancel" | "pdf" | "excel" | "delete"
@@ -73,6 +73,21 @@ export function WorkOrderStatusBadge({ record, className }: { record: Pick<WorkO
     <Badge variant="outline" className={cn("rounded-full px-2 py-0 text-[11px]", STATUS_BADGE_CLASS[record.status], className)}>
       {statusLabel(record.status)}
       {record.revisionNo > 0 ? ` · Rev. ${record.revisionNo}` : ""}
+    </Badge>
+  )
+}
+
+const TYPE_BADGE_CLASS: Record<WorkOrderType, string> = {
+  ACCESSORIES: "border-violet-200 bg-violet-50 text-violet-700 dark:border-violet-400/30 dark:bg-violet-500/10 dark:text-violet-200",
+  FABRIC: "border-sky-200 bg-sky-50 text-sky-700 dark:border-sky-400/30 dark:bg-sky-500/10 dark:text-sky-200",
+  YARN: "border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-400/30 dark:bg-amber-500/10 dark:text-amber-200",
+  EMBELLISHMENT: "border-pink-200 bg-pink-50 text-pink-700 dark:border-pink-400/30 dark:bg-pink-500/10 dark:text-pink-200",
+}
+
+export function WorkOrderTypeBadge({ type, className }: { type: WorkOrderType; className?: string }) {
+  return (
+    <Badge variant="outline" className={cn("rounded-full px-2 py-0 text-[11px]", TYPE_BADGE_CLASS[type], className)}>
+      {workOrderTypeLabel(type)}
     </Badge>
   )
 }
@@ -128,7 +143,7 @@ function RowActions({ record, access, onAction }: RowActionHandlers & { record: 
       <DropdownMenuContent align="end" className="w-48">
         <DropdownMenuItem onSelect={() => onAction(record, "open")}>{editable ? "Edit work order" : "View work order"}</DropdownMenuItem>
         {hasSteps ? <DropdownMenuSeparator /> : null}
-        {canIssue ? <DropdownMenuItem onSelect={() => onAction(record, "issue")}>Issue to factory</DropdownMenuItem> : null}
+        {canIssue ? <DropdownMenuItem onSelect={() => onAction(record, "issue")}>Issue to supplier</DropdownMenuItem> : null}
         {canAcknowledge ? (
           <DropdownMenuItem onSelect={() => onAction(record, "acknowledge")}>Record acknowledgement</DropdownMenuItem>
         ) : null}
@@ -180,10 +195,19 @@ export function ActiveWorkOrdersSection({
 
   const columns = useMemo<ColumnDef<WorkOrderRecord>[]>(() => [
     {
+      id: "woType",
+      header: "WO Type",
+      cell: ({ row }) => (
+        <div className="pl-4">
+          <WorkOrderTypeBadge type={row.original.woType} />
+        </div>
+      ),
+    },
+    {
       id: "woNo",
       header: "WO No",
       cell: ({ row }) => (
-        <div className="pl-4">
+        <div>
           <p className="whitespace-nowrap text-xs font-semibold text-slate-950 dark:text-slate-50">{workOrderLabel(row.original)}</p>
           <p className="max-w-56 truncate text-[11px] text-slate-500 dark:text-slate-400">Job: {row.original.jobNo || "-"}</p>
         </div>
@@ -195,19 +219,14 @@ export function ActiveWorkOrdersSection({
       cell: ({ row }) => <span className="text-xs">{formatDay(row.original.woDate)}</span>,
     },
     {
-      id: "factory",
-      header: "Factory",
-      cell: ({ row }) => <span className="text-xs font-medium text-slate-700 dark:text-slate-200">{factoryLabel(row.original)}</span>,
+      id: "supplier",
+      header: "Supplier",
+      cell: ({ row }) => <span className="text-xs font-medium text-slate-700 dark:text-slate-200">{supplierLabel(row.original)}</span>,
     },
     {
       id: "buyer",
       header: "Buyer",
       cell: ({ row }) => <span className="text-xs text-slate-700 dark:text-slate-200">{buyerLabel(row.original)}</span>,
-    },
-    {
-      id: "po",
-      header: "PO",
-      cell: ({ row }) => <span className="block truncate text-xs" title={poLabel(row.original)}>{poLabel(row.original)}</span>,
     },
     {
       id: "quantity",
@@ -269,21 +288,21 @@ export function ActiveWorkOrdersSection({
             filtersActive
               ? "Try clearing or relaxing the current filters."
               : access.canCreate
-                ? "Create the first work order from an order placement."
+                ? "Create the first work order with the New button."
                 : "No work orders are available for the selected factory."
           }
           actionLabel="Reset"
           onAction={filtersActive ? clearFilters : undefined}
         />
       }
-      leadingColumnIds={["woNo"]}
+      leadingColumnIds={["woType"]}
       columnClassNames={{
         ...APP_AUDIT_COLUMN_CLASS_NAMES,
+        woType: "h-8 py-1",
         woNo: "h-8 py-1",
         woDate: "h-8 py-1",
-        factory: "h-8 py-1",
+        supplier: "h-8 py-1",
         buyer: "h-8 py-1",
-        po: "h-8 py-1",
         quantity: "h-8 py-1",
         amount: "h-8 py-1",
         status: "h-8 py-1",
@@ -305,13 +324,13 @@ export function ActiveWorkOrdersSection({
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-semibold text-slate-950 dark:text-slate-50">{workOrderLabel(record)}</p>
-              <p className="mt-1 truncate text-xs font-medium text-slate-600 dark:text-slate-300">{factoryLabel(record)}</p>
-              <p className="mt-1 truncate text-xs text-slate-500 dark:text-slate-400">PO: {poLabel(record)}</p>
+              <p className="mt-1 truncate text-xs font-medium text-slate-600 dark:text-slate-300">{supplierLabel(record)}</p>
             </div>
             <RowActions record={record} access={access} onAction={onAction} />
           </div>
 
           <div className="mt-3 flex flex-wrap gap-2">
+            <WorkOrderTypeBadge type={record.woType} className="px-3 py-1" />
             <WorkOrderStatusBadge record={record} className="px-3 py-1" />
             <Badge variant="outline" className="rounded-full px-3 py-1">{buyerLabel(record)}</Badge>
           </div>

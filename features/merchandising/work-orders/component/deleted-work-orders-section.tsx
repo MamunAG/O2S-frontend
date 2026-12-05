@@ -19,15 +19,14 @@ import {
 import {
   buyerLabel,
   EMPTY_FILTERS,
-  factoryLabel,
+  supplierLabel,
   formatDay,
-  poLabel,
   type PaginationMeta,
   type WorkOrderAccessRules,
   type WorkOrderFilterValues,
   type WorkOrderRecord,
 } from "../work-order.types"
-import { workOrderLabel } from "./active-work-orders-section"
+import { WorkOrderTypeBadge, workOrderLabel } from "./active-work-orders-section"
 import { WorkOrderFilters, type WorkOrderOptionLoader } from "./work-order-filters"
 
 export type DeletedWorkOrderActionMode = "restore" | "permanent"
@@ -124,19 +123,28 @@ export function DeletedWorkOrdersSection({
 
   const columns = useMemo<ColumnDef<WorkOrderRecord>[]>(() => [
     {
-      id: "woNo",
-      header: "WO No",
+      id: "woType",
+      header: "WO Type",
       cell: ({ row }) => (
         <div className="pl-4">
-          <p className="truncate text-xs font-semibold text-slate-950 dark:text-slate-50">{workOrderLabel(row.original)}</p>
-          <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">PO: {poLabel(row.original)}</p>
+          <WorkOrderTypeBadge type={row.original.woType} />
         </div>
       ),
     },
     {
-      id: "factory",
-      header: "Factory",
-      cell: ({ row }) => <span className="text-xs font-medium text-slate-700 dark:text-slate-200">{factoryLabel(row.original)}</span>,
+      id: "woNo",
+      header: "WO No",
+      cell: ({ row }) => (
+        <div>
+          <p className="truncate text-xs font-semibold text-slate-950 dark:text-slate-50">{workOrderLabel(row.original)}</p>
+          <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">Job: {row.original.jobNo || "-"}</p>
+        </div>
+      ),
+    },
+    {
+      id: "supplier",
+      header: "Supplier",
+      cell: ({ row }) => <span className="text-xs font-medium text-slate-700 dark:text-slate-200">{supplierLabel(row.original)}</span>,
     },
     {
       id: "buyer",
@@ -195,11 +203,12 @@ export function DeletedWorkOrdersSection({
         onPageChange(1)
       }}
       getRowId={(record) => record.id}
-      leadingColumnIds={["woNo"]}
+      leadingColumnIds={["woType"]}
       columnClassNames={{
         ...APP_AUDIT_COLUMN_CLASS_NAMES,
+        woType: "h-8 py-1",
         woNo: "h-8 py-1",
-        factory: "h-8 py-1",
+        supplier: "h-8 py-1",
         buyer: "h-8 py-1",
         woDate: "h-8 py-1",
         deleted: "h-8 py-1",
@@ -232,13 +241,13 @@ export function DeletedWorkOrdersSection({
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-semibold text-slate-950 dark:text-slate-50">{workOrderLabel(record)}</p>
-              <p className="mt-1 truncate text-xs font-medium text-slate-600 dark:text-slate-300">{factoryLabel(record)}</p>
-              <p className="mt-1 truncate text-xs text-slate-500 dark:text-slate-400">PO: {poLabel(record)}</p>
+              <p className="mt-1 truncate text-xs font-medium text-slate-600 dark:text-slate-300">{supplierLabel(record)}</p>
             </div>
             {hasActions ? <RowActions record={record} onOpenAction={onOpenAction} /> : null}
           </div>
 
           <div className="mt-3 flex flex-wrap gap-2">
+            <WorkOrderTypeBadge type={record.woType} className="px-3 py-1" />
             <Badge variant="destructive" className="rounded-full px-3 py-1">Deleted</Badge>
             <Badge variant="outline" className="rounded-full px-3 py-1">{buyerLabel(record)}</Badge>
           </div>

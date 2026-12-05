@@ -14,11 +14,19 @@ import {
 import { readSelectedFactoryId } from "@/lib/factory-selection"
 import { requireSelectedOrganizationId } from "@/lib/organization-selection"
 
-import type { WorkOrderFilterValues, WorkOrderPlacementOption, WorkOrderRecord } from "./work-order.types"
+import type { WorkOrderFilterValues, WorkOrderRecord } from "./work-order.types"
 
-export type { ApiContext } from "@/features/merchandising/gmt-costing/gmt-costing.api"
-export { loadBuyerOptions, loadSupplierOptions, saveBlob } from "@/features/merchandising/gmt-costing/gmt-costing.api"
-
+export type { ApiContext, LoadParams } from "@/features/merchandising/gmt-costing/gmt-costing.api"
+export {
+  fetchMaterialInfo,
+  loadBuyerOptions,
+  loadColorOptions,
+  loadMaterialOptions,
+  loadPartOptions,
+  loadStyleOptions,
+  loadSupplierOptions,
+  saveBlob,
+} from "@/features/merchandising/gmt-costing/gmt-costing.api"
 const ROOT = "/merchandising/work-order"
 
 function filterQuery(filters: WorkOrderFilterValues): Query {
@@ -42,20 +50,6 @@ export function fetchWorkOrders(
 
 export const fetchWorkOrder = (ctx: ApiContext, id: string) =>
   request<WorkOrderRecord>(ctx, `${ROOT}/${encodeURIComponent(id)}`, { fallback: "Unable to load the work order." })
-
-/** The selected factory's order placements a work order can be made from. */
-export const fetchWorkOrderPlacements = (ctx: ApiContext, search: string) =>
-  request<WorkOrderPlacementOption[]>(ctx, `${ROOT}/placements`, {
-    query: { search },
-    fallback: "Unable to load the order placements.",
-  })
-
-/** A new work order's form for a placement: every line with quantity left, at the factory's price. Nothing is saved. */
-export const fetchWorkOrderDraft = (ctx: ApiContext, orderPlacementId: string) =>
-  request<WorkOrderRecord>(ctx, `${ROOT}/draft`, {
-    query: { orderPlacementId },
-    fallback: "Unable to load the placement's lines.",
-  })
 
 export async function createWorkOrder(ctx: ApiContext, body: unknown) {
   const created = await request<WorkOrderRecord>(ctx, `${ROOT}/`, {
@@ -152,3 +146,40 @@ export const loadJobOptions = (ctx: ApiContext, p: LoadParams) =>
     pageNumber: p.page,
     pageSize: p.limit,
   })
+
+export const loadCurrencyOptions = (ctx: ApiContext, p: LoadParams) =>
+  selectOptions(ctx, "/configuration/currency", (r) => String(r.currencyName ?? ""), {
+    currencyName: p.query,
+    isActive: true,
+    pageNumber: p.page,
+    pageSize: p.limit,
+  })
+
+export const loadUnitOptions = (ctx: ApiContext, p: LoadParams) =>
+  selectOptions(ctx, "/configuration/unit", (r) => String(r.name ?? ""), {
+    name: p.query,
+    isActive: true,
+    pageNumber: p.page,
+    pageSize: p.limit,
+  })
+
+export const loadEmbellishmentOptions = (ctx: ApiContext, p: LoadParams) =>
+  selectOptions(ctx, "/merchandising/embellishment", (r) => String(r.name ?? ""), {
+    name: p.query,
+    isActive: true,
+    pageNumber: p.page,
+    pageSize: p.limit,
+  })
+
+/** The job's buyer (a new work order shows it, and its embellishment lines pick that buyer's styles). */
+export async function fetchJobBuyer(ctx: ApiContext, jobId: string) {
+  const job = await request<{ buyerId?: string | null; buyers?: { displayName?: string | null; name?: string | null } | null; buyer?: string | null }>(
+    ctx,
+    `/merchandising/job/${encodeURIComponent(jobId)}`,
+    { fallback: "Unable to load the job." },
+  )
+  return {
+    buyerId: job?.buyerId ?? "",
+    buyerName: job?.buyers?.displayName?.trim() || job?.buyers?.name?.trim() || job?.buyer?.trim() || "",
+  }
+}

@@ -31,7 +31,7 @@ const CANCEL_BUTTON_CLASS = "h-9 min-w-24 rounded-xl px-4 text-sm sm:h-7 sm:min-
 const MAIN_BUTTON_CLASS = "h-9 min-w-28 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed sm:w-24"
 
 /**
- * A work order's status step that needs input: the factory's acknowledgement (who, when, remarks) or a cancellation
+ * A work order's status step that needs input: the supplier's acknowledgement (who, when, remarks) or a cancellation
  * (reason). Controlled by the workspace; the API checks the step against the status again.
  */
 export function WorkOrderStatusDialog({
@@ -71,7 +71,7 @@ export function WorkOrderStatusDialog({
               <DialogTitle>{acknowledge ? `Acknowledge ${woNo}` : `Cancel ${woNo}`}</DialogTitle>
               <DialogDescription>
                 {acknowledge
-                  ? "ফ্যাক্টরিতে কে, কবে ওয়ার্ক অর্ডারটি গ্রহণ করেছেন তা লিখুন। তারিখ আজকের পরে বা ইস্যুর আগে হতে পারবে না।"
+                  ? "সাপ্লায়ারের পক্ষে কে, কবে ওয়ার্ক অর্ডারটি গ্রহণ করেছেন তা লিখুন। তারিখ আজকের পরে বা ইস্যুর আগে হতে পারবে না।"
                   : "বাতিল করা ওয়ার্ক অর্ডার আর পরিবর্তন করা যাবে না; এর পরিমাণ প্লেসমেন্ট লাইনে আবার পাওয়া যাবে।"}
               </DialogDescription>
             </DialogHeader>
@@ -93,7 +93,7 @@ export function WorkOrderStatusDialog({
                     id="wo-ack-name"
                     value={values.acknowledgedByName}
                     maxLength={150}
-                    placeholder="Name at the factory"
+                    placeholder="Name at the supplier"
                     onChange={(event) => onValuesChange({ ...values, acknowledgedByName: event.target.value })}
                     className={INPUT_CLASS}
                   />

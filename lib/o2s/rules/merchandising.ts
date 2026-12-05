@@ -309,9 +309,8 @@ export const merchandisingRules: O2sRule[] = [
   // Order Status calls its O2S routes directly (features/merchandising/order-status/order-status.api.ts); only the
   // .xlsx export needs a rule, so the file passes through instead of being read as JSON.
   { methods: ["GET"], match: /^\/api\/v1\/[^/]+\/merchandising\/order-status\/export$/, file: true },
-  // Work Order calls its O2S routes directly too (features/merchandising/work-orders/work-order.api.ts); its files (the
-  // list's .xlsx, one work order's PDF / .xlsx) pass through as files.
-  { methods: ["GET"], match: /^\/api\/v1\/[^/]+\/merchandising\/work-order\/export$/, file: true },
+  // Work Order calls its O2S routes directly too (features/merchandising/work-orders/work-order.api.ts); its files (one
+  // work order's PDF / .xlsx) pass through as files.
   { methods: ["GET"], match: /^\/api\/v1\/[^/]+\/merchandising\/work-order\/[0-9a-fA-F-]{36}\/(?:pdf|excel)$/, file: true },
 
   ...crudRules("tna", `${MERCH}/tna`, {

@@ -1,6 +1,10 @@
 // Work Order (backlog M-10): what the O2S routes under /merchandising/work-order answer and take. Names are the API's
 // DTO names (WorkOrderDto, WorkOrderDetailsDto); days come as "yyyy-MM-dd" (the adapter cuts O2S's "T00:00:00").
 
+import type { AppComboboxOption } from "@/components/app-combobox"
+
+import { ordersMaterial, type WorkOrderType } from "./work-order.const"
+
 export type WorkOrderStatus = "DRAFT" | "ISSUED" | "ACKNOWLEDGED" | "CANCELLED"
 
 export const WORK_ORDER_STATUS_LABELS: Record<WorkOrderStatus, string> = {
@@ -24,23 +28,31 @@ export const DELIVERY_TERMS = ["FOB", "CFR", "CIF", "CPT", "DAP", "DDP", "EXW", 
 export type WorkOrderDetail = {
   id: string
   workOrderId?: string | null
-  orderPlacementDetailId: string
-  poId?: string | null
-  poNo?: string | null
+  materialId?: string | null
+  materialName?: string | null
+  embellishmentId?: string | null
+  embellishmentName?: string | null
   styleId?: string | null
   styleNo?: string | null
   styleName?: string | null
+  gmtPartId?: string | null
+  gmtPartName?: string | null
+  gmtColorId?: string | null
+  gmtColorName?: string | null
   colorId?: string | null
-  colors?: { colorName?: string | null } | null
-  sizeId?: string | null
-  sizes?: { sizeName?: string | null } | null
-  placedQuantity: number
-  availableQuantity: number
+  colorName?: string | null
+  sizeSpec?: string | null
+  gsm?: string | null
+  dia?: string | null
+  fabricForm?: string | null
+  countComposition?: string | null
+  lot?: string | null
+  uomId?: string | null
+  uomName?: string | null
   quantity: number
   unitPrice: number
-  cmPerDzn: number
   amount: number
-  shipmentDate?: string | null
+  deliveryDate?: string | null
   remarks?: string | null
 }
 
@@ -55,7 +67,7 @@ export type WorkOrderRevision = {
 
 export type WorkOrderRecord = {
   id: string
-  orderPlacementId: string
+  woType: WorkOrderType
   woSerial?: number | null
   woNo?: string | null
   woDate: string
@@ -63,8 +75,8 @@ export type WorkOrderRecord = {
   jobNo?: string | null
   buyerId?: string | null
   buyers?: { name?: string | null; displayName?: string | null } | null
-  factoryId?: string | null
-  factories?: { name?: string | null; code?: string | null } | null
+  supplierId?: string | null
+  suppliers?: { name?: string | null; code?: string | null } | null
   currencyId?: string | null
   currencies?: { currencyCode?: string | null; currencyName?: string | null } | null
   deliveryTerms?: string | null
@@ -95,63 +107,64 @@ export type WorkOrderRecord = {
   deletedByName?: string | null
 }
 
-/** GET /placements: the selected factory's placements, with what is placed and already ordered. */
-export type WorkOrderPlacementOption = {
-  id: string
-  jobNo?: string | null
-  placementDate: string
-  buyerName?: string | null
-  factoryName?: string | null
-  currencyCode?: string | null
-  placedQuantity: number
-  workOrderQuantity: number
-}
-
 /** WorkOrderParams. */
 export type WorkOrderFilterValues = {
+  woType: string
   woNo: string
-  poNo: string
   buyerId: string
   jobId: string
-  factoryId: string
+  supplierId: string
   status: string
   fromWoDate: string
   toWoDate: string
 }
 
 export const EMPTY_FILTERS: WorkOrderFilterValues = {
+  woType: "",
   woNo: "",
-  poNo: "",
   buyerId: "",
   jobId: "",
-  factoryId: "",
+  supplierId: "",
   status: "",
   fromWoDate: "",
   toWoDate: "",
 }
 
+type Lookup = AppComboboxOption | null
+
+/** One line of the form. A type's dialog shows and sends only its own columns (see the type dialogs). */
 export type WorkOrderLineFormValues = {
   /** The saved line's id; "" for a new line. */
   id: string
   /** A client key for React and the grid. */
   key: string
-  orderPlacementDetailId: string
-  poNo: string
-  style: string
-  color: string
-  size: string
-  placedQuantity: number
-  availableQuantity: number
+  material: Lookup
+  embellishment: Lookup
+  style: Lookup
+  gmtPart: Lookup
+  gmtColor: Lookup
+  color: Lookup
+  uom: Lookup
+  sizeSpec: string
+  gsm: string
+  dia: string
+  fabricForm: string
+  countComposition: string
+  lot: string
   quantity: string
   unitPrice: string
-  cmPerDzn: string
-  shipmentDate: string
+  deliveryDate: string
   remarks: string
 }
 
 export type WorkOrderFormValues = {
-  orderPlacementId: string
   woDate: string
+  job: Lookup
+  /** The job's buyer: shown, and the embellishment lines' styles are this buyer's. */
+  buyerId: string
+  buyerName: string
+  supplier: Lookup
+  currency: Lookup
   deliveryTerms: string
   paymentTerms: string
   shipMode: string
@@ -168,10 +181,6 @@ export type WorkOrderFormInfo = {
   woNo: string
   status: WorkOrderStatus
   revisionNo: number
-  jobNo: string
-  buyer: string
-  factory: string
-  currency: string
   issuedDate: string
   acknowledged: string
   cancelled: string
@@ -220,10 +229,6 @@ export function formatDay(value?: string | null) {
   return new Intl.DateTimeFormat("en-US", { dateStyle: "medium" }).format(parsed)
 }
 
-export function styleLabel(styleNo?: string | null, styleName?: string | null) {
-  return [styleNo?.trim(), styleName?.trim()].filter(Boolean).join(" - ")
-}
-
 export function statusLabel(status?: string | null) {
   return WORK_ORDER_STATUS_LABELS[status as WorkOrderStatus] ?? status ?? ""
 }
@@ -236,20 +241,67 @@ export function buyerLabel(record: Pick<WorkOrderRecord, "buyers">) {
   return record.buyers?.displayName?.trim() || record.buyers?.name?.trim() || "-"
 }
 
-export function factoryLabel(record: Pick<WorkOrderRecord, "factories">) {
-  return [record.factories?.code?.trim(), record.factories?.name?.trim()].filter(Boolean).join(" - ") || "-"
+export function supplierLabel(record: Pick<WorkOrderRecord, "suppliers">) {
+  return [record.suppliers?.code?.trim(), record.suppliers?.name?.trim()].filter(Boolean).join(" - ") || "-"
 }
 
-export function poLabel(record: Pick<WorkOrderRecord, "details">) {
-  const values = (record.details ?? []).map((detail) => detail.poNo?.trim()).filter((value): value is string => Boolean(value))
-  return values.length ? [...new Set(values)].join(", ") : "-"
+function option(id?: string | null, label?: string | null): Lookup {
+  return id ? { value: id, label: label?.trim() || id } : null
+}
+
+export function emptyLine(): WorkOrderLineFormValues {
+  return {
+    id: "",
+    key: crypto.randomUUID(),
+    material: null,
+    embellishment: null,
+    style: null,
+    gmtPart: null,
+    gmtColor: null,
+    color: null,
+    uom: null,
+    sizeSpec: "",
+    gsm: "",
+    dia: "",
+    fabricForm: "",
+    countComposition: "",
+    lot: "",
+    quantity: "",
+    unitPrice: "",
+    deliveryDate: "",
+    remarks: "",
+  }
+}
+
+export function emptyFormValues(): WorkOrderFormValues {
+  return {
+    woDate: todayValue(),
+    job: null,
+    buyerId: "",
+    buyerName: "",
+    supplier: null,
+    currency: null,
+    deliveryTerms: "FOB",
+    paymentTerms: "",
+    shipMode: "SEA",
+    portOfLoading: "",
+    finalDestination: "",
+    termsAndConditions: "",
+    remarks: "",
+    revisionReason: "",
+    lines: [emptyLine()],
+  }
 }
 
 /** The record as the form's values: lines keep their saved ids so an update keeps them. */
 export function recordToFormValues(record: WorkOrderRecord): WorkOrderFormValues {
   return {
-    orderPlacementId: record.orderPlacementId,
     woDate: dayOf(record.woDate) || todayValue(),
+    job: option(record.jobId, record.jobNo),
+    buyerId: record.buyerId ?? "",
+    buyerName: buyerLabel(record),
+    supplier: option(record.supplierId, record.suppliers?.name),
+    currency: option(record.currencyId, record.currencies?.currencyName || record.currencies?.currencyCode),
     deliveryTerms: record.deliveryTerms ?? "",
     paymentTerms: record.paymentTerms ?? "",
     shipMode: record.shipMode ?? "",
@@ -261,17 +313,22 @@ export function recordToFormValues(record: WorkOrderRecord): WorkOrderFormValues
     lines: (record.details ?? []).map((detail) => ({
       id: detail.id ?? "",
       key: detail.id || crypto.randomUUID(),
-      orderPlacementDetailId: detail.orderPlacementDetailId,
-      poNo: detail.poNo ?? "",
-      style: styleLabel(detail.styleNo, detail.styleName),
-      color: detail.colors?.colorName ?? "",
-      size: detail.sizes?.sizeName ?? "",
-      placedQuantity: Number(detail.placedQuantity) || 0,
-      availableQuantity: Number(detail.availableQuantity) || 0,
+      material: option(detail.materialId, detail.materialName),
+      embellishment: option(detail.embellishmentId, detail.embellishmentName),
+      style: option(detail.styleId, detail.styleNo),
+      gmtPart: option(detail.gmtPartId, detail.gmtPartName),
+      gmtColor: option(detail.gmtColorId, detail.gmtColorName),
+      color: option(detail.colorId, detail.colorName),
+      uom: option(detail.uomId, detail.uomName),
+      sizeSpec: detail.sizeSpec ?? "",
+      gsm: detail.gsm ?? "",
+      dia: detail.dia ?? "",
+      fabricForm: detail.fabricForm ?? "",
+      countComposition: detail.countComposition ?? "",
+      lot: detail.lot ?? "",
       quantity: String(Number(detail.quantity) || 0),
       unitPrice: String(Number(detail.unitPrice) || 0),
-      cmPerDzn: String(Number(detail.cmPerDzn) || 0),
-      shipmentDate: dayOf(detail.shipmentDate),
+      deliveryDate: dayOf(detail.deliveryDate),
       remarks: detail.remarks ?? "",
     })),
   }
@@ -282,10 +339,6 @@ export function recordToFormInfo(record: WorkOrderRecord): WorkOrderFormInfo {
     woNo: record.woNo ?? "",
     status: record.status,
     revisionNo: record.revisionNo ?? 0,
-    jobNo: record.jobNo ?? "",
-    buyer: buyerLabel(record),
-    factory: factoryLabel(record),
-    currency: record.currencies?.currencyCode ?? "",
     issuedDate: record.issuedDate ? `${formatDay(record.issuedDate)}${record.issuedByName ? ` · ${record.issuedByName}` : ""}` : "",
     acknowledged: record.acknowledgedByName
       ? `${record.acknowledgedByName}, ${formatDay(record.acknowledgedDate)}`
@@ -304,12 +357,42 @@ export function lineAmount(line: Pick<WorkOrderLineFormValues, "quantity" | "uni
   return toNumber(line.quantity) * toNumber(line.unitPrice)
 }
 
-/** The body of POST / and PUT /{id} (WorkOrderDto: the API copies everything else from the placement). */
-export function buildWorkOrderPayload(values: WorkOrderFormValues) {
+/** A line is left out of the save when nothing was entered in it (a fresh row the user did not fill). */
+export function isBlankLine(line: WorkOrderLineFormValues) {
+  return (
+    !line.material && !line.embellishment && !line.style && !line.gmtPart && !line.gmtColor && !line.color &&
+    ![line.sizeSpec, line.gsm, line.dia, line.fabricForm, line.countComposition, line.lot, line.quantity, line.unitPrice, line.deliveryDate, line.remarks]
+      .some((value) => value.trim())
+  )
+}
+
+/** What a line of this type must have; [] when it is complete. */
+export function lineProblems(type: WorkOrderType, line: WorkOrderLineFormValues) {
+  const problems: string[] = []
+  if (ordersMaterial(type) && !line.material) problems.push(type === "FABRIC" ? "fabric is required" : type === "YARN" ? "yarn is required" : "item is required")
+  if (type === "EMBELLISHMENT" && !line.embellishment) problems.push("embellishment is required")
+  const quantity = Number(line.quantity)
+  if (!line.quantity.trim() || !Number.isFinite(quantity) || quantity <= 0) problems.push("quantity must be more than 0")
+  const price = Number(line.unitPrice || 0)
+  if (!Number.isFinite(price) || price < 0) problems.push("rate cannot be negative")
+  return problems
+}
+
+/** The body of POST / and PUT /{id} (WorkOrderDto): only the type's own line columns are sent. */
+export function buildWorkOrderPayload(type: WorkOrderType, values: WorkOrderFormValues) {
   const optional = (value: string) => (value.trim() ? value.trim() : null)
+  const id = (value: Lookup) => value?.value || null
+  const material = ordersMaterial(type)
+  const accessories = type === "ACCESSORIES"
+  const fabric = type === "FABRIC"
+  const yarn = type === "YARN"
+  const embellishment = type === "EMBELLISHMENT"
   return {
-    orderPlacementId: values.orderPlacementId,
+    woType: type,
     woDate: values.woDate,
+    jobId: id(values.job),
+    supplierId: id(values.supplier),
+    currencyId: id(values.currency),
     deliveryTerms: optional(values.deliveryTerms),
     paymentTerms: optional(values.paymentTerms),
     shipMode: optional(values.shipMode),
@@ -318,14 +401,27 @@ export function buildWorkOrderPayload(values: WorkOrderFormValues) {
     termsAndConditions: optional(values.termsAndConditions),
     remarks: optional(values.remarks),
     revisionReason: optional(values.revisionReason),
-    details: values.lines.map((line) => ({
-      id: line.id || null,
-      orderPlacementDetailId: line.orderPlacementDetailId,
-      quantity: toNumber(line.quantity),
-      unitPrice: toNumber(line.unitPrice),
-      cmPerDzn: toNumber(line.cmPerDzn),
-      shipmentDate: line.shipmentDate || null,
-      remarks: optional(line.remarks),
-    })),
+    details: values.lines
+      .filter((line) => !isBlankLine(line))
+      .map((line) => ({
+        id: line.id || null,
+        materialId: material ? id(line.material) : null,
+        embellishmentId: embellishment ? id(line.embellishment) : null,
+        styleId: embellishment ? id(line.style) : null,
+        gmtPartId: embellishment ? id(line.gmtPart) : null,
+        gmtColorId: accessories || embellishment ? id(line.gmtColor) : null,
+        colorId: material ? id(line.color) : null,
+        uomId: material ? id(line.uom) : null,
+        sizeSpec: accessories ? optional(line.sizeSpec) : null,
+        gsm: fabric ? optional(line.gsm) : null,
+        dia: fabric ? optional(line.dia) : null,
+        fabricForm: fabric ? optional(line.fabricForm) : null,
+        countComposition: yarn ? optional(line.countComposition) : null,
+        lot: yarn ? optional(line.lot) : null,
+        quantity: toNumber(line.quantity),
+        unitPrice: toNumber(line.unitPrice),
+        deliveryDate: line.deliveryDate || null,
+        remarks: optional(line.remarks),
+      })),
   }
 }

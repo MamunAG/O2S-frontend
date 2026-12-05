@@ -11,11 +11,12 @@ import {
 import { AppDataFilterForm, FILTER_DEBOUNCE_MS } from "@/components/app-data-filter-form"
 import { AppDatePicker } from "@/components/app-date-picker"
 
+import { WORK_ORDER_TYPES } from "../work-order.const"
 import { WORK_ORDER_STATUS_LABELS, type WorkOrderFilterValues } from "../work-order.types"
 
 export type WorkOrderOptionLoader = (params: AppComboboxLoadParams) => Promise<AppComboboxLoadResult<AppComboboxOption>>
 
-type LookupKey = "buyerId" | "jobId" | "factoryId"
+type LookupKey = "buyerId" | "jobId" | "supplierId"
 
 const ALL_VALUE = "__all__"
 const CONTROL_CLASS = "h-7 w-full min-w-0 rounded-md text-xs"
@@ -44,7 +45,7 @@ export function WorkOrderFilters({
   const [picked, setPicked] = useState<Record<LookupKey, AppComboboxOption | null>>({
     buyerId: null,
     jobId: null,
-    factoryId: null,
+    supplierId: null,
   })
 
   // A picked option shows only while it is the one filtered by, so Reset and an organization switch clear it too.
@@ -71,7 +72,6 @@ export function WorkOrderFilters({
           emptyMessage={`No ${noun} match your search.`}
           showClear={Boolean(filters[key])}
           inputClassName={CONTROL_CLASS}
-          contentClassName="rounded-lg"
         />
       ),
     }
@@ -98,6 +98,15 @@ export function WorkOrderFilters({
     <AppDataFilterForm
       fields={[
         {
+          id: `${idPrefix}woType`,
+          label: "WO Type",
+          kind: "select",
+          value: filters.woType || ALL_VALUE,
+          placeholder: "All types",
+          options: [{ value: ALL_VALUE, label: "All types" }, ...WORK_ORDER_TYPES.map((type) => ({ value: type.value, label: type.label }))],
+          onValueChange: (value) => onFilterChange({ ...filters, woType: value === ALL_VALUE ? "" : value }),
+        },
+        {
           id: `${idPrefix}woNo`,
           label: "WO Number",
           kind: "text",
@@ -105,17 +114,9 @@ export function WorkOrderFilters({
           placeholder: "Input WO number",
           onValueChange: (woNo) => onFilterChange({ ...filters, woNo }),
         },
-        {
-          id: `${idPrefix}poNo`,
-          label: "PO Number",
-          kind: "text",
-          value: filters.poNo,
-          placeholder: "Input PO number",
-          onValueChange: (poNo) => onFilterChange({ ...filters, poNo }),
-        },
         lookup("buyerId", "Buyer", "All buyers", loadBuyerOptions, "buyers"),
         lookup("jobId", "Job", "All jobs", loadJobOptions, "jobs"),
-        lookup("factoryId", "Factory", "All factories", loadSupplierOptions, "factories"),
+        lookup("supplierId", "Supplier", "All suppliers", loadSupplierOptions, "suppliers"),
         day("fromWoDate", "WO Date From"),
         day("toWoDate", "WO Date To"),
         {

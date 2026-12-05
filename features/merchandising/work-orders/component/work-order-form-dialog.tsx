@@ -1,10 +1,11 @@
 "use client"
 
 import type { ReactNode } from "react"
-import { FileDown, FileSpreadsheet, FileText, ListPlus, Loader2, Send, Trash2 } from "lucide-react"
+import { ChevronDown, Download, FileDown, FileSpreadsheet, FileText, Loader2, Plus, Send, Trash2 } from "lucide-react"
 
 import { AppCombobox, type AppComboboxLoadParams, type AppComboboxLoadResult, type AppComboboxOption } from "@/components/app-combobox"
 import { AppDatePicker } from "@/components/app-date-picker"
+import { DocumentNumberFormatPopover } from "@/components/app-document-number-format"
 import {
   APP_FORM_SECTION_BODY_CLASS,
   APP_FORM_SECTION_BUTTON_CLASS,
@@ -20,14 +21,17 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Input } from "@/components/ui/input"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Textarea } from "@/components/ui/textarea"
+import type { ApiContext } from "@/features/merchandising/gmt-costing/gmt-costing.api"
 import { cn } from "@/lib/utils"
 
 import {
   DELIVERY_TERMS,
+  emptyLine,
   formatDay,
   formatMoney,
   formatQty,
@@ -38,74 +42,105 @@ import {
   type WorkOrderFormValues,
   type WorkOrderLineFormValues,
 } from "../work-order.types"
+import { ordersMaterial, workOrderTypeInfo, workOrderTypeLabel, type WorkOrderType } from "../work-order.const"
 import { WorkOrderStatusBadge } from "./active-work-orders-section"
 
-type Loader = (params: AppComboboxLoadParams) => Promise<AppComboboxLoadResult<AppComboboxOption>>
+export type WorkOrderLoader = (params: AppComboboxLoadParams) => Promise<AppComboboxLoadResult<AppComboboxOption>>
 
-type WorkOrderFormDialogProps = {
+/** The pickers of the dialogs. `style` lists the styles of the job's buyer. */
+export type WorkOrderLookups = {
+  job: WorkOrderLoader
+  supplier: WorkOrderLoader
+  currency: WorkOrderLoader
+  material: WorkOrderLoader
+  color: WorkOrderLoader
+  unit: WorkOrderLoader
+  embellishment: WorkOrderLoader
+  style: WorkOrderLoader
+  part: WorkOrderLoader
+  /** The material's unit, to fill an empty Unit cell when an item is picked; null when it has none. */
+  materialUnit: (materialId: string) => Promise<AppComboboxOption | null>
+}
+
+type ValuesUpdate = WorkOrderFormValues | ((current: WorkOrderFormValues) => WorkOrderFormValues)
+
+/** What a type's own line column gets to draw an editable cell. */
+export type WorkOrderLineCell = {
+  line: WorkOrderLineFormValues
+  /** Keyboard-grid props for this cell's control (R24). */
+  gridCell: ReturnType<typeof appGridCell>
+  update: (patch: Partial<WorkOrderLineFormValues>) => void
+  /** Sets the line's material and, when its Unit is empty, the material's unit. */
+  setMaterial: (option: AppComboboxOption | null) => void
+  lookups: WorkOrderLookups
+}
+
+/** A line column of one work order type (between the row number and the common Unit / Qty / Rate ... columns). */
+export type WorkOrderLineColumn = {
+  id: string
+  header: ReactNode
+  /** Default width in px (R28: every column resizes). */
+  width: number
+  /** The editable cell (an input or a picker: it joins the keyboard grid). */
+  edit: (cell: WorkOrderLineCell) => ReactNode
+  /** The read-only text (R31). */
+  text: (line: WorkOrderLineFormValues) => string
+}
+
+/** What makes one type's dialog its own: title, Bangla description, line columns and the lines' help line. */
+export type WorkOrderTypeConfig = {
+  type: WorkOrderType
+  createDescription: string
+  columns: WorkOrderLineColumn[]
+  linesHelp: string
+}
+
+export type WorkOrderFormDialogProps = {
   open: boolean
   mode: "create" | "edit"
   /** A cancelled work order, or a user without Update: everything is text, no Save. */
   readOnly: boolean
   loading: boolean
   submitting: boolean
-  loadingLines: boolean
   values: WorkOrderFormValues
-  /** The saved record's number, status and links (edit mode). */
+  /** The saved record's number, status and revisions (edit mode). */
   info: WorkOrderFormInfo | null
   errors: string[]
-  selectedPlacement: AppComboboxOption | null
-  loadPlacementOptions: Loader
-  /** Picks a placement (create mode): the workspace loads its draft lines. */
-  onPlacementChange: (option: AppComboboxOption | null) => void
-  onValuesChange: (values: WorkOrderFormValues) => void
-  /** Adds the placement's lines that are not in the form yet, with the quantity left on them. */
-  onAddLines: () => void
+  lookups: WorkOrderLookups
+  onValuesChange: (update: ValuesUpdate) => void
+  /** Picks a job: the workspace reads its buyer. */
+  onJobChange: (option: AppComboboxOption | null) => void
   onIssue?: () => void
   issuing: boolean
-  onDownload?: (kind: "pdf" | "excel") => void
-  downloading: "pdf" | "excel" | null
-  /** The footer's left side: the number format's Configuration (R29). */
-  footerStart?: ReactNode
+  /** Edit mode: the work order as PDF / Excel (the API's files). */
+  onExport?: (kind: "pdf" | "excel") => void
+  exporting: "pdf" | "excel" | null
+  /**
+   * Shows the type's own Configuration (R29) on the footer's left: its document number format, the organization's page
+   * setting "<workOrderType>-document-number-format". Left out (read-only dialog, no organization) to hide it.
+   */
+  configurationCtx?: ApiContext
   onOpenChange: (open: boolean) => void
   onSubmit: () => void
 }
 
-// R28: every column resizes; default widths in px. Row actions are pinned and not resizable.
-const LINE_COLUMNS: AppGridColumn[] = [
-  { id: "po", width: 120 },
-  { id: "style", width: 150 },
-  { id: "color", width: 100 },
-  { id: "size", width: 70 },
-  { id: "placed", width: 80 },
-  { id: "available", width: 85 },
-  { id: "qty", width: 90 },
-  { id: "unitPrice", width: 90 },
-  { id: "cm", width: 85 },
-  { id: "ship", width: 130 },
-  { id: "remarks", width: 150 },
-  { id: "amount", width: 100 },
-  { id: "actions", width: 36, resizable: false },
-]
-
-// The editable columns are a keyboard grid (R24): Enter / Shift+Enter move down / up, Tab / Shift+Tab across.
-const GRID_ID = "work-order-lines"
-const GRID_COLUMNS = { quantity: 0, unitPrice: 1, cmPerDzn: 2, shipmentDate: 3, remarks: 4 } as const
-
 const FIELD_CLASS = "min-w-0 space-y-0.5"
 const FIELD_INPUT_CLASS = "h-7 w-full min-w-0 rounded-md text-xs"
-const CELL_INPUT_CLASS = "h-7 w-full min-w-0 rounded-sm px-1.5 text-xs"
+export const CELL_INPUT_CLASS = "h-7 w-full min-w-0 rounded-sm px-1.5 text-xs"
 const TD_CLASS = "px-2 py-1.5 align-middle text-xs text-slate-700 dark:text-slate-200"
 const NUM_CELL_CLASS = cn(TD_CLASS, "text-right tabular-nums")
 const TEXT_CELL_CLASS = cn(TD_CLASS, "truncate")
+const EDIT_CELL_CLASS = "px-1 py-1 align-middle"
 const NONE_VALUE = "__none__"
 // R16 + R30: full size on mobile, compact and one fixed width on desktop.
 const CANCEL_BUTTON_CLASS = "h-9 min-w-24 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed sm:w-20"
-const SAVE_BUTTON_CLASS = "h-9 min-w-28 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed"
+const SAVE_BUTTON_CLASS = "h-9 min-w-28 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed sm:w-20"
+
+const LINK_CLASS = "size-3.5 [&>svg]:size-3"
 
 function FieldLabel({ children, required = false }: { children: ReactNode; required?: boolean }) {
   return (
-    <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
       {children} {required ? <span className="text-red-500">*</span> : null}
     </label>
   )
@@ -122,54 +157,173 @@ function ReadOnlyField({ label, value }: { label: string; value: string }) {
   )
 }
 
+/** A lookup column's heading with the link to its list page (R22). */
+export function LookupHeader({ label, href, noun }: { label: string; href: string; noun: string }) {
+  return (
+    <span className="inline-flex min-w-0 items-center gap-1">
+      <span className="truncate">{label}</span>
+      <AppListPageLink href={href} label={noun} className={LINK_CLASS} />
+    </span>
+  )
+}
+
+/** A picker in a grid cell (no label of its own, so no link: the column heading has it). */
+export function LookupCell({
+  value,
+  onChange,
+  loadItems,
+  gridCell,
+  placeholder,
+}: {
+  value: AppComboboxOption | null
+  onChange: (option: AppComboboxOption | null) => void
+  loadItems: WorkOrderLoader
+  gridCell: ReturnType<typeof appGridCell>
+  placeholder: string
+}) {
+  return (
+    <AppCombobox
+      value={value}
+      onValueChange={onChange}
+      loadItems={loadItems}
+      initialLimit={20}
+      searchLimit={20}
+      placeholder={placeholder}
+      showClear={Boolean(value)}
+      inputProps={gridCell}
+      inputClassName={CELL_INPUT_CLASS}
+      contentClassName="min-w-64"
+      itemClassName="py-1.5"
+    />
+  )
+}
+
+/** A text cell of a line. */
+export function TextCell({
+  value,
+  onChange,
+  gridCell,
+  maxLength,
+  placeholder,
+}: {
+  value: string
+  onChange: (value: string) => void
+  gridCell: ReturnType<typeof appGridCell>
+  maxLength: number
+  placeholder?: string
+}) {
+  return (
+    <Input
+      value={value}
+      maxLength={maxLength}
+      placeholder={placeholder}
+      {...gridCell}
+      onChange={(event) => onChange(event.target.value)}
+      className={CELL_INPUT_CLASS}
+    />
+  )
+}
+
+/** The shell every type's dialog shares: order fields, the type's line grid, terms, status and revisions, footer. */
 export function WorkOrderFormDialog({
+  config,
   open,
   mode,
   readOnly,
   loading,
   submitting,
-  loadingLines,
   values,
   info,
   errors,
-  selectedPlacement,
-  loadPlacementOptions,
-  onPlacementChange,
+  lookups,
   onValuesChange,
-  onAddLines,
+  onJobChange,
   onIssue,
   issuing,
-  onDownload,
-  downloading,
-  footerStart,
+  onExport,
+  exporting,
+  configurationCtx,
   onOpenChange,
   onSubmit,
-}: WorkOrderFormDialogProps) {
+}: WorkOrderFormDialogProps & { config: WorkOrderTypeConfig }) {
+  const { type } = config
+  const typeInfo = workOrderTypeInfo(type)
+  const typeLabel = workOrderTypeLabel(type)
   const isEdit = mode === "edit"
   const isRevision = isEdit && (info?.status === "ISSUED" || info?.status === "ACKNOWLEDGED")
+  const material = ordersMaterial(type)
   const totalQuantity = values.lines.reduce((sum, line) => sum + (Number(line.quantity) || 0), 0)
   const totalAmount = values.lines.reduce((sum, line) => sum + lineAmount(line), 0)
+  const gridId = `work-order-lines-${type.toLowerCase()}`
 
   function update<K extends keyof WorkOrderFormValues>(key: K, value: WorkOrderFormValues[K]) {
-    onValuesChange({ ...values, [key]: value })
+    onValuesChange((current) => ({ ...current, [key]: value }))
   }
 
   function updateLine(key: string, patch: Partial<WorkOrderLineFormValues>) {
-    onValuesChange({ ...values, lines: values.lines.map((line) => (line.key === key ? { ...line, ...patch } : line)) })
+    onValuesChange((current) => ({
+      ...current,
+      lines: current.lines.map((line) => (line.key === key ? { ...line, ...patch } : line)),
+    }))
+  }
+
+  function setMaterial(key: string, option: AppComboboxOption | null) {
+    updateLine(key, { material: option })
+    if (!option) return
+    void lookups.materialUnit(option.value).then((unit) => {
+      if (!unit) return
+      // Only while the line still has this material and no unit of its own.
+      onValuesChange((current) => ({
+        ...current,
+        lines: current.lines.map((line) =>
+          line.key === key && line.material?.value === option.value && !line.uom ? { ...line, uom: unit } : line,
+        ),
+      }))
+    })
+  }
+
+  function addLine() {
+    onValuesChange((current) => ({ ...current, lines: [...current.lines, emptyLine()] }))
   }
 
   function removeLine(key: string) {
-    onValuesChange({ ...values, lines: values.lines.filter((line) => line.key !== key) })
+    onValuesChange((current) => ({ ...current, lines: current.lines.filter((line) => line.key !== key) }))
   }
 
-  const title = !isEdit ? "New work order" : readOnly ? `Work order ${info?.woNo ?? ""}` : `Edit work order ${info?.woNo ?? ""}`
+  // R28: the type's columns, then the common ones; row actions pinned and not resizable.
+  const gridColumns: AppGridColumn[] = [
+    { id: "sl", width: 40, resizable: false },
+    ...config.columns.map((column) => ({ id: column.id, width: column.width })),
+    ...(material ? [{ id: "uom", width: 90 }] : []),
+    { id: "qty", width: 90 },
+    { id: "rate", width: 85 },
+    { id: "delivery", width: 130 },
+    { id: "remarks", width: 150 },
+    { id: "amount", width: 100 },
+    ...(readOnly ? [] : [{ id: "actions", width: 36, resizable: false }]),
+  ]
+  // The keyboard grid's columns, left to right over the editable cells (R24).
+  const typeColumnCount = config.columns.length
+  const commonIndex = {
+    uom: typeColumnCount,
+    qty: typeColumnCount + (material ? 1 : 0),
+    rate: typeColumnCount + (material ? 2 : 1),
+    delivery: typeColumnCount + (material ? 3 : 2),
+    remarks: typeColumnCount + (material ? 4 : 3),
+  }
+
+  const title = !isEdit
+    ? `New ${typeLabel.toLowerCase()} work order`
+    : readOnly
+      ? `${typeLabel} work order ${info?.woNo ?? ""}`
+      : `Edit ${typeLabel.toLowerCase()} work order ${info?.woNo ?? ""}`
   const description = !isEdit
-    ? "একটি অর্ডার প্লেসমেন্ট বেছে নিন; যে লাইনগুলোর পরিমাণ বাকি আছে সেগুলো ফ্যাক্টরির FOB, CM ও শিপমেন্ট তারিখসহ চলে আসবে।"
+    ? config.createDescription
     : readOnly
       ? "এই ওয়ার্ক অর্ডারটি শুধু দেখা যাবে; এখানে কিছু পরিবর্তন করা যাবে না।"
       : isRevision
         ? "ইস্যু করা ওয়ার্ক অর্ডার সেভ করলে নতুন রিভিশন হয় এবং এটি আবার ইস্যু হয়; Revision Reason লিখতে হবে।"
-        : "লাইনের পরিমাণ, দাম ও শর্তাবলি পরিবর্তন করুন। ইস্যু করার আগে ড্রাফট যতবার খুশি সেভ করা যায়।"
+        : "লাইন, দাম ও শর্তাবলি পরিবর্তন করুন। ইস্যু করার আগে ড্রাফট যতবার খুশি সেভ করা যায়।"
 
   function textField(key: "paymentTerms" | "portOfLoading" | "finalDestination", label: string, maxLength: number) {
     return (
@@ -179,6 +333,43 @@ export function WorkOrderFormDialog({
           <p className="flex h-7 items-center truncate text-xs text-slate-700 dark:text-slate-200">{values[key] || "-"}</p>
         ) : (
           <Input value={values[key]} maxLength={maxLength} onChange={(event) => update(key, event.target.value)} className={FIELD_INPUT_CLASS} />
+        )}
+      </div>
+    )
+  }
+
+  function lookupField(props: {
+    label: string
+    href: string
+    noun: string
+    value: AppComboboxOption | null
+    onChange: (option: AppComboboxOption | null) => void
+    loadItems: WorkOrderLoader
+    placeholder: string
+    locked?: boolean
+  }) {
+    const fixed = readOnly || props.locked
+    return (
+      <div className={FIELD_CLASS}>
+        <div className="flex items-center gap-1">
+          <FieldLabel required>{props.label}</FieldLabel>
+          <AppListPageLink href={props.href} label={props.noun} className={LINK_CLASS} />
+        </div>
+        {fixed ? (
+          <p className="flex h-7 min-w-0 items-center truncate rounded-md border border-slate-200/70 bg-slate-50 px-2 text-xs text-slate-700 dark:border-white/10 dark:bg-white/[0.03] dark:text-slate-200" title={props.value?.label}>
+            {props.value?.label || "-"}
+          </p>
+        ) : (
+          <AppCombobox
+            value={props.value}
+            onValueChange={props.onChange}
+            loadItems={props.loadItems}
+            initialLimit={20}
+            searchLimit={20}
+            placeholder={props.placeholder}
+            showClear={Boolean(props.value)}
+            inputClassName={FIELD_INPUT_CLASS}
+          />
         )}
       </div>
     )
@@ -216,7 +407,7 @@ export function WorkOrderFormDialog({
           </div>
 
           <ScrollArea
-            className="h-full min-h-0 min-w-0 max-w-full overflow-hidden"
+            className="h-full min-h-0 w-full min-w-0 max-w-full overflow-hidden"
             viewportClassName="overflow-x-hidden [&>div]:!block [&>div]:!w-full [&>div]:!min-w-0 [&>div]:!max-w-full"
           >
             <div className="w-full max-w-full min-w-0 space-y-2.5 overflow-x-hidden p-2 sm:p-3">
@@ -238,49 +429,32 @@ export function WorkOrderFormDialog({
                               Issue
                             </Button>
                           ) : null}
-                          {onDownload ? (
-                            <>
-                              <Button type="button" variant="outline" size="sm" className={APP_FORM_SECTION_BUTTON_CLASS} disabled={downloading != null} onClick={() => onDownload("pdf")}>
-                                {downloading === "pdf" ? <Loader2 className="size-3 animate-spin" /> : <FileDown className="size-3" />}
-                                PDF
-                              </Button>
-                              <Button type="button" variant="outline" size="sm" className={APP_FORM_SECTION_BUTTON_CLASS} disabled={downloading != null} onClick={() => onDownload("excel")}>
-                                {downloading === "excel" ? <Loader2 className="size-3 animate-spin" /> : <FileSpreadsheet className="size-3" />}
-                                Excel
-                              </Button>
-                            </>
+                          {onExport ? (
+                            <DropdownMenu>
+                              <DropdownMenuTrigger asChild>
+                                <Button type="button" variant="outline" size="sm" className={APP_FORM_SECTION_BUTTON_CLASS} disabled={exporting != null}>
+                                  {exporting ? <Loader2 className="size-3 animate-spin" /> : <Download className="size-3" />}
+                                  Export
+                                  <ChevronDown className="size-3" />
+                                </Button>
+                              </DropdownMenuTrigger>
+                              <DropdownMenuContent align="end" className="w-40">
+                                <DropdownMenuItem className="text-xs" onSelect={() => onExport("pdf")}>
+                                  <FileDown className="size-3.5" />
+                                  Export PDF
+                                </DropdownMenuItem>
+                                <DropdownMenuItem className="text-xs" onSelect={() => onExport("excel")}>
+                                  <FileSpreadsheet className="size-3.5" />
+                                  Export Excel
+                                </DropdownMenuItem>
+                              </DropdownMenuContent>
+                            </DropdownMenu>
                           ) : null}
                         </div>
                       ) : null}
                     </CardHeader>
-                    <CardContent className="grid max-w-full min-w-0 gap-x-3 gap-y-1.5 px-3 pb-2 sm:px-4 md:grid-cols-2 xl:grid-cols-4">
-                      {isEdit ? (
-                        <>
-                          <ReadOnlyField label="WO No" value={info?.woNo ?? ""} />
-                          <ReadOnlyField label="Job" value={info?.jobNo ?? ""} />
-                          <ReadOnlyField label="Factory" value={info?.factory ?? ""} />
-                          <ReadOnlyField label="Buyer" value={info?.buyer ?? ""} />
-                          <ReadOnlyField label="Currency" value={info?.currency ?? ""} />
-                        </>
-                      ) : (
-                        <div className={cn(FIELD_CLASS, "md:col-span-2")}>
-                          <div className="flex items-center gap-1">
-                            <FieldLabel required>Order Placement</FieldLabel>
-                            <AppListPageLink href="/merchandising/production/orders/order-placement" label="order placement" className="size-3.5 [&>svg]:size-3" />
-                          </div>
-                          <AppCombobox
-                            value={selectedPlacement}
-                            onValueChange={onPlacementChange}
-                            loadItems={loadPlacementOptions}
-                            placeholder="Search by job, buyer or factory"
-                            emptyMessage="No order placement in the selected factory."
-                            disabled={loadingLines}
-                            loading={loadingLines}
-                            showClear={Boolean(values.orderPlacementId)}
-                            inputClassName={FIELD_INPUT_CLASS}
-                          />
-                        </div>
-                      )}
+                    <CardContent className="grid max-w-full min-w-0 gap-x-3 gap-y-1.5 px-3 pb-2 sm:grid-cols-2 sm:px-4 xl:grid-cols-4">
+                      {isEdit ? <ReadOnlyField label="WO No" value={info?.woNo ?? ""} /> : null}
                       <div className={FIELD_CLASS}>
                         <FieldLabel required>WO Date</FieldLabel>
                         {readOnly ? (
@@ -289,8 +463,38 @@ export function WorkOrderFormDialog({
                           <AppDatePicker value={values.woDate} onValueChange={(woDate) => update("woDate", woDate)} required className={FIELD_INPUT_CLASS} />
                         )}
                       </div>
+                      {lookupField({
+                        label: "Job",
+                        href: "/merchandising/production/orders/purchase-order",
+                        noun: "job",
+                        value: values.job,
+                        onChange: onJobChange,
+                        loadItems: lookups.job,
+                        placeholder: "Search job number",
+                        locked: isRevision,
+                      })}
+                      <ReadOnlyField label="Buyer" value={values.buyerName} />
+                      {lookupField({
+                        label: "Supplier",
+                        href: "/app-config/data/suppliers",
+                        noun: "supplier",
+                        value: values.supplier,
+                        onChange: (supplier) => update("supplier", supplier),
+                        loadItems: lookups.supplier,
+                        placeholder: "Search supplier",
+                        locked: isRevision,
+                      })}
+                      {lookupField({
+                        label: "Currency",
+                        href: "/app-config/data/currencies",
+                        noun: "currency",
+                        value: values.currency,
+                        onChange: (currency) => update("currency", currency),
+                        loadItems: lookups.currency,
+                        placeholder: "Search currency",
+                      })}
                       {isRevision && !readOnly ? (
-                        <div className={cn(FIELD_CLASS, "md:col-span-2 xl:col-span-4")}>
+                        <div className={cn(FIELD_CLASS, "sm:col-span-2 xl:col-span-4")}>
                           <FieldLabel required>Revision Reason</FieldLabel>
                           <Input
                             value={values.revisionReason}
@@ -300,7 +504,7 @@ export function WorkOrderFormDialog({
                             className={FIELD_INPUT_CLASS}
                           />
                           <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                            সেভ করলে Rev. নম্বর এক বাড়বে, ফ্যাক্টরির acknowledgement মুছে যাবে এবং ওয়ার্ক অর্ডারটি আবার ইস্যু হবে।
+                            সেভ করলে Rev. নম্বর এক বাড়বে, সাপ্লায়ারের acknowledgement মুছে যাবে এবং ওয়ার্ক অর্ডারটি আবার ইস্যু হবে। ইস্যু করা ওয়ার্ক অর্ডারের Job ও Supplier বদলানো যায় না।
                           </p>
                         </div>
                       ) : null}
@@ -310,41 +514,41 @@ export function WorkOrderFormDialog({
                   <Card className={APP_FORM_SECTION_CARD_CLASS}>
                     <CardHeader className={APP_FORM_SECTION_HEADER_BORDERED_CLASS}>
                       <div className="flex items-center gap-3">
-                        <CardTitle className="text-sm">Lines</CardTitle>
+                        <CardTitle className="text-sm">{typeLabel} Lines</CardTitle>
                         <Badge variant="outline" className="rounded-full px-2.5 py-0.5 text-[11px]">{values.lines.length} rows</Badge>
                       </div>
-                      {!readOnly && values.orderPlacementId ? (
-                        <Button type="button" variant="outline" size="sm" className={APP_FORM_SECTION_BUTTON_CLASS} disabled={loadingLines} onClick={onAddLines}>
-                          {loadingLines ? <Loader2 className="size-3 animate-spin" /> : <ListPlus className="size-3" />}
-                          Add remaining lines
+                      {readOnly ? null : (
+                        <Button type="button" variant="outline" size="sm" className={APP_FORM_SECTION_BUTTON_CLASS} onClick={addLine}>
+                          <Plus className="size-3" />
+                          Add row
                         </Button>
-                      ) : null}
+                      )}
                     </CardHeader>
                     <CardContent className="space-y-2 px-3 py-3 sm:px-4">
-                      {loadingLines && values.lines.length === 0 ? (
-                        <Skeleton className="h-48 rounded-lg" />
-                      ) : values.lines.length === 0 ? (
+                      {values.lines.length === 0 ? (
                         <div className="rounded-lg border border-dashed border-slate-200 p-8 text-center text-sm text-slate-500 dark:border-white/10 dark:text-slate-400">
-                          {values.orderPlacementId ? "No line of this placement has quantity left." : "Select an order placement to load its lines."}
+                          No lines yet. Use Add row to add one.
                         </div>
                       ) : (
                         <>
                           <div className="max-w-full min-w-0 overflow-x-auto rounded-lg border border-slate-200/70 dark:border-white/10">
-                            <AppGridTable gridId="work-order-lines" columns={readOnly ? LINE_COLUMNS.filter((column) => column.id !== "actions") : LINE_COLUMNS} className="text-left text-xs">
+                            <AppGridTable gridId={gridId} columns={gridColumns} className="text-left text-xs">
                               <thead className="bg-slate-50 text-[11px] uppercase tracking-[0.12em] text-slate-500 dark:bg-white/[0.04] dark:text-slate-400">
                                 <tr>
-                                  <AppGridTh column="po" className="px-2 py-2">PO</AppGridTh>
-                                  <AppGridTh column="style" className="px-2 py-2">Style</AppGridTh>
-                                  <AppGridTh column="color" className="px-2 py-2">Color</AppGridTh>
-                                  <AppGridTh column="size" className="px-2 py-2">Size</AppGridTh>
-                                  <AppGridTh column="placed" className="px-2 py-2 text-right">Placed</AppGridTh>
-                                  <AppGridTh column="available" className="px-2 py-2 text-right" title="Placed quantity less what other work orders hold">Available</AppGridTh>
-                                  <AppGridTh column="qty" className="px-2 py-2 text-right">Qty</AppGridTh>
-                                  <AppGridTh column="unitPrice" className="px-2 py-2 text-right">Unit Price</AppGridTh>
-                                  <AppGridTh column="cm" className="px-2 py-2 text-right">CM/Dzn</AppGridTh>
-                                  <AppGridTh column="ship" className="px-2 py-2">Ship Date</AppGridTh>
+                                  <AppGridTh column="sl" className="px-2 py-2 text-center">SL</AppGridTh>
+                                  {config.columns.map((column) => (
+                                    <AppGridTh key={column.id} column={column.id} className="px-2 py-2">{column.header}</AppGridTh>
+                                  ))}
+                                  {material ? (
+                                    <AppGridTh column="uom" className="px-2 py-2">
+                                      <LookupHeader label="Unit" href="/app-config/data/units" noun="unit" />
+                                    </AppGridTh>
+                                  ) : null}
+                                  <AppGridTh column="qty" className="px-2 py-2 text-right">{material ? "Qty" : "Qty (Pcs)"}</AppGridTh>
+                                  <AppGridTh column="rate" className="px-2 py-2 text-right">{material ? "Rate" : "Rate / Pc"}</AppGridTh>
+                                  <AppGridTh column="delivery" className="px-2 py-2">Delivery Date</AppGridTh>
                                   <AppGridTh column="remarks" className="px-2 py-2">Remarks</AppGridTh>
-                                  <AppGridTh column="amount" className="px-2 py-2 text-right" title="Amount = Qty x Unit Price">Amount</AppGridTh>
+                                  <AppGridTh column="amount" className="px-2 py-2 text-right" title="Amount = Qty x Rate">Amount</AppGridTh>
                                   {readOnly ? null : (
                                     <AppGridTh column="actions" className="sticky right-0 z-10 w-8 border-l border-slate-200/70 bg-slate-50 px-0.5 py-2 dark:border-white/10 dark:bg-[#0d1020]">
                                       <span className="sr-only">Actions</span>
@@ -354,47 +558,49 @@ export function WorkOrderFormDialog({
                               </thead>
                               <tbody className="divide-y divide-slate-200/70 dark:divide-white/10">
                                 {values.lines.map((line, index) => {
-                                  const over = (Number(line.quantity) || 0) > line.availableQuantity
+                                  const cell = (column: number): WorkOrderLineCell => ({
+                                    line,
+                                    gridCell: appGridCell(gridId, index, column),
+                                    update: (patch) => updateLine(line.key, patch),
+                                    setMaterial: (option) => setMaterial(line.key, option),
+                                    lookups,
+                                  })
                                   return (
                                     <tr key={line.key} className="bg-white dark:bg-transparent">
-                                      <td className={TEXT_CELL_CLASS} title={line.poNo}>{line.poNo || "-"}</td>
-                                      <td className={TEXT_CELL_CLASS} title={line.style}>{line.style || "-"}</td>
-                                      <td className={TEXT_CELL_CLASS} title={line.color}>{line.color || "-"}</td>
-                                      <td className={TEXT_CELL_CLASS} title={line.size}>{line.size || "-"}</td>
-                                      <td className={NUM_CELL_CLASS}>{formatQty(line.placedQuantity)}</td>
-                                      <td className={cn(NUM_CELL_CLASS, over && "text-red-600 dark:text-red-300")}>{formatQty(line.availableQuantity)}</td>
+                                      <td className={cn(TD_CLASS, "text-center text-slate-500")}>{index + 1}</td>
+                                      {config.columns.map((column, columnIndex) =>
+                                        readOnly ? (
+                                          <td key={column.id} className={TEXT_CELL_CLASS} title={column.text(line)}>{column.text(line) || "-"}</td>
+                                        ) : (
+                                          <td key={column.id} className={EDIT_CELL_CLASS}>{column.edit(cell(columnIndex))}</td>
+                                        ),
+                                      )}
                                       {readOnly ? (
                                         <>
+                                          {material ? <td className={TEXT_CELL_CLASS} title={line.uom?.label}>{line.uom?.label || "-"}</td> : null}
                                           <td className={NUM_CELL_CLASS}>{formatQty(Number(line.quantity))}</td>
-                                          <td className={NUM_CELL_CLASS}>{line.unitPrice}</td>
-                                          <td className={NUM_CELL_CLASS}>{line.cmPerDzn}</td>
-                                          <td className={TEXT_CELL_CLASS}>{formatDay(line.shipmentDate)}</td>
+                                          <td className={NUM_CELL_CLASS}>{line.unitPrice || "0"}</td>
+                                          <td className={TEXT_CELL_CLASS}>{formatDay(line.deliveryDate)}</td>
                                           <td className={TEXT_CELL_CLASS} title={line.remarks}>{line.remarks || "-"}</td>
                                         </>
                                       ) : (
                                         <>
-                                          <td className="px-1 py-1 align-middle">
-                                            <Input
-                                              value={line.quantity}
-                                              inputMode="decimal"
-                                              {...appGridCell(GRID_ID, index, GRID_COLUMNS.quantity)}
-                                              onChange={(event) => updateLine(line.key, { quantity: event.target.value })}
-                                              aria-invalid={over || undefined}
-                                              title={over ? `More than the ${formatQty(line.availableQuantity)} available` : undefined}
-                                              className={cn(CELL_INPUT_CLASS, "text-right", over && "border-red-400 text-red-700 dark:text-red-300")}
-                                            />
+                                          {material ? (
+                                            <td className={EDIT_CELL_CLASS}>
+                                              <LookupCell value={line.uom} onChange={(uom) => updateLine(line.key, { uom })} loadItems={lookups.unit} gridCell={appGridCell(gridId, index, commonIndex.uom)} placeholder="Unit" />
+                                            </td>
+                                          ) : null}
+                                          <td className={EDIT_CELL_CLASS}>
+                                            <Input value={line.quantity} inputMode="decimal" {...appGridCell(gridId, index, commonIndex.qty)} onChange={(event) => updateLine(line.key, { quantity: event.target.value })} className={cn(CELL_INPUT_CLASS, "text-right")} />
                                           </td>
-                                          <td className="px-1 py-1 align-middle">
-                                            <Input value={line.unitPrice} inputMode="decimal" {...appGridCell(GRID_ID, index, GRID_COLUMNS.unitPrice)} onChange={(event) => updateLine(line.key, { unitPrice: event.target.value })} className={cn(CELL_INPUT_CLASS, "text-right")} />
+                                          <td className={EDIT_CELL_CLASS}>
+                                            <Input value={line.unitPrice} inputMode="decimal" {...appGridCell(gridId, index, commonIndex.rate)} onChange={(event) => updateLine(line.key, { unitPrice: event.target.value })} className={cn(CELL_INPUT_CLASS, "text-right")} />
                                           </td>
-                                          <td className="px-1 py-1 align-middle">
-                                            <Input value={line.cmPerDzn} inputMode="decimal" {...appGridCell(GRID_ID, index, GRID_COLUMNS.cmPerDzn)} onChange={(event) => updateLine(line.key, { cmPerDzn: event.target.value })} className={cn(CELL_INPUT_CLASS, "text-right")} />
+                                          <td className={EDIT_CELL_CLASS}>
+                                            <AppDatePicker value={line.deliveryDate} {...appGridCell(gridId, index, commonIndex.delivery)} onValueChange={(deliveryDate) => updateLine(line.key, { deliveryDate })} className={CELL_INPUT_CLASS} />
                                           </td>
-                                          <td className="px-1 py-1 align-middle">
-                                            <AppDatePicker value={line.shipmentDate} {...appGridCell(GRID_ID, index, GRID_COLUMNS.shipmentDate)} onValueChange={(shipmentDate) => updateLine(line.key, { shipmentDate })} className={CELL_INPUT_CLASS} />
-                                          </td>
-                                          <td className="px-1 py-1 align-middle">
-                                            <Input value={line.remarks} maxLength={1000} {...appGridCell(GRID_ID, index, GRID_COLUMNS.remarks)} onChange={(event) => updateLine(line.key, { remarks: event.target.value })} className={CELL_INPUT_CLASS} />
+                                          <td className={EDIT_CELL_CLASS}>
+                                            <TextCell value={line.remarks} maxLength={1000} gridCell={appGridCell(gridId, index, commonIndex.remarks)} onChange={(remarks) => updateLine(line.key, { remarks })} />
                                           </td>
                                         </>
                                       )}
@@ -413,11 +619,7 @@ export function WorkOrderFormDialog({
                               </tbody>
                             </AppGridTable>
                           </div>
-                          {readOnly ? null : (
-                            <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                              Qty প্লেসমেন্ট লাইনের Available পরিমাণের বেশি হতে পারবে না। Enter নিচের সারিতে, Tab পরের ঘরে যায়; বাদ দেওয়া লাইন Add remaining lines দিয়ে আবার আনা যায়।
-                            </p>
-                          )}
+                          {readOnly ? null : <p className="text-[11px] text-slate-500 dark:text-slate-400">{config.linesHelp}</p>}
                         </>
                       )}
                     </CardContent>
@@ -427,7 +629,7 @@ export function WorkOrderFormDialog({
                     <CardHeader className={APP_FORM_SECTION_HEADER_CLASS}>
                       <CardTitle className="text-sm">Terms</CardTitle>
                     </CardHeader>
-                    <CardContent className="grid max-w-full min-w-0 gap-x-3 gap-y-1.5 px-3 pb-3 sm:px-4 md:grid-cols-2 xl:grid-cols-4">
+                    <CardContent className="grid max-w-full min-w-0 gap-x-3 gap-y-1.5 px-3 pb-3 sm:grid-cols-2 sm:px-4 xl:grid-cols-4">
                       <div className={FIELD_CLASS}>
                         <FieldLabel>Delivery Terms</FieldLabel>
                         {readOnly ? (
@@ -457,8 +659,8 @@ export function WorkOrderFormDialog({
                       </div>
                       {textField("portOfLoading", "Port of Loading", 100)}
                       {textField("finalDestination", "Final Destination", 100)}
-                      <div className={cn(FIELD_CLASS, "md:col-span-2 xl:col-span-4")}>{textField("paymentTerms", "Payment Terms", 200)}</div>
-                      <div className={cn(FIELD_CLASS, "md:col-span-2")}>
+                      <div className={cn(FIELD_CLASS, "sm:col-span-2 xl:col-span-4")}>{textField("paymentTerms", "Payment Terms", 200)}</div>
+                      <div className={cn(FIELD_CLASS, "sm:col-span-2")}>
                         <FieldLabel>Terms and Conditions</FieldLabel>
                         {readOnly ? (
                           <p className="text-xs whitespace-pre-wrap text-slate-700 dark:text-slate-200">{values.termsAndConditions || "-"}</p>
@@ -466,7 +668,7 @@ export function WorkOrderFormDialog({
                           <Textarea rows={4} maxLength={4000} value={values.termsAndConditions} onChange={(event) => update("termsAndConditions", event.target.value)} className="min-h-20 text-xs" />
                         )}
                       </div>
-                      <div className={cn(FIELD_CLASS, "md:col-span-2")}>
+                      <div className={cn(FIELD_CLASS, "sm:col-span-2")}>
                         <FieldLabel>Remarks</FieldLabel>
                         {readOnly ? (
                           <p className="text-xs whitespace-pre-wrap text-slate-700 dark:text-slate-200">{values.remarks || "-"}</p>
@@ -483,7 +685,7 @@ export function WorkOrderFormDialog({
                         <CardTitle className="text-sm">Status and Revisions</CardTitle>
                       </CardHeader>
                       <CardContent className={cn(APP_FORM_SECTION_BODY_CLASS, "space-y-2")}>
-                        <div className="grid gap-x-3 gap-y-1.5 md:grid-cols-3">
+                        <div className="grid gap-x-3 gap-y-1.5 sm:grid-cols-3">
                           <ReadOnlyField label="Issued" value={info.issuedDate} />
                           <ReadOnlyField label="Acknowledged" value={info.acknowledged} />
                           {info.cancelled ? <ReadOnlyField label="Cancelled" value={info.cancelled} /> : null}
@@ -515,10 +717,17 @@ export function WorkOrderFormDialog({
           <div className="border-t border-slate-200/70 bg-white/80 px-6 py-2 dark:border-white/10 dark:bg-[#0a0d19]/95">
             <DialogFooter className="flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-2">
               <div className="flex flex-wrap items-center gap-2">
-                {footerStart}
+                {configurationCtx ? (
+                  <DocumentNumberFormatPopover
+                    ctx={configurationCtx}
+                    pageName={typeInfo.documentNumberFormat}
+                    title={`${typeLabel} work order number format (for the whole organization)`}
+                    defaultFormat={typeInfo.defaultDocumentNumberFormat}
+                  />
+                ) : null}
                 <Badge variant="outline" className="rounded-full px-2.5 py-0.5 text-[11px]">Qty {formatQty(totalQuantity)}</Badge>
                 <Badge variant="outline" className="rounded-full px-2.5 py-0.5 text-[11px]">
-                  Amount {formatMoney(totalAmount)} {info?.currency ?? ""}
+                  Amount {formatMoney(totalAmount)} {values.currency?.label ?? ""}
                 </Badge>
               </div>
               <div className="flex flex-col-reverse gap-2 sm:flex-row sm:gap-2">
@@ -526,7 +735,7 @@ export function WorkOrderFormDialog({
                   {readOnly ? "Close" : "Cancel"}
                 </Button>
                 {readOnly ? null : (
-                  <Button type="submit" disabled={loading || submitting || loadingLines} className={cn(SAVE_BUTTON_CLASS, "sm:w-20")}>
+                  <Button type="submit" disabled={loading || submitting} className={SAVE_BUTTON_CLASS}>
                     {submitting ? <Loader2 className="size-4 animate-spin sm:size-3.5" /> : <FileText className="size-4 sm:size-3.5" />}
                     {isEdit ? "Update" : "Save"}
                   </Button>
