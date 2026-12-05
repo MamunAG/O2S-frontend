@@ -8,7 +8,7 @@
 
 "use client"
 
-import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react"
+import { type ReactNode, useCallback, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { FileText, Loader2, RotateCcw, Settings2 } from "lucide-react"
 import { toast } from "sonner"
@@ -342,12 +342,15 @@ export function DocumentNumberFormatPopover({
   title,
   defaultFormat,
   onSaved,
+  children,
 }: {
   ctx: ApiContext
   pageName: string
   title: string
   defaultFormat: string
   onSaved?: () => void
+  /** The page's other settings, shown under the number format in the same popover. */
+  children?: ReactNode
 }) {
   const format = useDocumentNumberFormat(ctx, pageName)
   const { save } = format
@@ -397,6 +400,7 @@ export function DocumentNumberFormatPopover({
             onSave={saveFormat}
           />
         )}
+        {children}
       </PopoverContent>
     </Popover>
   )

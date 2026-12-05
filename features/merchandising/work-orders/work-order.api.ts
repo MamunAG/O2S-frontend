@@ -171,6 +171,20 @@ export const loadEmbellishmentOptions = (ctx: ApiContext, p: LoadParams) =>
     pageSize: p.limit,
   })
 
+// The Terms section's pickers: the organization's active rows of each list, by name, page by page.
+const termOptions = (path: string) => (ctx: ApiContext, p: LoadParams) =>
+  selectOptions(ctx, `/merchandising/${path}`, (r) => String(r.name ?? ""), {
+    name: p.query,
+    isActive: true,
+    pageNumber: p.page,
+    pageSize: p.limit,
+  })
+
+export const loadDeliveryTermOptions = termOptions("delivery-term")
+export const loadPaymentTermOptions = termOptions("payment-term")
+export const loadShipModeOptions = termOptions("ship-mode")
+export const loadPortOfLoadingOptions = termOptions("port-of-loading")
+
 /** The job's buyer (a new work order shows it, and its embellishment lines pick that buyer's styles). */
 export async function fetchJobBuyer(ctx: ApiContext, jobId: string) {
   const job = await request<{ buyerId?: string | null; buyers?: { displayName?: string | null; name?: string | null } | null; buyer?: string | null }>(
