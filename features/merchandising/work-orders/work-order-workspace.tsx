@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { Trash2, Undo2 } from "lucide-react"
 import { toast } from "sonner"
 
-import type { AppComboboxLoadParams, AppComboboxOption } from "@/components/app-combobox"
+import type { AppComboboxLoadParams } from "@/components/app-combobox"
 import { AppConfirmDialog } from "@/components/app-confirm-dialog"
 import { AppSplitAddButton } from "@/components/app-split-add-button"
 import { ModulePageHeader } from "@/components/module-page-header"
@@ -47,8 +47,9 @@ import {
   loadPaymentTermOptions as loadPaymentTerms,
   loadPortOfLoadingOptions as loadPortsOfLoading,
   loadShipModeOptions as loadShipModes,
+  loadJobPoOptions as loadJobPos,
+  loadJobStyleOptions as loadJobStyles,
   loadPartOptions as loadParts,
-  loadStyleOptions as loadStyles,
   loadSupplierOptions as loadSuppliers,
   loadUnitOptions as loadUnits,
   permanentlyDeleteWorkOrder,
@@ -112,7 +113,6 @@ function fileSafe(value?: string | null) {
 function formErrors(type: WorkOrderType, values: WorkOrderFormValues, revision: boolean) {
   const errors: string[] = []
   if (!values.woDate) errors.push("WO date is required.")
-  if (!values.job) errors.push("Job is required.")
   if (!values.supplier) errors.push("Supplier is required.")
   if (!values.currency) errors.push("Currency is required.")
   if (revision && !values.revisionReason.trim()) errors.push("Revision reason is required to change an issued work order.")
@@ -361,11 +361,22 @@ export function WorkOrderWorkspace({ apiUrl }: { apiUrl: string }) {
     [saveItemGroupNames],
   )
 
-  // The dialogs' pickers. Styles are the job's buyer's, so their loader changes (and the pickers reload) with the buyer.
-  const editorBuyerId = editorValues.buyerId
+  // The dialogs' pickers. A line's job, PO and style pickers take the line's buyer / job / PO (the dialog keeps one
+  // loader per value).
   const lookups = useMemo<WorkOrderLookups>(
     () => ({
-      job: (params) => loadJobs(ctx, params),
+      buyer: (params) => loadBuyers(ctx, params),
+      job: (params, buyerId) => loadJobs(ctx, params, buyerId),
+      po: (params, jobId) => loadJobPos(ctx, params, jobId),
+      style: (params, jobId, poId) => loadJobStyles(ctx, params, jobId, poId),
+      jobBuyer: async (jobId) => {
+        try {
+          const buyer = await fetchJobBuyer(ctx, jobId)
+          return buyer.buyerId ? { value: buyer.buyerId, label: buyer.buyerName || buyer.buyerId } : null
+        } catch {
+          return null // the Buyer cell stays as it is; the API copies the job's buyer on save anyway
+        }
+      },
       supplier: (params) => loadSuppliers(ctx, params),
       currency: (params) => loadCurrencies(ctx, params),
       material: (params) => loadMaterials(ctx, params, itemGroupNames),
@@ -377,14 +388,12 @@ export function WorkOrderWorkspace({ apiUrl }: { apiUrl: string }) {
       paymentTerm: (params) => loadPaymentTerms(ctx, params),
       shipMode: (params) => loadShipModes(ctx, params),
       portOfLoading: (params) => loadPortsOfLoading(ctx, params),
-      style: (params) =>
-        editorBuyerId ? loadStyles(ctx, params, editorBuyerId) : Promise.resolve({ items: [], hasNextPage: false }),
       materialUnit: async (materialId) => {
         const info = await fetchMaterialInfo(ctx, materialId)
         return info?.unitId ? { value: info.unitId, label: info.unitName || info.unitId } : null
       },
     }),
-    [ctx, editorBuyerId, itemGroupNames],
+    [ctx, itemGroupNames],
   )
 
   // ---------- editor ----------
@@ -438,30 +447,6 @@ export function WorkOrderWorkspace({ apiUrl }: { apiUrl: string }) {
     },
     [loadEditor],
   )
-
-  /** A picked job: its buyer is shown, and an embellishment line's style of another buyer is cleared. */
-  async function handleJobChange(option: AppComboboxOption | null) {
-    setEditorValues((current) => ({ ...current, job: option, buyerId: "", buyerName: "" }))
-    if (!option) return
-    const session = editorSessionRef.current
-    try {
-      const buyer = await fetchJobBuyer(ctx, option.value)
-      if (editorSessionRef.current !== session) return
-      setEditorValues((current) => {
-        if (current.job?.value !== option.value) return current
-        const sameBuyer = buyer.buyerId === current.buyerId
-        return {
-          ...current,
-          buyerId: buyer.buyerId,
-          buyerName: buyer.buyerName,
-          lines: sameBuyer ? current.lines : current.lines.map((line) => (line.style ? { ...line, style: null } : line)),
-        }
-      })
-    } catch (caught) {
-      if (editorSessionRef.current !== session) return
-      reportError(caught, "Unable to read the job's buyer.")
-    }
-  }
 
   async function submitEditor() {
     const isRevision = editorMode === "edit" && (editorInfo?.status === "ISSUED" || editorInfo?.status === "ACKNOWLEDGED")
@@ -801,7 +786,6 @@ export function WorkOrderWorkspace({ apiUrl }: { apiUrl: string }) {
         errors={editorErrors}
         lookups={lookups}
         onValuesChange={setEditorValues}
-        onJobChange={(option) => void handleJobChange(option)}
         onIssue={
           editorRecord && editorInfo?.status === "DRAFT" && access?.canUpdate
             ? () => setIssueTarget(editorRecord)

@@ -17,6 +17,14 @@ export const WORK_ORDER_STATUS_LABELS: Record<WorkOrderStatus, string> = {
 export type WorkOrderDetail = {
   id: string
   workOrderId?: string | null
+  /** The job the line is for (required, of the work order's factory); the buyer is the job's (read only). */
+  jobId?: string | null
+  jobNo?: string | null
+  buyerId?: string | null
+  buyerName?: string | null
+  /** Optional: a PO and a style of the job's lines. */
+  poId?: string | null
+  poNo?: string | null
   materialId?: string | null
   materialName?: string | null
   embellishmentId?: string | null
@@ -60,10 +68,14 @@ export type WorkOrderRecord = {
   woSerial?: number | null
   woNo?: string | null
   woDate: string
-  jobId?: string | null
-  jobNo?: string | null
-  buyerId?: string | null
-  buyers?: { name?: string | null; displayName?: string | null } | null
+  /** The factory the work order belongs to (read only: the top bar's when it was made). */
+  factoryId?: string | null
+  factoryName?: string | null
+  /** Read only, for the list: the lines' job numbers, buyers, POs and styles, comma-separated. */
+  jobNos?: string | null
+  buyerNames?: string | null
+  poNos?: string | null
+  styleNos?: string | null
   supplierId?: string | null
   suppliers?: { name?: string | null; code?: string | null } | null
   currencyId?: string | null
@@ -132,9 +144,13 @@ export type WorkOrderLineFormValues = {
   id: string
   /** A client key for React and the grid. */
   key: string
+  /** The line's buyer (narrows its Job picker; the API keeps the job's), job (required), PO and style of the job. */
+  buyer: Lookup
+  job: Lookup
+  po: Lookup
+  style: Lookup
   material: Lookup
   embellishment: Lookup
-  style: Lookup
   gmtPart: Lookup
   gmtColor: Lookup
   color: Lookup
@@ -153,10 +169,6 @@ export type WorkOrderLineFormValues = {
 
 export type WorkOrderFormValues = {
   woDate: string
-  job: Lookup
-  /** The job's buyer: shown, and the embellishment lines' styles are this buyer's. */
-  buyerId: string
-  buyerName: string
   supplier: Lookup
   currency: Lookup
   deliveryTerm: Lookup
@@ -173,6 +185,7 @@ export type WorkOrderFormValues = {
 /** What the form shows of the record it edits (read only). */
 export type WorkOrderFormInfo = {
   woNo: string
+  factoryName: string
   status: WorkOrderStatus
   revisionNo: number
   issuedDate: string
@@ -227,8 +240,8 @@ export function statusLabel(status?: string | null) {
   return WORK_ORDER_STATUS_LABELS[status as WorkOrderStatus] ?? status ?? ""
 }
 
-export function buyerLabel(record: Pick<WorkOrderRecord, "buyers">) {
-  return record.buyers?.displayName?.trim() || record.buyers?.name?.trim() || "-"
+export function buyerLabel(record: Pick<WorkOrderRecord, "buyerNames">) {
+  return record.buyerNames?.trim() || "-"
 }
 
 export function supplierLabel(record: Pick<WorkOrderRecord, "suppliers">) {
@@ -239,13 +252,17 @@ function option(id?: string | null, label?: string | null): Lookup {
   return id ? { value: id, label: label?.trim() || id } : null
 }
 
-export function emptyLine(): WorkOrderLineFormValues {
+/** A new line; `from` (the last line) gives it the same buyer, job, PO and style, as lines usually follow each other. */
+export function emptyLine(from?: WorkOrderLineFormValues): WorkOrderLineFormValues {
   return {
     id: "",
     key: crypto.randomUUID(),
+    buyer: from?.buyer ?? null,
+    job: from?.job ?? null,
+    po: from?.po ?? null,
+    style: from?.style ?? null,
     material: null,
     embellishment: null,
-    style: null,
     gmtPart: null,
     gmtColor: null,
     color: null,
@@ -266,9 +283,6 @@ export function emptyLine(): WorkOrderLineFormValues {
 export function emptyFormValues(): WorkOrderFormValues {
   return {
     woDate: todayValue(),
-    job: null,
-    buyerId: "",
-    buyerName: "",
     supplier: null,
     currency: null,
     deliveryTerm: null,
@@ -287,9 +301,6 @@ export function emptyFormValues(): WorkOrderFormValues {
 export function recordToFormValues(record: WorkOrderRecord): WorkOrderFormValues {
   return {
     woDate: dayOf(record.woDate) || todayValue(),
-    job: option(record.jobId, record.jobNo),
-    buyerId: record.buyerId ?? "",
-    buyerName: buyerLabel(record),
     supplier: option(record.supplierId, record.suppliers?.name),
     currency: option(record.currencyId, record.currencies?.currencyName || record.currencies?.currencyCode),
     deliveryTerm: option(record.deliveryTermId, record.deliveryTermName),
@@ -303,9 +314,12 @@ export function recordToFormValues(record: WorkOrderRecord): WorkOrderFormValues
     lines: (record.details ?? []).map((detail) => ({
       id: detail.id ?? "",
       key: detail.id || crypto.randomUUID(),
+      buyer: option(detail.buyerId, detail.buyerName),
+      job: option(detail.jobId, detail.jobNo),
+      po: option(detail.poId, detail.poNo),
+      style: option(detail.styleId, detail.styleNo),
       material: option(detail.materialId, detail.materialName),
       embellishment: option(detail.embellishmentId, detail.embellishmentName),
-      style: option(detail.styleId, detail.styleNo),
       gmtPart: option(detail.gmtPartId, detail.gmtPartName),
       gmtColor: option(detail.gmtColorId, detail.gmtColorName),
       color: option(detail.colorId, detail.colorName),
@@ -327,6 +341,7 @@ export function recordToFormValues(record: WorkOrderRecord): WorkOrderFormValues
 export function recordToFormInfo(record: WorkOrderRecord): WorkOrderFormInfo {
   return {
     woNo: record.woNo ?? "",
+    factoryName: record.factoryName ?? "",
     status: record.status,
     revisionNo: record.revisionNo ?? 0,
     issuedDate: record.issuedDate ? `${formatDay(record.issuedDate)}${record.issuedByName ? ` · ${record.issuedByName}` : ""}` : "",
@@ -347,10 +362,13 @@ export function lineAmount(line: Pick<WorkOrderLineFormValues, "quantity" | "uni
   return toNumber(line.quantity) * toNumber(line.unitPrice)
 }
 
-/** A line is left out of the save when nothing was entered in it (a fresh row the user did not fill). */
+/**
+ * A line is left out of the save when nothing was entered in it (a fresh row the user did not fill). Its buyer, job, PO
+ * and style do not count: a new row takes them from the row above.
+ */
 export function isBlankLine(line: WorkOrderLineFormValues) {
   return (
-    !line.material && !line.embellishment && !line.style && !line.gmtPart && !line.gmtColor && !line.color &&
+    !line.material && !line.embellishment && !line.gmtPart && !line.gmtColor && !line.color &&
     ![line.sizeSpec, line.gsm, line.dia, line.fabricForm, line.countComposition, line.lot, line.quantity, line.unitPrice, line.deliveryDate, line.remarks]
       .some((value) => value.trim())
   )
@@ -359,6 +377,7 @@ export function isBlankLine(line: WorkOrderLineFormValues) {
 /** What a line of this type must have; [] when it is complete. */
 export function lineProblems(type: WorkOrderType, line: WorkOrderLineFormValues) {
   const problems: string[] = []
+  if (!line.job) problems.push("job is required")
   if (ordersMaterial(type) && !line.material) problems.push(type === "FABRIC" ? "fabric is required" : type === "YARN" ? "yarn is required" : "item is required")
   if (type === "EMBELLISHMENT" && !line.embellishment) problems.push("embellishment is required")
   const quantity = Number(line.quantity)
@@ -380,7 +399,6 @@ export function buildWorkOrderPayload(type: WorkOrderType, values: WorkOrderForm
   return {
     woType: type,
     woDate: values.woDate,
-    jobId: id(values.job),
     supplierId: id(values.supplier),
     currencyId: id(values.currency),
     deliveryTermId: id(values.deliveryTerm),
@@ -395,9 +413,11 @@ export function buildWorkOrderPayload(type: WorkOrderType, values: WorkOrderForm
       .filter((line) => !isBlankLine(line))
       .map((line) => ({
         id: line.id || null,
+        jobId: id(line.job),
+        poId: id(line.po),
+        styleId: id(line.style),
         materialId: material ? id(line.material) : null,
         embellishmentId: embellishment ? id(line.embellishment) : null,
-        styleId: embellishment ? id(line.style) : null,
         gmtPartId: embellishment ? id(line.gmtPart) : null,
         gmtColorId: accessories || embellishment ? id(line.gmtColor) : null,
         colorId: material ? id(line.color) : null,

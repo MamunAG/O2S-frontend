@@ -1,6 +1,6 @@
 "use client"
 
-import type { ReactNode } from "react"
+import { useMemo, type ReactNode } from "react"
 import { ChevronDown, Download, FileDown, FileSpreadsheet, FileText, Loader2, Plus, Send, Trash2 } from "lucide-react"
 
 import { AppCombobox, type AppComboboxLoadParams, type AppComboboxLoadResult, type AppComboboxOption } from "@/components/app-combobox"
@@ -44,16 +44,23 @@ import { WorkOrderStatusBadge } from "./active-work-orders-section"
 
 export type WorkOrderLoader = (params: AppComboboxLoadParams) => Promise<AppComboboxLoadResult<AppComboboxOption>>
 
-/** The pickers of the dialogs. `style` lists the styles of the job's buyer. */
+/** The pickers of the dialogs. A line's job, PO and style pickers depend on the line's buyer / job / PO. */
 export type WorkOrderLookups = {
-  job: WorkOrderLoader
+  buyer: WorkOrderLoader
+  /** The selected factory's jobs, of the buyer when one is given. */
+  job: (params: AppComboboxLoadParams, buyerId?: string) => ReturnType<WorkOrderLoader>
+  /** The POs of the job's lines. */
+  po: (params: AppComboboxLoadParams, jobId: string) => ReturnType<WorkOrderLoader>
+  /** The styles of the job's lines (of the PO's when given). */
+  style: (params: AppComboboxLoadParams, jobId: string, poId?: string) => ReturnType<WorkOrderLoader>
+  /** The job's buyer, to fill the line's Buyer when a job is picked; null when it cannot be read. */
+  jobBuyer: (jobId: string) => Promise<AppComboboxOption | null>
   supplier: WorkOrderLoader
   currency: WorkOrderLoader
   material: WorkOrderLoader
   color: WorkOrderLoader
   unit: WorkOrderLoader
   embellishment: WorkOrderLoader
-  style: WorkOrderLoader
   part: WorkOrderLoader
   /** The organization's term lists (Delivery Term, Payment Term, Ship Mode and Port of Loading screens). */
   deliveryTerm: WorkOrderLoader
@@ -77,7 +84,10 @@ export type WorkOrderLineCell = {
   lookups: WorkOrderLookups
 }
 
-/** A line column of one work order type (between the row number and the common Unit / Qty / Rate ... columns). */
+/**
+ * A line column of one work order type (between the common Buyer / Job / PO / Style columns and the common Unit / Qty /
+ * Rate ... columns).
+ */
 export type WorkOrderLineColumn = {
   id: string
   header: ReactNode
@@ -110,8 +120,6 @@ export type WorkOrderFormDialogProps = {
   errors: string[]
   lookups: WorkOrderLookups
   onValuesChange: (update: ValuesUpdate) => void
-  /** Picks a job: the workspace reads its buyer. */
-  onJobChange: (option: AppComboboxOption | null) => void
   onIssue?: () => void
   issuing: boolean
   /** Edit mode: the work order as PDF / Excel (the API's files). */
@@ -243,7 +251,6 @@ export function WorkOrderFormDialog({
   errors,
   lookups,
   onValuesChange,
-  onJobChange,
   onIssue,
   issuing,
   onExport,
@@ -290,16 +297,80 @@ export function WorkOrderFormDialog({
   }
 
   function addLine() {
-    onValuesChange((current) => ({ ...current, lines: [...current.lines, emptyLine()] }))
+    onValuesChange((current) => ({ ...current, lines: [...current.lines, emptyLine(current.lines.at(-1))] }))
   }
+
+  // A line's buyer narrows its jobs; another buyer clears the job, PO and style picked for the old one.
+  function setBuyer(key: string, buyer: AppComboboxOption | null) {
+    onValuesChange((current) => ({
+      ...current,
+      lines: current.lines.map((line) =>
+        line.key !== key ? line : line.buyer?.value === buyer?.value ? { ...line, buyer } : { ...line, buyer, job: null, po: null, style: null },
+      ),
+    }))
+  }
+
+  // Another job clears the PO and style; the job's buyer fills the Buyer cell once it is read.
+  function setJob(key: string, job: AppComboboxOption | null) {
+    onValuesChange((current) => ({
+      ...current,
+      lines: current.lines.map((line) =>
+        line.key !== key || line.job?.value === job?.value ? line : { ...line, job, po: null, style: null },
+      ),
+    }))
+    if (!job) return
+    void lookups.jobBuyer(job.value).then((buyer) => {
+      if (!buyer) return
+      onValuesChange((current) => ({
+        ...current,
+        lines: current.lines.map((line) => (line.key === key && line.job?.value === job.value ? { ...line, buyer } : line)),
+      }))
+    })
+  }
+
+  // Another PO clears the style (it may not be a style of that PO).
+  function setPo(key: string, po: AppComboboxOption | null) {
+    onValuesChange((current) => ({
+      ...current,
+      lines: current.lines.map((line) =>
+        line.key !== key || line.po?.value === po?.value ? line : { ...line, po, style: null },
+      ),
+    }))
+  }
+
+  // One loader per buyer / job / PO, kept while the lookups stay the same: a picker reloads only when what it depends
+  // on changes, not on every render.
+  const lineLoaders = useMemo(() => {
+    const cache = new Map<string, WorkOrderLoader>()
+    const cached = (key: string, make: () => WorkOrderLoader) => {
+      let loader = cache.get(key)
+      if (!loader) {
+        loader = make()
+        cache.set(key, loader)
+      }
+      return loader
+    }
+    const none: WorkOrderLoader = () => Promise.resolve({ items: [], hasNextPage: false })
+    return {
+      job: (buyerId = "") => cached(`job:${buyerId}`, () => (params) => lookups.job(params, buyerId || undefined)),
+      po: (jobId = "") => (jobId ? cached(`po:${jobId}`, () => (params) => lookups.po(params, jobId)) : none),
+      style: (jobId = "", poId = "") =>
+        jobId ? cached(`style:${jobId}:${poId}`, () => (params) => lookups.style(params, jobId, poId || undefined)) : none,
+    }
+  }, [lookups])
 
   function removeLine(key: string) {
     onValuesChange((current) => ({ ...current, lines: current.lines.filter((line) => line.key !== key) }))
   }
 
-  // R28: the type's columns, then the common ones; row actions pinned and not resizable.
+  // R28: the line's buyer / job / PO / style, the type's columns, then the common ones; row actions pinned and not
+  // resizable.
   const gridColumns: AppGridColumn[] = [
     { id: "sl", width: 40, resizable: false },
+    { id: "buyer", width: 140 },
+    { id: "job", width: 120 },
+    { id: "po", width: 120 },
+    { id: "style", width: 140 },
     ...config.columns.map((column) => ({ id: column.id, width: column.width })),
     ...(material ? [{ id: "uom", width: 90 }] : []),
     { id: "qty", width: 90 },
@@ -309,14 +380,17 @@ export function WorkOrderFormDialog({
     { id: "amount", width: 100 },
     ...(readOnly ? [] : [{ id: "actions", width: 36, resizable: false }]),
   ]
-  // The keyboard grid's columns, left to right over the editable cells (R24).
+  // The keyboard grid's columns, left to right over the editable cells (R24): buyer, job, PO, style, the type's own,
+  // then the common ones.
+  const LEAD_COLUMNS = 4
   const typeColumnCount = config.columns.length
+  const after = LEAD_COLUMNS + typeColumnCount
   const commonIndex = {
-    uom: typeColumnCount,
-    qty: typeColumnCount + (material ? 1 : 0),
-    rate: typeColumnCount + (material ? 2 : 1),
-    delivery: typeColumnCount + (material ? 3 : 2),
-    remarks: typeColumnCount + (material ? 4 : 3),
+    uom: after,
+    qty: after + (material ? 1 : 0),
+    rate: after + (material ? 2 : 1),
+    delivery: after + (material ? 3 : 2),
+    remarks: after + (material ? 4 : 3),
   }
 
   const title = !isEdit
@@ -472,17 +546,7 @@ export function WorkOrderFormDialog({
                           <AppDatePicker value={values.woDate} onValueChange={(woDate) => update("woDate", woDate)} required className={FIELD_INPUT_CLASS} />
                         )}
                       </div>
-                      {lookupField({
-                        label: "Job",
-                        href: "/merchandising/production/orders/purchase-order",
-                        noun: "job",
-                        value: values.job,
-                        onChange: onJobChange,
-                        loadItems: lookups.job,
-                        placeholder: "Search job number",
-                        locked: isRevision,
-                      })}
-                      <ReadOnlyField label="Buyer" value={values.buyerName} />
+                      {isEdit ? <ReadOnlyField label="Factory" value={info?.factoryName ?? ""} /> : null}
                       {lookupField({
                         label: "Supplier",
                         href: "/app-config/data/suppliers",
@@ -513,7 +577,7 @@ export function WorkOrderFormDialog({
                             className={FIELD_INPUT_CLASS}
                           />
                           <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                            সেভ করলে Rev. নম্বর এক বাড়বে, সাপ্লায়ারের acknowledgement মুছে যাবে এবং ওয়ার্ক অর্ডারটি আবার ইস্যু হবে। ইস্যু করা ওয়ার্ক অর্ডারের Job ও Supplier বদলানো যায় না।
+                            সেভ করলে Rev. নম্বর এক বাড়বে, সাপ্লায়ারের acknowledgement মুছে যাবে এবং ওয়ার্ক অর্ডারটি আবার ইস্যু হবে। ইস্যু করা ওয়ার্ক অর্ডারের Supplier বদলানো যায় না।
                           </p>
                         </div>
                       ) : null}
@@ -545,6 +609,16 @@ export function WorkOrderFormDialog({
                               <thead className="bg-slate-50 text-[11px] uppercase tracking-[0.12em] text-slate-500 dark:bg-white/[0.04] dark:text-slate-400">
                                 <tr>
                                   <AppGridTh column="sl" className="px-2 py-2 text-center">SL</AppGridTh>
+                                  <AppGridTh column="buyer" className="px-2 py-2">
+                                    <LookupHeader label="Buyer" href="/merchandising/masters/buyers" noun="buyer" />
+                                  </AppGridTh>
+                                  <AppGridTh column="job" className="px-2 py-2">
+                                    <LookupHeader label="Job *" href="/merchandising/production/orders/purchase-order" noun="job" />
+                                  </AppGridTh>
+                                  <AppGridTh column="po" className="px-2 py-2">PO</AppGridTh>
+                                  <AppGridTh column="style" className="px-2 py-2">
+                                    <LookupHeader label="Style" href="/merchandising/masters/styles" noun="style" />
+                                  </AppGridTh>
                                   {config.columns.map((column) => (
                                     <AppGridTh key={column.id} column={column.id} className="px-2 py-2">{column.header}</AppGridTh>
                                   ))}
@@ -577,11 +651,34 @@ export function WorkOrderFormDialog({
                                   return (
                                     <tr key={line.key} className="bg-white dark:bg-transparent">
                                       <td className={cn(TD_CLASS, "text-center text-slate-500")}>{index + 1}</td>
+                                      {readOnly ? (
+                                        <>
+                                          <td className={TEXT_CELL_CLASS} title={line.buyer?.label}>{line.buyer?.label || "-"}</td>
+                                          <td className={TEXT_CELL_CLASS} title={line.job?.label}>{line.job?.label || "-"}</td>
+                                          <td className={TEXT_CELL_CLASS} title={line.po?.label}>{line.po?.label || "-"}</td>
+                                          <td className={TEXT_CELL_CLASS} title={line.style?.label}>{line.style?.label || "-"}</td>
+                                        </>
+                                      ) : (
+                                        <>
+                                          <td className={EDIT_CELL_CLASS}>
+                                            <LookupCell value={line.buyer} onChange={(buyer) => setBuyer(line.key, buyer)} loadItems={lookups.buyer} gridCell={appGridCell(gridId, index, 0)} placeholder="Buyer" />
+                                          </td>
+                                          <td className={EDIT_CELL_CLASS}>
+                                            <LookupCell value={line.job} onChange={(job) => setJob(line.key, job)} loadItems={lineLoaders.job(line.buyer?.value)} gridCell={appGridCell(gridId, index, 1)} placeholder="Job" />
+                                          </td>
+                                          <td className={EDIT_CELL_CLASS}>
+                                            <LookupCell value={line.po} onChange={(po) => setPo(line.key, po)} loadItems={lineLoaders.po(line.job?.value)} gridCell={appGridCell(gridId, index, 2)} placeholder={line.job ? "PO" : "Pick a job"} />
+                                          </td>
+                                          <td className={EDIT_CELL_CLASS}>
+                                            <LookupCell value={line.style} onChange={(style) => updateLine(line.key, { style })} loadItems={lineLoaders.style(line.job?.value, line.po?.value)} gridCell={appGridCell(gridId, index, 3)} placeholder={line.job ? "Style" : "Pick a job"} />
+                                          </td>
+                                        </>
+                                      )}
                                       {config.columns.map((column, columnIndex) =>
                                         readOnly ? (
                                           <td key={column.id} className={TEXT_CELL_CLASS} title={column.text(line)}>{column.text(line) || "-"}</td>
                                         ) : (
-                                          <td key={column.id} className={EDIT_CELL_CLASS}>{column.edit(cell(columnIndex))}</td>
+                                          <td key={column.id} className={EDIT_CELL_CLASS}>{column.edit(cell(LEAD_COLUMNS + columnIndex))}</td>
                                         ),
                                       )}
                                       {readOnly ? (
