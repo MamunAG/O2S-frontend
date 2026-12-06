@@ -32,9 +32,10 @@ export const WORK_ORDER_TYPES: readonly WorkOrderTypeInfo[] = [
   },
   {
     value: "FABRIC",
-    label: "Fabric",
-    configKey: "fabric-work-order",
-    documentNumberFormat: "Fabric Work Order",
+    // Shown as "Fabric Purchase" (2026-12-06); the API's type code stays FABRIC.
+    label: "Fabric Purchase",
+    configKey: "fabric-purchase-work-order",
+    documentNumberFormat: "Fabric Purchase Work Order",
     defaultDocumentNumberFormat: "FWO-{{OrganizationWiseSerial}}",
     ordersMaterial: true,
   },
