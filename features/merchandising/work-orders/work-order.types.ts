@@ -378,7 +378,7 @@ export function isBlankLine(line: WorkOrderLineFormValues) {
 export function lineProblems(type: WorkOrderType, line: WorkOrderLineFormValues) {
   const problems: string[] = []
   if (!line.job) problems.push("job is required")
-  if (ordersMaterial(type) && !line.material) problems.push(type === "FABRIC" ? "fabric is required" : type === "YARN" ? "yarn is required" : "item is required")
+  if (ordersMaterial(type) && !line.material) problems.push(type === "FABRIC_PURCHASE" ? "fabric is required" : type === "YARN" ? "yarn is required" : "item is required")
   if (type === "EMBELLISHMENT" && !line.embellishment) problems.push("embellishment is required")
   const quantity = Number(line.quantity)
   if (!line.quantity.trim() || !Number.isFinite(quantity) || quantity <= 0) problems.push("quantity must be more than 0")
@@ -393,7 +393,7 @@ export function buildWorkOrderPayload(type: WorkOrderType, values: WorkOrderForm
   const id = (value: Lookup) => value?.value || null
   const material = ordersMaterial(type)
   const accessories = type === "ACCESSORIES"
-  const fabric = type === "FABRIC"
+  const fabric = type === "FABRIC_PURCHASE"
   const yarn = type === "YARN"
   const embellishment = type === "EMBELLISHMENT"
   return {

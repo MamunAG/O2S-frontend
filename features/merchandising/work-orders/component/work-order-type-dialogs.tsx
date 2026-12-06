@@ -67,8 +67,8 @@ const ACCESSORIES: WorkOrderTypeConfig = {
   linesHelp: "আইটেম বেছে নিলে তার ইউনিট নিজে থেকে বসে যায়। Job প্রতিটি লাইনে লাগবে; PO ও Style-এ শুধু সেই জবের PO / স্টাইল আসে, আর নতুন সারি আগের সারির বায়ার, জব, PO ও স্টাইল নিয়ে শুরু হয়। Enter নিচের সারিতে, Tab পরের ঘরে যায়; কিছু না লেখা সারি সেভ হয় না।",
 }
 
-const FABRIC: WorkOrderTypeConfig = {
-  type: "FABRIC",
+const FABRIC_PURCHASE: WorkOrderTypeConfig = {
+  type: "FABRIC_PURCHASE",
   createDescription: "সাপ্লায়ারের কাছ থেকে ফেব্রিক কেনার (ফেব্রিক পারচেজ) অর্ডার দিন: প্রতিটি লাইনে বায়ার, জব, PO, স্টাইল, ফেব্রিক, রঙ, GSM, Dia, Fabric Form, পরিমাণ ও রেট লিখুন। এক ওয়ার্ক অর্ডারে একই ফ্যাক্টরির একাধিক জব থাকতে পারে।",
   columns: [
     materialColumn("Fabric", "material"),
@@ -123,8 +123,8 @@ export function AccessoriesWorkOrderDialog(props: WorkOrderFormDialogProps) {
   return <WorkOrderFormDialog {...props} config={ACCESSORIES} />
 }
 
-export function FabricWorkOrderDialog(props: WorkOrderFormDialogProps) {
-  return <WorkOrderFormDialog {...props} config={FABRIC} />
+export function FabricPurchaseWorkOrderDialog(props: WorkOrderFormDialogProps) {
+  return <WorkOrderFormDialog {...props} config={FABRIC_PURCHASE} />
 }
 
 export function YarnWorkOrderDialog(props: WorkOrderFormDialogProps) {
@@ -138,8 +138,8 @@ export function EmbellishmentWorkOrderDialog(props: WorkOrderFormDialogProps) {
 /** The dialog of a work order's type: the New button's pick in create mode, the record's type in edit mode. */
 export function WorkOrderTypeDialog({ type, ...props }: WorkOrderFormDialogProps & { type: WorkOrderType }) {
   switch (type) {
-    case "FABRIC":
-      return <FabricWorkOrderDialog {...props} />
+    case "FABRIC_PURCHASE":
+      return <FabricPurchaseWorkOrderDialog {...props} />
     case "YARN":
       return <YarnWorkOrderDialog {...props} />
     case "EMBELLISHMENT":
