@@ -69,7 +69,7 @@ const ACCESSORIES: WorkOrderTypeConfig = {
 
 const FABRIC: WorkOrderTypeConfig = {
   type: "FABRIC",
-  createDescription: "সাপ্লায়ারকে ফেব্রিকের অর্ডার দিন: প্রতিটি লাইনে বায়ার, জব, PO, স্টাইল, ফেব্রিক, রঙ, GSM, Dia, Fabric Form, পরিমাণ ও রেট লিখুন। এক ওয়ার্ক অর্ডারে একই ফ্যাক্টরির একাধিক জব থাকতে পারে।",
+  createDescription: "সাপ্লায়ারের কাছ থেকে ফেব্রিক কেনার (ফেব্রিক পারচেজ) অর্ডার দিন: প্রতিটি লাইনে বায়ার, জব, PO, স্টাইল, ফেব্রিক, রঙ, GSM, Dia, Fabric Form, পরিমাণ ও রেট লিখুন। এক ওয়ার্ক অর্ডারে একই ফ্যাক্টরির একাধিক জব থাকতে পারে।",
   columns: [
     materialColumn("Fabric", "material"),
     colorColumn("color", "Fabric Color"),

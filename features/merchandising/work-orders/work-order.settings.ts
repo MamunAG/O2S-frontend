@@ -11,7 +11,7 @@ import { usePageConfiguration, useSavePageConfiguration } from "@/lib/page-confi
 
 import { workOrderConfigKey, type WorkOrderType } from "./work-order.const"
 
-/** The setting that narrows the Item picker: "accessories-work-order-item-group-names", "fabric-work-order-...". */
+/** The setting that narrows the Item picker: "accessories-work-order-item-group-names", "fabric-purchase-work-order-...". */
 export const ITEM_GROUP_NAMES_SETTING = "item-group-names"
 
 export function workOrderItemGroupNamesKey(type: WorkOrderType) {
