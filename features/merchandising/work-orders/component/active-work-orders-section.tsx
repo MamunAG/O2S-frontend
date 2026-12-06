@@ -209,7 +209,10 @@ export function ActiveWorkOrdersSection({
       cell: ({ row }) => (
         <div>
           <p className="whitespace-nowrap text-xs font-semibold text-slate-950 dark:text-slate-50">{workOrderLabel(row.original)}</p>
-          <p className="max-w-56 truncate text-[11px] text-slate-500 dark:text-slate-400">Job: {row.original.jobNo || "-"}</p>
+          <p className="max-w-56 truncate text-[11px] text-slate-500 dark:text-slate-400" title={row.original.jobNos ?? undefined}>Job: {row.original.jobNos || "-"}</p>
+          {row.original.poNos ? (
+            <p className="max-w-56 truncate text-[11px] text-slate-500 dark:text-slate-400" title={row.original.poNos}>PO: {row.original.poNos}</p>
+          ) : null}
         </div>
       ),
     },
@@ -226,7 +229,11 @@ export function ActiveWorkOrdersSection({
     {
       id: "buyer",
       header: "Buyer",
-      cell: ({ row }) => <span className="text-xs text-slate-700 dark:text-slate-200">{buyerLabel(row.original)}</span>,
+      cell: ({ row }) => (
+        <span className="block max-w-48 truncate text-xs text-slate-700 dark:text-slate-200" title={buyerLabel(row.original)}>
+          {buyerLabel(row.original)}
+        </span>
+      ),
     },
     {
       id: "quantity",
@@ -332,12 +339,13 @@ export function ActiveWorkOrdersSection({
           <div className="mt-3 flex flex-wrap gap-2">
             <WorkOrderTypeBadge type={record.woType} className="px-3 py-1" />
             <WorkOrderStatusBadge record={record} className="px-3 py-1" />
-            <Badge variant="outline" className="rounded-full px-3 py-1">{buyerLabel(record)}</Badge>
+            <Badge variant="outline" className="max-w-full truncate rounded-full px-3 py-1" title={buyerLabel(record)}>{buyerLabel(record)}</Badge>
           </div>
 
           <div className="mt-4 space-y-1 text-xs text-slate-500 dark:text-slate-400">
             <p>WO Date: {formatDay(record.woDate)}</p>
-            <p>Job: {record.jobNo || "-"}</p>
+            <p>Job: {record.jobNos || "-"}</p>
+            {record.poNos ? <p>PO: {record.poNos}</p> : null}
             <p>
               Qty: {formatQty(record.totalQuantity)} · Amount: {formatMoney(record.totalAmount)} {record.currencies?.currencyCode ?? ""}
             </p>

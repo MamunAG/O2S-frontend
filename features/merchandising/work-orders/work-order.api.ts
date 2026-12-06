@@ -23,7 +23,6 @@ export {
   loadColorOptions,
   loadMaterialOptions,
   loadPartOptions,
-  loadStyleOptions,
   loadSupplierOptions,
   saveBlob,
 } from "@/features/merchandising/gmt-costing/gmt-costing.api"
@@ -138,10 +137,14 @@ export const downloadWorkOrderPdf = (ctx: ApiContext, id: string) =>
 export const downloadWorkOrderExcel = (ctx: ApiContext, id: string) =>
   downloadWorkOrderFile(ctx, `/${encodeURIComponent(id)}/excel`, {}, "The work order could not be exported.")
 
-/** The jobs of the factory selected in the top bar, by job number (the lists' Job filter and the dialogs' Job). */
-export const loadJobOptions = (ctx: ApiContext, p: LoadParams) =>
+/**
+ * The jobs of the factory selected in the top bar, by job number (the list's Job filter and the lines' Job); a line's
+ * buyer narrows them to that buyer's.
+ */
+export const loadJobOptions = (ctx: ApiContext, p: LoadParams, buyerId?: string) =>
   selectOptions(ctx, "/merchandising/job", (r) => String(r.jobNo ?? ""), {
     jobNo: p.query,
+    buyerId: buyerId || undefined,
     factoryId: readSelectedFactoryId() || undefined,
     pageNumber: p.page,
     pageSize: p.limit,
@@ -185,7 +188,28 @@ export const loadPaymentTermOptions = termOptions("payment-term")
 export const loadShipModeOptions = termOptions("ship-mode")
 export const loadPortOfLoadingOptions = termOptions("port-of-loading")
 
-/** The job's buyer (a new work order shows it, and its embellishment lines pick that buyer's styles). */
+type JobOption = { id: string; name: string; description?: string | null }
+
+async function jobOptions(ctx: ApiContext, path: string, query: Query) {
+  const page = await request<Page<JobOption>>(ctx, `${ROOT}/${path}`, { query })
+  return {
+    items: (page?.items ?? []).map((row) => ({
+      value: String(row.id),
+      label: row.description?.trim() ? `${row.name} - ${row.description.trim()}` : String(row.name ?? ""),
+    })),
+    hasNextPage: Boolean(page?.meta ? page.meta.page < page.meta.totalPages : false),
+  }
+}
+
+/** A line's PO picker: the POs of the line's job. */
+export const loadJobPoOptions = (ctx: ApiContext, p: LoadParams, jobId: string) =>
+  jobOptions(ctx, "job-po-options", { jobId, poNo: p.query, pageNumber: p.page, pageSize: p.limit })
+
+/** A line's Style picker: the styles of the line's job (of its PO when one is picked). */
+export const loadJobStyleOptions = (ctx: ApiContext, p: LoadParams, jobId: string, poId?: string) =>
+  jobOptions(ctx, "job-style-options", { jobId, poId: poId || undefined, styleNo: p.query, pageNumber: p.page, pageSize: p.limit })
+
+/** A job's buyer: a line that picks a job shows it. */
 export async function fetchJobBuyer(ctx: ApiContext, jobId: string) {
   const job = await request<{ buyerId?: string | null; buyers?: { displayName?: string | null; name?: string | null } | null; buyer?: string | null }>(
     ctx,

@@ -137,7 +137,7 @@ export function DeletedWorkOrdersSection({
       cell: ({ row }) => (
         <div>
           <p className="truncate text-xs font-semibold text-slate-950 dark:text-slate-50">{workOrderLabel(row.original)}</p>
-          <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">Job: {row.original.jobNo || "-"}</p>
+          <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">Job: {row.original.jobNos || "-"}</p>
         </div>
       ),
     },
@@ -249,7 +249,7 @@ export function DeletedWorkOrdersSection({
           <div className="mt-3 flex flex-wrap gap-2">
             <WorkOrderTypeBadge type={record.woType} className="px-3 py-1" />
             <Badge variant="destructive" className="rounded-full px-3 py-1">Deleted</Badge>
-            <Badge variant="outline" className="rounded-full px-3 py-1">{buyerLabel(record)}</Badge>
+            <Badge variant="outline" className="max-w-full truncate rounded-full px-3 py-1" title={buyerLabel(record)}>{buyerLabel(record)}</Badge>
           </div>
 
           <div className="mt-4 space-y-1 text-xs text-slate-500 dark:text-slate-400">

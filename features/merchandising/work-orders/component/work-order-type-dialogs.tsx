@@ -57,19 +57,19 @@ function textColumn(id: TextKey, label: string, width: number, maxLength: number
 
 const ACCESSORIES: WorkOrderTypeConfig = {
   type: "ACCESSORIES",
-  createDescription: "জবের জন্য সাপ্লায়ারকে এক্সেসরিজের অর্ডার দিন: আইটেম, আইটেমের রঙ, সাইজ / স্পেক, GMT Color, পরিমাণ ও রেট লিখুন।",
+  createDescription: "সাপ্লায়ারকে এক্সেসরিজের অর্ডার দিন: প্রতিটি লাইনে বায়ার, জব, PO, স্টাইল, আইটেম, আইটেমের রঙ, সাইজ / স্পেক, GMT Color, পরিমাণ ও রেট লিখুন। এক ওয়ার্ক অর্ডারে একই ফ্যাক্টরির একাধিক জব থাকতে পারে।",
   columns: [
     materialColumn("Item", "material"),
     colorColumn("color", "Item Color"),
     textColumn("sizeSpec", "Size / Spec", 110, 100, "18L, 2 cm"),
     colorColumn("gmtColor", "GMT Color"),
   ],
-  linesHelp: "আইটেম বেছে নিলে তার ইউনিট নিজে থেকে বসে যায়। Enter নিচের সারিতে, Tab পরের ঘরে যায়; কিছু না লেখা সারি সেভ হয় না।",
+  linesHelp: "আইটেম বেছে নিলে তার ইউনিট নিজে থেকে বসে যায়। Job প্রতিটি লাইনে লাগবে; PO ও Style-এ শুধু সেই জবের PO / স্টাইল আসে, আর নতুন সারি আগের সারির বায়ার, জব, PO ও স্টাইল নিয়ে শুরু হয়। Enter নিচের সারিতে, Tab পরের ঘরে যায়; কিছু না লেখা সারি সেভ হয় না।",
 }
 
 const FABRIC: WorkOrderTypeConfig = {
   type: "FABRIC",
-  createDescription: "জবের জন্য সাপ্লায়ারকে ফেব্রিকের অর্ডার দিন: ফেব্রিক, রঙ, GSM, Dia, Fabric Form, পরিমাণ ও রেট লিখুন।",
+  createDescription: "সাপ্লায়ারকে ফেব্রিকের অর্ডার দিন: প্রতিটি লাইনে বায়ার, জব, PO, স্টাইল, ফেব্রিক, রঙ, GSM, Dia, Fabric Form, পরিমাণ ও রেট লিখুন। এক ওয়ার্ক অর্ডারে একই ফ্যাক্টরির একাধিক জব থাকতে পারে।",
   columns: [
     materialColumn("Fabric", "material"),
     colorColumn("color", "Fabric Color"),
@@ -77,24 +77,24 @@ const FABRIC: WorkOrderTypeConfig = {
     textColumn("dia", "Dia", 80, 50, "72\""),
     textColumn("fabricForm", "Fabric Form", 110, 50, "Open / Tube"),
   ],
-  linesHelp: "ফেব্রিক বেছে নিলে তার ইউনিট নিজে থেকে বসে যায়। Enter নিচের সারিতে, Tab পরের ঘরে যায়; কিছু না লেখা সারি সেভ হয় না।",
+  linesHelp: "ফেব্রিক বেছে নিলে তার ইউনিট নিজে থেকে বসে যায়। Job প্রতিটি লাইনে লাগবে; PO ও Style-এ শুধু সেই জবের PO / স্টাইল আসে, আর নতুন সারি আগের সারির বায়ার, জব, PO ও স্টাইল নিয়ে শুরু হয়। Enter নিচের সারিতে, Tab পরের ঘরে যায়; কিছু না লেখা সারি সেভ হয় না।",
 }
 
 const YARN: WorkOrderTypeConfig = {
   type: "YARN",
-  createDescription: "জবের জন্য সাপ্লায়ারকে ইয়ার্নের অর্ডার দিন: ইয়ার্ন, Count / Composition, রঙ, Lot, পরিমাণ ও রেট লিখুন।",
+  createDescription: "সাপ্লায়ারকে ইয়ার্নের অর্ডার দিন: প্রতিটি লাইনে বায়ার, জব, PO, স্টাইল, ইয়ার্ন, Count / Composition, রঙ, Lot, পরিমাণ ও রেট লিখুন। এক ওয়ার্ক অর্ডারে একই ফ্যাক্টরির একাধিক জব থাকতে পারে।",
   columns: [
     materialColumn("Yarn", "material"),
     textColumn("countComposition", "Count / Composition", 180, 200, "30/1 100% Cotton"),
     colorColumn("color", "Yarn Color"),
     textColumn("lot", "Lot", 90, 50),
   ],
-  linesHelp: "ইয়ার্ন বেছে নিলে তার ইউনিট নিজে থেকে বসে যায়। Enter নিচের সারিতে, Tab পরের ঘরে যায়; কিছু না লেখা সারি সেভ হয় না।",
+  linesHelp: "ইয়ার্ন বেছে নিলে তার ইউনিট নিজে থেকে বসে যায়। Job প্রতিটি লাইনে লাগবে; PO ও Style-এ শুধু সেই জবের PO / স্টাইল আসে, আর নতুন সারি আগের সারির বায়ার, জব, PO ও স্টাইল নিয়ে শুরু হয়। Enter নিচের সারিতে, Tab পরের ঘরে যায়; কিছু না লেখা সারি সেভ হয় না।",
 }
 
 const EMBELLISHMENT: WorkOrderTypeConfig = {
   type: "EMBELLISHMENT",
-  createDescription: "জবের জন্য সাপ্লায়ারকে এমবেলিশমেন্টের কাজ দিন: এমবেলিশমেন্ট, স্টাইল, GMT Part, GMT Color, পিস হিসেবে পরিমাণ ও রেট লিখুন।",
+  createDescription: "সাপ্লায়ারকে এমবেলিশমেন্টের কাজ দিন: প্রতিটি লাইনে বায়ার, জব, PO, স্টাইল, এমবেলিশমেন্ট, GMT Part, GMT Color, পিস হিসেবে পরিমাণ ও রেট লিখুন। এক ওয়ার্ক অর্ডারে একই ফ্যাক্টরির একাধিক জব থাকতে পারে।",
   columns: [
     {
       id: "embellishment",
@@ -104,15 +104,6 @@ const EMBELLISHMENT: WorkOrderTypeConfig = {
         <LookupCell value={line.embellishment} onChange={(embellishment) => update({ embellishment })} loadItems={lookups.embellishment} gridCell={gridCell} placeholder="Embellishment" />
       ),
       text: (line) => line.embellishment?.label ?? "",
-    },
-    {
-      id: "style",
-      header: <LookupHeader label="Style" href="/merchandising/masters/styles" noun="style" />,
-      width: 150,
-      edit: ({ line, gridCell, update, lookups }) => (
-        <LookupCell value={line.style} onChange={(style) => update({ style })} loadItems={lookups.style} gridCell={gridCell} placeholder="Style" />
-      ),
-      text: (line) => line.style?.label ?? "",
     },
     {
       id: "gmtPart",
@@ -125,7 +116,7 @@ const EMBELLISHMENT: WorkOrderTypeConfig = {
     },
     colorColumn("gmtColor", "GMT Color"),
   ],
-  linesHelp: "Style-এ শুধু জবের বায়ারের স্টাইল আসে; Job বদলালে বেছে নেওয়া স্টাইল মুছে যায়। Enter নিচের সারিতে, Tab পরের ঘরে যায়; কিছু না লেখা সারি সেভ হয় না।",
+  linesHelp: "এমবেলিশমেন্ট দরকার; পরিমাণ পিস হিসেবে। Job প্রতিটি লাইনে লাগবে; PO ও Style-এ শুধু সেই জবের PO / স্টাইল আসে, আর নতুন সারি আগের সারির বায়ার, জব, PO ও স্টাইল নিয়ে শুরু হয়। Enter নিচের সারিতে, Tab পরের ঘরে যায়; কিছু না লেখা সারি সেভ হয় না।",
 }
 
 export function AccessoriesWorkOrderDialog(props: WorkOrderFormDialogProps) {
