@@ -3,7 +3,7 @@
 // not only the Work Orders screen.
 
 /** WorkOrderTypes on the API: each has its own New dialog, line columns and number series. */
-export type WorkOrderType = "ACCESSORIES" | "FABRIC" | "YARN" | "EMBELLISHMENT"
+export type WorkOrderType = "ACCESSORIES" | "FABRIC_PURCHASE" | "YARN" | "EMBELLISHMENT"
 
 export type WorkOrderTypeInfo = {
   value: WorkOrderType
@@ -31,8 +31,7 @@ export const WORK_ORDER_TYPES: readonly WorkOrderTypeInfo[] = [
     ordersMaterial: true,
   },
   {
-    value: "FABRIC",
-    // Shown as "Fabric Purchase" (2026-12-06); the API's type code stays FABRIC.
+    value: "FABRIC_PURCHASE",
     label: "Fabric Purchase",
     configKey: "fabric-purchase-work-order",
     documentNumberFormat: "Fabric Purchase Work Order",
