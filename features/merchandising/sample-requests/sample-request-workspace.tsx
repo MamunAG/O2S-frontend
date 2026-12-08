@@ -40,6 +40,7 @@ import {
   loadColorOptions as loadColors,
   loadJobOptions as loadJobs,
   loadJobPoOptions as loadJobPos,
+  loadSampleTypeOptions as loadSampleTypes,
   loadSizeOptions as loadSizes,
   loadStyleOptions as loadStyles,
   loadSupplierOptions as loadSuppliers,
@@ -321,12 +322,14 @@ export function SampleRequestWorkspace({ apiUrl }: { apiUrl: string }) {
 
   // ---------- lookups ----------
 
+  const loadSampleTypeOptions = useCallback((params: AppComboboxLoadParams) => loadSampleTypes(ctx, params), [ctx])
   const loadBuyerOptions = useCallback((params: AppComboboxLoadParams) => loadBuyers(ctx, params), [ctx])
   const loadStyleOptions = useCallback((params: AppComboboxLoadParams, buyerId?: string) => loadStyles(ctx, params, buyerId), [ctx])
   const loadSupplierOptions = useCallback((params: AppComboboxLoadParams) => loadSuppliers(ctx, params), [ctx])
 
   const lookups = useMemo<SampleRequestLookups>(
     () => ({
+      sampleType: (params) => loadSampleTypes(ctx, params),
       buyer: (params) => loadBuyers(ctx, params),
       style: (params, buyerId) => loadStyles(ctx, params, buyerId),
       job: (params, buyerId, styleId) => loadJobs(ctx, params, buyerId, styleId),
@@ -745,6 +748,7 @@ export function SampleRequestWorkspace({ apiUrl }: { apiUrl: string }) {
                 loadBuyerOptions={loadBuyerOptions}
                 loadStyleOptions={loadStyleOptions}
                 loadSupplierOptions={loadSupplierOptions}
+                loadSampleTypeOptions={loadSampleTypeOptions}
                 onFilterChange={(next) => {
                   setActiveFilters(next)
                   setPage(1)
@@ -765,6 +769,7 @@ export function SampleRequestWorkspace({ apiUrl }: { apiUrl: string }) {
                 loadBuyerOptions={loadBuyerOptions}
                 loadStyleOptions={loadStyleOptions}
                 loadSupplierOptions={loadSupplierOptions}
+                loadSampleTypeOptions={loadSampleTypeOptions}
                 onFilterChange={(next) => {
                   setDeletedFilters(next)
                   setDeletedPage(1)

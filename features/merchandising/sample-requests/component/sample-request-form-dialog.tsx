@@ -15,7 +15,6 @@ import {
 import { AppGridTable, AppGridTh, type AppGridColumn } from "@/components/app-grid-column-resize"
 import { appGridCell } from "@/components/app-grid-keyboard"
 import { AppListPageLink } from "@/components/app-list-page-link"
-import { AppSelect } from "@/components/app-select"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -39,8 +38,6 @@ import {
   emptyLine,
   formatDay,
   formatPieces,
-  SAMPLE_TYPES,
-  sampleTypeLabel,
   type SampleLineFormValues,
   type SampleRequestFormInfo,
   type SampleRequestFormValues,
@@ -52,6 +49,7 @@ export type SampleLoader = (params: AppComboboxLoadParams) => Promise<AppCombobo
 
 /** The dialog's pickers. Style depends on the buyer, Job on the buyer + style, PO on the job + style. */
 export type SampleRequestLookups = {
+  sampleType: SampleLoader
   buyer: SampleLoader
   style: (params: AppComboboxLoadParams, buyerId: string) => ReturnType<SampleLoader>
   job: (params: AppComboboxLoadParams, buyerId: string, styleId: string) => ReturnType<SampleLoader>
@@ -386,18 +384,17 @@ export function SampleRequestFormDialog({
                           <p className={READ_ONLY_FIELD_CLASS}>{info?.sampleNo || "-"}</p>
                         </div>
                       ) : null}
-                      <div className={FIELD_CLASS}>
-                        <FieldLabel required>Sample Type</FieldLabel>
-                        {readOnly || sent ? (
-                          <p className={READ_ONLY_FIELD_CLASS}>{sampleTypeLabel(values.sampleType)}</p>
-                        ) : (
-                          <AppSelect
-                            value={values.sampleType}
-                            options={SAMPLE_TYPES.map((type) => ({ value: type.value, label: type.label }))}
-                            onValueChange={(sampleType) => update("sampleType", sampleType)}
-                          />
-                        )}
-                      </div>
+                      {lookupField({
+                        label: "Sample Type",
+                        href: "/merchandising/masters/sample-types",
+                        noun: "sample type",
+                        value: values.sampleType,
+                        onChange: (sampleType) => update("sampleType", sampleType),
+                        loadItems: lookups.sampleType,
+                        placeholder: "Search sample type",
+                        locked: sent,
+                        required: true,
+                      })}
                       <div className={FIELD_CLASS}>
                         <FieldLabel required>Request Date</FieldLabel>
                         {readOnly ? (

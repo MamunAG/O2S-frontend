@@ -24,7 +24,6 @@ import {
   formatDay,
   formatPieces,
   sampleStatusLabel,
-  sampleTypeLabel,
   styleLabel,
   type PaginationMeta,
   type SampleRequestAccessRules,
@@ -48,6 +47,7 @@ type ActiveSampleRequestsSectionProps = RowActionHandlers & {
   limit: number
   loading: boolean
   filters: SampleRequestFilterValues
+  loadSampleTypeOptions: SampleOptionLoader
   loadBuyerOptions: SampleOptionLoader
   loadStyleOptions: (params: AppComboboxLoadParams, buyerId?: string) => ReturnType<SampleOptionLoader>
   loadSupplierOptions: SampleOptionLoader
@@ -178,6 +178,7 @@ export function ActiveSampleRequestsSection({
   loadBuyerOptions,
   loadStyleOptions,
   loadSupplierOptions,
+  loadSampleTypeOptions,
   onFilterChange,
   onPageChange,
   onLimitChange,
@@ -199,7 +200,7 @@ export function ActiveSampleRequestsSection({
       cell: ({ row }) => (
         <div className="pl-4">
           <p className="whitespace-nowrap text-xs font-semibold text-slate-950 dark:text-slate-50">{sampleRequestLabel(row.original)}</p>
-          <p className="text-[11px] text-slate-500 dark:text-slate-400">{sampleTypeLabel(row.original.sampleType)}</p>
+          <p className="text-[11px] text-slate-500 dark:text-slate-400">{row.original.sampleTypeName || "-"}</p>
         </div>
       ),
     },
@@ -339,6 +340,7 @@ export function ActiveSampleRequestsSection({
           loadBuyerOptions={loadBuyerOptions}
           loadStyleOptions={loadStyleOptions}
           loadSupplierOptions={loadSupplierOptions}
+          loadSampleTypeOptions={loadSampleTypeOptions}
           onFilterChange={onFilterChange}
           onReset={clearFilters}
         />
@@ -356,7 +358,7 @@ export function ActiveSampleRequestsSection({
           </div>
 
           <div className="mt-3 flex flex-wrap gap-2">
-            <Badge variant="outline" className="rounded-full px-3 py-1">{sampleTypeLabel(record.sampleType)}</Badge>
+            <Badge variant="outline" className="rounded-full px-3 py-1">{record.sampleTypeName || "-"}</Badge>
             <SampleStatusBadge status={record.status} className="px-3 py-1" />
             {record.isOverdue ? <OverdueBadge className="px-3 py-1" /> : null}
           </div>

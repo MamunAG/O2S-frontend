@@ -20,7 +20,6 @@ import {
 import {
   EMPTY_FILTERS,
   formatDay,
-  sampleTypeLabel,
   styleLabel,
   type PaginationMeta,
   type SampleRequestAccessRules,
@@ -40,6 +39,7 @@ type DeletedSampleRequestsSectionProps = {
   loading: boolean
   filters: SampleRequestFilterValues
   access: SampleRequestAccessRules
+  loadSampleTypeOptions: SampleOptionLoader
   loadBuyerOptions: SampleOptionLoader
   loadStyleOptions: (params: AppComboboxLoadParams, buyerId?: string) => ReturnType<SampleOptionLoader>
   loadSupplierOptions: SampleOptionLoader
@@ -107,6 +107,7 @@ export function DeletedSampleRequestsSection({
   loadBuyerOptions,
   loadStyleOptions,
   loadSupplierOptions,
+  loadSampleTypeOptions,
   onFilterChange,
   onPageChange,
   onLimitChange,
@@ -129,7 +130,7 @@ export function DeletedSampleRequestsSection({
       cell: ({ row }) => (
         <div className="pl-4">
           <p className="truncate text-xs font-semibold text-slate-950 dark:text-slate-50">{sampleRequestLabel(row.original)}</p>
-          <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">{sampleTypeLabel(row.original.sampleType)}</p>
+          <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">{row.original.sampleTypeName || "-"}</p>
         </div>
       ),
     },
@@ -219,6 +220,7 @@ export function DeletedSampleRequestsSection({
           loadBuyerOptions={loadBuyerOptions}
           loadStyleOptions={loadStyleOptions}
           loadSupplierOptions={loadSupplierOptions}
+          loadSampleTypeOptions={loadSampleTypeOptions}
           onFilterChange={onFilterChange}
           onReset={() => {
             onFilterChange(EMPTY_FILTERS)
@@ -239,7 +241,7 @@ export function DeletedSampleRequestsSection({
           </div>
 
           <div className="mt-3 flex flex-wrap gap-2">
-            <Badge variant="outline" className="rounded-full px-3 py-1">{sampleTypeLabel(record.sampleType)}</Badge>
+            <Badge variant="outline" className="rounded-full px-3 py-1">{record.sampleTypeName || "-"}</Badge>
             <Badge variant="destructive" className="rounded-full px-3 py-1">Deleted</Badge>
           </div>
 

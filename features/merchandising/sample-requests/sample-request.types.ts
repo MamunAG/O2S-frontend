@@ -7,24 +7,6 @@ import { dayOf, formatDay, todayValue } from "@/features/merchandising/work-orde
 
 export { dayOf, formatDay, todayValue, type PaginationMeta } from "@/features/merchandising/work-orders/work-order.types"
 
-/** SampleTypes on the API, in the order a buyer usually asks for them. */
-export const SAMPLE_TYPES = [
-  { value: "PROTO", label: "Proto" },
-  { value: "FIT", label: "Fit" },
-  { value: "SIZE_SET", label: "Size Set" },
-  { value: "PP", label: "PP (Pre-production)" },
-  { value: "TOP", label: "TOP (Top of production)" },
-  { value: "SALESMAN", label: "Salesman" },
-  { value: "PHOTO", label: "Photo" },
-  { value: "SHIPMENT", label: "Shipment" },
-] as const
-
-export type SampleType = (typeof SAMPLE_TYPES)[number]["value"]
-
-export function sampleTypeLabel(type?: string | null) {
-  return SAMPLE_TYPES.find((item) => item.value === type)?.label ?? type ?? ""
-}
-
 /** SampleFeedbackTypes: the buyer's decision on a round. */
 export const SAMPLE_FEEDBACK_TYPES = [
   { value: "APPROVED", label: "Approved" },
@@ -91,7 +73,9 @@ export type SampleRequestRecord = {
   id: string
   sampleSerial?: number | null
   sampleNo?: string | null
-  sampleType: SampleType
+  /** One of the organization's sample types (Sample Type Setup). */
+  sampleTypeId: string
+  sampleTypeName?: string | null
   requestDate: string
   requiredDate?: string | null
   buyerId: string
@@ -132,7 +116,7 @@ export type SampleRequestRecord = {
 /** SampleRequestParams (the "to" days are inclusive). */
 export type SampleRequestFilterValues = {
   sampleNo: string
-  sampleType: string
+  sampleTypeId: string
   buyerId: string
   styleId: string
   supplierId: string
@@ -144,7 +128,7 @@ export type SampleRequestFilterValues = {
 
 export const EMPTY_FILTERS: SampleRequestFilterValues = {
   sampleNo: "",
-  sampleType: "",
+  sampleTypeId: "",
   buyerId: "",
   styleId: "",
   supplierId: "",
@@ -168,7 +152,7 @@ export type SampleLineFormValues = {
 }
 
 export type SampleRequestFormValues = {
-  sampleType: string
+  sampleType: Lookup
   requestDate: string
   requiredDate: string
   buyer: Lookup
@@ -218,7 +202,7 @@ export function emptyLine(): SampleLineFormValues {
 
 export function emptyFormValues(): SampleRequestFormValues {
   return {
-    sampleType: "PROTO",
+    sampleType: null,
     requestDate: todayValue(),
     requiredDate: "",
     buyer: null,
@@ -234,7 +218,7 @@ export function emptyFormValues(): SampleRequestFormValues {
 
 export function recordToFormValues(record: SampleRequestRecord): SampleRequestFormValues {
   return {
-    sampleType: record.sampleType,
+    sampleType: option(record.sampleTypeId, record.sampleTypeName),
     requestDate: dayOf(record.requestDate) || todayValue(),
     requiredDate: dayOf(record.requiredDate),
     buyer: option(record.buyerId, record.buyerName),
@@ -300,7 +284,7 @@ export function buildSampleRequestPayload(values: SampleRequestFormValues) {
   const optional = (value: string) => (value.trim() ? value.trim() : null)
   const id = (value: Lookup) => value?.value || null
   return {
-    sampleType: values.sampleType,
+    sampleTypeId: id(values.sampleType),
     requestDate: values.requestDate,
     requiredDate: values.requiredDate || null,
     buyerId: id(values.buyer),

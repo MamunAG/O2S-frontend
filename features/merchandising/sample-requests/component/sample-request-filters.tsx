@@ -11,11 +11,11 @@ import {
 import { AppDataFilterForm, FILTER_DEBOUNCE_MS } from "@/components/app-data-filter-form"
 import { AppDatePicker } from "@/components/app-date-picker"
 
-import { SAMPLE_STATUS_LABELS, SAMPLE_TYPES, type SampleRequestFilterValues } from "../sample-request.types"
+import { SAMPLE_STATUS_LABELS, type SampleRequestFilterValues } from "../sample-request.types"
 
 export type SampleOptionLoader = (params: AppComboboxLoadParams) => Promise<AppComboboxLoadResult<AppComboboxOption>>
 
-type LookupKey = "buyerId" | "styleId" | "supplierId"
+type LookupKey = "sampleTypeId" | "buyerId" | "styleId" | "supplierId"
 
 const ALL_VALUE = "__all__"
 const CONTROL_CLASS = "h-7 w-full min-w-0 rounded-md text-xs"
@@ -27,6 +27,7 @@ const CONTROL_CLASS = "h-7 w-full min-w-0 rounded-md text-xs"
 export function SampleRequestFilters({
   idPrefix,
   filters,
+  loadSampleTypeOptions,
   loadBuyerOptions,
   loadStyleOptions,
   loadSupplierOptions,
@@ -35,6 +36,7 @@ export function SampleRequestFilters({
 }: {
   idPrefix: string
   filters: SampleRequestFilterValues
+  loadSampleTypeOptions: SampleOptionLoader
   loadBuyerOptions: SampleOptionLoader
   /** The styles of a buyer (all styles when none). */
   loadStyleOptions: (params: AppComboboxLoadParams, buyerId?: string) => ReturnType<SampleOptionLoader>
@@ -43,6 +45,7 @@ export function SampleRequestFilters({
   onReset: () => void
 }) {
   const [picked, setPicked] = useState<Record<LookupKey, AppComboboxOption | null>>({
+    sampleTypeId: null,
     buyerId: null,
     styleId: null,
     supplierId: null,
@@ -115,15 +118,7 @@ export function SampleRequestFilters({
           placeholder: "Input sample number",
           onValueChange: (sampleNo) => onFilterChange({ ...filters, sampleNo }),
         },
-        {
-          id: `${idPrefix}sampleType`,
-          label: "Sample Type",
-          kind: "select",
-          value: filters.sampleType || ALL_VALUE,
-          placeholder: "All types",
-          options: [{ value: ALL_VALUE, label: "All types" }, ...SAMPLE_TYPES.map((type) => ({ value: type.value, label: type.label }))],
-          onValueChange: (value) => onFilterChange({ ...filters, sampleType: value === ALL_VALUE ? "" : value }),
-        },
+        lookup("sampleTypeId", "Sample Type", "All types", loadSampleTypeOptions, "sample types"),
         lookup("buyerId", "Buyer", "All buyers", loadBuyerOptions, "buyers"),
         lookup("styleId", "Style", "All styles", styleLoader, "styles"),
         lookup("supplierId", "Supplier", "All suppliers", loadSupplierOptions, "suppliers"),

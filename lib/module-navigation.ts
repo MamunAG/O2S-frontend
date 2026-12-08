@@ -414,6 +414,11 @@ export const MODULE_NAVIGATION: ModuleNavigationItem[] = [
                 permissionMenuName: "Delivery Term Setup",
               },
               {
+                label: "Sample Type Setup",
+                href: "/merchandising/masters/sample-types",
+                permissionMenuName: "Sample Type Setup",
+              },
+              {
                 label: "Ship Mode Setup",
                 href: "/merchandising/masters/ship-modes",
                 permissionMenuName: "Ship Mode Setup",
@@ -540,6 +545,11 @@ export const MODULE_NAVIGATION: ModuleNavigationItem[] = [
                 label: "Sample Management",
                 href: "/merchandising/production/orders/samples",
                 permissionMenuName: "Sample Management",
+              },
+              {
+                label: "Approvals",
+                href: "/merchandising/production/orders/approvals",
+                permissionMenuName: "Approvals",
               },
               {
                 label: "Status",

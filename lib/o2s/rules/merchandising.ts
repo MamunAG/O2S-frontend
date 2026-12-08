@@ -168,6 +168,7 @@ export const merchandisingRules: O2sRule[] = [
   ...crudRules("special-treatment", `${MERCH}/special-treatment`, { label: "This special treatment" }),
   // The Work Order's term lists.
   ...crudRules("delivery-term", `${MERCH}/delivery-term`, { label: "This delivery term" }),
+  ...crudRules("sample-type", `${MERCH}/sample-type`, { label: "This sample type" }),
   ...crudRules("ship-mode", `${MERCH}/ship-mode`, { label: "This ship mode" }),
   ...crudRules("port-of-loading", `${MERCH}/port-of-loading`, {
     label: "This port of loading",

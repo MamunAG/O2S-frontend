@@ -124,6 +124,15 @@ export const deleteSampleSubmission = (ctx: ApiContext, id: string, submissionId
     fallback: "Unable to take back the round.",
   })
 
+/** The organization's active sample types (Sample Type Setup), by name. */
+export const loadSampleTypeOptions = (ctx: ApiContext, p: LoadParams) =>
+  selectOptions(ctx, "/merchandising/sample-type", (r) => String(r.name ?? ""), {
+    name: p.query,
+    isActive: true,
+    pageNumber: p.page,
+    pageSize: p.limit,
+  })
+
 export const loadSizeOptions = (ctx: ApiContext, p: LoadParams) =>
   selectOptions(ctx, "/merchandising/size", (r) => String(r.sizeName ?? ""), {
     sizeName: p.query,
