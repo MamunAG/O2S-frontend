@@ -41,7 +41,7 @@ import {
 /** What the dialog is opened on: the row's keys and the names its header shows. */
 export type OrderProgressTarget = OrderKey & { jobNo: string; poNo: string; styleNo: string; progressDate?: string }
 
-type QtyField = "cutQty" | "sewnQty" | "finishedQty" | "packedQty" | "shippedQty"
+type QtyField = "cutQty" | "sewnQty" | "finishedQty" | "packedQty"
 
 /** One colour as typed: quantities are text while editing ("" = 0). */
 type DraftLine = { colorId: string; colorName: string; orderQty: number; remarks: string } & Record<QtyField, string>
@@ -51,7 +51,6 @@ const QTY_FIELDS: Array<{ field: QtyField; label: string }> = [
   { field: "sewnQty", label: "Sewn" },
   { field: "finishedQty", label: "Finished" },
   { field: "packedQty", label: "Packed" },
-  { field: "shippedQty", label: "Shipped" },
 ]
 
 const GRID_ID = "order-progress-day"
@@ -85,7 +84,6 @@ function toDraft(day: OrderProgressDay): DraftLine[] {
     sewnQty: qtyText(line.sewnQty),
     finishedQty: qtyText(line.finishedQty),
     packedQty: qtyText(line.packedQty),
-    shippedQty: qtyText(line.shippedQty),
     remarks: line.remarks ?? "",
   }))
 }
@@ -199,7 +197,6 @@ function OrderProgressForm({ ctx, target, access, onClose, onSaved, onAuthFailur
           sewnQty: Number(line.sewnQty || 0),
           finishedQty: Number(line.finishedQty || 0),
           packedQty: Number(line.packedQty || 0),
-          shippedQty: Number(line.shippedQty || 0),
           remarks: line.remarks.trim() || null,
         })),
       }
@@ -245,7 +242,7 @@ function OrderProgressForm({ ctx, target, access, onClose, onSaved, onAuthFailur
         <DialogHeader className="gap-0.5">
           <DialogTitle>Update progress</DialogTitle>
           <DialogDescription>
-            {`${target.poNo} · ${target.styleNo} (${target.jobNo}) — দিনের কাটিং, সেলাই, ফিনিশিং, প্যাকিং ও শিপমেন্টের পরিমাণ রঙ অনুযায়ী লিখুন (মোট নয়, শুধু সেই দিনের)।`}
+            {`${target.poNo} · ${target.styleNo} (${target.jobNo}) — দিনের কাটিং, সেলাই, ফিনিশিং ও প্যাকিংয়ের পরিমাণ রঙ অনুযায়ী লিখুন (মোট নয়, শুধু সেই দিনের)। শিপ হওয়া পরিমাণ আসে Shipments page-এর Shipped / Arrived শিপমেন্ট থেকে।`}
           </DialogDescription>
         </DialogHeader>
 

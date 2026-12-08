@@ -429,6 +429,16 @@ export const MODULE_NAVIGATION: ModuleNavigationItem[] = [
                 permissionMenuName: "Port of Loading Setup",
               },
               {
+                label: "Port of Discharge Setup",
+                href: "/merchandising/masters/ports-of-discharge",
+                permissionMenuName: "Port of Discharge Setup",
+              },
+              {
+                label: "Forwarder Setup",
+                href: "/merchandising/masters/forwarders",
+                permissionMenuName: "Forwarder Setup",
+              },
+              {
                 label: "Payment Term Setup",
                 href: "/merchandising/masters/payment-terms",
                 permissionMenuName: "Payment Term Setup",
@@ -550,6 +560,12 @@ export const MODULE_NAVIGATION: ModuleNavigationItem[] = [
                 label: "Approvals",
                 href: "/merchandising/production/orders/approvals",
                 permissionMenuName: "Approvals",
+              },
+              {
+                label: "Shipments",
+                href: "/merchandising/production/orders/shipments",
+                // The page and its API check the O2S menu "Shipment" (ShipmentEndpoints.menuName).
+                permissionMenuName: "Shipment",
               },
               {
                 label: "Status",

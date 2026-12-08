@@ -112,7 +112,7 @@ export function SampleTypeFormDialog({
                   <div className="space-y-1">
                     <FieldLabel>Active</FieldLabel>
                     <p className="text-xs text-slate-500 dark:text-slate-400">
-                      শুধু সক্রিয় স্যাম্পল টাইপ ওয়ার্ক অর্ডারের ড্রপডাউনে দেখা যায়।
+                      শুধু সক্রিয় স্যাম্পল টাইপ স্যাম্পল ম্যানেজমেন্টের ড্রপডাউনে দেখা যায়।
                     </p>
                   </div>
                   <Switch

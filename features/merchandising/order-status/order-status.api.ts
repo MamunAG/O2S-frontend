@@ -88,7 +88,7 @@ export const fetchProgressDay = (ctx: ApiContext, key: OrderKey, progressDate: s
 
 type ProgressDayBody = OrderKey & {
   progressDate: string
-  lines: Array<Pick<OrderProgressLine, "colorId" | "cutQty" | "sewnQty" | "finishedQty" | "packedQty" | "shippedQty" | "remarks">>
+  lines: Array<Pick<OrderProgressLine, "colorId" | "cutQty" | "sewnQty" | "finishedQty" | "packedQty" | "remarks">>
 }
 
 export const createProgressDay = (ctx: ApiContext, body: ProgressDayBody) =>
