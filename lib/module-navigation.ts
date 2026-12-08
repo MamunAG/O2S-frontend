@@ -537,6 +537,11 @@ export const MODULE_NAVIGATION: ModuleNavigationItem[] = [
                 permissionMenuName: "Work Order",
               },
               {
+                label: "Sample Management",
+                href: "/merchandising/production/orders/samples",
+                permissionMenuName: "Sample Management",
+              },
+              {
                 label: "Status",
                 href: "/merchandising/production/orders/status",
                 // The page and its API check the O2S menu "Order Status" (OrderStatusEndpoints.menuName).

@@ -30,7 +30,7 @@ accessories locks (ClickERP port leftovers).
 |----|------|-------|--------|
 | M-03 | Buyer enquiry / RFQ | Buyer's request, target price, quantity, status. | todo |
 | M-04 | Price quotation & negotiation | Quote from costing, revisions, buyer counter-offers, agreed FOB. | todo |
-| M-05 | Sample management | Proto / fit / size-set / PP / salesman / shipment samples: request, dispatch (courier, AWB), buyer comments, approval status. | todo |
+| M-05 | Sample management | Proto / fit / size-set / PP / salesman / shipment samples: request, dispatch (courier, AWB), buyer comments, approval status. Backend done 2026-12-08 (`/merchandising/sample-request`, menu "Sample Management", organization-wide: buyer + style required, job / PO optional (pickers `job-options` / `job-po-options`), optional supplier, colour / size lines, number `SMP-<serial>`, rounds sent with courier / AWB and the buyer's decision on the latest round (Approved / Approved with comments / Rejected, file attachment), status OPEN -> SUBMITTED -> decision, cancel / reopen, overdue flag); page done 2026-12-08 (`/merchandising/production/orders/samples`, sidebar Orders → Sample Management: filtered list with overdue flag and last round, editor with keyboard line grid and Rounds section, send / correct dispatch / feedback / take back, number-format Configuration, deleted list). | done (2026-12-08) |
 | M-06 | Tech pack & measurement spec | POM / grading per size attached to the style (Style has only an image and SMVs today). | todo |
 | M-07 | Approvals tracker | Lab dips, strike-offs, trims / accessories, fabric quality — submission rounds and status. | todo |
 
