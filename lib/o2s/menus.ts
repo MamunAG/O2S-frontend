@@ -26,6 +26,7 @@ export const MENU_NAME_TO_O2S: Record<string, string> = {
   "Fabric Source Setup": "Fabric Source",
   "Special Treatment Setup": "Special Treatment",
   "Delivery Term Setup": "Delivery Term",
+  "Sample Type Setup": "Sample Type",
   "Ship Mode Setup": "Ship Mode",
   "Port of Loading Setup": "Port of Loading",
   "Payment Term Setup": "Payment Term",
