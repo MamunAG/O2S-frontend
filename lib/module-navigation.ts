@@ -568,6 +568,18 @@ export const MODULE_NAVIGATION: ModuleNavigationItem[] = [
                 permissionMenuName: "Shipment",
               },
               {
+                label: "Packing Lists",
+                href: "/merchandising/production/orders/packing-lists",
+                // The page and its API check the O2S menu "Packing List" (PackingListEndpoints.menuName).
+                permissionMenuName: "Packing List",
+              },
+              {
+                label: "Commercial Invoices",
+                href: "/merchandising/production/orders/commercial-invoices",
+                // The page and its API check the O2S menu "Commercial Invoice" (CommercialInvoiceEndpoints.menuName).
+                permissionMenuName: "Commercial Invoice",
+              },
+              {
                 label: "Status",
                 href: "/merchandising/production/orders/status",
                 // The page and its API check the O2S menu "Order Status" (OrderStatusEndpoints.menuName).
