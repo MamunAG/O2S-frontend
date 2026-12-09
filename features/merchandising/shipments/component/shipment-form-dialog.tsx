@@ -502,7 +502,7 @@ export function ShipmentFormDialog({
                     <CardHeader className={APP_FORM_SECTION_HEADER_BORDERED_CLASS}>
                       <div className="flex flex-wrap items-center gap-2">
                         <CardTitle className="text-sm">PO Lines</CardTitle>
-                        <Badge variant="outline" className="rounded-full px-2.5 py-0.5 text-[11px]">{values.lines.length} rows</Badge>
+                        <Badge variant="outline" className="rounded-full px-2.5 py-0.5 text-[11px]">{values.lines.length} {values.lines.length === 1 ? "row" : "rows"}</Badge>
                         <Badge variant="secondary" className="rounded-full px-2.5 py-0.5 text-[11px]">{formatQty(total)} pcs</Badge>
                       </div>
                       {linesLocked ? null : (

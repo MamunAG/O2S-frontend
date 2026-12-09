@@ -83,7 +83,7 @@ export function ShipmentStepDialog({
 
   return (
     <Dialog open={step != null} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90dvh] w-[calc(100vw-1rem)] max-w-lg gap-0 overflow-y-auto rounded-xl p-0">
+      <DialogContent className="max-h-[90dvh] w-[calc(100vw-1rem)] max-w-[calc(100vw-1rem)] gap-0 overflow-y-auto rounded-xl p-0 sm:max-w-lg">
         <form
           className="flex flex-col"
           onSubmit={(event) => {

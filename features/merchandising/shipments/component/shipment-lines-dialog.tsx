@@ -132,7 +132,7 @@ export function ShipmentLinesDialog({
 
   return (
     <Dialog open={open} onOpenChange={close}>
-      <DialogContent className="max-h-[90dvh] w-[calc(100vw-1rem)] max-w-4xl gap-0 overflow-hidden rounded-xl p-0">
+      <DialogContent className="max-h-[90dvh] w-[calc(100vw-1rem)] max-w-[calc(100vw-1rem)] grid-cols-[minmax(0,1fr)] gap-0 overflow-hidden rounded-xl p-0 sm:max-w-5xl">
         <div className="grid max-h-[90dvh] min-h-0 grid-rows-[auto_minmax(0,1fr)_auto]">
           <div className="border-b border-slate-200/70 py-1 pr-10 pl-6 dark:border-white/10">
             <DialogHeader className="gap-0.5">
