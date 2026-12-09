@@ -1,9 +1,9 @@
 "use client"
 
-import type { ReactNode } from "react"
+import { useCallback, type ReactNode } from "react"
 import { ChevronDown, Download, FileDown, FileSpreadsheet, FileText, Loader2, Plus, RotateCcw, Send, Trash2 } from "lucide-react"
 
-import { AppCombobox } from "@/components/app-combobox"
+import { AppCombobox, type AppComboboxLoadParams } from "@/components/app-combobox"
 import { AppDatePicker } from "@/components/app-date-picker"
 import { DocumentNumberFormatPopover } from "@/components/app-document-number-format"
 import {
@@ -59,6 +59,8 @@ export type CommercialInvoiceLookups = {
   shipment: CommercialInvoiceOptionLoader
   currency: CommercialInvoiceOptionLoader
   paymentTerm: CommercialInvoiceOptionLoader
+  /** The buyer's export L/Cs that are not cancelled (all buyers' when none). */
+  exportLc: (params: AppComboboxLoadParams, buyerId?: string) => ReturnType<CommercialInvoiceOptionLoader>
 }
 
 /** The stored invoice's actions (edit mode); each left out hides its button. */
@@ -172,11 +174,18 @@ export function CommercialInvoiceFormDialog({
     }))
   }
 
-  function textField(key: TextKey, label: string, maxLength: number) {
+  // The export L/C picker lists the shipment's buyer's L/Cs: a new buyer gives it a new loader, so it reloads.
+  const buyerId = info?.buyerId ?? ""
+  const loadExportLcs = lookups.exportLc
+  const exportLcLoader = useCallback((params: AppComboboxLoadParams) => loadExportLcs(params, buyerId || undefined), [buyerId, loadExportLcs])
+  // With an export L/C picked, its L/C no. and date are the invoice's (the API copies them on save).
+  const lcFromExportLc = Boolean(values.exportLc)
+
+  function textField(key: TextKey, label: string, maxLength: number, locked = false) {
     return (
       <div className={FIELD_CLASS}>
         <FieldLabel>{label}</FieldLabel>
-        {readOnly ? (
+        {readOnly || locked ? (
           <p className={READ_ONLY_FIELD_CLASS}>{values[key] || "-"}</p>
         ) : (
           <Input value={values[key]} maxLength={maxLength} onChange={(event) => update(key, event.target.value)} className={FIELD_INPUT_CLASS} />
@@ -185,12 +194,12 @@ export function CommercialInvoiceFormDialog({
     )
   }
 
-  function dayField(key: DayKey, label: string) {
+  function dayField(key: DayKey, label: string, locked = false) {
     return (
       <div className={FIELD_CLASS}>
         <FieldLabel>{label}</FieldLabel>
-        {readOnly ? (
-          <p className={READ_ONLY_FIELD_CLASS}>{values[key] ? formatDay(values[key]) : "-"}</p>
+        {readOnly || locked ? (
+          <p className={READ_ONLY_FIELD_CLASS}>{values[key] ? formatDay(values[key]) : locked ? "From the export L/C on save" : "-"}</p>
         ) : (
           <AppDatePicker value={values[key]} onValueChange={(value) => update(key, value)} className={FIELD_INPUT_CLASS} />
         )}
@@ -422,8 +431,36 @@ export function CommercialInvoiceFormDialog({
                           />
                         )}
                       </div>
-                      {textField("lcNo", "L/C / Contract No", 100)}
-                      {dayField("lcDate", "L/C Date")}
+                      <div className={FIELD_CLASS}>
+                        <div className="flex items-center gap-1">
+                          <FieldLabel>Export L/C</FieldLabel>
+                          <AppListPageLink href="/merchandising/production/orders/export-lcs" label="export L/C" className={LINK_CLASS} />
+                        </div>
+                        {readOnly ? (
+                          <p className={READ_ONLY_FIELD_CLASS}>{values.exportLc?.label || "-"}</p>
+                        ) : (
+                          <AppCombobox
+                            value={values.exportLc}
+                            onValueChange={(option) =>
+                              onValuesChange((current) => ({
+                                ...current,
+                                exportLc: option,
+                                // The L/C's own number now; its date comes with the save. Taking it off leaves both to type.
+                                lcNo: option ? option.label : current.lcNo,
+                                lcDate: option && option.value !== current.exportLc?.value ? "" : current.lcDate,
+                              }))
+                            }
+                            loadItems={exportLcLoader}
+                            initialLimit={20}
+                            searchLimit={20}
+                            placeholder={values.shipment || isEdit ? "Pick the buyer's L/C" : "Pick the shipment first"}
+                            showClear={Boolean(values.exportLc)}
+                            inputClassName={FIELD_INPUT_CLASS}
+                          />
+                        )}
+                      </div>
+                      {textField("lcNo", "L/C / Contract No", 100, lcFromExportLc)}
+                      {dayField("lcDate", "L/C Date", lcFromExportLc)}
                       {textField("expNo", "EXP No", 100)}
                       {dayField("expDate", "EXP Date")}
                       {textField("hsCode", "HS Code", 50)}

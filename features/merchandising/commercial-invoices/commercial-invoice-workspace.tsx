@@ -38,6 +38,7 @@ import {
   fileSafe,
   loadBuyerOptions as loadBuyers,
   loadCurrencyOptions,
+  loadInvoiceExportLcOptions,
   loadInvoiceShipmentOptions,
   loadPaymentTermOptions,
   loadStyleOptions as loadStyles,
@@ -314,6 +315,7 @@ export function CommercialInvoiceWorkspace({ apiUrl }: { apiUrl: string }) {
       shipment: (params) => loadInvoiceShipmentOptions(ctx, params),
       currency: (params) => loadCurrencyOptions(ctx, params),
       paymentTerm: (params) => loadPaymentTermOptions(ctx, params),
+      exportLc: (params: AppComboboxLoadParams, buyerId?: string) => loadInvoiceExportLcOptions(ctx, params, buyerId),
     }),
     [ctx],
   )

@@ -76,6 +76,10 @@ export type CommercialInvoiceRecord = {
   currencyName?: string | null
   paymentTermId?: string | null
   paymentTermName?: string | null
+  /** The export L/C the invoice is under (its L/C no. and date are copied onto the invoice). */
+  exportLcId?: string | null
+  /** The export L/C's ELC number. */
+  exportLcNo?: string | null
   lcNo?: string | null
   lcDate?: string | null
   expNo?: string | null
@@ -158,6 +162,8 @@ export type CommercialInvoiceFormValues = {
   invoiceDate: string
   currency: AppComboboxOption | null
   paymentTerm: AppComboboxOption | null
+  /** Picked: the L/C no. and date are the export L/C's (set by the API on save). */
+  exportLc: AppComboboxOption | null
   lcNo: string
   lcDate: string
   expNo: string
@@ -181,6 +187,7 @@ export type CommercialInvoiceFormInfo = {
   factoryName: string
   shipmentNo: string
   shipmentStatus: string
+  buyerId: string
   buyerName: string
   exFactory: string
   route: string
@@ -258,6 +265,7 @@ export function emptyFormValues(): CommercialInvoiceFormValues {
     invoiceDate: todayValue(),
     currency: null,
     paymentTerm: null,
+    exportLc: null,
     lcNo: "",
     lcDate: "",
     expNo: "",
@@ -282,6 +290,7 @@ export function recordToFormValues(record: CommercialInvoiceRecord): CommercialI
     invoiceDate: dayOf(record.invoiceDate) || todayValue(),
     currency: option(record.currencyId, record.currencyName || record.currencyCode),
     paymentTerm: option(record.paymentTermId, record.paymentTermName),
+    exportLc: option(record.exportLcId, record.lcNo || record.exportLcNo),
     lcNo: record.lcNo ?? "",
     lcDate: dayOf(record.lcDate),
     expNo: record.expNo ?? "",
@@ -326,6 +335,7 @@ export function recordToFormInfo(record: CommercialInvoiceRecord): CommercialInv
     factoryName: record.factoryName ?? "",
     shipmentNo: record.shipmentNo ?? "",
     shipmentStatus: record.shipmentStatus ?? "",
+    buyerId: record.buyerId ?? "",
     buyerName: record.buyerName ?? "",
     exFactory: dayOf(record.actualExFactoryDate ?? record.plannedExFactoryDate),
     route: routeText(record),
@@ -376,6 +386,7 @@ export function buildCommercialInvoicePayload(values: CommercialInvoiceFormValue
     invoiceDate: values.invoiceDate,
     currencyId: values.currency?.value ?? null,
     paymentTermId: values.paymentTerm?.value ?? null,
+    exportLcId: values.exportLc?.value ?? null,
     lcNo: optional(values.lcNo),
     lcDate: values.lcDate || null,
     expNo: optional(values.expNo),
