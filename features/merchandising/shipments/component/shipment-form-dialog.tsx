@@ -23,6 +23,7 @@ import { Input } from "@/components/ui/input"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Textarea } from "@/components/ui/textarea"
+import { InvoiceStatusBadge } from "@/features/merchandising/commercial-invoices/component/active-commercial-invoices-section"
 import type { ApiContext } from "@/features/merchandising/gmt-costing/gmt-costing.api"
 import { cn } from "@/lib/utils"
 
@@ -145,6 +146,7 @@ export function ShipmentFormDialog({
   const gone = isGoneShipment(status)
   const booked = status === "BOOKED"
   const linesLocked = readOnly || gone
+  const cargoFromPacking = Boolean(info?.packingListNo)
 
   const buyerId = values.buyer?.value ?? ""
   const { job, po, poLines } = lookups
@@ -246,7 +248,8 @@ export function ShipmentFormDialog({
     return (
       <div className={FIELD_CLASS}>
         <FieldLabel>{label}</FieldLabel>
-        {readOnly ? (
+        {/* While a packing list exists the cargo is its totals: the API keeps them whatever is sent. */}
+        {readOnly || cargoFromPacking ? (
           <p className={cn(READ_ONLY_FIELD_CLASS, "justify-end tabular-nums")}>{values[key] ? formatQty(Number(values[key])) : "-"}</p>
         ) : (
           <Input
@@ -480,13 +483,46 @@ export function ShipmentFormDialog({
 
                   <Card className={APP_FORM_SECTION_CARD_CLASS}>
                     <CardHeader className={APP_FORM_SECTION_HEADER_CLASS}>
-                      <CardTitle className="text-sm">Cargo</CardTitle>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <CardTitle className="text-sm">Cargo</CardTitle>
+                        {cargoFromPacking ? (
+                          <Badge variant="outline" className="rounded-full px-2 py-0 text-[11px]" title="The cargo figures are the packing list's totals">
+                            From packing list {info?.packingListNo}
+                          </Badge>
+                        ) : null}
+                      </div>
                     </CardHeader>
                     <CardContent className="grid max-w-full min-w-0 gap-x-3 gap-y-1.5 px-3 pb-2 sm:grid-cols-2 sm:px-4 xl:grid-cols-4">
                       {numberField("cartonQty", "Cartons")}
                       {numberField("grossWeight", "Gross Weight (kg)")}
                       {numberField("netWeight", "Net Weight (kg)")}
                       {numberField("cbm", "CBM")}
+                      {isEdit ? (
+                        <>
+                          <div className={FIELD_CLASS}>
+                            <div className="flex items-center gap-1">
+                              <FieldLabel>Packing List</FieldLabel>
+                              <AppListPageLink href="/merchandising/production/orders/packing-lists" label="packing list" className={LINK_CLASS} />
+                            </div>
+                            <p className={READ_ONLY_FIELD_CLASS}>{info?.packingListNo || "Not made yet"}</p>
+                          </div>
+                          <div className={FIELD_CLASS}>
+                            <div className="flex items-center gap-1">
+                              <FieldLabel>Commercial Invoice</FieldLabel>
+                              <AppListPageLink href="/merchandising/production/orders/commercial-invoices" label="commercial invoice" className={LINK_CLASS} />
+                            </div>
+                            <p className={cn(READ_ONLY_FIELD_CLASS, "gap-1.5")}>
+                              <span className="truncate">{info?.commercialInvoiceNo || "Not made yet"}</span>
+                              {info?.commercialInvoiceNo ? <InvoiceStatusBadge status={info.commercialInvoiceStatus} /> : null}
+                            </p>
+                          </div>
+                          {info?.commercialInvoiceStatus === "ISSUED" ? (
+                            <p className="self-end text-[11px] text-amber-700 sm:col-span-2 dark:text-amber-300">
+                              ইনভয়েস Issued: শিপমেন্টের লাইন বদলানো বা শিপমেন্ট বাতিল করা যাবে না; আগে ইনভয়েসটি Reopen করুন।
+                            </p>
+                          ) : null}
+                        </>
+                      ) : null}
                       <div className={cn(FIELD_CLASS, "sm:col-span-2 xl:col-span-4")}>
                         <FieldLabel>Remarks</FieldLabel>
                         {readOnly ? (

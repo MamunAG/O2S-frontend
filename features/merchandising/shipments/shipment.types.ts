@@ -96,6 +96,12 @@ export type ShipmentRecord = {
   jobNos?: string | null
   poNos?: string | null
   styleNos?: string | null
+  /** Read only: the shipment's papers (M-15), when there are any. */
+  packingListId?: string | null
+  packingListNo?: string | null
+  commercialInvoiceId?: string | null
+  commercialInvoiceNo?: string | null
+  commercialInvoiceStatus?: string | null
   details: ShipmentDetail[]
   createdDate?: string | null
   createdByName?: string | null
@@ -215,6 +221,10 @@ export type ShipmentFormInfo = {
   isOverdue: boolean
   bookedDate: string
   cancelled: string
+  /** The packing list's number: while there is one, the cargo is its totals (read only here). */
+  packingListNo: string
+  commercialInvoiceNo: string
+  commercialInvoiceStatus: string
 }
 
 export type ShipmentAccessRules = {
@@ -345,6 +355,9 @@ export function recordToFormInfo(record: ShipmentRecord): ShipmentFormInfo {
     isOverdue: Boolean(record.isOverdue),
     bookedDate: dayOf(record.bookedDate),
     cancelled: record.cancelledDate ? `${formatDay(record.cancelledDate)}: ${record.cancelReason ?? ""}` : "",
+    packingListNo: record.packingListId ? record.packingListNo || "Packing list" : "",
+    commercialInvoiceNo: record.commercialInvoiceId ? record.commercialInvoiceNo || "Commercial invoice" : "",
+    commercialInvoiceStatus: record.commercialInvoiceStatus ?? "",
   }
 }
 
