@@ -20,6 +20,7 @@ import {
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Skeleton } from "@/components/ui/skeleton"
 import { formatAuditDateTime } from "@/components/app-audit-columns"
+import { ShipmentStatusBadge } from "@/features/merchandising/shipments/component/active-shipments-section"
 import { cn } from "@/lib/utils"
 
 import { fetchOrderStatusDetail, setTnaActualDate, type ApiContext } from "../order-status.api"
@@ -35,16 +36,18 @@ import {
   type OrderStatusColor,
   type OrderStatusDetail,
   type OrderStatusRow,
+  type OrderStatusShipment,
   type OrderStatusTask,
 } from "../order-status.types"
 import { daysLeftText, StageProgress, StatusBadge } from "./order-status-section"
 
-type Tab = "tna" | "progress" | "colors"
+type Tab = "tna" | "progress" | "colors" | "shipments"
 
 const TABS: Array<{ id: Tab; label: string }> = [
   { id: "tna", label: "TNA" },
   { id: "progress", label: "Progress log" },
   { id: "colors", label: "Colour / size" },
+  { id: "shipments", label: "Shipments" },
 ]
 
 const CELL = "h-8 py-1"
@@ -72,6 +75,7 @@ function Stat({ label, value, hint }: { label: string; value: string; hint?: str
 
 // The TNA screen (lib/module-navigation.ts, Merchandising › TNA).
 const TNA_PAGE_HREF = "/merchandising/production/tna"
+const SHIPMENTS_PAGE_HREF = "/merchandising/production/orders/shipments"
 
 /** A TNA task's actual date: a date picker for a user who may update, else the day as text. */
 function ActualDateCell({
@@ -207,7 +211,6 @@ function OrderStatusDetailBody({ ctx, orderKey, access, refreshVersion, onClose,
     { id: "sewn", header: () => <span className="block text-right">Sewn</span>, cell: ({ row: r }) => <Num value={r.original.sewnQty} /> },
     { id: "finished", header: () => <span className="block text-right">Finished</span>, cell: ({ row: r }) => <Num value={r.original.finishedQty} /> },
     { id: "packed", header: () => <span className="block text-right">Packed</span>, cell: ({ row: r }) => <Num value={r.original.packedQty} /> },
-    { id: "shipped", header: () => <span className="block text-right">Shipped</span>, cell: ({ row: r }) => <Num value={r.original.shippedQty} /> },
     {
       id: "remarks",
       header: "Remarks",
@@ -269,6 +272,15 @@ function OrderStatusDetailBody({ ctx, orderKey, access, refreshVersion, onClose,
       header: () => <span className="block text-right">To ship</span>,
       cell: ({ row: r }) => <Num value={Math.max(0, r.original.orderQty - r.original.shippedQty)} />,
     },
+  ], [])
+
+  const shipmentColumns = useMemo<ColumnDef<OrderStatusShipment>[]>(() => [
+    { id: "shipmentNo", header: "Shipment No", cell: ({ row: r }) => <p className="truncate pl-2 text-xs font-medium">{r.original.shipmentNo || "-"}</p> },
+    { id: "status", header: "Status", cell: ({ row: r }) => <ShipmentStatusBadge status={r.original.status} /> },
+    { id: "planned", header: "Planned Ex-Factory", cell: ({ row: r }) => <p className="text-xs">{formatDay(r.original.plannedExFactoryDate)}</p> },
+    { id: "actual", header: "Actual Ex-Factory", cell: ({ row: r }) => <p className="text-xs">{formatDay(r.original.actualExFactoryDate)}</p> },
+    { id: "shipMode", header: "Ship Mode", cell: ({ row: r }) => <p className="truncate text-xs">{r.original.shipModeName || "-"}</p> },
+    { id: "quantity", header: () => <span className="block text-right">Qty</span>, cell: ({ row: r }) => <Num value={r.original.quantity} /> },
   ], [])
 
   return (
@@ -338,15 +350,15 @@ function OrderStatusDetailBody({ ctx, orderKey, access, refreshVersion, onClose,
                     </button>
                   ))}
                 </div>
-                {/* The TNA screen, where the TNA's tasks and planned dates are set, in a new tab. */}
+                {/* The screen where this tab's records are made (TNA, or Shipment on the Shipments tab), in a new tab. */}
                 <a
-                  href={TNA_PAGE_HREF}
+                  href={tab === "shipments" ? SHIPMENTS_PAGE_HREF : TNA_PAGE_HREF}
                   target="_blank"
                   rel="noopener noreferrer"
-                  title="Open the TNA page in a new tab"
+                  title={tab === "shipments" ? "Open the Shipments page in a new tab" : "Open the TNA page in a new tab"}
                   className="inline-flex items-center gap-1 text-xs font-medium text-blue-700 underline-offset-2 hover:underline dark:text-blue-300"
                 >
-                  TNA page
+                  {tab === "shipments" ? "Shipments page" : "TNA page"}
                   <ExternalLink className="size-3" />
                 </a>
               </div>
@@ -378,14 +390,13 @@ function OrderStatusDetailBody({ ctx, orderKey, access, refreshVersion, onClose,
                     sewn: `${NUM_CELL} w-20`,
                     finished: `${NUM_CELL} w-20`,
                     packed: `${NUM_CELL} w-20`,
-                    shipped: `${NUM_CELL} w-20`,
                     remarks: `${CELL} w-40`,
                     entered: `${CELL} w-40`,
                     actions: PINNED_ACTIONS_CLASS,
                   }}
                   emptyState={<p className="p-6 text-center text-xs text-slate-500">No progress entered yet.</p>}
                 />
-              ) : (
+              ) : tab === "colors" ? (
                 <AppDataSection
                   data={detail.colors}
                   columns={colorColumns}
@@ -404,6 +415,27 @@ function OrderStatusDetailBody({ ctx, orderKey, access, refreshVersion, onClose,
                   }}
                   emptyState={<p className="p-6 text-center text-xs text-slate-500">No colours on the job lines.</p>}
                 />
+              ) : (
+                <div className="space-y-1">
+                  <AppDataSection
+                    data={detail.shipments ?? []}
+                    columns={shipmentColumns}
+                    getRowId={(shipment) => shipment.id}
+                    columnResizeStorageKey="order-status-shipments"
+                    columnClassNames={{
+                      shipmentNo: `${CELL} w-32`,
+                      status: `${CELL} w-24`,
+                      planned: `${CELL} w-32`,
+                      actual: `${CELL} w-32`,
+                      shipMode: `${CELL} w-28`,
+                      quantity: `${NUM_CELL} w-24`,
+                    }}
+                    emptyState={<p className="p-6 text-center text-xs text-slate-500">No shipment carries this PO and style yet.</p>}
+                  />
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                    Shipped ও Arrived শিপমেন্টের পরিমাণই এখানে Shipped হিসেবে গোনা হয়; Planned / Booked শিপমেন্ট এখনো ফ্যাক্টরিতে। শিপমেন্ট তৈরি ও বুক করুন Shipments page থেকে।
+                  </p>
+                </div>
               )}
             </>
           )}

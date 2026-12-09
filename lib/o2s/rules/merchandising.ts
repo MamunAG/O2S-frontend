@@ -180,6 +180,17 @@ export const merchandisingRules: O2sRule[] = [
     },
   }),
   ...crudRules("payment-term", `${MERCH}/payment-term`, { label: "This payment term" }),
+  // The Shipment's lists.
+  ...crudRules("forwarder", `${MERCH}/forwarder`, { label: "This forwarder" }),
+  ...crudRules("port-of-discharge", `${MERCH}/port-of-discharge`, {
+    label: "This port of discharge",
+    // `country` (the API's `countries`) is display only: never sent back.
+    toO2s: (b) => {
+      const { country: _c, ...rest } = b
+      void _c
+      return rest
+    },
+  }),
   ...crudRules("technical-sheet", `${MERCH}/technical-sheet`, { label: "This technical sheet" }),
   ...crudRules("tna-task", `${MERCH}/tna-task`, { label: "This TNA task" }),
 

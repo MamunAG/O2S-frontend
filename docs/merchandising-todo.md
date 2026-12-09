@@ -54,7 +54,7 @@ accessories locks (ClickERP port leftovers).
 
 | Id | Item | Notes | Status |
 |----|------|-------|--------|
-| M-14 | Shipment plan & booking | Ex-factory date, mode (sea / air), forwarder, vessel, ETD / ETA, partial shipments per PO. | todo |
+| M-14 | Shipment plan & booking | Ex-factory date, mode (sea / air), forwarder, vessel, ETD / ETA, partial shipments per PO. Backend done 2026-12-08 (`/merchandising/shipment`, menu "Shipment", factory-based: buyer, route (ship mode, delivery term = Incoterm, port of loading / discharge, final destination, forwarder), booking (booking no, vessel / flight, voyage, container, B/L / AWB, ETD, ETA), cargo (cartons, gross / net weight, CBM), lines = job lines PO + style + colour + size with quantity (a PO split over several shipments, order / other shipments / balance shown, not capped), number `SHP-<serial>`, status PLANNED -> BOOKED -> SHIPPED -> ARRIVED, cancel / reopen / one step back, overdue flag; new masters Forwarder and Port of Discharge; Order Status's Shipped now comes from shipped / arrived shipments, the hand-typed Shipped is gone); page done 2026-12-08 (`/merchandising/production/orders/shipments`, sidebar Orders → Shipments: filtered list, editor with Route & Booking / Cargo / PO Lines (Add PO lines picker: job → PO → tick lines, qty = balance), status steps in the editor and the row menu, number-format Configuration, deleted list; Forwarder Setup and Port of Discharge Setup under Masters; Order Status detail has a Shipments tab). | done (2026-12-08) |
 | M-15 | Packing list & commercial invoice | Carton / ratio packing list, invoice, shipping documents. | todo |
 | M-16 | Export LC / sales contract, back-to-back LC / PI | Buyer's LC, factory proforma invoices, amendments. | todo |
 | M-17 | Payments & commission | Buyer receipts, factory payments, buying-house commission per PO — receivable vs. received. | todo |
@@ -66,7 +66,7 @@ accessories locks (ClickERP port leftovers).
 |----|------|-------|--------|
 | M-19 | Season, Brand / Department masters | Seasons menu is commented out in `lib/module-navigation.ts`. | todo |
 | M-20 | Merchandiser teams | Job's merchandiser is an Employee; no team setup (team leader, members, buyers assigned to a team). | todo |
-| M-21 | Ports, Incoterms, Payment terms masters | Needed by M-14 – M-16. | todo |
+| M-21 | Ports, Incoterms, Payment terms masters | Needed by M-14 – M-16. Delivery Term (Incoterm), Payment Term, Ship Mode, Port of Loading (2026-12-05) and Port of Discharge, Forwarder (2026-12-08) are master pages; what is left is anything M-15 / M-16 (commercial docs, LC) turn out to need beyond them. | mostly done (2026-12-08) |
 | M-22 | Dashboards & reports | Order book by buyer / season / factory, shipment pending, TNA delay heat-map, sample status, factory capacity booked, commission report. | todo |
 
 ## Suggested order

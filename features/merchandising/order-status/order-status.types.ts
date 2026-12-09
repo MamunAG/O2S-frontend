@@ -63,7 +63,6 @@ export type OrderProgressLine = {
   sewnQty: number
   finishedQty: number
   packedQty: number
-  shippedQty: number
   remarks?: string | null
   createdByName?: string | null
   createdDate?: string | null
@@ -83,11 +82,24 @@ export type OrderStatusColor = {
   shippedQty: number
 }
 
+/** A live shipment carrying the PO + style (Shipment screen); SHIPPED / ARRIVED ones are what "shipped" counts. */
+export type OrderStatusShipment = {
+  id: string
+  shipmentNo?: string | null
+  status: string
+  plannedExFactoryDate?: string | null
+  actualExFactoryDate?: string | null
+  shipModeName?: string | null
+  /** This PO + style's pieces in the shipment. */
+  quantity: number
+}
+
 export type OrderStatusDetail = {
   row: OrderStatusRow
   tasks: OrderStatusTask[]
   progress: OrderProgressLine[]
   colors: OrderStatusColor[]
+  shipments: OrderStatusShipment[]
 }
 
 export type OrderProgressDay = {

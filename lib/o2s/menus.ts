@@ -29,6 +29,8 @@ export const MENU_NAME_TO_O2S: Record<string, string> = {
   "Sample Type Setup": "Sample Type",
   "Ship Mode Setup": "Ship Mode",
   "Port of Loading Setup": "Port of Loading",
+  "Port of Discharge Setup": "Port of Discharge",
+  "Forwarder Setup": "Forwarder",
   "Payment Term Setup": "Payment Term",
   "Color Setup": "Color",
   "Size Setup": "Size",
