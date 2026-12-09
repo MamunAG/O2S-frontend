@@ -369,7 +369,7 @@ export function ExportLcFormDialog({
                           {actions.onClose ? (
                             <Button type="button" variant="outline" size="sm" className={APP_FORM_SECTION_BUTTON_CLASS} onClick={actions.onClose}>
                               <FileLock2 className="size-3" />
-                              Close
+                              Close L/C
                             </Button>
                           ) : null}
                           {actions.onReopen ? (
@@ -532,7 +532,7 @@ export function ExportLcFormDialog({
                         </Button>
                       )}
                     </CardHeader>
-                    <CardContent className="grid gap-3 px-3 py-3 sm:px-4 xl:grid-cols-[minmax(0,1fr)_18rem]">
+                    <CardContent className="grid gap-3 px-3 py-3 sm:px-4 2xl:grid-cols-[minmax(0,1fr)_18rem]">
                       <div className="min-w-0">
                         {values.lines.length === 0 ? (
                           <div className="rounded-lg border border-dashed border-slate-200 p-8 text-center text-sm text-slate-500 dark:border-white/10 dark:text-slate-400">
@@ -649,7 +649,7 @@ export function ExportLcFormDialog({
                           </div>
                         )}
                       </div>
-                      <dl className="h-fit space-y-1 rounded-lg border border-slate-200/70 bg-white p-3 text-xs dark:border-white/10 dark:bg-white/[0.02]">
+                      <dl className="h-fit w-full space-y-1 justify-self-end rounded-lg sm:max-w-sm 2xl:max-w-none border border-slate-200/70 bg-white p-3 text-xs dark:border-white/10 dark:bg-white/[0.02]">
                         <Figure label="L/C value" value={money(totals.value)} />
                         <Figure label="With tolerance (max)" value={money(totals.max)} />
                         <Figure label="PO lines" value={money(totals.amount)} tone={overValue ? "warn" : undefined} />

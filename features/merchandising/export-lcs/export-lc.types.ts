@@ -340,7 +340,7 @@ export function recordToFormValues(record: ExportLcRecord): ExportLcFormValues {
     buyer: option(record.buyerId, record.buyerName),
     currency: option(record.currencyId, record.currencyName || record.currencyCode),
     lcValue: numberText(record.lcValue),
-    tolerancePercent: record.tolerancePercent ? String(record.tolerancePercent) : "",
+    tolerancePercent: record.tolerancePercent != null ? String(record.tolerancePercent) : "",
     expiryDate: dayOf(record.expiryDate),
     expiryPlace: record.expiryPlace ?? "",
     lastShipmentDate: dayOf(record.lastShipmentDate),

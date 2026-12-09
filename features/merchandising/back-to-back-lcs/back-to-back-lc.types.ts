@@ -223,7 +223,7 @@ export function recordToFormValues(record: BackToBackLcRecord): BackToBackLcForm
     applicationDate: dayOf(record.applicationDate) || todayValue(),
     lcNo: record.lcNo ?? "",
     lcDate: dayOf(record.lcDate),
-    tolerancePercent: record.tolerancePercent ? String(record.tolerancePercent) : "",
+    tolerancePercent: record.tolerancePercent != null ? String(record.tolerancePercent) : "",
     tenorDays: record.tenorDays ? String(record.tenorDays) : "",
     expiryDate: dayOf(record.expiryDate),
     lastShipmentDate: dayOf(record.lastShipmentDate),

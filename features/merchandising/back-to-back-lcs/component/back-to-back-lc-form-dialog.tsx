@@ -302,7 +302,7 @@ export function BackToBackLcFormDialog({
                           {actions.onClose ? (
                             <Button type="button" variant="outline" size="sm" className={APP_FORM_SECTION_BUTTON_CLASS} onClick={actions.onClose}>
                               <FileLock2 className="size-3" />
-                              Close
+                              Close L/C
                             </Button>
                           ) : null}
                           {actions.onReopen ? (
