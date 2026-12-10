@@ -22,7 +22,13 @@ import { Input } from "@/components/ui/input"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Textarea } from "@/components/ui/textarea"
-import { LcAmendmentsTable, LcStatusBadge } from "@/features/merchandising/export-lcs/component/lc-common"
+import {
+  LcAmendmentEntryCard,
+  LcAmendmentsTable,
+  LcStatusBadge,
+  type LcFileHandlers,
+} from "@/features/merchandising/export-lcs/component/lc-common"
+import type { LcAmendment } from "@/features/merchandising/export-lcs/export-lc.types"
 import type { ApiContext } from "@/features/merchandising/gmt-costing/gmt-costing.api"
 import { cn } from "@/lib/utils"
 
@@ -31,7 +37,6 @@ import {
   formatDay,
   formatMoney,
   formatQty,
-  todayValue,
   type BackToBackLcFormInfo,
   type BackToBackLcFormValues,
   type BtbLimit,
@@ -75,9 +80,11 @@ export type BackToBackLcFormDialogProps = {
   actions: BackToBackLcActions
   /** Shows the Configuration (R29): the organization's "Back to Back LC" number format. Left out to hide it. */
   configurationCtx?: ApiContext
+  /** Opens a history row's edit dialog (Update permission, any status); left out = no pencil. */
+  onEditAmendment?: (row: LcAmendment) => void
   onOpenChange: (open: boolean) => void
   onSubmit: () => void
-}
+} & LcFileHandlers
 
 const FIELD_CLASS = "min-w-0 space-y-0.5"
 const FIELD_INPUT_CLASS = "h-7 w-full min-w-0 rounded-md text-xs"
@@ -150,11 +157,15 @@ export function BackToBackLcFormDialog({
   onAddPis,
   actions,
   configurationCtx,
+  onEditAmendment,
   onOpenChange,
   onSubmit,
+  onUploadFile,
+  onDownloadFile,
 }: BackToBackLcFormDialogProps) {
   const isEdit = mode === "edit"
   const amending = isEdit && info?.status === "OPENED" && !readOnly
+  const correcting = amending && values.entryType === "CORRECTION"
   // An opened L/C keeps its export L/C, supplier, L/C no. and date (an amendment changes the rest).
   const fixedOnceOpened = readOnly || (isEdit && info != null && info.status !== "DRAFT")
   const value = btbValue(values)
@@ -210,15 +221,17 @@ export function BackToBackLcFormDialog({
     ? "New back to back L/C"
     : readOnly
       ? `Back to back L/C ${values.lcNo || info?.btbNo || ""}`
-      : amending
-        ? `Amend back to back L/C ${values.lcNo}`
+      : correcting
+        ? `Correct back to back L/C ${values.lcNo}`
+        : amending
+          ? `Amend back to back L/C ${values.lcNo}`
         : `Edit back to back L/C ${values.lcNo || info?.btbNo || ""}`
   const description = !isEdit
     ? "যে এক্সপোর্ট L/C-র বিপরীতে খোলা হবে সেটি ও সাপ্লায়ার বেছে নিন, তারপর Add PIs দিয়ে সাপ্লায়ারের PI যোগ করুন। L/C-র মূল্য = PI-গুলোর মোট; এক্সপোর্ট L/C-র BTB লিমিটের মধ্যে থাকতে হবে। ব্যাংকের L/C নম্বর ও তারিখ পরে দেওয়া যায়, Open করার আগে লাগবে।"
     : info?.status === "OPENED"
       ? readOnly
         ? "এই L/C খোলা আছে; আপনার শুধু দেখার অনুমতি আছে।"
-        : "L/C খোলা: এখন সেভ করলে তা একটি অ্যামেন্ডমেন্ট হিসেবে লেখা হবে (কারণ দিতে হবে)। এক্সপোর্ট L/C, সাপ্লায়ার, L/C নম্বর ও তারিখ বদলানো যায় না।"
+        : "L/C খোলা: সেভ করলে তা ইতিহাসে লেখা হবে, ব্যাংকের অ্যামেন্ডমেন্ট হলে Amendment (নম্বর বাড়বে, নোটিশ যুক্ত করা যায়), নিজের ভুল এন্ট্রি ঠিক করলে Correction (নম্বর বাড়বে না)। এক্সপোর্ট L/C, সাপ্লায়ার, L/C নম্বর ও তারিখ বদলানো যায় না।"
       : info?.status === "CLOSED" || info?.status === "CANCELLED"
         ? "এই L/C বন্ধ বা বাতিল: কিছু বদলাতে আগে Reopen করুন।"
         : readOnly
@@ -414,33 +427,13 @@ export function BackToBackLcFormDialog({
                   </Card>
 
                   {amending ? (
-                    <Card className={cn(APP_FORM_SECTION_CARD_CLASS, "border-amber-200 dark:border-amber-400/30")}>
-                      <CardHeader className={APP_FORM_SECTION_HEADER_BORDERED_CLASS}>
-                        <CardTitle className="text-sm">Amendment {(info?.amendmentNo ?? 0) + 1}</CardTitle>
-                      </CardHeader>
-                      <CardContent className="grid max-w-full min-w-0 gap-x-3 gap-y-1.5 px-3 py-2 sm:grid-cols-[minmax(0,1fr)_12rem] sm:px-4">
-                        <div className={FIELD_CLASS}>
-                          <FieldLabel required>Reason</FieldLabel>
-                          <Input
-                            value={values.amendmentReason}
-                            maxLength={1000}
-                            placeholder="e.g. PI added, expiry extended"
-                            onChange={(event) => update("amendmentReason", event.target.value)}
-                            className={FIELD_INPUT_CLASS}
-                          />
-                        </div>
-                        <div className={FIELD_CLASS}>
-                          <FieldLabel>Amendment Date</FieldLabel>
-                          <AppDatePicker
-                            value={values.amendmentDate}
-                            max={todayValue()}
-                            placeholder="Today"
-                            onValueChange={(next) => update("amendmentDate", next)}
-                            className={FIELD_INPUT_CLASS}
-                          />
-                        </div>
-                      </CardContent>
-                    </Card>
+                    <LcAmendmentEntryCard
+                      values={values}
+                      amendmentNo={info?.amendmentNo ?? 0}
+                      onChange={(patch) => onValuesChange((current) => ({ ...current, ...patch }))}
+                      onUploadFile={onUploadFile}
+                      onDownloadFile={onDownloadFile}
+                    />
                   ) : null}
 
                   <Card className={APP_FORM_SECTION_CARD_CLASS}>
@@ -570,12 +563,17 @@ export function BackToBackLcFormDialog({
                     <Card className={APP_FORM_SECTION_CARD_CLASS}>
                       <CardHeader className={APP_FORM_SECTION_HEADER_BORDERED_CLASS}>
                         <div className="flex flex-wrap items-center gap-2">
-                          <CardTitle className="text-sm">Amendments</CardTitle>
+                          <CardTitle className="text-sm">Amendments &amp; Corrections</CardTitle>
                           <Badge variant="outline" className="rounded-full px-2.5 py-0.5 text-[11px]">{info.amendments.length}</Badge>
                         </div>
                       </CardHeader>
                       <CardContent className="px-3 py-3 sm:px-4">
-                        <LcAmendmentsTable gridId={AMENDMENTS_GRID_ID} amendments={info.amendments} />
+                        <LcAmendmentsTable
+                          gridId={AMENDMENTS_GRID_ID}
+                          amendments={info.amendments}
+                          onEdit={onEditAmendment}
+                          onDownloadFile={onDownloadFile}
+                        />
                       </CardContent>
                     </Card>
                   ) : null}
@@ -616,7 +614,7 @@ export function BackToBackLcFormDialog({
                 {readOnly ? null : (
                   <Button type="submit" disabled={loading || submitting} className={SAVE_BUTTON_CLASS}>
                     {submitting ? <Loader2 className="size-4 animate-spin sm:size-3.5" /> : <FileText className="size-4 sm:size-3.5" />}
-                    {isEdit ? (amending ? "Amend" : "Update") : "Save"}
+                    {isEdit ? (correcting ? "Correct" : amending ? "Amend" : "Update") : "Save"}
                   </Button>
                 )}
               </div>

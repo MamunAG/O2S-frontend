@@ -36,14 +36,14 @@ import {
   formatQty,
   lcTotals,
   lineAmount,
-  todayValue,
   type ContractType,
   type ExportLcFormInfo,
   type ExportLcFormValues,
   type ExportLcLineValues,
+  type LcAmendment,
 } from "../export-lc.types"
 import type { ExportLcOptionLoader } from "./export-lc-filters"
-import { LcAmendmentsTable, LcStatusBadge } from "./lc-common"
+import { LcAmendmentEntryCard, LcAmendmentsTable, LcStatusBadge, type LcFileHandlers } from "./lc-common"
 
 type ValuesUpdate = ExportLcFormValues | ((current: ExportLcFormValues) => ExportLcFormValues)
 
@@ -83,9 +83,11 @@ export type ExportLcFormDialogProps = {
   actions: ExportLcActions
   /** Shows the Configuration (R29): the organization's "Export LC" number format. Left out to hide it. */
   configurationCtx?: ApiContext
+  /** Opens a history row's edit dialog (Update permission, any status); left out = no pencil. */
+  onEditAmendment?: (row: LcAmendment) => void
   onOpenChange: (open: boolean) => void
   onSubmit: () => void
-}
+} & LcFileHandlers
 
 const FIELD_CLASS = "min-w-0 space-y-0.5"
 const FIELD_INPUT_CLASS = "h-7 w-full min-w-0 rounded-md text-xs"
@@ -160,11 +162,15 @@ export function ExportLcFormDialog({
   onAddLines,
   actions,
   configurationCtx,
+  onEditAmendment,
   onOpenChange,
   onSubmit,
+  onUploadFile,
+  onDownloadFile,
 }: ExportLcFormDialogProps) {
   const isEdit = mode === "edit"
   const amending = isEdit && info?.status === "OPEN" && !readOnly
+  const correcting = amending && values.entryType === "CORRECTION"
   // Buyer and currency stay once the L/C has been opened (an amendment keeps them).
   const partiesLocked = readOnly || (isEdit && info != null && info.status !== "DRAFT")
   const totals = lcTotals(values)
@@ -268,15 +274,17 @@ export function ExportLcFormDialog({
     ? "New export L/C"
     : readOnly
       ? `Export L/C ${values.lcNo || info?.elcNo || ""}`
-      : amending
-        ? `Amend export L/C ${values.lcNo}`
+      : correcting
+        ? `Correct export L/C ${values.lcNo}`
+        : amending
+          ? `Amend export L/C ${values.lcNo}`
         : `Edit export L/C ${values.lcNo}`
   const description = !isEdit
     ? "বায়ারের L/C বা সেলস কন্ট্র্যাক্ট লিখুন: নম্বর, তারিখ, মূল্য ও শর্ত, তারপর Add PO lines দিয়ে জবের PO + Style লাইন যোগ করুন। লাইনের মোট মূল্য L/C মূল্য + টলারেন্স ছাড়াতে পারবে না। Draft অবস্থায় যা খুশি বদলানো যায়; Open করলে প্রতিটি সেভ একটি অ্যামেন্ডমেন্ট।"
     : info?.status === "OPEN"
       ? readOnly
         ? "এই L/C খোলা আছে; আপনার শুধু দেখার অনুমতি আছে।"
-        : "L/C খোলা: এখন সেভ করলে তা একটি অ্যামেন্ডমেন্ট হিসেবে লেখা হবে (কারণ দিতে হবে)। বায়ার ও কারেন্সি বদলানো যায় না; ব্যাক-টু-ব্যাক L/C-গুলো নতুন লিমিটের মধ্যে থাকতে হবে।"
+        : "L/C খোলা: সেভ করলে তা ইতিহাসে লেখা হবে, ব্যাংকের অ্যামেন্ডমেন্ট হলে Amendment (নম্বর বাড়বে, নোটিশ যুক্ত করা যায়), নিজের ভুল এন্ট্রি ঠিক করলে Correction (নম্বর বাড়বে না)। বায়ার ও কারেন্সি বদলানো যায় না; ব্যাক-টু-ব্যাক L/C-গুলো নতুন লিমিটের মধ্যে থাকতে হবে।"
       : info?.status === "CLOSED" || info?.status === "CANCELLED"
         ? "এই L/C বন্ধ বা বাতিল: কিছু বদলাতে আগে Reopen করুন।"
         : readOnly
@@ -479,33 +487,13 @@ export function ExportLcFormDialog({
                   </Card>
 
                   {amending ? (
-                    <Card className={cn(APP_FORM_SECTION_CARD_CLASS, "border-amber-200 dark:border-amber-400/30")}>
-                      <CardHeader className={APP_FORM_SECTION_HEADER_BORDERED_CLASS}>
-                        <CardTitle className="text-sm">Amendment {(info?.amendmentNo ?? 0) + 1}</CardTitle>
-                      </CardHeader>
-                      <CardContent className="grid max-w-full min-w-0 gap-x-3 gap-y-1.5 px-3 py-2 sm:grid-cols-[minmax(0,1fr)_12rem] sm:px-4">
-                        <div className={FIELD_CLASS}>
-                          <FieldLabel required>Reason</FieldLabel>
-                          <Input
-                            value={values.amendmentReason}
-                            maxLength={500}
-                            placeholder="e.g. Value increased, expiry extended"
-                            onChange={(event) => update("amendmentReason", event.target.value)}
-                            className={FIELD_INPUT_CLASS}
-                          />
-                        </div>
-                        <div className={FIELD_CLASS}>
-                          <FieldLabel>Amendment Date</FieldLabel>
-                          <AppDatePicker
-                            value={values.amendmentDate}
-                            max={todayValue()}
-                            placeholder="Today"
-                            onValueChange={(value) => update("amendmentDate", value)}
-                            className={FIELD_INPUT_CLASS}
-                          />
-                        </div>
-                      </CardContent>
-                    </Card>
+                    <LcAmendmentEntryCard
+                      values={values}
+                      amendmentNo={info?.amendmentNo ?? 0}
+                      onChange={(patch) => onValuesChange((current) => ({ ...current, ...patch }))}
+                      onUploadFile={onUploadFile}
+                      onDownloadFile={onDownloadFile}
+                    />
                   ) : null}
 
                   <Card className={APP_FORM_SECTION_CARD_CLASS}>
@@ -685,12 +673,17 @@ export function ExportLcFormDialog({
                     <Card className={APP_FORM_SECTION_CARD_CLASS}>
                       <CardHeader className={APP_FORM_SECTION_HEADER_BORDERED_CLASS}>
                         <div className="flex flex-wrap items-center gap-2">
-                          <CardTitle className="text-sm">Amendments</CardTitle>
+                          <CardTitle className="text-sm">Amendments &amp; Corrections</CardTitle>
                           <Badge variant="outline" className="rounded-full px-2.5 py-0.5 text-[11px]">{info.amendments.length}</Badge>
                         </div>
                       </CardHeader>
                       <CardContent className="px-3 py-3 sm:px-4">
-                        <LcAmendmentsTable gridId={AMENDMENTS_GRID_ID} amendments={info.amendments} />
+                        <LcAmendmentsTable
+                          gridId={AMENDMENTS_GRID_ID}
+                          amendments={info.amendments}
+                          onEdit={onEditAmendment}
+                          onDownloadFile={onDownloadFile}
+                        />
                       </CardContent>
                     </Card>
                   ) : null}
@@ -731,7 +724,7 @@ export function ExportLcFormDialog({
                 {readOnly ? null : (
                   <Button type="submit" disabled={loading || submitting} className={SAVE_BUTTON_CLASS}>
                     {submitting ? <Loader2 className="size-4 animate-spin sm:size-3.5" /> : <FileText className="size-4 sm:size-3.5" />}
-                    {isEdit ? (amending ? "Amend" : "Update") : "Save"}
+                    {isEdit ? (correcting ? "Correct" : amending ? "Amend" : "Update") : "Save"}
                   </Button>
                 )}
               </div>

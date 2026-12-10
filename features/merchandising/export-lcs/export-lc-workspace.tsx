@@ -19,11 +19,19 @@ import { DeletedExportLcsSection, type DeletedExportLcActionMode } from "./compo
 import type { ExportLcFilterLoaders } from "./component/export-lc-filters"
 import { ExportLcFormDialog, type ExportLcActions, type ExportLcLookups } from "./component/export-lc-form-dialog"
 import { ExportLcLinesDialog } from "./component/export-lc-lines-dialog"
-import { emptyStepValues, LcEmptyState, LcStepDialog, type LcStepKind, type LcStepValues } from "./component/lc-common"
+import {
+  emptyStepValues,
+  LcAmendmentEditDialog,
+  LcEmptyState,
+  LcStepDialog,
+  type LcStepKind,
+  type LcStepValues,
+} from "./component/lc-common"
 import {
   changeExportLcStatus,
   createExportLc,
   deleteExportLc,
+  downloadAttachment,
   fetchExportLc,
   fetchExportLcPoLines,
   fetchExportLcs,
@@ -38,10 +46,16 @@ import {
   loadStyleOptions as loadStyles,
   permanentlyDeleteExportLc,
   restoreExportLc,
+  saveBlob,
   updateExportLc,
+  updateExportLcAmendment,
+  uploadFile,
   type ApiContext,
 } from "./export-lc.api"
 import {
+  amendmentEditBody,
+  amendmentEditErrors,
+  amendmentToEditValues,
   buildExportLcPayload,
   EMPTY_FILTERS,
   emptyFormValues,
@@ -58,6 +72,9 @@ import {
   type ExportLcPoLine,
   type ExportLcRecord,
   type ExportLcStatus,
+  type LcAmendment,
+  type LcAmendmentEditValues,
+  type LcFile,
   type PaginationMeta,
 } from "./export-lc.types"
 
@@ -176,6 +193,11 @@ export function ExportLcWorkspace({ apiUrl }: { apiUrl: string }) {
   const [statusWorking, setStatusWorking] = useState(false)
   const [statusError, setStatusError] = useState("")
 
+  const [amendmentEdit, setAmendmentEdit] = useState<{ lcId: string; row: LcAmendment } | null>(null)
+  const [amendmentEditValues, setAmendmentEditValues] = useState<LcAmendmentEditValues>({ reason: "", date: "", file: null })
+  const [amendmentEditWorking, setAmendmentEditWorking] = useState(false)
+  const [amendmentEditError, setAmendmentEditError] = useState("")
+
   const [deleteTarget, setDeleteTarget] = useState<Target | null>(null)
   const [deleteWorking, setDeleteWorking] = useState(false)
   const [recentlyDeleted, setRecentlyDeleted] = useState<Target | null>(null)
@@ -232,6 +254,7 @@ export function ExportLcWorkspace({ apiUrl }: { apiUrl: string }) {
     setEditorSubmitting(false)
     setEditingId(null)
     setLinesPickerOpen(false)
+    setAmendmentEdit(null)
   }, [])
 
   useEffect(() => {
@@ -425,7 +448,13 @@ export function ExportLcWorkspace({ apiUrl }: { apiUrl: string }) {
         toast.success(`Export L/C ${created.elcNo ?? created.lcNo ?? ""} created successfully.`)
       } else if (editingId) {
         await updateExportLc(ctx, editingId, payload)
-        toast.success(amending ? "Export L/C amended successfully." : "Export L/C updated successfully.")
+        toast.success(
+          !amending
+            ? "Export L/C updated successfully."
+            : editorValues.entryType === "CORRECTION"
+              ? "Export L/C corrected successfully."
+              : "Export L/C amended successfully.",
+        )
       }
       triggerRefresh()
       if (editorSessionRef.current !== session || !id) return
@@ -442,6 +471,57 @@ export function ExportLcWorkspace({ apiUrl }: { apiUrl: string }) {
       toast.error(message)
     } finally {
       if (editorSessionRef.current === session) setEditorSubmitting(false)
+    }
+  }
+
+  // ---------- bank notices and history rows ----------
+
+  async function uploadNotice(file: File): Promise<LcFile> {
+    const uploaded = await uploadFile(ctx, file)
+    if (!uploaded?.id) throw new Error("The file was uploaded, but the API did not return it.")
+    return { id: String(uploaded.id), name: uploaded.fileName || file.name }
+  }
+
+  async function downloadNotice(file: LcFile) {
+    try {
+      saveBlob(await downloadAttachment(ctx, file.id), file.name || "bank-notice")
+    } catch (caught) {
+      reportError(caught, "The file could not be downloaded.")
+    }
+  }
+
+  function openAmendmentEdit(row: LcAmendment) {
+    if (!editingId) return
+    setAmendmentEdit({ lcId: editingId, row })
+    setAmendmentEditValues(amendmentToEditValues(row))
+    setAmendmentEditError("")
+  }
+
+  /** Saves a history row; only the editor's history and status are refreshed, so unsaved form edits stay. */
+  async function saveAmendmentEdit() {
+    if (!amendmentEdit) return
+    const problems = amendmentEditErrors(amendmentEdit.row, amendmentEditValues)
+    if (problems.length) {
+      setAmendmentEditError(problems.join("\n"))
+      return
+    }
+    if (!readToken()) return
+    setAmendmentEditWorking(true)
+    setAmendmentEditError("")
+    try {
+      const { lcId, row } = amendmentEdit
+      const updated = await updateExportLcAmendment(ctx, lcId, row.id, amendmentEditBody(row, amendmentEditValues))
+      toast.success(row.entryType === "CORRECTION" ? "Correction updated successfully." : "Amendment updated successfully.")
+      setAmendmentEdit(null)
+      if (updated && editingId === lcId) setEditorInfo(recordToFormInfo(updated))
+      triggerRefresh()
+    } catch (caught) {
+      const message = errorMessage(caught, "Unable to save the amendment right now.")
+      if (handleAuthFailure(message)) return
+      setAmendmentEditError(message)
+      toast.error(message)
+    } finally {
+      setAmendmentEditWorking(false)
     }
   }
 
@@ -686,10 +766,27 @@ export function ExportLcWorkspace({ apiUrl }: { apiUrl: string }) {
         onAddLines={() => setLinesPickerOpen(true)}
         actions={editorActions}
         configurationCtx={selectedOrganizationId && !editorReadOnly ? ctx : undefined}
+        onEditAmendment={access?.canUpdate && editorMode === "edit" ? openAmendmentEdit : undefined}
+        onUploadFile={uploadNotice}
+        onDownloadFile={(file) => void downloadNotice(file)}
         onOpenChange={(open) => {
           if (!open) closeEditor()
         }}
         onSubmit={() => void submitEditor()}
+      />
+
+      <LcAmendmentEditDialog
+        row={amendmentEdit?.row ?? null}
+        values={amendmentEditValues}
+        working={amendmentEditWorking}
+        error={amendmentEditError}
+        onValuesChange={setAmendmentEditValues}
+        onOpenChange={(open) => {
+          if (!open) setAmendmentEdit(null)
+        }}
+        onConfirm={() => void saveAmendmentEdit()}
+        onUploadFile={uploadNotice}
+        onDownloadFile={(file) => void downloadNotice(file)}
       />
 
       {linesPickerOpen ? (
