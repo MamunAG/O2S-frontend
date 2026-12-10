@@ -533,7 +533,7 @@ export const MODULE_NAVIGATION: ModuleNavigationItem[] = [
           },
           {
             label: "Orders",
-            href: "/merchandising/production",
+            href: "/merchandising/production/orders",
             children: [
               {
                 label: "Job Entry",
@@ -552,6 +552,18 @@ export const MODULE_NAVIGATION: ModuleNavigationItem[] = [
                 permissionMenuName: "Work Order",
               },
               {
+                label: "Status",
+                href: "/merchandising/production/orders/status",
+                // The page and its API check the O2S menu "Order Status" (OrderStatusEndpoints.menuName).
+                permissionMenuName: "Order Status",
+              },
+            ],
+          },
+          {
+            label: "Samples & Approvals",
+            href: "/merchandising/production/samples-approvals",
+            children: [
+              {
                 label: "Sample Management",
                 href: "/merchandising/production/orders/samples",
                 permissionMenuName: "Sample Management",
@@ -561,6 +573,12 @@ export const MODULE_NAVIGATION: ModuleNavigationItem[] = [
                 href: "/merchandising/production/orders/approvals",
                 permissionMenuName: "Approvals",
               },
+            ],
+          },
+          {
+            label: "Shipping",
+            href: "/merchandising/production/shipping",
+            children: [
               {
                 label: "Shipments",
                 href: "/merchandising/production/orders/shipments",
@@ -573,12 +591,12 @@ export const MODULE_NAVIGATION: ModuleNavigationItem[] = [
                 // The page and its API check the O2S menu "Packing List" (PackingListEndpoints.menuName).
                 permissionMenuName: "Packing List",
               },
-              {
-                label: "Commercial Invoices",
-                href: "/merchandising/production/orders/commercial-invoices",
-                // The page and its API check the O2S menu "Commercial Invoice" (CommercialInvoiceEndpoints.menuName).
-                permissionMenuName: "Commercial Invoice",
-              },
+            ],
+          },
+          {
+            label: "Commercial & L/C",
+            href: "/merchandising/production/commercial",
+            children: [
               {
                 label: "Export LCs",
                 href: "/merchandising/production/orders/export-lcs",
@@ -598,10 +616,21 @@ export const MODULE_NAVIGATION: ModuleNavigationItem[] = [
                 permissionMenuName: "Back to Back LC",
               },
               {
-                label: "Status",
-                href: "/merchandising/production/orders/status",
-                // The page and its API check the O2S menu "Order Status" (OrderStatusEndpoints.menuName).
-                permissionMenuName: "Order Status",
+                label: "Commercial Invoices",
+                href: "/merchandising/production/orders/commercial-invoices",
+                // The page and its API check the O2S menu "Commercial Invoice" (CommercialInvoiceEndpoints.menuName).
+                permissionMenuName: "Commercial Invoice",
+              },
+            ],
+          },
+          {
+            label: "Payments",
+            href: "/merchandising/production/payments",
+            children: [
+              {
+                label: "Buyer Receipts",
+                href: "/merchandising/production/payments/buyer-receipts",
+                permissionMenuName: "Buyer Receipt",
               },
             ],
           },
