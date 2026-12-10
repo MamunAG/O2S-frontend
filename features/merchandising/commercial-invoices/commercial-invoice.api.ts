@@ -11,6 +11,7 @@ export type { ApiContext, LoadParams } from "@/features/merchandising/gmt-costin
 export { loadBuyerOptions, loadStyleOptions, saveBlob } from "@/features/merchandising/gmt-costing/gmt-costing.api"
 export { fileSafe } from "@/features/merchandising/shipments/shipment-papers.api"
 export { loadCurrencyOptions, loadPaymentTermOptions } from "@/features/merchandising/work-orders/work-order.api"
+export { loadInvoiceExportLcOptions } from "@/features/merchandising/export-lcs/export-lc.api"
 
 const ROOT = "/merchandising/commercial-invoice"
 

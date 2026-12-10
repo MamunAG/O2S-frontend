@@ -580,6 +580,24 @@ export const MODULE_NAVIGATION: ModuleNavigationItem[] = [
                 permissionMenuName: "Commercial Invoice",
               },
               {
+                label: "Export LCs",
+                href: "/merchandising/production/orders/export-lcs",
+                // The page and its API check the O2S menu "Export LC" (ExportLcEndpoints.menuName).
+                permissionMenuName: "Export LC",
+              },
+              {
+                label: "Proforma Invoices",
+                href: "/merchandising/production/orders/proforma-invoices",
+                // The page and its API check the O2S menu "Proforma Invoice" (ProformaInvoiceEndpoints.menuName).
+                permissionMenuName: "Proforma Invoice",
+              },
+              {
+                label: "Back to Back LCs",
+                href: "/merchandising/production/orders/back-to-back-lcs",
+                // The page and its API check the O2S menu "Back to Back LC" (BackToBackLcEndpoints.menuName).
+                permissionMenuName: "Back to Back LC",
+              },
+              {
                 label: "Status",
                 href: "/merchandising/production/orders/status",
                 // The page and its API check the O2S menu "Order Status" (OrderStatusEndpoints.menuName).

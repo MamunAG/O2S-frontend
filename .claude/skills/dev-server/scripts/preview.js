@@ -42,7 +42,7 @@ const answers = {
     defaultFactoryId: FACTORY,
     factories: [{ id: FACTORY, name: "Gazipur Unit 1", displayName: "Gazipur Unit 1", code: "GZ1" }],
   },
-  "/notifications": { items: [], unreadCount: 0, pageNumber: 1, pageSize: 10, totalItems: 0, totalPages: 0 },
+  "/notifications": { data: [], unreadCount: 0, pageNumber: 1, pageSize: 10, totalItems: 0, totalPages: 0 },
   "/paginated-list": emptyPage,
   "/select-options": [],
   ...(args.fixtures ? JSON.parse(fs.readFileSync(args.fixtures, "utf8")) : {}),
