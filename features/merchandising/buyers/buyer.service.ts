@@ -1,3 +1,4 @@
+import { commissionRatePayload } from "@/features/merchandising/commission/component/commission-rate-fields"
 import type {
   ApiResponse,
   BuyerFilterValues,
@@ -81,6 +82,8 @@ function buildBuyerPayload(payload: BuyerFormValues) {
     address: optionalString(payload.address),
     remarks: optionalString(payload.remarks),
     isActive: payload.isActive,
+    // Sent on every save: an update replaces the whole buyer, so leaving them out would clear the rate.
+    ...commissionRatePayload(payload, false),
   }
 }
 

@@ -77,6 +77,7 @@ import {
   type JobStyleSizesSource,
 } from "./job-style-sizes-dialog"
 import { AppDatePicker } from "@/components/app-date-picker"
+import { CommissionRateFields } from "@/features/merchandising/commission/component/commission-rate-fields"
 import { appGridCell } from "@/components/app-grid-keyboard"
 import { AppGridTable, AppGridTh, type AppGridColumn } from "@/components/app-grid-column-resize"
 
@@ -2057,7 +2058,19 @@ export function JobFormDialog({
                         <CardHeader className={APP_FORM_SECTION_HEADER_CLASS}>
                           <CardTitle className="text-sm">Status</CardTitle>
                         </CardHeader>
-                        <CardContent className="px-3 pb-3 sm:px-4">
+                        <CardContent className="space-y-3 px-3 pb-3 sm:px-4">
+                          <div className="space-y-1">
+                            <CommissionRateFields
+                              idPrefix="job-field-"
+                              forJob
+                              values={{ commissionType: values.commissionType, commissionRate: values.commissionRate, commissionPaidBy: values.commissionPaidBy }}
+                              onChange={(next) => onValuesChange({ ...values, ...next })}
+                              controlClassName={JOB_DIALOG_INPUT_CLASS}
+                            />
+                            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                              কমিশন: সাধারণত বায়ারের রেট লাগে; এই জবে আলাদা রেট বা কমিশন নেই (No commission) দিতে চাইলে এখানে বদলান।
+                            </p>
+                          </div>
                           <div className="rounded-lg border border-slate-200 bg-slate-50/80 p-4 dark:border-white/10 dark:bg-white/[0.03]">
                             <div className="flex items-center justify-between gap-4">
                               <div>

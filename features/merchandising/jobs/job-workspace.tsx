@@ -4,6 +4,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { Loader2, Search, Trash2, Undo2 } from "lucide-react"
 import { toast } from "sonner"
 
+import { commissionRateProblem, commissionRateValues } from "@/features/merchandising/commission/component/commission-rate-fields"
+
 import type { AppComboboxLoadParams, AppComboboxOption } from "@/components/app-combobox"
 import { DocumentNumberFormatPopover } from "@/components/app-document-number-format"
 import { ModulePageHeader } from "@/components/module-page-header"
@@ -90,6 +92,9 @@ const DEFAULT_FORM_VALUES: JobFormValues = {
   totalPoQty: "0",
   poReceiveDate: "",
   isActive: true,
+  commissionType: "",
+  commissionRate: "",
+  commissionPaidBy: "BUYER",
   jobDetails: [],
 }
 
@@ -184,6 +189,8 @@ function normalizeJobFormErrors(values: JobFormValues): JobFormError[] {
   if (!values.factoryId.trim()) errors.push({ section: "basic-info", message: "Factory is required." })
   if (!values.buyerId.trim()) errors.push({ section: "basic-info", message: "Buyer is required." })
   if (values.jobDetails.length === 0) errors.push({ section: "details", message: "At least one PO detail row is required." })
+  const commissionProblem = commissionRateProblem(values)
+  if (commissionProblem) errors.push({ section: "status", message: commissionProblem })
   values.jobDetails.forEach((detail, index) => {
     if (!detail.pono.trim()) errors.push({ section: "details", message: `Row ${index + 1}: PO number is required.` })
     if (!detail.styleId.trim()) errors.push({ section: "details", message: `Row ${index + 1}: Style is required.` })
@@ -756,6 +763,7 @@ export function JobWorkspace({ apiUrl }: { apiUrl: string }) {
         totalPoQty: String(record.totalPoQty ?? 0),
         poReceiveDate: record.poReceiveDate ? String(record.poReceiveDate).slice(0, 10) : "",
         isActive: record.isActive !== false,
+        ...commissionRateValues(record),
         jobDetails: (record.jobDetails ?? []).map(detailToFormValue),
       })
       setEditorJobNo(record.jobNo ?? "")

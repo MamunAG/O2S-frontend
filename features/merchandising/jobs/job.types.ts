@@ -101,6 +101,10 @@ export type JobRecord = {
   totalPoQty?: number | null
   poReceiveDate?: string | null
   isActive?: boolean
+  /** Commission override (backlog M-17): null = the buyer's, NONE, PERCENT, PER_PIECE. */
+  commissionType?: string | null
+  commissionRate?: number | null
+  commissionPaidBy?: string | null
   jobDetails?: JobDetailRecord[]
   created_by_id?: string | null
   updated_by_id?: string | null
@@ -153,6 +157,10 @@ export type JobFormValues = {
   totalPoQty: string
   poReceiveDate: string
   isActive: boolean
+  /** "" = the buyer's rate; see CommissionRateFields. */
+  commissionType: string
+  commissionRate: string
+  commissionPaidBy: string
   jobDetails: JobDetailFormValues[]
 }
 
