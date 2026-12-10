@@ -95,6 +95,11 @@ export type CommercialInvoiceRecord = {
   adjustmentAmount: number
   netAmount: number
   amountInWords?: string | null
+  /** Buyer receipts: received, received + deductions, what is still owed (ISSUED only), their numbers. */
+  receivedAmount?: number | null
+  settledAmount?: number | null
+  outstandingAmount?: number | null
+  receiptNos?: string | null
   poNos?: string | null
   styleNos?: string | null
   details: CommercialInvoiceLine[]
@@ -118,6 +123,8 @@ export type CommercialInvoiceFilterValues = {
   status: string
   fromInvoiceDate: string
   toInvoiceDate: string
+  /** "true" = issued invoices with money still owed; "" = all. */
+  outstandingOnly: string
 }
 
 export const EMPTY_FILTERS: CommercialInvoiceFilterValues = {
@@ -130,6 +137,7 @@ export const EMPTY_FILTERS: CommercialInvoiceFilterValues = {
   status: "",
   fromInvoiceDate: "",
   toInvoiceDate: "",
+  outstandingOnly: "",
 }
 
 /** A line of the form: the shipment's pieces (read only) with the price and description typed. */
@@ -199,6 +207,10 @@ export type CommercialInvoiceFormInfo = {
   grossWeight: number | null
   cbm: number | null
   amountInWords: string
+  receivedAmount: number
+  settledAmount: number
+  outstandingAmount: number
+  receiptNos: string
 }
 
 export type CommercialInvoiceAccessRules = {
@@ -347,6 +359,10 @@ export function recordToFormInfo(record: CommercialInvoiceRecord): CommercialInv
     grossWeight: record.grossWeight ?? null,
     cbm: record.cbm ?? null,
     amountInWords: record.amountInWords ?? "",
+    receivedAmount: record.receivedAmount ?? 0,
+    settledAmount: record.settledAmount ?? 0,
+    outstandingAmount: record.outstandingAmount ?? 0,
+    receiptNos: record.receiptNos ?? "",
   }
 }
 

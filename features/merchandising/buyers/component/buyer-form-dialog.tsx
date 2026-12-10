@@ -26,6 +26,11 @@ import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
 import { useIsMobile } from "@/hooks/use-mobile"
 
+import {
+  commissionRateProblem,
+  CommissionRateFields,
+} from "@/features/merchandising/commission/component/commission-rate-fields"
+
 import type { BuyerFormValues } from "../buyer.types"
 
 type BuyerFormProps = {
@@ -44,9 +49,9 @@ type BuyerFormProps = {
 
 type BuyerFormDialogProps = BuyerFormProps & { open: boolean }
 
-type TextFieldName = Exclude<keyof BuyerFormValues, "countryId" | "isActive">
+type TextFieldName = Exclude<keyof BuyerFormValues, "countryId" | "isActive" | "commissionType" | "commissionRate" | "commissionPaidBy">
 
-type ValidationError = { field: TextFieldName; label: string; message: string }
+type ValidationError = { field: TextFieldName | "commissionRate"; label: string; message: string }
 
 const MOBILE_MAX_SUMMARY_ERRORS = 3
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+$/
@@ -80,6 +85,9 @@ function validateBuyer(values: BuyerFormValues) {
       errors.push({ field: name, label, message: "Please enter a valid email address." })
     }
   }
+
+  const commissionProblem = commissionRateProblem(values)
+  if (commissionProblem) errors.push({ field: "commissionRate", label: "Commission", message: commissionProblem })
 
   return errors
 }
@@ -133,7 +141,7 @@ function BuyerForm({
   const errors = saveTried && !loading ? validateBuyer(draft) : []
   const visibleErrors = isMobile ? errors.slice(0, MOBILE_MAX_SUMMARY_ERRORS) : errors
   const hiddenErrorCount = errors.length - visibleErrors.length
-  const errorOf = (name: TextFieldName) => errors.find((entry) => entry.field === name)?.message
+  const errorOf = (name: ValidationError["field"]) => errors.find((entry) => entry.field === name)?.message
 
   function update<K extends keyof BuyerFormValues>(key: K, value: BuyerFormValues[K]) {
     onValuesChange({ ...draft, [key]: value })
@@ -318,6 +326,20 @@ function BuyerForm({
                   aria-invalid={Boolean(errorOf("remarks"))}
                 />
                 <FieldErrorMessage message={errorOf("remarks")} />
+              </div>
+
+              <div className="space-y-2">
+                <CommissionRateFields
+                  idPrefix="buyer-field-"
+                  values={{ commissionType: draft.commissionType, commissionRate: draft.commissionRate, commissionPaidBy: draft.commissionPaidBy }}
+                  onChange={(next) => onValuesChange({ ...draft, ...next })}
+                  disabled={disabled}
+                  labelClassName="text-sm font-medium"
+                />
+                <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                  বায়ারের কমিশন: ইনভয়েস মূল্যের শতাংশ বা প্রতি পিসে নির্দিষ্ট অঙ্ক; কে দেবে (বায়ার নাকি ফ্যাক্টরি)। কোনো জবে আলাদা রেট দেওয়া যায়।
+                </p>
+                <FieldErrorMessage message={errorOf("commissionRate")} />
               </div>
 
               <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-4 dark:border-white/10 dark:bg-white/3">

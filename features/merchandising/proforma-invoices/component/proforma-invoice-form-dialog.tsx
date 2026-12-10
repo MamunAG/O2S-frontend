@@ -135,6 +135,7 @@ export function ProformaInvoiceFormDialog({
   const totals = piTotals(values)
   const currency = linesCurrency(values) || info?.currencyCode || ""
   const onBtb = Boolean(info?.backToBackLcId)
+  const paid = Boolean(info?.paymentNos)
 
   function update<K extends keyof ProformaInvoiceFormValues>(key: K, value: ProformaInvoiceFormValues[K]) {
     onValuesChange((current) => ({ ...current, [key]: value }))
@@ -205,7 +206,9 @@ export function ProformaInvoiceFormDialog({
     ? "সাপ্লায়ারের পাঠানো PI লিখুন: সাপ্লায়ার, তার PI নম্বর ও তারিখ, তারপর Add work order lines দিয়ে তাকে দেওয়া ওয়ার্ক অর্ডারের লাইন যোগ করুন। পরিমাণ ওয়ার্ক অর্ডারের balance ছাড়াতে পারবে না; সব লাইন এক কারেন্সিতে।"
     : onBtb
       ? "এই PI একটি চালু ব্যাক-টু-ব্যাক L/C-তে আছে, তাই বদলানো বা মুছে ফেলা যাবে না। বদলাতে আগে L/C থেকে সরান বা L/C বাতিল করুন।"
-      : readOnly
+      : paid
+        ? `এই PI-তে সাপ্লায়ার পেমেন্ট (${info?.paymentNos}) আছে, তাই বদলানো বা মুছে ফেলা যাবে না। বদলাতে আগে পেমেন্ট থেকে সরান।`
+        : readOnly
         ? "এই PI শুধু দেখা যাবে; এখানে কিছু পরিবর্তন করা যাবে না।"
         : "PI বদলানো যাবে যতক্ষণ কোনো ব্যাক-টু-ব্যাক L/C এটি নেয়নি। পরিমাণ ওয়ার্ক অর্ডারের balance ছাড়াতে পারবে না।"
 
@@ -336,6 +339,21 @@ export function ProformaInvoiceFormDialog({
                             )}
                           </div>
                         </div>
+                      ) : null}
+                      {isEdit && info ? (
+                        <>
+                          <ReadOnlyField label="Paid" value={`${currency ? `${currency} ` : ""}${formatMoney(info.paidAmount)}`} />
+                          <ReadOnlyField label="Payable" value={`${currency ? `${currency} ` : ""}${formatMoney(info.payableAmount)}`} />
+                          <div className={FIELD_CLASS}>
+                            <div className="flex items-center gap-1">
+                              <FieldLabel>Supplier Payments</FieldLabel>
+                              <AppListPageLink href="/merchandising/production/payments/supplier-payments" label="supplier payment" className={LINK_CLASS} />
+                            </div>
+                            <div className={READ_ONLY_FIELD_CLASS} title={info.paymentNos || undefined}>
+                              <span className="truncate">{info.paymentNos || "None yet"}</span>
+                            </div>
+                          </div>
+                        </>
                       ) : null}
                     </CardContent>
                   </Card>

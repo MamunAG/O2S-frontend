@@ -180,11 +180,13 @@ export function ActiveExportLcsSection({
     },
     {
       id: "usage",
-      header: () => <span className="block text-right">BTB / Invoiced</span>,
+      header: () => <span className="block text-right">BTB / Invoiced · Realised</span>,
       cell: ({ row }) => (
         <div className="text-right">
           <p className="whitespace-nowrap text-xs tabular-nums text-slate-700 dark:text-slate-200">{formatMoney(row.original.btbUsedAmount)}</p>
-          <p className="whitespace-nowrap text-[11px] tabular-nums text-slate-500 dark:text-slate-400">{formatMoney(row.original.invoicedAmount)}</p>
+          <p className="whitespace-nowrap text-[11px] tabular-nums text-slate-500 dark:text-slate-400">
+            {formatMoney(row.original.invoicedAmount)} · <span className="text-emerald-700 dark:text-emerald-300">{formatMoney(row.original.receivedAmount ?? 0)}</span>
+          </p>
         </div>
       ),
     },
@@ -281,7 +283,7 @@ export function ActiveExportLcsSection({
             </p>
             <p>PO: {record.poNos || "-"} · Style: {record.styleNos || "-"}</p>
             <p>
-              Value {lcMoney(record, record.lcValue)} · BTB {formatMoney(record.btbUsedAmount)} · Invoiced {formatMoney(record.invoicedAmount)}
+              Value {lcMoney(record, record.lcValue)} · BTB {formatMoney(record.btbUsedAmount)} · Invoiced {formatMoney(record.invoicedAmount)} · Realised {formatMoney(record.receivedAmount ?? 0)}
             </p>
             <AppAuditLines record={record} />
           </div>

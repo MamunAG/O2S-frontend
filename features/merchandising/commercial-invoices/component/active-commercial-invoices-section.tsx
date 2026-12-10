@@ -69,14 +69,17 @@ export function InvoiceStatusBadge({ status, className }: { status?: string | nu
   )
 }
 
-/** What the user may do with an invoice: a draft is edited, issued and deleted; an issued one only reopened. */
-export function invoiceSteps(record: Pick<CommercialInvoiceRecord, "status" | "shipmentStatus">, access: CommercialInvoiceAccessRules) {
+/**
+ * What the user may do with an invoice: a draft is edited, issued and deleted; an issued one only reopened, and not
+ * while a buyer receipt settles it (the API's 409).
+ */
+export function invoiceSteps(record: Pick<CommercialInvoiceRecord, "status" | "shipmentStatus" | "receiptNos">, access: CommercialInvoiceAccessRules) {
   const draft = record.status !== "ISSUED"
   const shipmentLive = record.shipmentStatus !== "CANCELLED"
   return {
     edit: access.canUpdate && draft && shipmentLive,
     issue: access.canUpdate && draft && shipmentLive,
-    reopen: access.canUpdate && !draft,
+    reopen: access.canUpdate && !draft && !record.receiptNos,
     delete: access.canDelete && draft,
   }
 }
@@ -219,6 +222,23 @@ export function ActiveCommercialInvoicesSection({
       ),
     },
     {
+      id: "payment",
+      header: () => <span className="block text-right">Received / Outstanding</span>,
+      cell: ({ row }) => {
+        const record = row.original
+        if (record.status !== "ISSUED") return <span className="block text-right text-xs text-slate-400">-</span>
+        const outstanding = record.outstandingAmount ?? 0
+        return (
+          <div className="text-right" title={record.receiptNos ? `Receipts: ${record.receiptNos}` : "No buyer receipt yet"}>
+            <p className="whitespace-nowrap text-xs tabular-nums text-emerald-700 dark:text-emerald-300">{money(record, record.receivedAmount ?? 0)}</p>
+            <p className={cn("whitespace-nowrap text-[11px] tabular-nums", outstanding > 0 ? "text-amber-700 dark:text-amber-300" : "text-slate-500 dark:text-slate-400")}>
+              {outstanding > 0 ? `Due ${money(record, outstanding)}` : "Settled"}
+            </p>
+          </div>
+        )
+      },
+    },
+    {
       id: "status",
       header: "Status",
       cell: ({ row }) => <InvoiceStatusBadge status={row.original.status} />,
@@ -309,6 +329,11 @@ export function ActiveCommercialInvoicesSection({
             <p>
               {formatQty(record.totalQuantity)} pcs · Net {money(record, record.netAmount)}
             </p>
+            {record.status === "ISSUED" ? (
+              <p>
+                Received {money(record, record.receivedAmount ?? 0)} · {(record.outstandingAmount ?? 0) > 0 ? `Due ${money(record, record.outstandingAmount ?? 0)}` : "Settled"}
+              </p>
+            ) : null}
             <AppAuditLines record={record} />
           </div>
         </article>

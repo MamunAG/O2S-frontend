@@ -51,14 +51,17 @@ type ActiveBackToBackLcsSectionProps = RowActionHandlers & {
 const PINNED_ACTIONS_CLASS =
   "sticky right-0 z-10 h-8 w-12 border-l border-slate-200/70 bg-white py-1 dark:border-white/10 dark:bg-slate-950"
 
-/** What the user may do with a back to back L/C in its status (the API refuses the rest with a 409). */
-export function backToBackLcSteps(record: Pick<BackToBackLcRecord, "status">, access: BackToBackLcAccessRules) {
+/**
+ * What the user may do with a back to back L/C in its status (the API refuses the rest with a 409). One whose PIs are
+ * paid on is not cancelled.
+ */
+export function backToBackLcSteps(record: Pick<BackToBackLcRecord, "status" | "paidAmount">, access: BackToBackLcAccessRules) {
   const status = record.status || "DRAFT"
   return {
     edit: access.canUpdate && (status === "DRAFT" || status === "OPENED"),
     open: access.canUpdate && status === "DRAFT",
     close: access.canUpdate && status === "OPENED",
-    cancel: access.canUpdate && (status === "DRAFT" || status === "OPENED"),
+    cancel: access.canUpdate && (status === "DRAFT" || status === "OPENED") && !(record.paidAmount ?? 0),
     reopen: access.canUpdate && (status === "CLOSED" || status === "CANCELLED"),
     delete: access.canDelete && status === "DRAFT",
   }
@@ -166,9 +169,12 @@ export function ActiveBackToBackLcsSection({
     },
     {
       id: "value",
-      header: () => <span className="block text-right">L/C Value</span>,
+      header: () => <span className="block text-right">L/C Value / Paid</span>,
       cell: ({ row }) => (
-        <span className="block whitespace-nowrap text-right text-xs font-semibold tabular-nums text-slate-800 dark:text-slate-100">{btbMoney(row.original, row.original.lcValue)}</span>
+        <div className="text-right">
+          <p className="whitespace-nowrap text-xs font-semibold tabular-nums text-slate-800 dark:text-slate-100">{btbMoney(row.original, row.original.lcValue)}</p>
+          <p className="whitespace-nowrap text-[11px] tabular-nums text-emerald-700 dark:text-emerald-300">Paid {formatMoney(row.original.paidAmount ?? 0)}</p>
+        </div>
       ),
     },
     {
@@ -261,7 +267,7 @@ export function ActiveBackToBackLcsSection({
             <p>Export L/C: {record.exportLcNo || "-"} · {record.buyerName || "-"}</p>
             <p>PIs: {record.piNos || "-"}</p>
             <p>
-              Value {btbMoney(record, record.lcValue)} · Expiry {formatDay(record.expiryDate)}
+              Value {btbMoney(record, record.lcValue)} · Paid {formatMoney(record.paidAmount ?? 0)} · Expiry {formatDay(record.expiryDate)}
             </p>
             <AppAuditLines record={record} />
           </div>

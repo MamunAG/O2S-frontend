@@ -24,6 +24,8 @@ import { fetchCurrentMenuPermission } from "@/features/iam/menu-permissions/menu
 import { endSession, parseStoredAuthUser } from "@/lib/auth-session"
 import { readSelectedOrganizationId, SELECTED_ORGANIZATION_CHANGED_EVENT } from "@/lib/organization-selection"
 
+import { commissionRateValues } from "@/features/merchandising/commission/component/commission-rate-fields"
+
 import { ActiveBuyersSection, EmptyState } from "./component/active-buyers-section"
 import { BuyerFormDialog } from "./component/buyer-form-dialog"
 import { DeletedBuyersSection, type DeletedBuyerActionMode } from "./component/deleted-buyers-section"
@@ -426,6 +428,7 @@ export function BuyerWorkspace({ apiUrl }: { apiUrl: string }) {
         address: rec.address ?? "",
         remarks: rec.remarks ?? "",
         isActive: rec.isActive !== false,
+        ...commissionRateValues(rec),
       })
       setEditorCountry(rec.country?.id ? { value: rec.country.id, label: rec.country.name ?? "" } : null)
     } catch (caught) {

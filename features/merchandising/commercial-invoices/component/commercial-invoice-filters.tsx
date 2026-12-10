@@ -149,6 +149,18 @@ export function CommercialInvoiceFilters({
         },
         day("fromInvoiceDate", "Invoice Date From"),
         day("toInvoiceDate", "Invoice Date To"),
+        {
+          id: `${idPrefix}outstandingOnly`,
+          label: "Payment",
+          kind: "select",
+          value: filters.outstandingOnly || ALL_VALUE,
+          placeholder: "All invoices",
+          options: [
+            { value: ALL_VALUE, label: "All invoices" },
+            { value: "true", label: "Outstanding only" },
+          ],
+          onValueChange: (value) => onFilterChange({ ...filters, outstandingOnly: value === ALL_VALUE ? "" : value }),
+        },
       ]}
       debounceMs={FILTER_DEBOUNCE_MS}
       onReset={onReset}

@@ -188,6 +188,8 @@ export type ExportLcRecord = {
   invoicedQuantity: number
   balanceAmount: number
   invoiceCount: number
+  /** Realised: buyer receipts on the commercial invoices that picked this L/C. */
+  receivedAmount?: number | null
   jobNos?: string | null
   poNos?: string | null
   styleNos?: string | null
@@ -303,6 +305,7 @@ export type ExportLcFormInfo = {
   invoicedAmount: number
   invoicedQuantity: number
   invoiceCount: number
+  receivedAmount: number
   amendments: LcAmendment[]
 }
 
@@ -468,6 +471,7 @@ export function recordToFormInfo(record: ExportLcRecord): ExportLcFormInfo {
     invoicedAmount: record.invoicedAmount ?? 0,
     invoicedQuantity: record.invoicedQuantity ?? 0,
     invoiceCount: record.invoiceCount ?? 0,
+    receivedAmount: record.receivedAmount ?? 0,
     amendments: record.amendments ?? [],
   }
 }

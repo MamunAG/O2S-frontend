@@ -1,3 +1,4 @@
+import { commissionRatePayload } from "@/features/merchandising/commission/component/commission-rate-fields"
 import type { ApiResponse, JobAiAssistResult, JobFilterValues, JobFormValues, JobNumberSummary, JobPoSummaryResult, JobPoUploadReport, JobPoUploadVerified, JobRecord, NextJobNumber, PaginatedResponse } from "./job.types"
 import type { AiAssistMasterDataMatches } from "./component/job-ai-assist.store"
 
@@ -89,6 +90,8 @@ function buildJobPayload(values: JobFormValues) {
     totalPoQty: normalizeNumber(values.totalPoQty),
     poReceiveDate: optionalString(values.poReceiveDate),
     isActive: values.isActive,
+    // Sent on every save: an update replaces the whole job, so leaving them out would clear the override.
+    ...commissionRatePayload(values, true),
     jobDetails: values.jobDetails.map((detail) => ({
       pono: detail.pono.trim(),
       styleId: detail.styleId.trim(),

@@ -632,6 +632,22 @@ export const MODULE_NAVIGATION: ModuleNavigationItem[] = [
                 href: "/merchandising/production/payments/buyer-receipts",
                 permissionMenuName: "Buyer Receipt",
               },
+              {
+                label: "Supplier Payments",
+                href: "/merchandising/production/payments/supplier-payments",
+                permissionMenuName: "Supplier Payment",
+              },
+              {
+                label: "Commission Statement",
+                href: "/merchandising/production/payments/commission-statement",
+                // The statement and the receipts both check the O2S menu "Commission" (CommissionEndpoints.menuName).
+                permissionMenuName: "Commission",
+              },
+              {
+                label: "Commission Receipts",
+                href: "/merchandising/production/payments/commission-receipts",
+                permissionMenuName: "Commission",
+              },
             ],
           },
           {

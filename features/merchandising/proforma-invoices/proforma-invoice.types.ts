@@ -58,6 +58,10 @@ export type ProformaInvoiceRecord = {
   backToBackLcId?: string | null
   backToBackLcNo?: string | null
   backToBackLcStatus?: string | null
+  /** Supplier payments: paid so far, what is left to pay, their numbers. */
+  paidAmount?: number | null
+  payableAmount?: number | null
+  paymentNos?: string | null
   woNos?: string | null
   jobNos?: string | null
   details: ProformaInvoiceLine[]
@@ -143,6 +147,9 @@ export type ProformaInvoiceFormInfo = {
   backToBackLcId: string
   backToBackLcNo: string
   backToBackLcStatus: string
+  paidAmount: number
+  payableAmount: number
+  paymentNos: string
 }
 
 export type ProformaInvoiceAccessRules = {
@@ -255,6 +262,9 @@ export function recordToFormInfo(record: ProformaInvoiceRecord): ProformaInvoice
     backToBackLcId: record.backToBackLcId ?? "",
     backToBackLcNo: record.backToBackLcNo ?? "",
     backToBackLcStatus: record.backToBackLcStatus ?? "",
+    paidAmount: record.paidAmount ?? 0,
+    payableAmount: record.payableAmount ?? 0,
+    paymentNos: record.paymentNos ?? "",
   }
 }
 
@@ -307,5 +317,6 @@ export function piLabel(record?: Pick<ProformaInvoiceRecord, "supplierPiNo" | "p
   return record?.supplierPiNo?.trim() || record?.piNo?.trim() || "this proforma invoice"
 }
 
-/** A PI on a live back-to-back L/C does not change (the API answers 409). */
-export const isLocked = (record: Pick<ProformaInvoiceRecord, "backToBackLcId">) => Boolean(record.backToBackLcId)
+/** A PI on a live back-to-back L/C, or that a supplier payment refers to, does not change (the API answers 409). */
+export const isLocked = (record: Pick<ProformaInvoiceRecord, "backToBackLcId" | "paymentNos">) =>
+  Boolean(record.backToBackLcId) || Boolean(record.paymentNos)

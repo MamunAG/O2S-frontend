@@ -542,7 +542,7 @@ export function CommercialInvoiceWorkspace({ apiUrl }: { apiUrl: string }) {
   const editorTarget: Target | null = editingId && editorInfo ? { id: editingId, invoiceNo: editorInfo.invoiceNo, status: editorInfo.status } : null
   const editorActions: CommercialInvoiceActions = (() => {
     if (!editorTarget || !editorInfo || !access || editorLoading) return {}
-    const steps = invoiceSteps({ status: editorInfo.status, shipmentStatus: editorInfo.shipmentStatus }, access)
+    const steps = invoiceSteps({ status: editorInfo.status, shipmentStatus: editorInfo.shipmentStatus, receiptNos: editorInfo.receiptNos }, access)
     return {
       onIssue: steps.issue ? () => openStatusStep("issue", editorTarget) : undefined,
       onReopen: steps.reopen ? () => openStatusStep("reopen", editorTarget) : undefined,

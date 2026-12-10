@@ -41,6 +41,10 @@ export type BuyerRecord = {
   address?: string | null
   remarks?: string | null
   isActive?: boolean
+  /** Commission (backlog M-17): PERCENT / PER_PIECE, null = none. */
+  commissionType?: string | null
+  commissionRate?: number | null
+  commissionPaidBy?: string | null
   country?: CountrySummary | null
   created_by_id?: string | null
   updated_by_id?: string | null
@@ -70,6 +74,10 @@ export type BuyerFormValues = {
   address: string
   remarks: string
   isActive: boolean
+  /** "" = no commission; see CommissionRateFields. */
+  commissionType: string
+  commissionRate: string
+  commissionPaidBy: string
 }
 
 /** What the user may do on the Buyer Setup menu. */
@@ -96,4 +104,7 @@ export const EMPTY_FORM_VALUES: BuyerFormValues = {
   address: "",
   remarks: "",
   isActive: true,
+  commissionType: "",
+  commissionRate: "",
+  commissionPaidBy: "BUYER",
 }

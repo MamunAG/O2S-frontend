@@ -76,6 +76,8 @@ export type BackToBackLcRecord = {
   btbLimitAmount: number
   otherBtbAmount: number
   availableAmount: number
+  /** Supplier payments on its PIs (BTB_LC_MATURITY and others). */
+  paidAmount?: number | null
   piNos?: string | null
   details: BackToBackLcPi[]
   amendments: LcAmendment[]
@@ -175,6 +177,7 @@ export type BackToBackLcFormInfo = {
   cancelReason: string
   amendmentNo: number
   amendments: LcAmendment[]
+  paidAmount: number
 }
 
 export type BackToBackLcAccessRules = {
@@ -260,6 +263,7 @@ export function recordToFormInfo(record: BackToBackLcRecord): BackToBackLcFormIn
     cancelReason: record.cancelReason ?? "",
     amendmentNo: record.amendmentNo ?? 0,
     amendments: record.amendments ?? [],
+    paidAmount: record.paidAmount ?? 0,
   }
 }
 
