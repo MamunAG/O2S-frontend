@@ -6,6 +6,7 @@ import type { ColumnDef } from "@tanstack/react-table"
 
 import { APP_AUDIT_COLUMN_CLASS_NAMES, appAuditColumns, AppAuditLines } from "@/components/app-audit-columns"
 import { AppDataSection } from "@/components/app-data-section"
+import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
@@ -160,6 +161,22 @@ export function ActiveProformaInvoicesSection({
       ),
     },
     {
+      id: "payment",
+      header: () => <span className="block text-right">Paid / Payable</span>,
+      cell: ({ row }) => {
+        const record = row.original
+        const payable = record.payableAmount ?? 0
+        return (
+          <div className="text-right" title={record.paymentNos ? `Payments: ${record.paymentNos}` : "No supplier payment yet"}>
+            <p className="whitespace-nowrap text-xs tabular-nums text-emerald-700 dark:text-emerald-300">{piMoney(record, record.paidAmount ?? 0)}</p>
+            <p className={cn("whitespace-nowrap text-[11px] tabular-nums", payable > 0 ? "text-amber-700 dark:text-amber-300" : "text-slate-500 dark:text-slate-400")}>
+              {payable > 0 ? `Due ${piMoney(record, payable)}` : "Paid"}
+            </p>
+          </div>
+        )
+      },
+    },
+    {
       id: "btb",
       header: "Back to Back L/C",
       cell: ({ row }) => <PiBtbCell record={row.original} />,
@@ -242,6 +259,9 @@ export function ActiveProformaInvoicesSection({
             <p>WO: {record.woNos || "-"} · Job: {record.jobNos || "-"}</p>
             <p>
               {formatQty(record.totalQuantity)} qty · {piMoney(record, record.totalAmount)}
+            </p>
+            <p>
+              Paid {piMoney(record, record.paidAmount ?? 0)} · {(record.payableAmount ?? 0) > 0 ? `Due ${piMoney(record, record.payableAmount ?? 0)}` : "Paid in full"}
             </p>
             <div className="flex items-center gap-1">
               <span>Back to Back L/C:</span>

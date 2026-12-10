@@ -655,7 +655,7 @@ export function ExportLcFormDialog({
                         <AppListPageLink href="/merchandising/production/orders/back-to-back-lcs" label="back to back L/C" className={LINK_CLASS} />
                       </div>
                     </CardHeader>
-                    <CardContent className="grid max-w-full min-w-0 gap-x-3 gap-y-1.5 px-3 py-2 sm:grid-cols-2 sm:px-4 xl:grid-cols-4">
+                    <CardContent className="grid max-w-full min-w-0 gap-x-3 gap-y-1.5 px-3 py-2 sm:grid-cols-2 sm:px-4 xl:grid-cols-5">
                       <ReadOnlyField label="BTB Limit" value={money(totals.btbLimit)} />
                       <ReadOnlyField label={`BTB Opened (${info?.btbLcCount ?? 0})`} value={money(btbUsed)} />
                       <ReadOnlyField label="BTB Balance" value={money(totals.btbLimit - btbUsed)} />
@@ -663,8 +663,9 @@ export function ExportLcFormDialog({
                         label={`Invoiced (${info?.invoiceCount ?? 0})`}
                         value={`${money(info?.invoicedAmount ?? 0)} · ${formatQty(info?.invoicedQuantity ?? 0)} pcs`}
                       />
-                      <p className="text-[11px] text-slate-500 sm:col-span-2 xl:col-span-4 dark:text-slate-400">
-                        BTB Limit = L/C মূল্য × BTB Limit %। এই L/C-র বিপরীতে খোলা ব্যাক-টু-ব্যাক L/C-গুলোর মোট এর বেশি হতে পারে না; ইনভয়েসড = যে কমার্শিয়াল ইনভয়েসগুলো এই L/C বেছে নিয়েছে।
+                      <ReadOnlyField label="Realised" value={money(info?.receivedAmount ?? 0)} />
+                      <p className="text-[11px] text-slate-500 sm:col-span-2 xl:col-span-5 dark:text-slate-400">
+                        BTB Limit = L/C মূল্য × BTB Limit %। এই L/C-র বিপরীতে খোলা ব্যাক-টু-ব্যাক L/C-গুলোর মোট এর বেশি হতে পারে না; ইনভয়েসড = যে কমার্শিয়াল ইনভয়েসগুলো এই L/C বেছে নিয়েছে; Realised = সেই ইনভয়েসগুলোর বিপরীতে Buyer Receipt-এ পাওয়া টাকা।
                       </p>
                     </CardContent>
                   </Card>

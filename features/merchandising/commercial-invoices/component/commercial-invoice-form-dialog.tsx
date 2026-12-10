@@ -708,6 +708,27 @@ export function CommercialInvoiceFormDialog({
                         {info?.amountInWords ? (
                           <p className="pt-1 text-[11px] text-slate-500 dark:text-slate-400" title="As saved">{info.amountInWords}</p>
                         ) : null}
+                        {info?.status === "ISSUED" ? (
+                          <>
+                            <div className="flex justify-between gap-3 border-t border-slate-200/70 pt-1 dark:border-white/10">
+                              <dt className="text-slate-500 dark:text-slate-400">Received</dt>
+                              <dd className="tabular-nums text-emerald-700 dark:text-emerald-300">{currency} {formatMoney(info.receivedAmount)}</dd>
+                            </div>
+                            <div className="flex justify-between gap-3">
+                              <dt className="text-slate-500 dark:text-slate-400">Settled (received + deductions)</dt>
+                              <dd className="tabular-nums">{currency} {formatMoney(info.settledAmount)}</dd>
+                            </div>
+                            <div className="flex justify-between gap-3 font-semibold">
+                              <dt>Outstanding</dt>
+                              <dd className={cn("tabular-nums", info.outstandingAmount > 0 && "text-amber-700 dark:text-amber-300")}>{currency} {formatMoney(info.outstandingAmount)}</dd>
+                            </div>
+                            <p className="pt-1 text-[11px] text-slate-500 dark:text-slate-400">
+                              {info.receiptNos
+                                ? `Buyer receipts: ${info.receiptNos}. রিসিপ্টে থাকা ইনভয়েস Reopen করা যায় না; আগে রিসিপ্ট থেকে সরান।`
+                                : "এখনো কোনো Buyer Receipt নেই; Buyer Receipts পাতায় টাকা জমা দিলে এখানে দেখাবে।"}
+                            </p>
+                          </>
+                        ) : null}
                       </dl>
                     </CardContent>
                   </Card>

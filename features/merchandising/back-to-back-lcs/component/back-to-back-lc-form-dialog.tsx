@@ -405,6 +405,7 @@ export function BackToBackLcFormDialog({
                       {dayField("lcDate", "L/C Date", { locked: fixedOnceOpened })}
                       <ReadOnlyField label="Buyer" value={limit?.buyerName ?? ""} />
                       <ReadOnlyField label="L/C Value (PIs)" value={money(value)} className="justify-end tabular-nums" />
+                      {isEdit && info ? <ReadOnlyField label="Paid to Supplier" value={money(info.paidAmount)} className="justify-end tabular-nums" /> : null}
                       {numberField("tolerancePercent", "Tolerance %")}
                       {numberField("tenorDays", "Tenor (days, 0 = at sight)")}
                       {dayField("lastShipmentDate", "Last Shipment Date")}

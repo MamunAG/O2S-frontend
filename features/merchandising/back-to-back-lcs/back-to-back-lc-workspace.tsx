@@ -662,7 +662,7 @@ export function BackToBackLcWorkspace({ apiUrl }: { apiUrl: string }) {
     editingId && editorInfo ? { id: editingId, lcNo: editorValues.lcNo, btbNo: editorInfo.btbNo, status: editorInfo.status } : null
   const editorActions: BackToBackLcActions = (() => {
     if (!editorTarget || !editorInfo || !access || editorLoading) return {}
-    const steps = backToBackLcSteps({ status: editorInfo.status }, access)
+    const steps = backToBackLcSteps({ status: editorInfo.status, paidAmount: editorInfo.paidAmount }, access)
     return {
       onOpenLc: steps.open ? () => openStatusStep("open", editorTarget) : undefined,
       onClose: steps.close ? () => openStatusStep("close", editorTarget) : undefined,
