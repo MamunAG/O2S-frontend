@@ -632,6 +632,11 @@ export const MODULE_NAVIGATION: ModuleNavigationItem[] = [
                 href: "/merchandising/production/payments/buyer-receipts",
                 permissionMenuName: "Buyer Receipt",
               },
+              {
+                label: "Supplier Payments",
+                href: "/merchandising/production/payments/supplier-payments",
+                permissionMenuName: "Supplier Payment",
+              },
             ],
           },
           {
