@@ -562,6 +562,7 @@ export function PaymentDeletedSection<T extends DeletedRecord>({
   identity,
   dateHeader,
   date,
+  amountHeader = "Amount",
   amount,
   onPageChange,
   onLimitChange,
@@ -581,6 +582,8 @@ export function PaymentDeletedSection<T extends DeletedRecord>({
   identity: (record: T) => { title: string; subtitle: string }
   dateHeader: string
   date: (record: T) => string
+  /** The third column's header (default "Amount"). */
+  amountHeader?: string
   amount: (record: T) => string
   onPageChange: (page: number) => void
   onLimitChange: (limit: number) => void
@@ -634,7 +637,7 @@ export function PaymentDeletedSection<T extends DeletedRecord>({
     },
     {
       id: "amount",
-      header: () => <span className="block text-right">Amount</span>,
+      header: () => <span className="block text-right">{amountHeader}</span>,
       cell: ({ row }) => <span className="block whitespace-nowrap text-right text-xs tabular-nums text-slate-700 dark:text-slate-200">{amount(row.original)}</span>,
     },
     ...appAuditColumns<T>(),

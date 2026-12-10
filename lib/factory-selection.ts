@@ -1,7 +1,7 @@
 // The factory chosen in the top bar, one per organization ("" = none yet; the top bar then picks the user's default
 // factory, else the first one, admins included: there is no "all factories" choice). Cleared on sign-in. The O2S adapter sends it as x-factory-id on every call, with the page's menu as
 // x-menu-name: the backend hides and refuses the factory-based screens (Employee Setup, Payroll Processing, Job,
-// Order Placement, Create Budget, Order Status, Work Order, Shipment, Packing List, Commercial Invoice) in a factory the user may not use them in, and lists their records for the
+// Order Placement, Create Budget, Order Status, Work Order, Shipment, Packing List, Commercial Invoice, Quality Inspection) in a factory the user may not use them in, and lists their records for the
 // selected factory only.
 
 import { readSelectedOrganizationId } from "@/lib/organization-selection"

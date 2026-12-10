@@ -83,6 +83,32 @@ export function OverdueBadge({ className }: { className?: string }) {
   )
 }
 
+const INSPECTION_BADGE: Record<string, { label: string; className: string }> = {
+  PASSED: {
+    label: "QC passed",
+    className: "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-400/30 dark:bg-emerald-500/10 dark:text-emerald-200",
+  },
+  FAILED: { label: "QC failed", className: "border-red-200 bg-red-50 text-red-700 dark:border-red-400/30 dark:bg-red-500/10 dark:text-red-200" },
+  PENDING: {
+    label: "QC pending",
+    className: "border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-400/30 dark:bg-amber-500/10 dark:text-amber-200",
+  },
+  NONE: { label: "No final QC", className: "border-slate-300 bg-slate-50 text-slate-600 dark:border-white/15 dark:bg-white/5 dark:text-slate-300" },
+}
+
+/**
+ * The final inspections' verdict on a shipment (M-12): passed = every job + PO + style group's latest passed, failed = one
+ * failed, pending = some groups not inspected yet, none = no completed final inspection. Shipping is not blocked by it.
+ */
+export function FinalInspectionBadge({ status, title, className }: { status?: string | null; title?: string; className?: string }) {
+  const shown = INSPECTION_BADGE[status || "NONE"] ?? INSPECTION_BADGE.NONE
+  return (
+    <Badge variant="outline" title={title} className={cn("rounded-full px-2 py-0 text-[11px] whitespace-nowrap", shown.className, className)}>
+      {shown.label}
+    </Badge>
+  )
+}
+
 export function shipmentLabel(record?: Pick<ShipmentRecord, "shipmentNo"> | null) {
   return record?.shipmentNo?.trim() || "this shipment"
 }
@@ -291,6 +317,9 @@ export function ActiveShipmentsSection({
       cell: ({ row }) => (
         <div className="flex flex-col items-start gap-0.5">
           <ShipmentStatusBadge status={row.original.status} />
+          {row.original.finalInspectionStatus && row.original.finalInspectionStatus !== "NONE" ? (
+            <FinalInspectionBadge status={row.original.finalInspectionStatus} title={row.original.finalInspectionNos ?? undefined} />
+          ) : null}
           {row.original.actualArrivalDate ? (
             <span className="whitespace-nowrap text-[11px] text-slate-500 dark:text-slate-400">{formatDay(row.original.actualArrivalDate)}</span>
           ) : null}
@@ -376,6 +405,9 @@ export function ActiveShipmentsSection({
           <div className="mt-3 flex flex-wrap gap-2">
             <ShipmentStatusBadge status={record.status} className="px-3 py-1" />
             {record.isOverdue ? <OverdueBadge className="px-3 py-1" /> : null}
+            {record.finalInspectionStatus && record.finalInspectionStatus !== "NONE" ? (
+              <FinalInspectionBadge status={record.finalInspectionStatus} title={record.finalInspectionNos ?? undefined} className="px-3 py-1" />
+            ) : null}
           </div>
 
           <div className="mt-4 space-y-1 text-xs text-slate-500 dark:text-slate-400">

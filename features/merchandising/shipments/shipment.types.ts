@@ -102,6 +102,9 @@ export type ShipmentRecord = {
   commercialInvoiceId?: string | null
   commercialInvoiceNo?: string | null
   commercialInvoiceStatus?: string | null
+  /** Read only (M-12): the latest completed final inspections of its job + PO + style groups: NONE / PENDING / PASSED / FAILED. */
+  finalInspectionStatus?: string | null
+  finalInspectionNos?: string | null
   details: ShipmentDetail[]
   createdDate?: string | null
   createdByName?: string | null
@@ -225,6 +228,8 @@ export type ShipmentFormInfo = {
   packingListNo: string
   commercialInvoiceNo: string
   commercialInvoiceStatus: string
+  finalInspectionStatus: string
+  finalInspectionNos: string
 }
 
 export type ShipmentAccessRules = {
@@ -358,6 +363,8 @@ export function recordToFormInfo(record: ShipmentRecord): ShipmentFormInfo {
     packingListNo: record.packingListId ? record.packingListNo || "Packing list" : "",
     commercialInvoiceNo: record.commercialInvoiceId ? record.commercialInvoiceNo || "Commercial invoice" : "",
     commercialInvoiceStatus: record.commercialInvoiceStatus ?? "",
+    finalInspectionStatus: record.finalInspectionStatus ?? "NONE",
+    finalInspectionNos: record.finalInspectionNos ?? "",
   }
 }
 

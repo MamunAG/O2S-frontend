@@ -340,6 +340,12 @@ export const merchandisingRules: O2sRule[] = [
   // Work Order calls its O2S routes directly too (features/merchandising/work-orders/work-order.api.ts); its files (one
   // work order's PDF / .xlsx) pass through as files.
   { methods: ["GET"], match: /^\/api\/v1\/[^/]+\/merchandising\/work-order\/[0-9a-fA-F-]{36}\/(?:pdf|excel)$/, file: true },
+  // The shipment papers (Packing List, Commercial Invoice: PDF / .xlsx) and the Quality Inspection report (PDF) too.
+  {
+    methods: ["GET"],
+    match: /^\/api\/v1\/[^/]+\/merchandising\/(?:packing-list|commercial-invoice|quality-inspection)\/[0-9a-fA-F-]{36}\/(?:pdf|excel)$/,
+    file: true,
+  },
 
   ...crudRules("tna", `${MERCH}/tna`, {
     label: "This TNA",

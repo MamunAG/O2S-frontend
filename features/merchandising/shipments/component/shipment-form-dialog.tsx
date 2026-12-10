@@ -41,7 +41,7 @@ import {
   type ShipmentLineValues,
   type ShipmentPoLine,
 } from "../shipment.types"
-import { OverdueBadge, REVERT_LABELS, ShipmentStatusBadge } from "./active-shipments-section"
+import { FinalInspectionBadge, OverdueBadge, REVERT_LABELS, ShipmentStatusBadge } from "./active-shipments-section"
 import type { ShipmentOptionLoader } from "./shipment-filters"
 import { ShipmentLinesDialog } from "./shipment-lines-dialog"
 
@@ -514,6 +514,16 @@ export function ShipmentFormDialog({
                             <p className={cn(READ_ONLY_FIELD_CLASS, "gap-1.5")}>
                               <span className="truncate">{info?.commercialInvoiceNo || "Not made yet"}</span>
                               {info?.commercialInvoiceNo ? <InvoiceStatusBadge status={info.commercialInvoiceStatus} /> : null}
+                            </p>
+                          </div>
+                          <div className={FIELD_CLASS}>
+                            <div className="flex items-center gap-1">
+                              <FieldLabel>Final Inspection</FieldLabel>
+                              <AppListPageLink href="/merchandising/production/quality/inspections" label="quality inspection" className={LINK_CLASS} />
+                            </div>
+                            <p className={cn(READ_ONLY_FIELD_CLASS, "gap-1.5")} title={info?.finalInspectionNos || undefined}>
+                              <FinalInspectionBadge status={info?.finalInspectionStatus} />
+                              <span className="truncate">{info?.finalInspectionNos || "-"}</span>
                             </p>
                           </div>
                           {info?.commercialInvoiceStatus === "ISSUED" ? (
