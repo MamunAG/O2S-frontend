@@ -47,7 +47,7 @@ accessories locks (ClickERP port leftovers).
 | Id | Item | Notes | Status |
 |----|------|-------|--------|
 | M-11 | Order status / production follow-up | Daily cutting / sewing / finishing / packing quantities per PO against plan, delay flags, tied to TNA. Fills the "Order Status" placeholder (M-02). Backend done 2026-12-04 (`/merchandising/order-status`: progress per colour per day, TNA actual dates, status ON_TRACK / AT_RISK / DELAYED / SHIPPED); page done 2026-12-05 (`/merchandising/production/orders/status`: summary tiles, filtered list with Excel export / print, detail dialog with TNA actual dates, progress log and colour / size breakdown, daily progress dialog per colour). | done |
-| M-12 | Quality inspections | Inline / mid / final (AQL), defect list, inspector, result, pass / fail per shipment. | todo |
+| M-12 | Quality inspections | Inline / mid / final (AQL), defect list, inspector, result, pass / fail per shipment. Backend done 2026-12-10 (`/merchandising/quality-inspection`, factory-based, number `QI-<serial>`; acceptance numbers typed in, no AQL table; Complete gives PASS / FAIL from the counts, FAIL may also be given by hand; report PDF). Page done 2026-12-10 (sidebar Merchandising → Production → Quality → Inspections: type, buyer / style / job (top bar factory) / PO / colour, shipment for a final one, inspector, lot / sample / AQL / accept numbers, defects grid with common defect names, report file, Complete / Reopen, PDF). Shipments show the final inspection verdict (QC passed / failed / pending) and its numbers; shipping is not blocked by it. | done (2026-12-10) |
 | M-13 | Order amendments | Tracked quantity / price / delivery changes with buyer confirmation history. | todo |
 
 ## Shipment & commercial

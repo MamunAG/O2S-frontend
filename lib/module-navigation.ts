@@ -576,6 +576,18 @@ export const MODULE_NAVIGATION: ModuleNavigationItem[] = [
             ],
           },
           {
+            label: "Quality",
+            href: "/merchandising/production/quality",
+            children: [
+              {
+                label: "Inspections",
+                href: "/merchandising/production/quality/inspections",
+                // The page and its API check the O2S menu "Quality Inspection" (QualityInspectionEndpoints.menuName).
+                permissionMenuName: "Quality Inspection",
+              },
+            ],
+          },
+          {
             label: "Shipping",
             href: "/merchandising/production/shipping",
             children: [
