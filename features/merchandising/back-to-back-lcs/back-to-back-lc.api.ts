@@ -9,7 +9,13 @@ import { request, type ApiContext, type LoadParams, type Page } from "@/features
 import type { BackToBackLcFilterValues, BackToBackLcPiOption, BackToBackLcRecord } from "./back-to-back-lc.types"
 
 export type { ApiContext, LoadParams } from "@/features/merchandising/gmt-costing/gmt-costing.api"
-export { loadBuyerOptions, loadSupplierOptions } from "@/features/merchandising/gmt-costing/gmt-costing.api"
+export {
+  downloadAttachment,
+  loadBuyerOptions,
+  loadSupplierOptions,
+  saveBlob,
+  uploadFile,
+} from "@/features/merchandising/gmt-costing/gmt-costing.api"
 
 const ROOT = "/merchandising/back-to-back-lc"
 
@@ -41,6 +47,14 @@ export async function createBackToBackLc(ctx: ApiContext, body: unknown) {
 
 export const updateBackToBackLc = (ctx: ApiContext, id: string, body: unknown) =>
   request<unknown>(ctx, at(id), { method: "PUT", body, fallback: "Unable to update the back to back L/C." })
+
+/** Corrects a history row (its reason, and an amendment's date and bank notice); answers the L/C as it now is. */
+export const updateBackToBackLcAmendment = (ctx: ApiContext, id: string, amendmentId: string, body: unknown) =>
+  request<BackToBackLcRecord>(ctx, at(id, `/amendments/${encodeURIComponent(amendmentId)}`), {
+    method: "PUT",
+    body,
+    fallback: "Unable to save the amendment.",
+  })
 
 /** Open / close / cancel (reason) / reopen; answers the L/C as it now is. */
 export const changeBackToBackLcStatus = (ctx: ApiContext, id: string, step: LcStep, body: { reason?: string; date?: string } = {}) =>

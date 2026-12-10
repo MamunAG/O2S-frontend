@@ -7,7 +7,13 @@ import { request, type ApiContext, type LoadParams, type Page, type Query } from
 import type { ExportLcFilterValues, ExportLcPoLine, ExportLcRecord } from "./export-lc.types"
 
 export type { ApiContext, LoadParams } from "@/features/merchandising/gmt-costing/gmt-costing.api"
-export { loadBuyerOptions, loadStyleOptions } from "@/features/merchandising/gmt-costing/gmt-costing.api"
+export {
+  downloadAttachment,
+  loadBuyerOptions,
+  loadStyleOptions,
+  saveBlob,
+  uploadFile,
+} from "@/features/merchandising/gmt-costing/gmt-costing.api"
 export {
   loadCurrencyOptions,
   loadDeliveryTermOptions,
@@ -48,6 +54,14 @@ export async function createExportLc(ctx: ApiContext, body: unknown) {
 
 export const updateExportLc = (ctx: ApiContext, id: string, body: unknown) =>
   request<unknown>(ctx, at(id), { method: "PUT", body, fallback: "Unable to update the export L/C." })
+
+/** Corrects a history row (its reason, and an amendment's date and bank notice); answers the L/C as it now is. */
+export const updateExportLcAmendment = (ctx: ApiContext, id: string, amendmentId: string, body: unknown) =>
+  request<ExportLcRecord>(ctx, at(id, `/amendments/${encodeURIComponent(amendmentId)}`), {
+    method: "PUT",
+    body,
+    fallback: "Unable to save the amendment.",
+  })
 
 /** Open / close / cancel (reason) / reopen; answers the L/C as it now is. */
 export const changeExportLcStatus = (ctx: ApiContext, id: string, step: LcStep, body: { reason?: string; date?: string } = {}) =>

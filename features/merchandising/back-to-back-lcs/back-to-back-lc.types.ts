@@ -3,7 +3,16 @@
 // BackToBackLcPiOptionDto). Days come as "yyyy-MM-dd".
 
 import type { AppComboboxOption } from "@/components/app-combobox"
-import { option, parseNumber, round2, type LcAmendment } from "@/features/merchandising/export-lcs/export-lc.types"
+import {
+  amendmentFormError,
+  amendmentPayload,
+  emptyAmendmentFields,
+  option,
+  parseNumber,
+  round2,
+  type LcAmendment,
+  type LcAmendmentFormFields,
+} from "@/features/merchandising/export-lcs/export-lc.types"
 import { dayOf, todayValue } from "@/features/merchandising/work-orders/work-order.types"
 
 export { dayOf, formatDay, formatMoney, formatQty, todayValue, type PaginationMeta } from "@/features/merchandising/work-orders/work-order.types"
@@ -142,11 +151,8 @@ export type BackToBackLcFormValues = {
   issuingBank: string
   advisingBank: string
   remarks: string
-  /** Only while the L/C is opened: a save is an amendment. */
-  amendmentReason: string
-  amendmentDate: string
   pis: BtbPiValues[]
-}
+} & LcAmendmentFormFields
 
 /** The export L/C's figures the limit card shows: from the stored L/C, or read when a new one picks its export L/C. */
 export type BtbLimit = {
@@ -197,8 +203,7 @@ export function emptyFormValues(): BackToBackLcFormValues {
     issuingBank: "",
     advisingBank: "",
     remarks: "",
-    amendmentReason: "",
-    amendmentDate: "",
+    ...emptyAmendmentFields(),
     pis: [],
   }
 }
@@ -230,8 +235,7 @@ export function recordToFormValues(record: BackToBackLcRecord): BackToBackLcForm
     issuingBank: record.issuingBank ?? "",
     advisingBank: record.advisingBank ?? "",
     remarks: record.remarks ?? "",
-    amendmentReason: "",
-    amendmentDate: "",
+    ...emptyAmendmentFields(),
     pis: (record.details ?? []).map((pi) => ({
       key: pi.proformaInvoiceId,
       piNo: pi.piNo ?? "",
@@ -296,7 +300,8 @@ export function formErrors(values: BackToBackLcFormValues, amending: boolean, li
   if (limit && btbValue(values) > round2(limit.btbLimitAmount - limit.otherBtbAmount)) {
     errors.push(`The PIs come to more than the export L/C's back to back limit allows (${round2(limit.btbLimitAmount - limit.otherBtbAmount).toFixed(2)} left).`)
   }
-  if (amending && !values.amendmentReason.trim()) errors.push("This L/C is opened: give the reason for the amendment.")
+  const amendmentError = amendmentFormError(values, amending, "opened")
+  if (amendmentError) errors.push(amendmentError)
   return errors
 }
 
@@ -316,8 +321,7 @@ export function buildBackToBackLcPayload(values: BackToBackLcFormValues, amendin
     issuingBank: optional(values.issuingBank),
     advisingBank: optional(values.advisingBank),
     remarks: optional(values.remarks),
-    amendmentReason: amending ? values.amendmentReason.trim() : null,
-    amendmentDate: amending ? values.amendmentDate || null : null,
+    ...amendmentPayload(values, amending),
     details: values.pis.map((pi) => ({ proformaInvoiceId: pi.key })),
   }
 }

@@ -18,12 +18,25 @@ export const EXPORT_LC_STATUS_LABELS: Record<ExportLcStatus, string> = {
 
 export const CONTRACT_TYPE_LABELS: Record<ContractType, string> = { LC: "Export L/C", SALES_CONTRACT: "Sales Contract" }
 
-/** One amendment of an L/C (export or back-to-back): the reason and what changed. */
+/**
+ * A row of an L/C's history: an AMENDMENT (the bank changed the terms; numbered, may carry the bank's notice) or a
+ * CORRECTION (an entry mistake put right; not numbered, `amendmentNo` = the amendment in force, dated the day it was made).
+ */
+export type LcEntryType = "AMENDMENT" | "CORRECTION"
+
+/** An uploaded file (/support/file) as the form keeps it. */
+export type LcFile = { id: string; name: string }
+
+/** One amendment or correction of an L/C (export or back-to-back): the reason and what changed. */
 export type LcAmendment = {
   id: string
+  entryType?: LcEntryType | null
   amendmentNo: number
-  amendmentDate: string
+  amendmentDate?: string | null
   reason: string
+  /** The bank's amendment notice (amendments only). */
+  fileAttachmentId?: string | null
+  fileName?: string | null
   changes?: string | null
   previousValue: number
   newValue: number
@@ -33,6 +46,74 @@ export type LcAmendment = {
   newLastShipmentDate?: string | null
   createdByName?: string | null
   createdDate?: string | null
+  updatedByName?: string | null
+  updatedDate?: string | null
+}
+
+export const isCorrectionEntry = (row: Pick<LcAmendment, "entryType">) => row.entryType === "CORRECTION"
+
+/** The amendment / correction part of an L/C form while the L/C is open (export and back-to-back alike). */
+export type LcAmendmentFormFields = {
+  /** What a save of the open L/C is: an amendment from the bank, or a correction of an entry mistake. */
+  entryType: LcEntryType
+  amendmentReason: string
+  amendmentDate: string
+  /** The bank's amendment notice (amendments only). */
+  amendmentFile: LcFile | null
+}
+
+export const emptyAmendmentFields = (): LcAmendmentFormFields => ({
+  entryType: "AMENDMENT",
+  amendmentReason: "",
+  amendmentDate: "",
+  amendmentFile: null,
+})
+
+/** The form's check of its amendment / correction part (`openWord`: "open" / "opened"). */
+export function amendmentFormError(values: LcAmendmentFormFields, amending: boolean, openWord: string) {
+  if (!amending || values.amendmentReason.trim()) return null
+  return values.entryType === "CORRECTION"
+    ? `This L/C is ${openWord}: say what was entered wrongly.`
+    : `This L/C is ${openWord}: give the reason for the amendment.`
+}
+
+/** The amendment / correction fields of the PUT body: a correction takes no date and no notice. */
+export function amendmentPayload(values: LcAmendmentFormFields, amending: boolean) {
+  const correcting = amending && values.entryType === "CORRECTION"
+  return {
+    isCorrection: correcting,
+    amendmentReason: amending ? values.amendmentReason.trim() : null,
+    amendmentDate: amending && !correcting ? values.amendmentDate || null : null,
+    amendmentFileAttachmentId: amending && !correcting ? (values.amendmentFile?.id ?? null) : null,
+  }
+}
+
+/** The fields of PUT /{id}/amendments/{amendmentId}: the reason, and an amendment's date and notice. */
+export type LcAmendmentEditValues = { reason: string; date: string; file: LcFile | null }
+
+export function amendmentToEditValues(row: LcAmendment): LcAmendmentEditValues {
+  return {
+    reason: row.reason ?? "",
+    date: dayOf(row.amendmentDate),
+    file: row.fileAttachmentId ? { id: row.fileAttachmentId, name: row.fileName || "Bank notice" } : null,
+  }
+}
+
+export function amendmentEditErrors(row: LcAmendment, values: LcAmendmentEditValues) {
+  const errors: string[] = []
+  if (!values.reason.trim()) errors.push(isCorrectionEntry(row) ? "Say what was entered wrongly." : "Give the reason for the amendment.")
+  if (!isCorrectionEntry(row) && values.date && values.date > todayValue()) errors.push("The amendment date cannot be in the future.")
+  return errors
+}
+
+/** The body of PUT /{id}/amendments/{amendmentId} (the whole row: a notice left out is removed). */
+export function amendmentEditBody(row: LcAmendment, values: LcAmendmentEditValues) {
+  const correction = isCorrectionEntry(row)
+  return {
+    reason: values.reason.trim(),
+    amendmentDate: correction ? null : values.date || null,
+    fileAttachmentId: correction ? null : (values.file?.id ?? null),
+  }
 }
 
 export type ExportLcLine = {
@@ -204,11 +285,8 @@ export type ExportLcFormValues = {
   partialShipmentAllowed: boolean
   transshipmentAllowed: boolean
   remarks: string
-  /** Only while the L/C is open: a save is an amendment. */
-  amendmentReason: string
-  amendmentDate: string
   lines: ExportLcLineValues[]
-}
+} & LcAmendmentFormFields
 
 /** What the form shows of the stored L/C (read only). */
 export type ExportLcFormInfo = {
@@ -304,8 +382,7 @@ export function emptyFormValues(): ExportLcFormValues {
     partialShipmentAllowed: true,
     transshipmentAllowed: false,
     remarks: "",
-    amendmentReason: "",
-    amendmentDate: "",
+    ...emptyAmendmentFields(),
     lines: [],
   }
 }
@@ -356,8 +433,7 @@ export function recordToFormValues(record: ExportLcRecord): ExportLcFormValues {
     partialShipmentAllowed: record.partialShipmentAllowed !== false,
     transshipmentAllowed: Boolean(record.transshipmentAllowed),
     remarks: record.remarks ?? "",
-    amendmentReason: "",
-    amendmentDate: "",
+    ...emptyAmendmentFields(),
     lines: (record.details ?? []).map((line) => ({
       key: lineKey(line),
       jobId: line.jobId,
@@ -425,7 +501,8 @@ export function formErrors(values: ExportLcFormValues, amending: boolean) {
   })
   const totals = lcTotals(values)
   if (totals.amount > totals.max) errors.push(`The PO lines come to more than the L/C value with its tolerance (${totals.max.toFixed(2)}).`)
-  if (amending && !values.amendmentReason.trim()) errors.push("This L/C is open: give the reason for the amendment.")
+  const amendmentError = amendmentFormError(values, amending, "open")
+  if (amendmentError) errors.push(amendmentError)
   return errors
 }
 
@@ -455,8 +532,7 @@ export function buildExportLcPayload(values: ExportLcFormValues, amending: boole
     partialShipmentAllowed: values.partialShipmentAllowed,
     transshipmentAllowed: values.transshipmentAllowed,
     remarks: optional(values.remarks),
-    amendmentReason: amending ? values.amendmentReason.trim() : null,
-    amendmentDate: amending ? values.amendmentDate || null : null,
+    ...amendmentPayload(values, amending),
     details: values.lines.map((line) => ({
       jobId: line.jobId,
       poId: line.poId,
