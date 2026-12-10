@@ -606,6 +606,17 @@ export const MODULE_NAVIGATION: ModuleNavigationItem[] = [
             ],
           },
           {
+            label: "Payments",
+            href: "/merchandising/production/payments",
+            children: [
+              {
+                label: "Buyer Receipts",
+                href: "/merchandising/production/payments/buyer-receipts",
+                permissionMenuName: "Buyer Receipt",
+              },
+            ],
+          },
+          {
             label: "TNA",
             href: "/merchandising/production/tna",
             // The page and its API check the O2S menu "TNA" (TnaEndpoints.menuName), not "TNA Task".
