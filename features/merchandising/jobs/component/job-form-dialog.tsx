@@ -89,6 +89,7 @@ const JOB_DETAIL_COLUMNS: AppGridColumn[] = [
   { id: "style", width: 192 },
   { id: "size", width: 112 },
   { id: "color", width: 128 },
+  { id: "season", width: 120 },
   { id: "qty", width: 72 },
   { id: "fob", width: 72 },
   { id: "totalFob", width: 96 },
@@ -128,6 +129,10 @@ type JobFormDialogProps = {
     params: AppComboboxLoadParams
   ) => Promise<{ items: SelectOption[]; hasNextPage: boolean }>
   loadColorOptions: (
+    params: AppComboboxLoadParams
+  ) => Promise<{ items: SelectOption[]; hasNextPage: boolean }>
+  /** A line's Season picker (M-19). */
+  loadSeasonOptions: (
     params: AppComboboxLoadParams
   ) => Promise<{ items: SelectOption[]; hasNextPage: boolean }>
   /** A style's sizes and colors, for PO Details' "Add by style". */
@@ -216,6 +221,9 @@ function newDetailRow(
     sizeLabel: "",
     colorId: "",
     colorLabel: "",
+    // The season carries over from the line above, as the PO number does.
+    seasonId: previousDetail?.seasonId ?? "",
+    seasonLabel: previousDetail?.seasonLabel ?? "",
     quantity: "0",
     fob: previousDetail?.fob ?? "0",
     cm: previousDetail?.cm ?? "0",
@@ -428,6 +436,7 @@ export function JobFormDialog({
   loadStyleOptions,
   loadSizeOptions,
   loadColorOptions,
+  loadSeasonOptions,
   loadStyleSizes,
   onFactoryOptionChange,
   onBuyerOptionChange,
@@ -1540,6 +1549,46 @@ export function JobFormDialog({
                                           contentClassName="rounded-lg"
                                         />
                                       </div>
+                                      <div className={JOB_DIALOG_FIELD_CLASS}>
+                                        <div className="flex items-center gap-1">
+                                          <FieldLabel>Season</FieldLabel>
+                                          <AppListPageLink href="/merchandising/masters/seasons" label="season" className="size-3.5 [&>svg]:size-3" />
+                                        </div>
+                                        <AppCombobox
+                                          open={
+                                            openRowControl ===
+                                            `${detail.id}:season`
+                                          }
+                                          onOpenChange={(open) =>
+                                            setOpenRowControl(
+                                              open ? `${detail.id}:season` : ""
+                                            )
+                                          }
+                                          value={
+                                            detail.seasonId
+                                              ? {
+                                                  value: detail.seasonId,
+                                                  label: detail.seasonLabel,
+                                                }
+                                              : null
+                                          }
+                                          onValueChange={(option) => {
+                                            updateDetail(detail.id, {
+                                              seasonId: option?.value ?? "",
+                                              seasonLabel: option?.label ?? "",
+                                            })
+                                            setOpenRowControl("")
+                                          }}
+                                          loadItems={loadSeasonOptions}
+                                          inputProps={appGridCell(JOB_DETAILS_GRID, index, 4)}
+                                          placeholder="Search season"
+                                          showClear={Boolean(detail.seasonId)}
+                                          inputClassName={
+                                            JOB_DIALOG_INPUT_CLASS
+                                          }
+                                          contentClassName="rounded-lg"
+                                        />
+                                      </div>
                                       <Input
                                         className={JOB_DIALOG_INPUT_CLASS}
                                         value={hideZeroValue(detail.quantity)}
@@ -1548,7 +1597,7 @@ export function JobFormDialog({
                                             quantity: event.target.value,
                                           })
                                         }
-                                        {...appGridCell(JOB_DETAILS_GRID, index, 4)}
+                                        {...appGridCell(JOB_DETAILS_GRID, index, 5)}
                                         inputMode="decimal"
                                         placeholder="Quantity"
                                       />
@@ -1560,7 +1609,7 @@ export function JobFormDialog({
                                             fob: event.target.value,
                                           })
                                         }
-                                        {...appGridCell(JOB_DETAILS_GRID, index, 5)}
+                                        {...appGridCell(JOB_DETAILS_GRID, index, 6)}
                                         inputMode="decimal"
                                         placeholder="FOB"
                                       />
@@ -1583,7 +1632,7 @@ export function JobFormDialog({
                                             cm: event.target.value,
                                           })
                                         }
-                                        {...appGridCell(JOB_DETAILS_GRID, index, 6)}
+                                        {...appGridCell(JOB_DETAILS_GRID, index, 7)}
                                         inputMode="decimal"
                                         placeholder="CM/Dzn"
                                       />
@@ -1595,7 +1644,7 @@ export function JobFormDialog({
                                             deliveryDate: value,
                                           })
                                         }
-                                        {...appGridCell(JOB_DETAILS_GRID, index, 7)}
+                                        {...appGridCell(JOB_DETAILS_GRID, index, 8)}
                                       />
                                       <Input
                                         className={JOB_DIALOG_INPUT_CLASS}
@@ -1608,7 +1657,7 @@ export function JobFormDialog({
                                               event.target.value,
                                           })
                                         }
-                                        {...appGridCell(JOB_DETAILS_GRID, index, 8)}
+                                        {...appGridCell(JOB_DETAILS_GRID, index, 9)}
                                         inputMode="decimal"
                                         placeholder="Cutting Limit %"
                                       />
@@ -1620,7 +1669,7 @@ export function JobFormDialog({
                                             remarks: event.target.value,
                                           })
                                         }
-                                        {...appGridCell(JOB_DETAILS_GRID, index, 9)}
+                                        {...appGridCell(JOB_DETAILS_GRID, index, 10)}
                                         placeholder="Remarks"
                                         rows={2}
                                       />
@@ -1664,6 +1713,12 @@ export function JobFormDialog({
                                       </AppGridTh>
                                       <AppGridTh column="color" className="px-1.5 py-2 text-left font-medium whitespace-nowrap text-foreground">
                                         Color
+                                      </AppGridTh>
+                                      <AppGridTh column="season" className="px-1.5 py-2 text-left font-medium whitespace-nowrap text-foreground">
+                                        <span className="inline-flex items-center gap-1">
+                                          Season
+                                          <AppListPageLink href="/merchandising/masters/seasons" label="season" className="size-3.5 [&>svg]:size-3" />
+                                        </span>
                                       </AppGridTh>
                                       <AppGridTh column="qty" className="px-1.5 py-2 text-left font-medium whitespace-nowrap text-foreground">
                                         Qty
@@ -1869,6 +1924,42 @@ export function JobFormDialog({
                                             contentClassName="rounded-lg"
                                           />
                                         </td>
+                                        <td className="px-1.5 py-2 align-top">
+                                          <AppCombobox
+                                            open={
+                                              openRowControl ===
+                                              `${detail.id}:season`
+                                            }
+                                            onOpenChange={(open) =>
+                                              setOpenRowControl(
+                                                open ? `${detail.id}:season` : ""
+                                              )
+                                            }
+                                            value={
+                                              detail.seasonId
+                                                ? {
+                                                    value: detail.seasonId,
+                                                    label: detail.seasonLabel,
+                                                  }
+                                                : null
+                                            }
+                                            onValueChange={(option) => {
+                                              updateDetail(detail.id, {
+                                                seasonId: option?.value ?? "",
+                                                seasonLabel: option?.label ?? "",
+                                              })
+                                              setOpenRowControl("")
+                                            }}
+                                            loadItems={loadSeasonOptions}
+                                            inputProps={appGridCell(JOB_DETAILS_GRID, index, 4)}
+                                            placeholder="Season"
+                                            showClear={Boolean(detail.seasonId)}
+                                            inputClassName={
+                                              JOB_DIALOG_TABLE_INPUT_CLASS
+                                            }
+                                            contentClassName="rounded-lg"
+                                          />
+                                        </td>
                                         <td className="w-16 min-w-16 px-1.5 py-2 align-top">
                                           <Input
                                             value={hideZeroValue(
@@ -1879,7 +1970,7 @@ export function JobFormDialog({
                                                 quantity: event.target.value,
                                               })
                                             }
-                                            {...appGridCell(JOB_DETAILS_GRID, index, 4)}
+                                            {...appGridCell(JOB_DETAILS_GRID, index, 5)}
                                             inputMode="decimal"
                                             placeholder="Quantity"
                                             className={cn(
@@ -1896,7 +1987,7 @@ export function JobFormDialog({
                                                 fob: event.target.value,
                                               })
                                             }
-                                            {...appGridCell(JOB_DETAILS_GRID, index, 5)}
+                                            {...appGridCell(JOB_DETAILS_GRID, index, 6)}
                                             inputMode="decimal"
                                             placeholder="FOB"
                                             className={cn(
@@ -1928,7 +2019,7 @@ export function JobFormDialog({
                                                 cm: event.target.value,
                                               })
                                             }
-                                            {...appGridCell(JOB_DETAILS_GRID, index, 6)}
+                                            {...appGridCell(JOB_DETAILS_GRID, index, 7)}
                                             inputMode="decimal"
                                             placeholder="CM/Dzn"
                                             className={
@@ -1945,7 +2036,7 @@ export function JobFormDialog({
                                                   value,
                                               })
                                             }
-                                            {...appGridCell(JOB_DETAILS_GRID, index, 7)}
+                                            {...appGridCell(JOB_DETAILS_GRID, index, 8)}
                                             className={
                                               JOB_DIALOG_TABLE_INPUT_CLASS
                                             }
@@ -1964,7 +2055,7 @@ export function JobFormDialog({
                                                   event.target.value,
                                               })
                                             }
-                                            {...appGridCell(JOB_DETAILS_GRID, index, 8)}
+                                            {...appGridCell(JOB_DETAILS_GRID, index, 9)}
                                             inputMode="decimal"
                                             placeholder="Cutting Limit %"
                                             className={
@@ -1981,7 +2072,7 @@ export function JobFormDialog({
                                                 remarks: event.target.value,
                                               })
                                             }
-                                            {...appGridCell(JOB_DETAILS_GRID, index, 9)}
+                                            {...appGridCell(JOB_DETAILS_GRID, index, 10)}
                                             placeholder="Remarks"
                                             className={
                                               JOB_DIALOG_TABLE_INPUT_CLASS

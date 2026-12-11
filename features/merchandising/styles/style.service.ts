@@ -104,6 +104,9 @@ function buildStylePayload(payload: StyleFormValues) {
     styleName: optionalString(payload.styleName),
     itemType: optionalString(payload.itemType),
     productDepartment: optionalString(payload.productDepartment),
+    // Sent on every save: an update replaces the whole style, so leaving them out would clear them.
+    brandId: payload.brandId || null,
+    buyerDepartmentId: payload.buyerDepartmentId || null,
     cmSewing: normalizeNumber(payload.cmSewing),
     currencyId: payload.currencyId,
     smvSewing: normalizeNumber(payload.smvSewing),

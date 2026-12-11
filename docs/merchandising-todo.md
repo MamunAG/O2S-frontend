@@ -64,7 +64,7 @@ accessories locks (ClickERP port leftovers).
 
 | Id | Item | Notes | Status |
 |----|------|-------|--------|
-| M-19 | Season, Brand / Department masters | Seasons menu is commented out in `lib/module-navigation.ts`. | todo |
+| M-19 | Season, Brand / Department masters | Done 2026-12-11. Three soft-deleted masters (Merchandising → Masters → Core: Season Setup, Brand Setup, Buyer Department Setup; menus "Season", "Brand", "Buyer Department", migration AddSeasonBrandBuyerDepartment). **Season** per organization (SS26, AW26 …, optional start / end day) is picked **per job line** in Job Entry's PO Details (a style comes back season after season, so it is not on the style, at the user's request); the job list filters by it and the job export has a Season column. **Brand** and **Buyer Department** belong to a buyer (name unique per buyer) and are picked on the Style form (lists the style's buyer's, cleared when the buyer changes; Style list column "Brand / Dept."). Style's free-text Product Department stays. | done (2026-12-11) |
 | M-20 | Merchandiser teams | Job's merchandiser is an Employee; no team setup (team leader, members, buyers assigned to a team). | todo |
 | M-21 | Ports, Incoterms, Payment terms masters | Needed by M-14 – M-16. Delivery Term (Incoterm), Payment Term, Ship Mode, Port of Loading (2026-12-05) and Port of Discharge, Forwarder (2026-12-08) are master pages; M-15 / M-16 (commercial docs, L/Cs) needed nothing beyond them (2026-12-09); the banks on an L/C are free text, a Bank master would be the next step. | mostly done (2026-12-09) |
 | M-22 | Dashboards & reports | Order book by buyer / season / factory, shipment pending, TNA delay heat-map, sample status, factory capacity booked, commission report. | todo |

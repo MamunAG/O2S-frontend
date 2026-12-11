@@ -7,6 +7,7 @@ import { toast } from "sonner"
 import { commissionRateProblem, commissionRateValues } from "@/features/merchandising/commission/component/commission-rate-fields"
 
 import type { AppComboboxLoadParams, AppComboboxOption } from "@/components/app-combobox"
+import { selectOptions } from "@/features/merchandising/gmt-costing/gmt-costing.api"
 import { DocumentNumberFormatPopover } from "@/components/app-document-number-format"
 import { ModulePageHeader } from "@/components/module-page-header"
 import {
@@ -153,6 +154,8 @@ function detailToFormValue(detail: JobDetailRecord): JobDetailFormValues {
     sizeLabel: detail.size?.sizeName ?? "",
     colorId: detail.colorId == null ? "" : String(detail.colorId),
     colorLabel: detail.color?.colorDisplayName?.trim() || detail.color?.colorName?.trim() || "",
+    seasonId: detail.seasonId ?? "",
+    seasonLabel: detail.seasonName ?? "",
     quantity: formatDetailNumberForInput(detail.quantity),
     fob: formatDetailNumberForInput(detail.fob),
     cm: formatDetailNumberForInput(detail.cm),
@@ -642,6 +645,18 @@ export function JobWorkspace({ apiUrl }: { apiUrl: string }) {
       }
     },
     [apiUrl, organizationId, readToken],
+  )
+
+  // A line's Season picker: the organization's active seasons, newest first (select-options, no menu needed).
+  const loadSeasonOptions = useCallback(
+    (params: AppComboboxLoadParams) =>
+      selectOptions({ apiUrl, organizationId: organizationId ?? "" }, "/merchandising/season", (r) => String(r.name ?? ""), {
+        name: params.query,
+        isActive: true,
+        pageNumber: params.page,
+        pageSize: params.limit,
+      }),
+    [apiUrl, organizationId],
   )
 
   // ---------- editor ----------
@@ -1305,6 +1320,7 @@ export function JobWorkspace({ apiUrl }: { apiUrl: string }) {
                 loadFactoryOptions={loadFactoryOptions}
                 loadBuyerOptions={loadBuyerOptions}
                 loadEmployeeOptions={loadEmployeeOptions}
+                loadSeasonOptions={loadSeasonOptions}
                 onFilterChange={(next) => {
                   setActiveFilters(next)
                   setPage(1)
@@ -1327,6 +1343,7 @@ export function JobWorkspace({ apiUrl }: { apiUrl: string }) {
                 loadFactoryOptions={loadFactoryOptions}
                 loadBuyerOptions={loadBuyerOptions}
                 loadEmployeeOptions={loadEmployeeOptions}
+                loadSeasonOptions={loadSeasonOptions}
                 onFilterChange={(next) => {
                   setDeletedFilters(next)
                   setDeletedPage(1)
@@ -1360,6 +1377,7 @@ export function JobWorkspace({ apiUrl }: { apiUrl: string }) {
         loadSizeOptions={loadSizeOptions}
         loadStyleSizes={loadStyleSizes}
         loadColorOptions={loadColorOptions}
+        loadSeasonOptions={loadSeasonOptions}
         onFactoryOptionChange={setSelectedFactory}
         onBuyerOptionChange={setSelectedBuyer}
         onMerchandiserOptionChange={setSelectedMerchandiser}

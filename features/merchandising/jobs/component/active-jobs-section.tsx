@@ -42,6 +42,7 @@ type ActiveJobsSectionProps = RowActionHandlers & {
   loadFactoryOptions: JobOptionLoader
   loadBuyerOptions: JobOptionLoader
   loadEmployeeOptions: JobOptionLoader
+  loadSeasonOptions: JobOptionLoader
   onFilterChange: (next: JobFilterValues) => void
   onPageChange: (nextPage: number) => void
   onLimitChange: (nextPageSize: number) => void
@@ -141,6 +142,7 @@ export function ActiveJobsSection({
   loadFactoryOptions,
   loadBuyerOptions,
   loadEmployeeOptions,
+  loadSeasonOptions,
   onFilterChange,
   onPageChange,
   onLimitChange,
@@ -282,6 +284,7 @@ export function ActiveJobsSection({
           loadFactoryOptions={loadFactoryOptions}
           loadBuyerOptions={loadBuyerOptions}
           loadEmployeeOptions={loadEmployeeOptions}
+          loadSeasonOptions={loadSeasonOptions}
           onFilterChange={onFilterChange}
           onReset={clearFilters}
         />

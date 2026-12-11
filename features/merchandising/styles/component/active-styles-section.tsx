@@ -37,6 +37,7 @@ const CELL_TEXT_CLASS = "truncate text-xs text-slate-700 dark:text-slate-200"
 const COLUMN_CLASS_NAMES: Record<string, string> = {
   style: "sticky left-0 z-10 h-8 w-56 bg-white py-1 dark:bg-slate-950",
   buyer: "h-8 w-40 py-1",
+  brand: "h-8 w-36 py-1",
   itemType: "h-8 w-32 py-1",
   department: "h-8 w-32 py-1",
   uom: "h-8 w-20 py-1",
@@ -206,6 +207,16 @@ export function ActiveStylesSection({
       id: "buyer",
       header: "Buyer",
       cell: ({ row }) => <p className={`${CELL_TEXT_CLASS} font-medium`}>{getBuyerLabel(row.original)}</p>,
+    },
+    {
+      id: "brand",
+      header: "Brand / Dept.",
+      cell: ({ row }) => (
+        <div className="min-w-0">
+          <p className={CELL_TEXT_CLASS}>{row.original.brandName || "-"}</p>
+          <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">{row.original.buyerDepartmentName || "-"}</p>
+        </div>
+      ),
     },
     {
       id: "itemType",

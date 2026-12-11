@@ -39,6 +39,7 @@ type DeletedJobsSectionProps = {
   loadFactoryOptions: JobOptionLoader
   loadBuyerOptions: JobOptionLoader
   loadEmployeeOptions: JobOptionLoader
+  loadSeasonOptions: JobOptionLoader
   onFilterChange: (next: JobFilterValues) => void
   onPageChange: (nextPage: number) => void
   onLimitChange: (nextPageSize: number) => void
@@ -104,6 +105,7 @@ export function DeletedJobsSection({
   loadFactoryOptions,
   loadBuyerOptions,
   loadEmployeeOptions,
+  loadSeasonOptions,
   onFilterChange,
   onPageChange,
   onLimitChange,
@@ -227,6 +229,7 @@ export function DeletedJobsSection({
           loadFactoryOptions={loadFactoryOptions}
           loadBuyerOptions={loadBuyerOptions}
           loadEmployeeOptions={loadEmployeeOptions}
+          loadSeasonOptions={loadSeasonOptions}
           onFilterChange={onFilterChange}
           onReset={() => {
             onFilterChange(EMPTY_FILTERS)
