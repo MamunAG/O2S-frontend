@@ -7,6 +7,9 @@ import type { ColumnDef } from "@tanstack/react-table"
 import { APP_AUDIT_COLUMN_CLASS_NAMES, appAuditColumns, AppAuditLines } from "@/components/app-audit-columns"
 import { AppDataSection } from "@/components/app-data-section"
 import { Badge } from "@/components/ui/badge"
+import { PINNED_ACTIONS_CLASS } from "@/features/merchandising/payments/component/payment-common"
+
+import { JobConfirmedBadge } from "./job-confirmation-section"
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
@@ -213,12 +216,27 @@ export function ActiveJobsSection({
         </Badge>
       ),
     },
+    {
+      // M-13: the buyer's order confirmation and the amendment in force.
+      id: "confirmed",
+      header: "Order",
+      cell: ({ row }) => (
+        <div className="min-w-0">
+          <JobConfirmedBadge job={row.original} />
+          {row.original.isConfirmed ? (
+            <p className="mt-0.5 truncate text-[11px] text-slate-500 dark:text-slate-400">
+              {formatDate(row.original.amendmentNo ? row.original.lastAmendmentDate : row.original.confirmedDate)}
+            </p>
+          ) : null}
+        </div>
+      ),
+    },
     ...appAuditColumns<JobRecord>(),
     {
       id: "actions",
-      header: () => <span className="pr-4">Actions</span>,
+      header: () => <span className="sr-only">Actions</span>,
       cell: ({ row }) => (
-        <div className="pr-4 text-right">
+        <div className="flex justify-center">
           <RowActions job={row.original} access={access} onEdit={onEdit} onDelete={onDelete} onOpenPoSummary={onOpenPoSummary} />
         </div>
       ),
@@ -274,8 +292,9 @@ export function ActiveJobsSection({
         details: "h-8 py-1",
         received: "h-8 py-1",
         status: "h-8 py-1",
+        confirmed: "h-8 py-1",
         ...APP_AUDIT_COLUMN_CLASS_NAMES,
-        actions: "h-8 py-1",
+        actions: PINNED_ACTIONS_CLASS,
       }}
       filters={
         <JobFilters
@@ -304,6 +323,7 @@ export function ActiveJobsSection({
             <Badge variant={getStatusTone(job)} className="rounded-full px-3 py-1">{getStatusLabel(job)}</Badge>
             <Badge variant="outline" className="rounded-full px-3 py-1">{getBuyerLabel(job)}</Badge>
             {job.ordertype ? <Badge variant="outline" className="rounded-full px-3 py-1">{job.ordertype}</Badge> : null}
+            <JobConfirmedBadge job={job} className="px-3 py-1" />
           </div>
 
           <div className="mt-4 space-y-1 text-xs text-slate-500 dark:text-slate-400">

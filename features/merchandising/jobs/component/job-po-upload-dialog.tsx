@@ -77,21 +77,21 @@ function plural(count: number, word: string) {
 function describe(upload: JobPoUploadState) {
   switch (upload.phase) {
     case "verifying":
-      return `Checking ${upload.file.name}...`
+      return `${upload.file.name} যাচাই করা হচ্ছে...`
     case "failed":
-      return `${upload.file.name} could not be checked.`
+      return `${upload.file.name} যাচাই করা যায়নি।`
     case "report": {
       const { rowCount, missing, errors } = upload.report
       const missingCount = missing.reduce((total, group) => total + group.items.length, 0)
       return [
-        `${plural(rowCount, "row")} checked`,
-        ...(missingCount ? [plural(missingCount, "missing record")] : []),
-        ...(errors.length ? [plural(errors.length, "error")] : []),
-        "No line was added",
+        `${rowCount}টি সারি যাচাই হয়েছে`,
+        ...(missingCount ? [`${missingCount}টি রেকর্ড নেই`] : []),
+        ...(errors.length ? [`${errors.length}টি ভুল`] : []),
+        "কোনো লাইন যোগ হয়নি।",
       ].join(" · ")
     }
     case "verified":
-      return `${upload.file.name} was checked. Its lines are not in the job yet.`
+      return `${upload.file.name} যাচাই হয়েছে। এর লাইনগুলো এখনো জবে যোগ হয়নি।`
   }
 }
 

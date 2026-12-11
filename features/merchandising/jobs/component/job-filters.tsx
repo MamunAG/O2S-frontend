@@ -71,7 +71,6 @@ export function JobFilters({
           emptyMessage={`No ${noun} match your search.`}
           showClear={Boolean(filters[key])}
           inputClassName={COMBOBOX_INPUT_CLASS}
-          contentClassName="rounded-lg"
         />
       ),
     }
@@ -117,6 +116,32 @@ export function JobFilters({
             { value: "false", label: "Inactive" },
           ],
           onValueChange: (value) => onFilterChange({ ...filters, isActive: value === ALL_VALUE ? "" : value }),
+        },
+        {
+          id: `${idPrefix}isConfirmed`,
+          label: "Order",
+          kind: "select",
+          value: filters.isConfirmed || ALL_VALUE,
+          placeholder: "All orders",
+          options: [
+            { value: ALL_VALUE, label: "All orders" },
+            { value: "true", label: "Confirmed" },
+            { value: "false", label: "Not confirmed" },
+          ],
+          onValueChange: (value) => onFilterChange({ ...filters, isConfirmed: value === ALL_VALUE ? "" : value }),
+        },
+        {
+          id: `${idPrefix}isAmended`,
+          label: "Amendment",
+          kind: "select",
+          value: filters.isAmended || ALL_VALUE,
+          placeholder: "Any",
+          options: [
+            { value: ALL_VALUE, label: "Any" },
+            { value: "true", label: "Amended" },
+            { value: "false", label: "Not amended" },
+          ],
+          onValueChange: (value) => onFilterChange({ ...filters, isAmended: value === ALL_VALUE ? "" : value }),
         },
       ]}
       debounceMs={FILTER_DEBOUNCE_MS}

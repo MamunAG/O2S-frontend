@@ -77,7 +77,7 @@ export function JobAiAssistDialog({
           className="grid max-h-[90dvh] sm:max-h-[92dvh] max-w-[calc(100vw-1.5rem)] grid-rows-[auto_minmax(0,1fr)_auto] gap-0 overflow-hidden rounded-lg p-0 sm:max-w-6xl">
           <DialogHeader className="border-b border-slate-200/70 px-4 py-3 dark:border-white/10">
             <DialogTitle>AI Assist</DialogTitle>
-            <DialogDescription>Upload a PDF or Excel file. AI Assist will extract PO number, style no, style name, color, size, and quantity rows.</DialogDescription>
+            <DialogDescription>একটি PDF বা Excel ফাইল দিন। AI Assist ফাইল থেকে PO নম্বর, স্টাইল নং, স্টাইলের নাম, কালার, সাইজ আর পরিমাণের সারি বের করবে।</DialogDescription>
           </DialogHeader>
           <div className="flex min-h-0 flex-col gap-3 overflow-hidden px-4 py-3">
             <div className="space-y-2 rounded-md border border-slate-200 bg-white px-3 py-2 dark:border-white/10 dark:bg-white/[0.03]">

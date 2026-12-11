@@ -36,6 +36,7 @@ import { readSelectedOrganizationId, SELECTED_ORGANIZATION_CHANGED_EVENT } from 
 
 import { ActiveJobsSection, EmptyState } from "./component/active-jobs-section"
 import { DeletedJobsSection, type DeletedJobActionMode } from "./component/deleted-jobs-section"
+import { JobAmendmentEditDialog, JobConfirmationCard, JobConfirmDialog } from "./component/job-confirmation-section"
 import { JobFormDialog } from "./component/job-form-dialog"
 import { JobPoSummaryDialog } from "./component/job-po-summary-dialog"
 import { JobPoUploadDialog } from "./component/job-po-upload-dialog"
@@ -58,10 +59,25 @@ import {
   verifyJobPoDetailsUpload,
 } from "./job.service"
 import {
+  confirmJob,
+  downloadAttachment,
+  saveBlob,
+  unconfirmJob,
+  updateJobAmendment,
+  uploadFile,
+  type ApiContext,
+  type JobAmendmentEditValues,
+  type JobConfirmationAnswer,
+} from "./job.api"
+import {
+  EMPTY_AMENDMENT_FIELDS,
   EMPTY_FILTERS,
   jobLineKey,
+  jobTrackedChanges,
   quickAddKey,
   type JobAccessRules,
+  type JobAmendmentRecord,
+  type JobFile,
   type JobAiAssistRow,
   type JobDetailFormValues,
   type JobDetailRecord,
@@ -97,6 +113,49 @@ const DEFAULT_FORM_VALUES: JobFormValues = {
   commissionRate: "",
   commissionPaidBy: "BUYER",
   jobDetails: [],
+  amendment: EMPTY_AMENDMENT_FIELDS,
+}
+
+const EMPTY_AMENDMENT_EDIT: JobAmendmentEditValues = {
+  reason: "",
+  date: "",
+  buyerReference: "",
+  file: null,
+  buyerConfirmedDate: "",
+  buyerConfirmedByName: "",
+}
+
+/** M-13: the amendment fields a save of a confirmed job needs, as errors in the Confirmation section. */
+function amendmentErrors(values: JobFormValues): JobFormError[] {
+  const a = values.amendment
+  const errors: string[] = []
+  if (!a.reason.trim()) {
+    errors.push(
+      a.entryType === "CORRECTION"
+        ? "The order is confirmed: say what was wrong to save this as a correction."
+        : "The order is confirmed: give the reason to save this change as an amendment (or save it as a correction).",
+    )
+  }
+  if (a.entryType === "AMENDMENT") {
+    const today = localDay()
+    if (a.date && a.date > today) errors.push("The amendment date cannot be in the future.")
+    if (a.buyerConfirmedDate && a.buyerConfirmedDate > today) errors.push("The buyer's confirmation date cannot be in the future.")
+    if (a.buyerConfirmedDate && a.buyerConfirmedDate < (a.date || today)) errors.push("The buyer cannot confirm an amendment before its date.")
+    if (a.buyerConfirmedByName.trim() && !a.buyerConfirmedDate) errors.push("Give the date the buyer confirmed the amendment.")
+  }
+  return errors.map((message) => ({ section: "confirmation" as const, message }))
+}
+
+/** A history row as the edit dialog's values. */
+function amendmentEditValues(row: JobAmendmentRecord): JobAmendmentEditValues {
+  return {
+    reason: row.reason ?? "",
+    date: row.amendmentDate ? String(row.amendmentDate).slice(0, 10) : "",
+    buyerReference: row.buyerReference ?? "",
+    file: row.fileAttachmentId ? { id: row.fileAttachmentId, name: row.fileName || "Buyer's file" } : null,
+    buyerConfirmedDate: row.buyerConfirmedDate ? String(row.buyerConfirmedDate).slice(0, 10) : "",
+    buyerConfirmedByName: row.buyerConfirmedByName ?? "",
+  }
 }
 
 const CARD_CLASS =
@@ -231,8 +290,8 @@ function DeleteConfirmDialog({
         <AlertDialogHeader>
           <AlertDialogTitle>Delete job</AlertDialogTitle>
           <AlertDialogDescription>
-            This will soft delete <span className="font-medium text-slate-900 dark:text-slate-100">{getJobLabel(job)}</span>. You can
-            restore it from the deleted list before removing it permanently.
+            <span className="font-medium text-slate-900 dark:text-slate-100">{getJobLabel(job)}</span> মুছে ফেলা জবের তালিকায় যাবে। স্থায়ীভাবে
+            মোছার আগে সেখান থেকে আবার ফিরিয়ে আনা যাবে।
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
@@ -268,10 +327,10 @@ function DeletedActionDialog({
         <AlertDialogHeader>
           <AlertDialogTitle>{action === "restore" ? "Restore job" : "Delete job permanently"}</AlertDialogTitle>
           <AlertDialogDescription>
+            <span className="font-medium text-slate-900 dark:text-slate-100">{getJobLabel(job)}</span>{" "}
             {action === "restore"
-              ? "Bring this job back into the active list."
-              : "This will permanently remove the job and its PO lines and cannot be undone."}{" "}
-            <span className="font-medium text-slate-900 dark:text-slate-100">{getJobLabel(job)}</span>.
+              ? "আবার সক্রিয় জবের তালিকায় ফিরবে।"
+              : "আর তার PO লাইন স্থায়ীভাবে মুছে যাবে; এটা আর ফেরানো যাবে না।"}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
@@ -371,6 +430,15 @@ export function JobWorkspace({ apiUrl }: { apiUrl: string }) {
   const [pendingWorking, setPendingWorking] = useState(false)
 
   const organizationId = selectedOrganizationId || undefined
+  const ctx = useMemo<ApiContext>(() => ({ apiUrl, organizationId: selectedOrganizationId }), [apiUrl, selectedOrganizationId])
+
+  // M-13: the job as stored (what the buyer confirmed is compared with the form), and the confirmation / history dialogs.
+  const [editorRecord, setEditorRecord] = useState<JobRecord | null>(null)
+  const [confirmStep, setConfirmStep] = useState<{ date: string; error: string } | null>(null)
+  const [unconfirmOpen, setUnconfirmOpen] = useState(false)
+  const [stepWorking, setStepWorking] = useState(false)
+  const [amendmentEdit, setAmendmentEdit] = useState<{ row: JobAmendmentRecord; values: JobAmendmentEditValues; error: string } | null>(null)
+  const [amendmentWorking, setAmendmentWorking] = useState(false)
 
   // Which organization's access was last read, and which list request last finished: "loading" and "error" are
   // derived from these instead of set inside the effects (react-hooks/set-state-in-effect).
@@ -417,6 +485,10 @@ export function JobWorkspace({ apiUrl }: { apiUrl: string }) {
     setEditorLoading(false)
     setEditorSubmitting(false)
     setEditingId(null)
+    setEditorRecord(null)
+    setConfirmStep(null)
+    setUnconfirmOpen(false)
+    setAmendmentEdit(null)
   }, [closePoUpload])
 
   useEffect(() => {
@@ -676,6 +748,7 @@ export function JobWorkspace({ apiUrl }: { apiUrl: string }) {
     closePoUpload()
     setEditorMode("create")
     setEditingId(null)
+    setEditorRecord(null)
     setEditorValues(DEFAULT_FORM_VALUES)
     setSelectedFactory(null)
     setSelectedBuyer(null)
@@ -780,7 +853,9 @@ export function JobWorkspace({ apiUrl }: { apiUrl: string }) {
         isActive: record.isActive !== false,
         ...commissionRateValues(record),
         jobDetails: (record.jobDetails ?? []).map(detailToFormValue),
+        amendment: EMPTY_AMENDMENT_FIELDS,
       })
+      setEditorRecord(record)
       setEditorJobNo(record.jobNo ?? "")
       setSelectedFactory({ value: record.factoryId, label: record.factory?.displayName?.trim() || record.factory?.name?.trim() || record.factoryId })
       setSelectedBuyer({ value: record.buyerId, label: record.buyer?.displayName?.trim() || record.buyer?.name?.trim() || record.buyerId })
@@ -802,7 +877,9 @@ export function JobWorkspace({ apiUrl }: { apiUrl: string }) {
     const isCurrent = () => editorSessionRef.current === session
 
     const nextValues = { ...values, totalPoQty: totalQuantity(values.jobDetails) }
-    const validationErrors = normalizeJobFormErrors(nextValues)
+    // M-13: a confirmed job whose tracked values changed is saved as an amendment or a correction.
+    const withAmendment = editorMode === "edit" && Boolean(editorRecord?.isConfirmed && jobTrackedChanges(editorRecord, nextValues))
+    const validationErrors = [...normalizeJobFormErrors(nextValues), ...(withAmendment ? amendmentErrors(nextValues) : [])]
     if (validationErrors.length) {
       setEditorErrors(validationErrors)
       toast.error("Please complete the required job fields.")
@@ -822,9 +899,15 @@ export function JobWorkspace({ apiUrl }: { apiUrl: string }) {
         savedId = created.id == null ? null : String(created.id)
         toast.success(`Job ${created.jobNo || "record"} has been created successfully.`)
       } else if (editingId) {
-        await updateJob({ apiUrl, accessToken: token, id: editingId, payload: nextValues, organizationId })
+        await updateJob({ apiUrl, accessToken: token, id: editingId, payload: nextValues, withAmendment, organizationId })
         savedId = editingId
-        toast.success("Job updated successfully.")
+        toast.success(
+          withAmendment
+            ? nextValues.amendment.entryType === "CORRECTION"
+              ? "Job updated; the correction is in its history."
+              : "Job updated; the amendment is in its history."
+            : "Job updated successfully.",
+        )
       }
       triggerRefresh()
       if (isCurrent()) {
@@ -842,6 +925,106 @@ export function JobWorkspace({ apiUrl }: { apiUrl: string }) {
       toast.error(message)
     } finally {
       if (isCurrent()) setEditorSubmitting(false)
+    }
+  }
+
+  // ---------- order confirmation and amendment history (M-13) ----------
+
+  const editorChanges = useMemo(
+    () => (editorMode === "edit" && editorRecord?.isConfirmed ? jobTrackedChanges(editorRecord, editorValues) : null),
+    [editorMode, editorRecord, editorValues],
+  )
+
+  /** The confirmation and history the API answered, onto the stored job; the form keeps what was typed. */
+  function applyConfirmation(answer: JobConfirmationAnswer | null | undefined) {
+    if (!answer) return
+    setEditorRecord((current) =>
+      current
+        ? {
+            ...current,
+            isConfirmed: answer.isConfirmed,
+            confirmedDate: answer.confirmedDate,
+            confirmedByName: answer.confirmedByName,
+            amendmentNo: answer.amendmentNo,
+            lastAmendmentDate: answer.lastAmendmentDate,
+            amendments: answer.amendments ?? [],
+          }
+        : current,
+    )
+    triggerRefresh()
+  }
+
+  function reportError(caught: unknown, fallback: string) {
+    const message = errorMessage(caught, fallback)
+    if (!handleAuthFailure(message)) toast.error(message)
+    return message
+  }
+
+  async function confirmOrder() {
+    if (!editingId || !confirmStep) return
+    const session = editorSessionRef.current
+    setStepWorking(true)
+    try {
+      const answer = await confirmJob(ctx, editingId, confirmStep.date)
+      if (editorSessionRef.current !== session) return
+      applyConfirmation(answer)
+      setConfirmStep(null)
+      toast.success("Order confirmed. Later changes of its lines are saved as amendments or corrections.")
+    } catch (caught) {
+      const message = reportError(caught, "Unable to confirm the order.")
+      if (editorSessionRef.current === session) setConfirmStep((current) => (current ? { ...current, error: message } : current))
+    } finally {
+      setStepWorking(false)
+    }
+  }
+
+  async function unconfirmOrder() {
+    if (!editingId) return
+    const session = editorSessionRef.current
+    setStepWorking(true)
+    try {
+      const answer = await unconfirmJob(ctx, editingId)
+      if (editorSessionRef.current !== session) return
+      applyConfirmation(answer)
+      setEditorValues((current) => ({ ...current, amendment: EMPTY_AMENDMENT_FIELDS }))
+      setUnconfirmOpen(false)
+      toast.success("The order is no longer confirmed.")
+    } catch (caught) {
+      reportError(caught, "Unable to take the confirmation back.")
+    } finally {
+      setStepWorking(false)
+    }
+  }
+
+  async function saveAmendmentEdit() {
+    if (!editingId || !amendmentEdit) return
+    const session = editorSessionRef.current
+    setAmendmentWorking(true)
+    try {
+      const answer = await updateJobAmendment(ctx, editingId, amendmentEdit.row, amendmentEdit.values)
+      if (editorSessionRef.current !== session) return
+      applyConfirmation(answer)
+      setAmendmentEdit(null)
+      toast.success(amendmentEdit.row.entryType === "CORRECTION" ? "Correction updated successfully." : "Amendment updated successfully.")
+    } catch (caught) {
+      const message = reportError(caught, "Unable to save the amendment.")
+      if (editorSessionRef.current === session) setAmendmentEdit((current) => (current ? { ...current, error: message } : current))
+    } finally {
+      setAmendmentWorking(false)
+    }
+  }
+
+  async function uploadBuyerFile(file: File): Promise<JobFile> {
+    const uploaded = await uploadFile(ctx, file)
+    if (!uploaded?.id) throw new Error("The file was uploaded, but the API did not return it.")
+    return { id: String(uploaded.id), name: uploaded.fileName || file.name }
+  }
+
+  async function downloadBuyerFile(file: JobFile) {
+    try {
+      saveBlob(await downloadAttachment(ctx, file.id), file.name || "buyer-file")
+    } catch (caught) {
+      reportError(caught, "The file could not be downloaded.")
     }
   }
 
@@ -1417,6 +1600,30 @@ export function JobWorkspace({ apiUrl }: { apiUrl: string }) {
             />
           ) : null
         }
+        buyerLocked={editorMode === "edit" && Boolean(editorRecord?.isConfirmed)}
+        renderConfirmation={
+          editorMode === "edit" && editorRecord
+            ? ({ ref, className }) => (
+                <JobConfirmationCard
+                  ref={ref}
+                  className={className}
+                  job={editorRecord}
+                  changes={editorChanges}
+                  amendment={editorValues.amendment}
+                  canUpdate={Boolean(access?.canUpdate)}
+                  working={stepWorking}
+                  onAmendmentChange={(patch) =>
+                    setEditorValues((current) => ({ ...current, amendment: { ...current.amendment, ...patch } }))
+                  }
+                  onConfirm={() => setConfirmStep({ date: localDay(), error: "" })}
+                  onUnconfirm={() => setUnconfirmOpen(true)}
+                  onEditAmendment={(row) => setAmendmentEdit({ row, values: amendmentEditValues(row), error: "" })}
+                  onUploadFile={uploadBuyerFile}
+                  onDownloadFile={(file) => void downloadBuyerFile(file)}
+                />
+              )
+            : undefined
+        }
         onUseSuggestedJobNo={(nextJobNo) => {
           setEditorValues((current) => ({ ...current, jobNo: nextJobNo }))
           setEditorSuggestedJobNo("")
@@ -1426,6 +1633,59 @@ export function JobWorkspace({ apiUrl }: { apiUrl: string }) {
           if (!open) closeEditor()
         }}
         onSubmit={() => void submitEditor(editorValues)}
+      />
+
+      <JobConfirmDialog
+        open={confirmStep != null}
+        date={confirmStep?.date ?? ""}
+        working={stepWorking}
+        error={confirmStep?.error ?? ""}
+        onDateChange={(date) => setConfirmStep((current) => (current ? { ...current, date } : current))}
+        onOpenChange={(open) => {
+          if (!open) setConfirmStep(null)
+        }}
+        onConfirm={() => void confirmOrder()}
+      />
+
+      <AlertDialog open={unconfirmOpen} onOpenChange={(open) => !stepWorking && setUnconfirmOpen(open)}>
+        <AlertDialogContent className="max-h-[90dvh] overflow-y-auto">
+          <AlertDialogHeader>
+            <AlertDialogTitle>Take the confirmation back?</AlertDialogTitle>
+            <AlertDialogDescription>
+              জবটি আবার কনফার্ম না করা অবস্থায় ফিরবে; এরপর লাইন বদলালে কোনো অ্যামেন্ডমেন্ট লাগবে না। ইতিহাসে কিছু থাকলে এটা করা যায় না।
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={stepWorking} className="h-9 rounded-xl sm:h-7 sm:w-28">
+              Cancel
+            </AlertDialogCancel>
+            <AlertDialogAction
+              disabled={stepWorking}
+              className="h-9 rounded-xl sm:h-7 sm:w-28"
+              onClick={(event) => {
+                event.preventDefault()
+                void unconfirmOrder()
+              }}
+            >
+              {stepWorking ? <Loader2 className="size-4 animate-spin sm:size-3.5" /> : null}
+              Unconfirm
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <JobAmendmentEditDialog
+        row={amendmentEdit?.row ?? null}
+        values={amendmentEdit?.values ?? EMPTY_AMENDMENT_EDIT}
+        working={amendmentWorking}
+        error={amendmentEdit?.error ?? ""}
+        onValuesChange={(values) => setAmendmentEdit((current) => (current ? { ...current, values } : current))}
+        onOpenChange={(open) => {
+          if (!open && !amendmentWorking) setAmendmentEdit(null)
+        }}
+        onConfirm={() => void saveAmendmentEdit()}
+        onUploadFile={uploadBuyerFile}
+        onDownloadFile={(file) => void downloadBuyerFile(file)}
       />
 
       {poSummaryOpen ? (

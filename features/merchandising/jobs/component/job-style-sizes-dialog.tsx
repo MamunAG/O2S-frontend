@@ -157,7 +157,7 @@ export function JobStyleSizesDialog({
               Add rows by style
             </DialogTitle>
             <DialogDescription className="text-xs">
-              Pick a style: a PO detail row is added for each ticked size.
+              একটি স্টাইল বাছুন: টিক দেওয়া প্রতিটি সাইজের জন্য একটি PO Details সারি যোগ হবে।
             </DialogDescription>
           </DialogHeader>
 

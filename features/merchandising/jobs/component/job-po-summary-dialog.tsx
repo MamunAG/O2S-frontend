@@ -207,8 +207,7 @@ export function JobPoSummaryDialog({
         <DialogHeader className="min-w-0 gap-0.5 border-b border-slate-200/70 py-1 pr-10 pl-6 dark:border-white/10">
           <DialogTitle>PO Summary</DialogTitle>
           <DialogDescription className="max-w-full">
-            Search a saved PO number and review database-entered details for
-            verification.
+            সেভ করা PO নম্বর খুঁজে তার লাইনগুলো মিলিয়ে দেখুন।
           </DialogDescription>
         </DialogHeader>
 
