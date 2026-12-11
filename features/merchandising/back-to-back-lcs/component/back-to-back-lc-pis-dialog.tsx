@@ -101,7 +101,7 @@ export function BackToBackLcPisDialog({
             <DialogHeader className="gap-0.5">
               <DialogTitle className="flex items-center gap-1">
                 Add PIs
-                <AppListPageLink href="/merchandising/production/orders/proforma-invoices" label="proforma invoice" className="size-3.5 [&>svg]:size-3" />
+                <AppListPageLink href="/commercial/lc/proforma-invoices" label="proforma invoice" className="size-3.5 [&>svg]:size-3" />
               </DialogTitle>
               <DialogDescription>
                 {supplierName ? `${supplierName}-এর ` : ""}যে প্রোফর্মা ইনভয়েসগুলো {currencyCode ? `${currencyCode}-এ ` : ""}আছে এবং অন্য কোনো চালু ব্যাক-টু-ব্যাক L/C-তে নেই, সেগুলো এখানে। যেগুলোর জন্য এই L/C খোলা হবে সেগুলোতে টিক দিন; L/C-র মূল্য = PI-গুলোর মোট।

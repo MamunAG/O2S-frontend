@@ -326,7 +326,7 @@ export function ProformaInvoiceFormDialog({
                         <div className={FIELD_CLASS}>
                           <div className="flex items-center gap-1">
                             <FieldLabel>Back to Back L/C</FieldLabel>
-                            <AppListPageLink href="/merchandising/production/orders/back-to-back-lcs" label="back to back L/C" className={LINK_CLASS} />
+                            <AppListPageLink href="/commercial/lc/back-to-back-lcs" label="back to back L/C" className={LINK_CLASS} />
                           </div>
                           <div className={cn(READ_ONLY_FIELD_CLASS, "gap-1")}>
                             {onBtb ? (
@@ -347,7 +347,7 @@ export function ProformaInvoiceFormDialog({
                           <div className={FIELD_CLASS}>
                             <div className="flex items-center gap-1">
                               <FieldLabel>Supplier Payments</FieldLabel>
-                              <AppListPageLink href="/merchandising/production/payments/supplier-payments" label="supplier payment" className={LINK_CLASS} />
+                              <AppListPageLink href="/commercial/payments/supplier-payments" label="supplier payment" className={LINK_CLASS} />
                             </div>
                             <div className={READ_ONLY_FIELD_CLASS} title={info.paymentNos || undefined}>
                               <span className="truncate">{info.paymentNos || "None yet"}</span>

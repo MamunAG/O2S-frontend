@@ -16,7 +16,7 @@ export type ModuleGroup = {
 }
 
 export type ModuleNavigationItem = {
-  key: "app-config" | "hr-payroll" | "merchandising" | "iam"
+  key: "app-config" | "hr-payroll" | "merchandising" | "commercial" | "quality" | "iam"
   label: string
   href: string
   description: string
@@ -576,18 +576,6 @@ export const MODULE_NAVIGATION: ModuleNavigationItem[] = [
             ],
           },
           {
-            label: "Quality",
-            href: "/merchandising/production/quality",
-            children: [
-              {
-                label: "Inspections",
-                href: "/merchandising/production/quality/inspections",
-                // The page and its API check the O2S menu "Quality Inspection" (QualityInspectionEndpoints.menuName).
-                permissionMenuName: "Quality Inspection",
-              },
-            ],
-          },
-          {
             label: "Shipping",
             href: "/merchandising/production/shipping",
             children: [
@@ -602,63 +590,6 @@ export const MODULE_NAVIGATION: ModuleNavigationItem[] = [
                 href: "/merchandising/production/orders/packing-lists",
                 // The page and its API check the O2S menu "Packing List" (PackingListEndpoints.menuName).
                 permissionMenuName: "Packing List",
-              },
-            ],
-          },
-          {
-            label: "Commercial & L/C",
-            href: "/merchandising/production/commercial",
-            children: [
-              {
-                label: "Export LCs",
-                href: "/merchandising/production/orders/export-lcs",
-                // The page and its API check the O2S menu "Export LC" (ExportLcEndpoints.menuName).
-                permissionMenuName: "Export LC",
-              },
-              {
-                label: "Proforma Invoices",
-                href: "/merchandising/production/orders/proforma-invoices",
-                // The page and its API check the O2S menu "Proforma Invoice" (ProformaInvoiceEndpoints.menuName).
-                permissionMenuName: "Proforma Invoice",
-              },
-              {
-                label: "Back to Back LCs",
-                href: "/merchandising/production/orders/back-to-back-lcs",
-                // The page and its API check the O2S menu "Back to Back LC" (BackToBackLcEndpoints.menuName).
-                permissionMenuName: "Back to Back LC",
-              },
-              {
-                label: "Commercial Invoices",
-                href: "/merchandising/production/orders/commercial-invoices",
-                // The page and its API check the O2S menu "Commercial Invoice" (CommercialInvoiceEndpoints.menuName).
-                permissionMenuName: "Commercial Invoice",
-              },
-            ],
-          },
-          {
-            label: "Payments",
-            href: "/merchandising/production/payments",
-            children: [
-              {
-                label: "Buyer Receipts",
-                href: "/merchandising/production/payments/buyer-receipts",
-                permissionMenuName: "Buyer Receipt",
-              },
-              {
-                label: "Supplier Payments",
-                href: "/merchandising/production/payments/supplier-payments",
-                permissionMenuName: "Supplier Payment",
-              },
-              {
-                label: "Commission Statement",
-                href: "/merchandising/production/payments/commission-statement",
-                // The statement and the receipts both check the O2S menu "Commission" (CommissionEndpoints.menuName).
-                permissionMenuName: "Commission",
-              },
-              {
-                label: "Commission Receipts",
-                href: "/merchandising/production/payments/commission-receipts",
-                permissionMenuName: "Commission",
               },
             ],
           },
@@ -694,6 +625,97 @@ export const MODULE_NAVIGATION: ModuleNavigationItem[] = [
             href: "/merchandising/audit-log",
             description: "Review merchandising activity for this organization.",
             permissionMenuName: "Merchandising Audit Log",
+          },
+        ],
+      },
+    ],
+  },
+  {
+    key: "commercial",
+    label: "Commercial",
+    href: "/commercial",
+    description: "Export L/Cs, invoices, payments, commission and buyer claims.",
+    groups: [
+      {
+        label: "L/C & Invoices",
+        description: "Export and back-to-back L/Cs, proforma and commercial invoices.",
+        items: [
+          {
+            label: "Export LCs",
+            href: "/commercial/lc/export-lcs",
+            // The page and its API check the O2S menu "Export LC" (ExportLcEndpoints.menuName).
+            permissionMenuName: "Export LC",
+          },
+          {
+            label: "Proforma Invoices",
+            href: "/commercial/lc/proforma-invoices",
+            // The page and its API check the O2S menu "Proforma Invoice" (ProformaInvoiceEndpoints.menuName).
+            permissionMenuName: "Proforma Invoice",
+          },
+          {
+            label: "Back to Back LCs",
+            href: "/commercial/lc/back-to-back-lcs",
+            // The page and its API check the O2S menu "Back to Back LC" (BackToBackLcEndpoints.menuName).
+            permissionMenuName: "Back to Back LC",
+          },
+          {
+            label: "Commercial Invoices",
+            href: "/commercial/lc/commercial-invoices",
+            // The page and its API check the O2S menu "Commercial Invoice" (CommercialInvoiceEndpoints.menuName).
+            permissionMenuName: "Commercial Invoice",
+          },
+        ],
+      },
+      {
+        label: "Payments",
+        description: "Money in from buyers, out to suppliers, commission and claims.",
+        items: [
+          {
+            label: "Buyer Receipts",
+            href: "/commercial/payments/buyer-receipts",
+            permissionMenuName: "Buyer Receipt",
+          },
+          {
+            label: "Supplier Payments",
+            href: "/commercial/payments/supplier-payments",
+            permissionMenuName: "Supplier Payment",
+          },
+          {
+            label: "Commission Statement",
+            href: "/commercial/payments/commission-statement",
+            // The statement and the receipts both check the O2S menu "Commission" (CommissionEndpoints.menuName).
+            permissionMenuName: "Commission",
+          },
+          {
+            label: "Commission Receipts",
+            href: "/commercial/payments/commission-receipts",
+            permissionMenuName: "Commission",
+          },
+          {
+            label: "Claims",
+            href: "/commercial/payments/claims",
+            // The page and its API check the O2S menu "Claim" (ClaimEndpoints.menuName).
+            permissionMenuName: "Claim",
+          },
+        ],
+      },
+    ],
+  },
+  {
+    key: "quality",
+    label: "Quality",
+    href: "/quality",
+    description: "Inline, mid-line and final inspections of the factory's goods.",
+    groups: [
+      {
+        label: "Inspections",
+        description: "AQL inspections and their results.",
+        items: [
+          {
+            label: "Quality Inspections",
+            href: "/quality/inspections",
+            // The page and its API check the O2S menu "Quality Inspection" (QualityInspectionEndpoints.menuName).
+            permissionMenuName: "Quality Inspection",
           },
         ],
       },

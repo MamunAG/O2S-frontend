@@ -571,7 +571,7 @@ export function CommercialInvoiceWorkspace({ apiUrl }: { apiUrl: string }) {
 
   const header = (
     <ModulePageHeader
-      eyebrow="Merchandising orders"
+      eyebrow="Commercial L/C"
       title="Commercial Invoices"
       description="টপ বারের ফ্যাক্টরির শিপমেন্টের কমার্শিয়াল ইনভয়েস: শিপমেন্টের লাইন PO / স্টাইল / কালার ধরে, দাম জব লাইনের FOB থেকে, L/C, EXP, HS Code, Consignee ও Less / Add। Draft ইনভয়েস শিপমেন্ট অনুসরণ করে; সব লাইনের দাম দিলে Issue করা যায়।"
       badges={

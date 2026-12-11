@@ -237,7 +237,7 @@ export function SupplierPaymentFormDialog({
             <div className={FIELD_CLASS}>
               <div className="flex items-center gap-1">
                 <FieldLabel required>Back to Back L/C</FieldLabel>
-                <AppListPageLink href="/merchandising/production/orders/back-to-back-lcs" label="back to back L/C" className={LINK_CLASS} />
+                <AppListPageLink href="/commercial/lc/back-to-back-lcs" label="back to back L/C" className={LINK_CLASS} />
               </div>
               {readOnly ? (
                 readOnlyValue(values.backToBackLc?.label)

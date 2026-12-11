@@ -509,7 +509,7 @@ export function ShipmentFormDialog({
                           <div className={FIELD_CLASS}>
                             <div className="flex items-center gap-1">
                               <FieldLabel>Commercial Invoice</FieldLabel>
-                              <AppListPageLink href="/merchandising/production/orders/commercial-invoices" label="commercial invoice" className={LINK_CLASS} />
+                              <AppListPageLink href="/commercial/lc/commercial-invoices" label="commercial invoice" className={LINK_CLASS} />
                             </div>
                             <p className={cn(READ_ONLY_FIELD_CLASS, "gap-1.5")}>
                               <span className="truncate">{info?.commercialInvoiceNo || "Not made yet"}</span>
@@ -519,7 +519,7 @@ export function ShipmentFormDialog({
                           <div className={FIELD_CLASS}>
                             <div className="flex items-center gap-1">
                               <FieldLabel>Final Inspection</FieldLabel>
-                              <AppListPageLink href="/merchandising/production/quality/inspections" label="quality inspection" className={LINK_CLASS} />
+                              <AppListPageLink href="/quality/inspections" label="quality inspection" className={LINK_CLASS} />
                             </div>
                             <p className={cn(READ_ONLY_FIELD_CLASS, "gap-1.5")} title={info?.finalInspectionNos || undefined}>
                               <FinalInspectionBadge status={info?.finalInspectionStatus} />

@@ -4,7 +4,7 @@
 
 import { loadBuyerOptions, request, type ApiContext, type Page } from "@/features/merchandising/gmt-costing/gmt-costing.api"
 
-import type { BuyerReceiptFilterValues, BuyerReceiptInvoiceOption, BuyerReceiptRecord } from "./buyer-receipt.types"
+import type { BuyerReceiptClaimOption, BuyerReceiptFilterValues, BuyerReceiptInvoiceOption, BuyerReceiptRecord } from "./buyer-receipt.types"
 
 export { loadBuyerOptions }
 export { loadCurrencyCodeOptions } from "@/features/merchandising/payments/payment.api"
@@ -62,3 +62,29 @@ export const fetchReceiptInvoiceOptions = (
     },
     fallback: "Unable to load the buyer's invoices.",
   })
+
+/**
+ * The buyer's agreed claims in the currency with something left to deduct (`buyerReceiptId` = the one being edited, whose
+ * own deductions are left out), as combobox options labelled "CLM-12 · balance 300.00".
+ */
+export async function loadReceiptClaimOptions(
+  ctx: ApiContext,
+  query: { buyerId: string; currencyId: string; claimNo?: string; buyerReceiptId?: string | null },
+) {
+  const rows = await request<BuyerReceiptClaimOption[]>(ctx, `${ROOT}/claim-options`, {
+    query: {
+      buyerId: query.buyerId,
+      currencyId: query.currencyId,
+      claimNo: query.claimNo || undefined,
+      buyerReceiptId: query.buyerReceiptId || undefined,
+    },
+    fallback: "Unable to load the buyer's claims.",
+  })
+  return {
+    items: (rows ?? []).map((row) => ({
+      value: row.claimId,
+      label: `${row.claimNo} · balance ${row.balanceAmount.toFixed(2)}`,
+    })),
+    hasNextPage: false,
+  }
+}

@@ -1,9 +1,9 @@
 "use client"
 
-import type { Dispatch, SetStateAction } from "react"
+import { useMemo, type Dispatch, type SetStateAction } from "react"
 import { Plus, Trash2 } from "lucide-react"
 
-import { AppCombobox } from "@/components/app-combobox"
+import { AppCombobox, type AppComboboxLoadParams } from "@/components/app-combobox"
 import { AppDatePicker } from "@/components/app-date-picker"
 import {
   APP_FORM_SECTION_BUTTON_CLASS,
@@ -53,6 +53,7 @@ import {
 import type { BuyerReceiptOptionLoader } from "./buyer-receipt-filters"
 
 const LINES_GRID_ID = "buyer-receipt-lines"
+const NO_ITEMS: BuyerReceiptOptionLoader = async () => ({ items: [], hasNextPage: false })
 
 export function BuyerReceiptFormDialog({
   open,
@@ -64,6 +65,7 @@ export function BuyerReceiptFormDialog({
   info,
   errors,
   loaders,
+  claimLoader,
   configurationCtx,
   onValuesChange,
   onAddInvoices,
@@ -80,6 +82,8 @@ export function BuyerReceiptFormDialog({
   info: BuyerReceiptFormInfo | null
   errors: string[]
   loaders: { buyer: BuyerReceiptOptionLoader; currency: BuyerReceiptOptionLoader }
+  /** The buyer's agreed claims in the currency, for a line's Claim. */
+  claimLoader: (params: AppComboboxLoadParams, buyerId: string, currencyId: string) => ReturnType<BuyerReceiptOptionLoader>
   configurationCtx?: ApiContext
   onValuesChange: Dispatch<SetStateAction<BuyerReceiptFormValues>>
   onAddInvoices: () => void
@@ -90,6 +94,13 @@ export function BuyerReceiptFormDialog({
   const isEdit = mode === "edit"
   const totals = receiptTotals(values)
   const code = values.currency?.label ?? info?.currencyCode ?? ""
+
+  const buyerId = values.buyer?.value ?? ""
+  const currencyId = values.currency?.value ?? ""
+  const claims = useMemo<BuyerReceiptOptionLoader>(
+    () => (buyerId && currencyId ? (params) => claimLoader(params, buyerId, currencyId) : NO_ITEMS),
+    [buyerId, claimLoader, currencyId],
+  )
 
   const update = <K extends keyof BuyerReceiptFormValues>(key: K, value: BuyerReceiptFormValues[K]) =>
     onValuesChange((current) => ({ ...current, [key]: value }))
@@ -145,7 +156,7 @@ export function BuyerReceiptFormDialog({
 
   const title = !isEdit ? "New buyer receipt" : readOnly ? `Buyer receipt ${info?.receiptNo ?? ""}` : `Edit buyer receipt ${info?.receiptNo ?? ""}`
   const description = !isEdit
-    ? "বায়ারের পাঠানো টাকা লিখুন: বায়ার, কারেন্সি ও তারিখ, তারপর Add invoices দিয়ে তার Issued কমার্শিয়াল ইনভয়েস যোগ করে প্রতিটিতে কত পাওয়া গেল ও কত ছাড় (deduction) হলো লিখুন। একটি ইনভয়েসে received + deduction তার বাকি (outstanding) ছাড়াতে পারবে না।"
+    ? "বায়ারের পাঠানো টাকা লিখুন: বায়ার, কারেন্সি ও তারিখ, তারপর Add invoices দিয়ে তার Issued কমার্শিয়াল ইনভয়েস যোগ করে প্রতিটিতে কত পাওয়া গেল ও কত ছাড় (deduction) হলো লিখুন; ছাড়টি কোনো Agreed ক্লেইমের হলে Claim কলামে সেটি বাছুন। একটি ইনভয়েসে received + deduction তার বাকি (outstanding) ছাড়াতে পারবে না।"
     : readOnly
       ? "এই রিসিট শুধু দেখা যাবে; এখানে কিছু পরিবর্তন করা যাবে না।"
       : "রিসিট বদলানো যাবে; লাইনগুলো পুরো তালিকা হিসেবে আবার সেভ হয়। একটি ইনভয়েসে received + deduction তার বাকি ছাড়াতে পারবে না।"
@@ -159,6 +170,7 @@ export function BuyerReceiptFormDialog({
     { id: "balance", width: 110 },
     { id: "received", width: 120 },
     { id: "deduction", width: 110 },
+    { id: "claim", width: 150 },
     { id: "left", width: 110 },
     { id: "remarks", width: 180 },
     ...(readOnly ? [] : [{ id: "actions", width: 36, resizable: false }]),
@@ -282,6 +294,7 @@ export function BuyerReceiptFormDialog({
                     <AppGridTh column="balance" className="px-2 py-2 text-right" title="Outstanding = Invoice Amt - Other Receipts">Outstanding</AppGridTh>
                     <AppGridTh column="received" className="px-2 py-2 text-right">Received</AppGridTh>
                     <AppGridTh column="deduction" className="px-2 py-2 text-right" title="Discount or short payment written off">Deduction</AppGridTh>
+                    <AppGridTh column="claim" className="px-2 py-2" title="The agreed claim the deduction settles (optional)">Claim</AppGridTh>
                     <AppGridTh column="left" className="px-2 py-2 text-right" title="Outstanding after this receipt">Left</AppGridTh>
                     <AppGridTh column="remarks" className="px-2 py-2">Remarks</AppGridTh>
                     {readOnly ? null : (
@@ -312,6 +325,7 @@ export function BuyerReceiptFormDialog({
                           <>
                             <td className={NUM_CELL_CLASS}>{formatMoney(Number(line.receivedAmount) || 0)}</td>
                             <td className={NUM_CELL_CLASS}>{formatMoney(Number(line.deductionAmount) || 0)}</td>
+                            <td className={TEXT_CELL_CLASS} title={line.claim?.label}>{line.claim?.label || "-"}</td>
                           </>
                         ) : (
                           <>
@@ -335,6 +349,19 @@ export function BuyerReceiptFormDialog({
                                 className={cn(CELL_INPUT_CLASS, "text-right", over && "border-red-300 dark:border-red-400/40")}
                               />
                             </td>
+                            <td className="px-1 py-1">
+                              <AppCombobox
+                                value={line.claim}
+                                onValueChange={(claim) => updateLine(line.key, { claim })}
+                                loadItems={claims}
+                                initialLimit={20}
+                                searchLimit={20}
+                                placeholder="None"
+                                showClear={Boolean(line.claim)}
+                                inputProps={{ "aria-label": "Claim", ...appGridCell(LINES_GRID_ID, index, 2) }}
+                                inputClassName={CELL_INPUT_CLASS}
+                              />
+                            </td>
                           </>
                         )}
                         <td className={cn(NUM_CELL_CLASS, "font-semibold", over && "text-red-600 dark:text-red-300")}>{formatMoney(left)}</td>
@@ -347,7 +374,7 @@ export function BuyerReceiptFormDialog({
                                 value={line.remarks}
                                 maxLength={500}
                                 aria-label="Remarks"
-                                {...appGridCell(LINES_GRID_ID, index, 2)}
+                                {...appGridCell(LINES_GRID_ID, index, 3)}
                                 onChange={(event) => updateLine(line.key, { remarks: event.target.value })}
                                 className={CELL_INPUT_CLASS}
                               />

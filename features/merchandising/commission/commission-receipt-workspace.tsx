@@ -127,7 +127,7 @@ export function CommissionReceiptWorkspace({ apiUrl }: { apiUrl: string }) {
 
   const header = (
     <ModulePageHeader
-      eyebrow="Merchandising payments"
+      eyebrow="Commercial payments"
       title="Commission Receipts"
       description="পাওয়া কমিশন: বায়ার নিজে বা ফ্যাক্টরি (সাপ্লায়ার হিসেবে রাখা) যে কমিশন দিল, তা Commission Statement-এর জব, PO ও স্টাইলের সারিগুলোর মধ্যে ভাগ করে লিখুন। এখানে লেখা টাকাই স্টেটমেন্টের Received ও Balance হয়।"
       badges={

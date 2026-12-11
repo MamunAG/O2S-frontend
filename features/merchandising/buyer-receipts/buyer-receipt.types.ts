@@ -14,6 +14,10 @@ export type BuyerReceiptLine = {
   receivedAmount: number
   deductionAmount: number
   remarks?: string | null
+  /** An agreed claim this line's deduction settles (all of it). */
+  claimId?: string | null
+  claimNo?: string | null
+  claimBalanceAmount?: number | null
   invoiceNo?: string | null
   invoiceDate?: string | null
   shipmentNo?: string | null
@@ -68,6 +72,19 @@ export type BuyerReceiptInvoiceOption = {
   balanceAmount: number
 }
 
+/** A row of a line's Claim picker (GET /claim-options): an agreed claim of the buyer in the currency with a balance. */
+export type BuyerReceiptClaimOption = {
+  claimId: string
+  claimNo: string
+  claimDate?: string | null
+  claimType?: string | null
+  invoiceNo?: string | null
+  buyerReference?: string | null
+  agreedAmount: number
+  settledAmount: number
+  balanceAmount: number
+}
+
 /** BuyerReceiptParams (the "to" day is inclusive). */
 export type BuyerReceiptFilterValues = {
   receiptNo: string
@@ -98,6 +115,8 @@ export type ReceiptLineValues = {
   otherSettledAmount: number
   receivedAmount: string
   deductionAmount: string
+  /** The agreed claim the deduction settles (null = a plain discount / short payment). */
+  claim: AppComboboxOption | null
   remarks: string
 }
 
@@ -162,6 +181,7 @@ export function invoiceToLine(row: BuyerReceiptInvoiceOption): ReceiptLineValues
     otherSettledAmount: row.settledAmount ?? 0,
     receivedAmount: row.balanceAmount > 0 ? String(round2(row.balanceAmount)) : "",
     deductionAmount: "",
+    claim: null,
     remarks: "",
   }
 }
@@ -186,6 +206,7 @@ export function recordToFormValues(record: BuyerReceiptRecord): BuyerReceiptForm
       otherSettledAmount: line.otherSettledAmount ?? 0,
       receivedAmount: numberText(line.receivedAmount),
       deductionAmount: numberText(line.deductionAmount),
+      claim: option(line.claimId, line.claimNo),
       remarks: line.remarks ?? "",
     })),
   }
@@ -214,6 +235,7 @@ export function formErrors(values: BuyerReceiptFormValues) {
     if ((received != null && (Number.isNaN(received) || received < 0)) || (deduction != null && (Number.isNaN(deduction) || deduction < 0)))
       errors.push(`${label}: amounts must be 0 or more.`)
     else if (lineSettled(line) <= 0) errors.push(`${label}: enter a received or deducted amount.`)
+    else if (line.claim && amountOf(line.deductionAmount) <= 0) errors.push(`${label}: a line that settles a claim needs a deduction.`)
     else if (lineSettled(line) > lineBalance(line)) errors.push(`${label}: received + deduction is more than the invoice's outstanding (${lineBalance(line)}).`)
   })
   const totals = receiptTotals(values)
@@ -234,6 +256,7 @@ export function buildBuyerReceiptPayload(values: BuyerReceiptFormValues) {
       commercialInvoiceId: line.commercialInvoiceId,
       receivedAmount: amountOf(line.receivedAmount),
       deductionAmount: amountOf(line.deductionAmount),
+      claimId: line.claim?.value ?? null,
       remarks: line.remarks.trim() || null,
     })),
   }
