@@ -69,6 +69,9 @@ type StyleFormProps = {
   imageUploading: boolean
   loadBuyerOptions: (params: AppComboboxLoadParams) => Promise<{ items: SelectOption[]; hasNextPage: boolean }>
   loadCurrencyOptions: (params: AppComboboxLoadParams) => Promise<{ items: SelectOption[]; hasNextPage: boolean }>
+  /** M-19: a buyer's brands / departments (nothing until a buyer is picked). */
+  loadBrandOptions: (params: AppComboboxLoadParams, buyerId: string) => Promise<{ items: SelectOption[]; hasNextPage: boolean }>
+  loadBuyerDepartmentOptions: (params: AppComboboxLoadParams, buyerId: string) => Promise<{ items: SelectOption[]; hasNextPage: boolean }>
   loadColorOptions: (params: AppComboboxLoadParams) => Promise<{ items: SelectOption[]; hasNextPage: boolean }>
   loadSizeOptions: (params: AppComboboxLoadParams) => Promise<{ items: SelectOption[]; hasNextPage: boolean }>
   loadEmbellishmentOptions: (params: AppComboboxLoadParams) => Promise<{ items: SelectOption[]; hasNextPage: boolean }>
@@ -348,6 +351,8 @@ function StyleForm({
   imageUploading,
   loadBuyerOptions,
   loadCurrencyOptions,
+  loadBrandOptions,
+  loadBuyerDepartmentOptions,
   loadColorOptions,
   loadSizeOptions,
   loadEmbellishmentOptions,
@@ -379,6 +384,14 @@ function StyleForm({
   function update<K extends keyof StyleFormValues>(field: K, value: StyleFormValues[K]) {
     onValuesChange({ ...values, [field]: value })
   }
+
+  // The Brand / Buyer Department pickers list the picked buyer's: a new buyer gives them a new loader, so they reload.
+  const buyerId = values.buyerId
+  const brandLoader = useCallback((params: AppComboboxLoadParams) => loadBrandOptions(params, buyerId), [buyerId, loadBrandOptions])
+  const departmentLoader = useCallback(
+    (params: AppComboboxLoadParams) => loadBuyerDepartmentOptions(params, buyerId),
+    [buyerId, loadBuyerDepartmentOptions],
+  )
 
   const setSectionRef = useCallback(
     (sectionId: StyleDialogSectionId) => (element: HTMLElement | null) => {
@@ -564,7 +577,20 @@ function StyleForm({
                             value={selectedBuyer}
                             onValueChange={(option) => {
                               onBuyerOptionChange(option)
-                              update("buyerId", option?.value ?? "")
+                              const nextBuyerId = option?.value ?? ""
+                              // Another buyer clears the brand and department picked for the old one.
+                              onValuesChange(
+                                nextBuyerId === values.buyerId
+                                  ? values
+                                  : {
+                                      ...values,
+                                      buyerId: nextBuyerId,
+                                      brandId: "",
+                                      brandLabel: "",
+                                      buyerDepartmentId: "",
+                                      buyerDepartmentLabel: "",
+                                    },
+                              )
                               setBuyerOpen(false)
                             }}
                             loadItems={loadBuyerOptions}
@@ -606,6 +632,50 @@ function StyleForm({
                         <div className={STYLE_DIALOG_FIELD_CLASS}>
                           <FieldLabel>Item Type</FieldLabel>
                           <Input className={STYLE_DIALOG_INPUT_CLASS} value={values.itemType} onChange={(event) => update("itemType", event.target.value)} placeholder="Input item type" />
+                        </div>
+                        <div className={STYLE_DIALOG_FIELD_CLASS}>
+                          <div className="flex items-center gap-1">
+                            <FieldLabel>Brand</FieldLabel>
+                            <AppListPageLink href="/merchandising/masters/brands" label="brand" className="size-3.5 [&>svg]:size-3" />
+                          </div>
+                          <AppCombobox
+                            value={values.brandId ? { value: values.brandId, label: values.brandLabel } : null}
+                            onValueChange={(option) =>
+                              onValuesChange({ ...values, brandId: option?.value ?? "", brandLabel: option?.label ?? "" })
+                            }
+                            loadItems={brandLoader}
+                            initialLimit={10}
+                            searchLimit={10}
+                            placeholder={values.buyerId ? "Search brand" : "Pick a buyer first"}
+                            emptyMessage={values.buyerId ? "No brands for this buyer." : "Pick a buyer first."}
+                            disabled={!values.buyerId}
+                            showClear={Boolean(values.brandId)}
+                            inputClassName={STYLE_DIALOG_INPUT_CLASS}
+                          />
+                        </div>
+                        <div className={STYLE_DIALOG_FIELD_CLASS}>
+                          <div className="flex items-center gap-1">
+                            <FieldLabel>Buyer Department</FieldLabel>
+                            <AppListPageLink href="/merchandising/masters/buyer-departments" label="buyer department" className="size-3.5 [&>svg]:size-3" />
+                          </div>
+                          <AppCombobox
+                            value={values.buyerDepartmentId ? { value: values.buyerDepartmentId, label: values.buyerDepartmentLabel } : null}
+                            onValueChange={(option) =>
+                              onValuesChange({
+                                ...values,
+                                buyerDepartmentId: option?.value ?? "",
+                                buyerDepartmentLabel: option?.label ?? "",
+                              })
+                            }
+                            loadItems={departmentLoader}
+                            initialLimit={10}
+                            searchLimit={10}
+                            placeholder={values.buyerId ? "Search department" : "Pick a buyer first"}
+                            emptyMessage={values.buyerId ? "No departments for this buyer." : "Pick a buyer first."}
+                            disabled={!values.buyerId}
+                            showClear={Boolean(values.buyerDepartmentId)}
+                            inputClassName={STYLE_DIALOG_INPUT_CLASS}
+                          />
                         </div>
                         <div className={STYLE_DIALOG_FIELD_CLASS}>
                           <FieldLabel>Product Department</FieldLabel>

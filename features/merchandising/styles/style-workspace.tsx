@@ -22,6 +22,7 @@ import { ScrollArea } from "@/components/ui/scroll-area"
 import { fetchCurrencies } from "@/features/app-config/currencies/currency.service"
 import { fetchCurrentMenuPermission } from "@/features/iam/menu-permissions/menu-permission.service"
 import { fetchBuyers } from "@/features/merchandising/buyers/buyer.service"
+import { selectOptions } from "@/features/merchandising/gmt-costing/gmt-costing.api"
 import { fetchColors } from "@/features/merchandising/colors/color.service"
 import { fetchEmbellishments } from "@/features/merchandising/embellishments/embellishment.service"
 import { fetchSizes } from "@/features/merchandising/sizes/size.service"
@@ -438,6 +439,35 @@ export function StyleWorkspace({ apiUrl }: { apiUrl: string }) {
       }
     },
     [apiUrl, organizationId, readToken],
+  )
+
+  // M-19: the picked buyer's active brands / departments (select-options, no menu needed); none without a buyer.
+  const loadBrandOptions = useCallback(
+    async (params: AppComboboxLoadParams, buyerId: string): Promise<LookupResult> => {
+      if (!buyerId) return { items: [], hasNextPage: false }
+      return selectOptions({ apiUrl, organizationId: organizationId ?? "" }, "/merchandising/brand", (r) => String(r.name ?? ""), {
+        buyerId,
+        name: params.query,
+        isActive: true,
+        pageNumber: params.page,
+        pageSize: params.limit,
+      })
+    },
+    [apiUrl, organizationId],
+  )
+
+  const loadBuyerDepartmentOptions = useCallback(
+    async (params: AppComboboxLoadParams, buyerId: string): Promise<LookupResult> => {
+      if (!buyerId) return { items: [], hasNextPage: false }
+      return selectOptions({ apiUrl, organizationId: organizationId ?? "" }, "/merchandising/buyer-department", (r) => String(r.name ?? ""), {
+        buyerId,
+        name: params.query,
+        isActive: true,
+        pageNumber: params.page,
+        pageSize: params.limit,
+      })
+    },
+    [apiUrl, organizationId],
   )
 
   const loadCurrencyOptions = useCallback(
@@ -903,6 +933,8 @@ export function StyleWorkspace({ apiUrl }: { apiUrl: string }) {
         imageUploading={imageUploading}
         loadBuyerOptions={loadBuyerOptions}
         loadCurrencyOptions={loadCurrencyOptions}
+        loadBrandOptions={loadBrandOptions}
+        loadBuyerDepartmentOptions={loadBuyerDepartmentOptions}
         loadColorOptions={loadColorOptions}
         loadSizeOptions={loadSizeOptions}
         loadEmbellishmentOptions={loadEmbellishmentOptions}

@@ -79,6 +79,9 @@ export type JobDetailRecord = {
   size?: SizeSummary | null
   colorId: string
   color?: ColorSummary | null
+  /** M-19: the season this line is ordered for (optional); seasonName display only. */
+  seasonId?: string | null
+  seasonName?: string | null
   quantity?: number | null
   fob?: number | null
   cm?: number | null
@@ -126,6 +129,8 @@ export type JobFilterValues = {
   factoryId: string
   buyerId: string
   merchandiserId: string
+  /** M-19: jobs with a line of this season. */
+  seasonId: string
   ordertype: string
   pono: string
   isActive: string
@@ -140,6 +145,9 @@ export type JobDetailFormValues = {
   sizeLabel: string
   colorId: string
   colorLabel: string
+  /** M-19: the line's season ("" = none). */
+  seasonId: string
+  seasonLabel: string
   quantity: string
   fob: string
   cm: string
@@ -315,6 +323,7 @@ export const EMPTY_FILTERS: JobFilterValues = {
   factoryId: "",
   buyerId: "",
   merchandiserId: "",
+  seasonId: "",
   ordertype: "",
   pono: "",
   isActive: "",

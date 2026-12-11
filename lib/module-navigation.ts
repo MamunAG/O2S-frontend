@@ -384,6 +384,21 @@ export const MODULE_NAVIGATION: ModuleNavigationItem[] = [
                 permissionMenuName: "Buyer Setup",
               },
               {
+                label: "Brand Setup",
+                href: "/merchandising/masters/brands",
+                permissionMenuName: "Brand Setup",
+              },
+              {
+                label: "Buyer Department Setup",
+                href: "/merchandising/masters/buyer-departments",
+                permissionMenuName: "Buyer Department Setup",
+              },
+              {
+                label: "Season Setup",
+                href: "/merchandising/masters/seasons",
+                permissionMenuName: "Season Setup",
+              },
+              {
                 label: "Style Setup",
                 href: "/merchandising/masters/styles",
                 permissionMenuName: "Style Setup",
@@ -502,14 +517,6 @@ export const MODULE_NAVIGATION: ModuleNavigationItem[] = [
         label: "Production",
         description: "Orders, tracking, and execution.",
         items: [
-          //     {
-          //       label: "Seasons",
-          //       href: "/merchandising/production/seasons",
-          //       children: [
-          //         { label: "Planning", href: "/merchandising/production/seasons/planning" },
-          //         { label: "Closures", href: "/merchandising/production/seasons/closures" },
-          //       ],
-          //     },
           {
             label: "Costing & Budget",
             href: "/merchandising/production/costing-budget",

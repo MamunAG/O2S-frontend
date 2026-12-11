@@ -86,6 +86,9 @@ const uploadRow = (d: Rec): Rec => ({
   sizeLabel: isRecord(d.sizes) ? d.sizes.sizeName : "",
   colorId: d.colorId,
   colorLabel: isRecord(d.colors) ? (d.colors.colorDisplayName || d.colors.colorName) : "",
+  // The upload has no season column: picked on the line afterwards.
+  seasonId: "",
+  seasonLabel: "",
   quantity: String(d.quantity ?? 0),
   fob: String(d.fob ?? 0),
   cm: String(d.cmPerDzn ?? 0),
@@ -169,6 +172,25 @@ export const merchandisingRules: O2sRule[] = [
   // The Work Order's term lists.
   ...crudRules("delivery-term", `${MERCH}/delivery-term`, { label: "This delivery term" }),
   ...crudRules("sample-type", `${MERCH}/sample-type`, { label: "This sample type" }),
+  // M-19: the season (on job lines), and the buyer's brands and departments (on styles).
+  ...crudRules("season", `${MERCH}/season`, { label: "This season" }),
+  ...crudRules("brand", `${MERCH}/brand`, {
+    label: "This brand",
+    // `buyerName` is display only: never sent back.
+    toO2s: (b) => {
+      const { buyerName: _b, ...rest } = b
+      void _b
+      return rest
+    },
+  }),
+  ...crudRules("buyer-department", `${MERCH}/buyer-department`, {
+    label: "This buyer department",
+    toO2s: (b) => {
+      const { buyerName: _b, ...rest } = b
+      void _b
+      return rest
+    },
+  }),
   ...crudRules("ship-mode", `${MERCH}/ship-mode`, { label: "This ship mode" }),
   ...crudRules("port-of-loading", `${MERCH}/port-of-loading`, {
     label: "This port of loading",

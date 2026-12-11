@@ -65,6 +65,7 @@ function appendFilterParams(url: URL, filters: Partial<JobFilterValues>) {
   if (filters.factoryId?.trim()) url.searchParams.set("factoryId", filters.factoryId.trim())
   if (filters.buyerId?.trim()) url.searchParams.set("buyerId", filters.buyerId.trim())
   if (filters.merchandiserId?.trim()) url.searchParams.set("merchandiserId", filters.merchandiserId.trim())
+  if (filters.seasonId?.trim()) url.searchParams.set("seasonId", filters.seasonId.trim())
   if (filters.ordertype?.trim()) url.searchParams.set("ordertype", filters.ordertype.trim())
   if (filters.pono?.trim()) url.searchParams.set("pono", filters.pono.trim())
   if (filters.isActive?.trim()) url.searchParams.set("isActive", filters.isActive.trim())
@@ -97,6 +98,8 @@ function buildJobPayload(values: JobFormValues) {
       styleId: detail.styleId.trim(),
       sizeId: String(detail.sizeId),
       colorId: String(detail.colorId),
+      // Sent on every line: an update replaces the lines, so leaving it out would clear the season.
+      seasonId: detail.seasonId || null,
       quantity: normalizeNumber(detail.quantity),
       fob: normalizeNumber(detail.fob),
       cm: normalizeNumber(detail.cm),

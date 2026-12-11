@@ -96,6 +96,11 @@ export type StyleRecord = {
   styleName?: string | null
   itemType?: string | null
   productDepartment?: string | null
+  /** M-19, optional: the buyer's brand and department; the names are display only. */
+  brandId?: string | null
+  brandName?: string | null
+  buyerDepartmentId?: string | null
+  buyerDepartmentName?: string | null
   cmSewing?: number | null
   currencyId: string
   currency?: CurrencySummary | null
@@ -144,6 +149,11 @@ export type StyleFormValues = {
   styleName: string
   itemType: string
   productDepartment: string
+  /** M-19: a brand / department of the picked buyer ("" = none); the labels are the pickers' display text. */
+  brandId: string
+  brandLabel: string
+  buyerDepartmentId: string
+  buyerDepartmentLabel: string
   cmSewing: string
   currencyId: string
   smvSewing: string
@@ -195,6 +205,10 @@ export const EMPTY_FORM_VALUES: StyleFormValues = {
   styleName: "",
   itemType: "",
   productDepartment: "",
+  brandId: "",
+  brandLabel: "",
+  buyerDepartmentId: "",
+  buyerDepartmentLabel: "",
   cmSewing: "0",
   currencyId: "",
   smvSewing: "0",
@@ -221,6 +235,10 @@ export function styleFormValuesFromRecord(rec: StyleRecord): StyleFormValues {
     styleName: rec.styleName ?? "",
     itemType: rec.itemType ?? "",
     productDepartment: rec.productDepartment ?? "",
+    brandId: rec.brandId ?? "",
+    brandLabel: rec.brandName ?? "",
+    buyerDepartmentId: rec.buyerDepartmentId ?? "",
+    buyerDepartmentLabel: rec.buyerDepartmentName ?? "",
     cmSewing: String(rec.cmSewing ?? 0),
     currencyId: rec.currencyId ?? "",
     smvSewing: String(rec.smvSewing ?? 0),

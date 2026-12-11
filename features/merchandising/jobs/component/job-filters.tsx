@@ -27,6 +27,7 @@ export function JobFilters({
   loadFactoryOptions,
   loadBuyerOptions,
   loadEmployeeOptions,
+  loadSeasonOptions,
   onFilterChange,
   onReset,
 }: {
@@ -35,13 +36,15 @@ export function JobFilters({
   loadFactoryOptions: JobOptionLoader
   loadBuyerOptions: JobOptionLoader
   loadEmployeeOptions: JobOptionLoader
+  loadSeasonOptions: JobOptionLoader
   onFilterChange: (next: JobFilterValues) => void
   onReset: () => void
 }) {
-  const [picked, setPicked] = useState<Record<"factoryId" | "buyerId" | "merchandiserId", AppComboboxOption | null>>({
+  const [picked, setPicked] = useState<Record<"factoryId" | "buyerId" | "merchandiserId" | "seasonId", AppComboboxOption | null>>({
     factoryId: null,
     buyerId: null,
     merchandiserId: null,
+    seasonId: null,
   })
 
   // A picked option shows only while it is the one filtered by, so Reset and an organization switch clear it too.
@@ -88,6 +91,7 @@ export function JobFilters({
         lookup("factoryId", "Factory", "All factories", loadFactoryOptions, "factories"),
         lookup("buyerId", "Buyer", "All buyers", loadBuyerOptions, "buyers"),
         lookup("merchandiserId", "Merchandiser", "All merchandisers", loadEmployeeOptions, "merchandisers"),
+        lookup("seasonId", "Season", "All seasons", loadSeasonOptions, "seasons"),
         {
           id: `${idPrefix}ordertype`,
           label: "Order Type",
