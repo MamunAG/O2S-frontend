@@ -24,6 +24,8 @@ type EntryTopNavProps = {
   | "app-config"
   | "hr-payroll"
   | "merchandising"
+  | "commercial"
+  | "quality"
   | "iam"
   | "account"
   | "profile"

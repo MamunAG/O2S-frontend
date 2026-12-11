@@ -651,7 +651,7 @@ export function ExportLcWorkspace({ apiUrl }: { apiUrl: string }) {
 
   const header = (
     <ModulePageHeader
-      eyebrow="Merchandising orders"
+      eyebrow="Commercial L/C"
       title="Export LCs"
       description="বায়ারের এক্সপোর্ট L/C ও সেলস কন্ট্র্যাক্ট: মূল্য, টলারেন্স, মেয়াদ, ব্যাংক ও শর্ত, জবের PO + Style লাইন এবং প্রতিটি অ্যামেন্ডমেন্টের হিসাব। খোলা L/C-র বিপরীতে ব্যাক-টু-ব্যাক L/C খোলা যায় এবং কমার্শিয়াল ইনভয়েস এটি বেছে নেয়।"
       badges={

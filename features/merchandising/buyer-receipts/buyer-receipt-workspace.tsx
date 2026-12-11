@@ -2,6 +2,7 @@
 
 import { useCallback, useMemo, useState } from "react"
 
+import type { AppComboboxLoadParams } from "@/components/app-combobox"
 import { ModulePageHeader } from "@/components/module-page-header"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { LcEmptyState } from "@/features/merchandising/export-lcs/component/lc-common"
@@ -24,6 +25,7 @@ import {
   fetchReceiptInvoiceOptions,
   loadBuyerOptions,
   loadCurrencyCodeOptions,
+  loadReceiptClaimOptions,
   permanentlyDeleteBuyerReceipt,
   restoreBuyerReceipt,
   updateBuyerReceipt,
@@ -91,6 +93,14 @@ export function BuyerReceiptWorkspace({ apiUrl }: { apiUrl: string }) {
     [ctx],
   )
 
+  // A line's Claim: the buyer's agreed claims in the currency; the receipt being edited leaves its own deductions out.
+  const editingReceiptId = page.editor.id
+  const claimLoader = useCallback(
+    (params: AppComboboxLoadParams, buyerId: string, currencyId: string) =>
+      loadReceiptClaimOptions(ctx, { buyerId, currencyId, claimNo: params.query, buyerReceiptId: editingReceiptId }),
+    [ctx, editingReceiptId],
+  )
+
   const buyerId = editor.values.buyer?.value ?? ""
   const currencyId = editor.values.currency?.value ?? ""
   const editingId = editor.id
@@ -115,7 +125,7 @@ export function BuyerReceiptWorkspace({ apiUrl }: { apiUrl: string }) {
 
   const header = (
     <ModulePageHeader
-      eyebrow="Merchandising payments"
+      eyebrow="Commercial payments"
       title="Buyer Receipts"
       description="বায়ারের কাছ থেকে আসা টাকা (রেমিট্যান্স): এক কারেন্সিতে পাওয়া অর্থ তার Issued কমার্শিয়াল ইনভয়েসগুলোর মধ্যে ভাগ করে লিখুন; ছাড় বা কম পাওয়া অংশ deduction হিসেবে। ব্যাংক চার্জ বাদে যা জমা হলো সেটাই Net Credited; ইনভয়েসের বাকি (outstanding) এখান থেকেই কমে।"
       badges={
@@ -215,6 +225,7 @@ export function BuyerReceiptWorkspace({ apiUrl }: { apiUrl: string }) {
         info={editor.info}
         errors={editor.errors}
         loaders={loaders}
+        claimLoader={claimLoader}
         configurationCtx={page.selectedOrganizationId && !readOnly ? ctx : undefined}
         onValuesChange={editor.setValues}
         onAddInvoices={() => setPickerOpen(true)}

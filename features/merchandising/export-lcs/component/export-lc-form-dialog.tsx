@@ -652,7 +652,7 @@ export function ExportLcFormDialog({
                     <CardHeader className={APP_FORM_SECTION_HEADER_BORDERED_CLASS}>
                       <div className="flex flex-wrap items-center gap-1">
                         <CardTitle className="text-sm">Back to Back &amp; Invoices</CardTitle>
-                        <AppListPageLink href="/merchandising/production/orders/back-to-back-lcs" label="back to back L/C" className={LINK_CLASS} />
+                        <AppListPageLink href="/commercial/lc/back-to-back-lcs" label="back to back L/C" className={LINK_CLASS} />
                       </div>
                     </CardHeader>
                     <CardContent className="grid max-w-full min-w-0 gap-x-3 gap-y-1.5 px-3 py-2 sm:grid-cols-2 sm:px-4 xl:grid-cols-5">

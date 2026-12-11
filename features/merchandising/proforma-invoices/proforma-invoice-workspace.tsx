@@ -485,7 +485,7 @@ export function ProformaInvoiceWorkspace({ apiUrl }: { apiUrl: string }) {
 
   const header = (
     <ModulePageHeader
-      eyebrow="Merchandising orders"
+      eyebrow="Commercial L/C"
       title="Proforma Invoices"
       description="সাপ্লায়ারের প্রোফর্মা ইনভয়েস (PI): তাকে দেওয়া Issued ওয়ার্ক অর্ডারের লাইন, পরিমাণ ও দাম, মেয়াদ ও শর্ত। ব্যাক-টু-ব্যাক L/C এই PI-গুলোর বিপরীতে খোলা হয়; L/C-তে থাকা PI আর বদলানো যায় না।"
       badges={

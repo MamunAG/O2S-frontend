@@ -237,7 +237,7 @@ export function QualityInspectionWorkspace({ apiUrl }: { apiUrl: string }) {
 
   const header = (
     <ModulePageHeader
-      eyebrow="Merchandising quality"
+      eyebrow="Quality"
       title="Quality Inspections"
       description="টপ বারে বাছা ফ্যাক্টরির পণ্যের Inline, Mid-line (DUPRO) ও Final ইন্সপেকশন: লট ও স্যাম্পল সাইজ, AQL-এর accept সংখ্যা এবং পাওয়া Critical / Major / Minor ডিফেক্ট লিখে Complete করলে ফলাফল Pass বা Fail হয়। Final ইন্সপেকশনের ফলাফল শিপমেন্টে দেখা যায়; রিপোর্ট PDF হিসেবে নামানো যায়।"
       badges={

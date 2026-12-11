@@ -126,7 +126,7 @@ export function SupplierPaymentWorkspace({ apiUrl }: { apiUrl: string }) {
 
   const header = (
     <ModulePageHeader
-      eyebrow="Merchandising payments"
+      eyebrow="Commercial payments"
       title="Supplier Payments"
       description="সাপ্লায়ারকে দেওয়া টাকা: এক কারেন্সিতে দেওয়া অর্থ তার প্রোফর্মা ইনভয়েস (PI)-গুলোর মধ্যে ভাগ করে লিখুন। পদ্ধতি bank transfer, cheque, cash অথবা BTB L/C maturity; maturity পেমেন্ট একটি ব্যাক-টু-ব্যাক L/C-র PI-গুলোর জন্য। যে PI-তে পেমেন্ট আছে সেটি আর বদলানো যায় না।"
       badges={

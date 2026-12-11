@@ -280,7 +280,7 @@ export function CommissionStatementWorkspace({ apiUrl }: { apiUrl: string }) {
 
   const header = (
     <ModulePageHeader
-      eyebrow="Merchandising payments"
+      eyebrow="Commercial payments"
       title="Commission Statement"
       description="প্রতিটি জব, PO ও স্টাইলের কমিশন: বায়ার বা জবে দেওয়া রেট (শতাংশ বা প্রতি পিস) অনুযায়ী Issued কমার্শিয়াল ইনভয়েস থেকে কত কমিশন হলো, কত পাওয়া গেছে আর কত বাকি। রেট বদলালে এখানকার হিসাবও বদলে যায়; টাকা পেলে Commission Receipts-এ লিখুন।"
       badges={problem || !meta ? [] : [{ label: `Total ${meta.total}`, variant: "secondary" }]}

@@ -688,7 +688,7 @@ export function BackToBackLcWorkspace({ apiUrl }: { apiUrl: string }) {
 
   const header = (
     <ModulePageHeader
-      eyebrow="Merchandising orders"
+      eyebrow="Commercial L/C"
       title="Back to Back LCs"
       description="এক্সপোর্ট L/C-র বিপরীতে সাপ্লায়ারকে খোলা ব্যাক-টু-ব্যাক L/C: সাপ্লায়ারের PI-গুলো, ব্যাংকের L/C নম্বর, মেয়াদ, টেনর ও প্রতিটি অ্যামেন্ডমেন্ট। একটি এক্সপোর্ট L/C-র সব চালু BTB L/C মিলে তার BTB লিমিটের মধ্যে থাকে।"
       badges={

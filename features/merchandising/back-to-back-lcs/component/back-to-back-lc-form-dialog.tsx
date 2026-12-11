@@ -356,7 +356,7 @@ export function BackToBackLcFormDialog({
                       <div className={FIELD_CLASS}>
                         <div className="flex items-center gap-1">
                           <FieldLabel required>Export L/C</FieldLabel>
-                          <AppListPageLink href="/merchandising/production/orders/export-lcs" label="export L/C" className={LINK_CLASS} />
+                          <AppListPageLink href="/commercial/lc/export-lcs" label="export L/C" className={LINK_CLASS} />
                         </div>
                         {fixedOnceOpened ? (
                           <p className={READ_ONLY_FIELD_CLASS} title={values.exportLc?.label}>{values.exportLc?.label || "-"}</p>
