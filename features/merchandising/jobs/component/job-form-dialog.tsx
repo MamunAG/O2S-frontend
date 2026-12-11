@@ -1,7 +1,8 @@
 "use client"
 
-import { useRef, useState, type DragEvent, type ReactNode } from "react"
+import { useCallback, useRef, useState, type DragEvent, type ReactNode } from "react"
 import {
+  BadgeCheck,
   CalendarDays,
   Copy,
   GripVertical,
@@ -164,6 +165,13 @@ type JobFormDialogProps = {
   onUseSuggestedJobNo?: (jobNo: string) => void
   /** The footer's left side (R29): the Configuration popover with the job number format. */
   footerStart?: ReactNode
+  /**
+   * Edit mode (M-13): the "Confirmation & Amendments" section, given the ref the nav scrolls to and the class that
+   * outlines it while selected (R33).
+   */
+  renderConfirmation?: (section: { ref: (element: HTMLDivElement | null) => void; className: string }) => ReactNode
+  /** The buyer confirmed the order: the job stays with its buyer. */
+  buyerLocked?: boolean
   onOpenChange: (open: boolean) => void
   onSubmit: () => void
 }
@@ -192,6 +200,7 @@ const JOB_DIALOG_SECTIONS: Array<{
 }> = [
   { id: "basic-info", label: "Basic Info", icon: Info },
   { id: "details", label: "PO Details", icon: PackageCheck },
+  { id: "confirmation", label: "Confirmation", icon: BadgeCheck },
   { id: "status", label: "Status", icon: Settings },
 ]
 
@@ -456,6 +465,8 @@ export function JobFormDialog({
   exporting = false,
   onUseSuggestedJobNo,
   footerStart,
+  renderConfirmation,
+  buyerLocked = false,
   onOpenChange,
   onSubmit,
 }: JobFormDialogProps) {
@@ -502,12 +513,49 @@ export function JobFormDialog({
   const completeAiAssistAnalyze = useJobAiAssistStore(
     (state) => state.completeAnalyze
   )
-  const contentViewportRef = useRef<HTMLDivElement | null>(null)
   const sectionRefs = useRef<Record<JobDialogSectionId, HTMLElement | null>>({
     "basic-info": null,
     details: null,
+    confirmation: null,
     status: null,
   })
+  const spyPause = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const sections = JOB_DIALOG_SECTIONS.filter((section) => section.id !== "confirmation" || renderConfirmation)
+
+  /**
+   * R33 scroll spy: the left nav follows the scroll. The selected section is the last one whose top has reached the
+   * scroll area's top (a 48px line under it); at the very bottom it is the last one rendered. A ref callback with a
+   * cleanup (React 19), so it attaches whenever the scroll area mounts.
+   */
+  const trackSections = useCallback((viewport: HTMLDivElement | null) => {
+    if (!viewport) return
+    const onScroll = () => {
+      if (spyPause.current) return
+      const rendered = JOB_DIALOG_SECTIONS.map((section) => section.id).filter((id) => sectionRefs.current[id])
+      if (!rendered.length) return
+      let current = rendered[0]
+      if (viewport.scrollTop + viewport.clientHeight >= viewport.scrollHeight - 2) {
+        current = rendered[rendered.length - 1]
+      } else {
+        const line = viewport.getBoundingClientRect().top + 48
+        for (const id of rendered) {
+          if ((sectionRefs.current[id]?.getBoundingClientRect().top ?? Infinity) <= line) current = id
+        }
+      }
+      setActiveSection(current)
+    }
+    viewport.addEventListener("scroll", onScroll, { passive: true })
+    return () => viewport.removeEventListener("scroll", onScroll)
+  }, [])
+
+  /** A section card, outlined in the nav's blue while selected (R33). */
+  function sectionClass(id: JobDialogSectionId) {
+    return cn(
+      APP_FORM_SECTION_CARD_CLASS,
+      "transition-[border-color,box-shadow]",
+      activeSection === id && "border-blue-500/70 ring-2 ring-blue-500/30 dark:border-blue-400/60 dark:ring-blue-400/25",
+    )
+  }
   const errorSectionSet = new Set(errors.map((error) => error.section))
 
   function update<K extends keyof JobFormValues>(
@@ -947,25 +995,13 @@ export function JobFormDialog({
   }
 
   function scrollToSection(sectionId: JobDialogSectionId) {
-    const sectionElement = sectionRefs.current[sectionId]
-    const scrollContainer = contentViewportRef.current
-
-    if (!sectionElement || !scrollContainer) {
-      sectionElement?.scrollIntoView({ behavior: "smooth", block: "start" })
-      setActiveSection(sectionId)
-      return
-    }
-
-    const containerRect = scrollContainer.getBoundingClientRect()
-    const sectionRect = sectionElement.getBoundingClientRect()
-    const topOffset =
-      sectionRect.top - containerRect.top + scrollContainer.scrollTop
-
-    scrollContainer.scrollTo({
-      top: Math.max(0, topOffset - 12),
-      behavior: "smooth",
-    })
     setActiveSection(sectionId)
+    // the spy waits while the smooth scroll passes the sections in between
+    if (spyPause.current) clearTimeout(spyPause.current)
+    spyPause.current = setTimeout(() => {
+      spyPause.current = null
+    }, 1000)
+    sectionRefs.current[sectionId]?.scrollIntoView({ behavior: "smooth", block: "start" })
   }
 
   const totalFobSummary = formatSummaryValue(
@@ -1008,7 +1044,7 @@ export function JobFormDialog({
           <div className="flex min-h-0 w-full max-w-full min-w-0 overflow-hidden">
             <aside className="hidden w-[230px] shrink-0 border-r border-slate-200/70 bg-white/55 p-3 lg:block dark:border-white/10 dark:bg-[#0a0d19]/90">
               <nav className="space-y-2">
-                {JOB_DIALOG_SECTIONS.map((section) => (
+                {sections.map((section) => (
                   <RailItem
                     key={section.id}
                     section={section}
@@ -1028,7 +1064,7 @@ export function JobFormDialog({
             <div className="min-h-0 w-full max-w-full min-w-0 overflow-hidden">
               <ScrollArea
                 className="h-full min-h-0 w-full max-w-full min-w-0 overflow-hidden"
-                viewportRef={contentViewportRef}
+                viewportRef={trackSections}
                 viewportClassName="overflow-x-hidden [&>div]:!block [&>div]:!w-full [&>div]:!min-w-0 [&>div]:!max-w-full"
               >
                 <div className="w-full max-w-full min-w-0 space-y-2.5 overflow-x-hidden p-2 sm:p-3">
@@ -1045,7 +1081,7 @@ export function JobFormDialog({
                           sectionRefs.current["basic-info"] = element
                         }}
                         id="basic-info"
-                        className={APP_FORM_SECTION_CARD_CLASS}
+                        className={sectionClass("basic-info")}
                       >
                         <CardHeader className={APP_FORM_SECTION_HEADER_CLASS}>
                           <CardTitle className="text-sm">Basic Info</CardTitle>
@@ -1151,7 +1187,6 @@ export function JobFormDialog({
                               placeholder="Search factory"
                               showClear={Boolean(values.factoryId)}
                               inputClassName={JOB_DIALOG_INPUT_CLASS}
-                              contentClassName="rounded-lg"
                             />
                           </div>
                           <div className={JOB_BASIC_FIELD_CLASS}>
@@ -1172,10 +1207,13 @@ export function JobFormDialog({
                               initialLimit={10}
                               searchLimit={10}
                               placeholder="Search buyer"
-                              showClear={Boolean(values.buyerId)}
+                              disabled={buyerLocked}
+                              showClear={Boolean(values.buyerId) && !buyerLocked}
                               inputClassName={JOB_DIALOG_INPUT_CLASS}
-                              contentClassName="rounded-lg"
                             />
+                            {buyerLocked ? (
+                              <p className="text-[11px] text-slate-500 dark:text-slate-400">অর্ডার কনফার্ম হয়েছে: বায়ার আর বদলানো যাবে না।</p>
+                            ) : null}
                           </div>
                           <div className={JOB_BASIC_FIELD_CLASS}>
                             <FieldLabel>Order Type</FieldLabel>
@@ -1211,7 +1249,6 @@ export function JobFormDialog({
                               placeholder="Search employee"
                               showClear={Boolean(values.merchandiserId)}
                               inputClassName={JOB_DIALOG_INPUT_CLASS}
-                              contentClassName="rounded-lg"
                             />
                           </div>
                           <div className={JOB_BASIC_FIELD_CLASS}>
@@ -1240,7 +1277,7 @@ export function JobFormDialog({
                           sectionRefs.current.details = element
                         }}
                         id="details"
-                        className={APP_FORM_SECTION_CARD_CLASS}
+                        className={sectionClass("details")}
                       >
                         <CardHeader className={APP_FORM_SECTION_HEADER_BORDERED_CLASS}>
                           <CardTitle className="text-sm">PO Details</CardTitle>
@@ -1466,7 +1503,6 @@ export function JobFormDialog({
                                           inputClassName={
                                             JOB_DIALOG_INPUT_CLASS
                                           }
-                                          contentClassName="rounded-lg"
                                         />
                                       </div>
                                       <div className={JOB_DIALOG_FIELD_CLASS}>
@@ -1506,7 +1542,6 @@ export function JobFormDialog({
                                           inputClassName={
                                             JOB_DIALOG_INPUT_CLASS
                                           }
-                                          contentClassName="rounded-lg"
                                         />
                                       </div>
                                       <div className={JOB_DIALOG_FIELD_CLASS}>
@@ -1546,7 +1581,6 @@ export function JobFormDialog({
                                           inputClassName={
                                             JOB_DIALOG_INPUT_CLASS
                                           }
-                                          contentClassName="rounded-lg"
                                         />
                                       </div>
                                       <div className={JOB_DIALOG_FIELD_CLASS}>
@@ -1586,7 +1620,6 @@ export function JobFormDialog({
                                           inputClassName={
                                             JOB_DIALOG_INPUT_CLASS
                                           }
-                                          contentClassName="rounded-lg"
                                         />
                                       </div>
                                       <Input
@@ -1849,7 +1882,6 @@ export function JobFormDialog({
                                             inputClassName={
                                               JOB_DIALOG_TABLE_INPUT_CLASS
                                             }
-                                            contentClassName="rounded-lg"
                                           />
                                         </td>
                                         <td className="px-1.5 py-2 align-top">
@@ -1885,7 +1917,6 @@ export function JobFormDialog({
                                             inputClassName={
                                               JOB_DIALOG_TABLE_INPUT_CLASS
                                             }
-                                            contentClassName="rounded-lg"
                                           />
                                         </td>
                                         <td className="px-1.5 py-2 align-top">
@@ -1921,7 +1952,6 @@ export function JobFormDialog({
                                             inputClassName={
                                               JOB_DIALOG_TABLE_INPUT_CLASS
                                             }
-                                            contentClassName="rounded-lg"
                                           />
                                         </td>
                                         <td className="px-1.5 py-2 align-top">
@@ -1957,7 +1987,6 @@ export function JobFormDialog({
                                             inputClassName={
                                               JOB_DIALOG_TABLE_INPUT_CLASS
                                             }
-                                            contentClassName="rounded-lg"
                                           />
                                         </td>
                                         <td className="w-16 min-w-16 px-1.5 py-2 align-top">
@@ -2139,12 +2168,19 @@ export function JobFormDialog({
                         </CardContent>
                       </Card>
 
+                      {renderConfirmation?.({
+                        ref: (element) => {
+                          sectionRefs.current.confirmation = element
+                        },
+                        className: sectionClass("confirmation"),
+                      })}
+
                       <Card
                         ref={(element) => {
                           sectionRefs.current.status = element
                         }}
                         id="status"
-                        className={APP_FORM_SECTION_CARD_CLASS}
+                        className={sectionClass("status")}
                       >
                         <CardHeader className={APP_FORM_SECTION_HEADER_CLASS}>
                           <CardTitle className="text-sm">Status</CardTitle>
@@ -2253,7 +2289,7 @@ export function JobFormDialog({
           if (!nextOpen) setBulkEdit(null)
         }}
       >
-        <DialogContent className="w-[calc(100vw-1rem)] max-w-sm rounded-xl">
+        <DialogContent className="max-h-[90dvh] w-[calc(100vw-1rem)] max-w-[calc(100vw-1rem)] overflow-y-auto rounded-xl sm:max-w-sm">
           <form
             className="space-y-4"
             onSubmit={(event) => {
@@ -2295,14 +2331,14 @@ export function JobFormDialog({
               <Button
                 type="button"
                 variant="outline"
-                className="rounded-xl"
+                className="h-9 min-w-24 rounded-xl px-4 text-sm sm:h-7 sm:w-16 sm:min-w-0 sm:px-2 sm:text-xs/relaxed"
                 onClick={() => setBulkEdit(null)}
               >
                 Cancel
               </Button>
               <Button
                 type="submit"
-                className="rounded-xl"
+                className="h-9 min-w-28 rounded-xl px-4 text-sm sm:h-7 sm:w-16 sm:min-w-0 sm:px-2 sm:text-xs/relaxed"
                 disabled={bulkEdit === "pono" && !bulkValue.trim()}
               >
                 Apply

@@ -90,6 +90,53 @@ export type JobDetailRecord = {
   remarks?: string | null
 }
 
+/** M-13: a line of an amendment / correction, as it was (PO, style, colour and size by text). */
+export type JobAmendmentLineRecord = {
+  id: string
+  jobDetailId?: string | null
+  changeType: "ADDED" | "REMOVED" | "CHANGED" | string
+  poNo: string
+  styleNo?: string | null
+  colorName?: string | null
+  sizeName?: string | null
+  previousQuantity?: number | null
+  newQuantity?: number | null
+  previousFob?: number | null
+  newFob?: number | null
+  previousCmPerDzn?: number | null
+  newCmPerDzn?: number | null
+  previousDeliveryDate?: string | null
+  newDeliveryDate?: string | null
+}
+
+/**
+ * M-13: a change saved after the order was confirmed. An AMENDMENT is the buyer's change (numbered, dated, the buyer's
+ * reference, file and written confirmation); a CORRECTION puts an entry mistake right (not numbered, dated the day saved).
+ */
+export type JobAmendmentRecord = {
+  id: string
+  entryType: "AMENDMENT" | "CORRECTION" | string
+  amendmentNo: number
+  amendmentDate?: string | null
+  reason: string
+  buyerReference?: string | null
+  fileAttachmentId?: string | null
+  fileName?: string | null
+  buyerConfirmedDate?: string | null
+  buyerConfirmedByName?: string | null
+  isBuyerConfirmed?: boolean
+  changes?: string | null
+  previousQuantity: number
+  newQuantity: number
+  previousValue: number
+  newValue: number
+  lines?: JobAmendmentLineRecord[]
+  createdByName?: string | null
+  createdDate?: string | null
+  updatedByName?: string | null
+  updatedDate?: string | null
+}
+
 export type JobRecord = {
   id: string
   jobNo?: string | null
@@ -109,6 +156,15 @@ export type JobRecord = {
   commissionRate?: number | null
   commissionPaidBy?: string | null
   jobDetails?: JobDetailRecord[]
+  /** M-13: the buyer's order confirmation; once confirmed, changes of the lines are amendments or corrections. */
+  isConfirmed?: boolean
+  confirmedDate?: string | null
+  confirmedByName?: string | null
+  /** The amendment in force (0 = none) and its date. */
+  amendmentNo?: number | null
+  lastAmendmentDate?: string | null
+  /** Newest first (get by id only). */
+  amendments?: JobAmendmentRecord[]
   created_by_id?: string | null
   updated_by_id?: string | null
   deleted_by_id?: string | null
@@ -134,6 +190,9 @@ export type JobFilterValues = {
   ordertype: string
   pono: string
   isActive: string
+  /** M-13: "true" / "false" / "" = all. */
+  isConfirmed: string
+  isAmended: string
 }
 
 export type JobDetailFormValues = {
@@ -170,9 +229,36 @@ export type JobFormValues = {
   commissionRate: string
   commissionPaidBy: string
   jobDetails: JobDetailFormValues[]
+  /** Sent only while the job is confirmed and a tracked value changed (`jobTrackedChanges`). */
+  amendment: JobAmendmentFormFields
 }
 
-export type JobDialogSectionId = "basic-info" | "details" | "status"
+/** An uploaded file (the buyer's amendment, a confirmation e-mail ...). */
+export type JobFile = { id: string; name: string }
+
+/** How a save of a confirmed job whose lines changed is recorded (M-13). */
+export type JobAmendmentFormFields = {
+  entryType: "AMENDMENT" | "CORRECTION"
+  reason: string
+  /** "" = today. */
+  date: string
+  buyerReference: string
+  file: JobFile | null
+  buyerConfirmedDate: string
+  buyerConfirmedByName: string
+}
+
+export const EMPTY_AMENDMENT_FIELDS: JobAmendmentFormFields = {
+  entryType: "AMENDMENT",
+  reason: "",
+  date: "",
+  buyerReference: "",
+  file: null,
+  buyerConfirmedDate: "",
+  buyerConfirmedByName: "",
+}
+
+export type JobDialogSectionId = "basic-info" | "details" | "confirmation" | "status"
 
 export type JobFormError = {
   section: JobDialogSectionId
@@ -327,4 +413,62 @@ export const EMPTY_FILTERS: JobFilterValues = {
   ordertype: "",
   pono: "",
   isActive: "",
+  isConfirmed: "",
+  isAmended: "",
+}
+
+/** What a save would change of what the buyer confirmed (the API records an amendment / correction for it). */
+export type JobTrackedChanges = {
+  changed: number
+  added: number
+  removed: number
+  factoryChanged: boolean
+  /** One line in words: "2 line(s) changed (quantity, FOB) · 1 added · factory changed". */
+  summary: string
+}
+
+const sameNumber = (a: number | string | null | undefined, b: number | string | null | undefined) =>
+  (Number(a) || 0) === (Number(b) || 0)
+const sameDay = (a: string | null | undefined, b: string | null | undefined) => (a ?? "").slice(0, 10) === (b ?? "").slice(0, 10)
+
+/**
+ * The stored job against the form: lines paired by PO + style + colour + size (as the API pairs them), their quantity,
+ * FOB, CM and delivery date compared, lines added / removed, and the factory. Null when nothing tracked changed.
+ */
+export function jobTrackedChanges(record: JobRecord | null, values: JobFormValues): JobTrackedChanges | null {
+  if (!record) return null
+  const free = new Map<string, JobDetailRecord[]>()
+  for (const line of record.jobDetails ?? []) {
+    const key = jobLineKey({ pono: line.purchaseOrder?.pono ?? "", styleId: line.styleId ?? "", colorId: String(line.colorId ?? ""), sizeId: String(line.sizeId ?? "") })
+    free.set(key, [...(free.get(key) ?? []), line])
+  }
+  let changed = 0
+  let added = 0
+  const fields = new Set<string>()
+  for (const line of values.jobDetails) {
+    const old = free.get(jobLineKey(line))?.shift()
+    if (!old) {
+      added += 1
+      continue
+    }
+    const differs: string[] = []
+    if (!sameNumber(old.quantity, line.quantity)) differs.push("quantity")
+    if (!sameNumber(old.fob, line.fob)) differs.push("FOB")
+    if (!sameNumber(old.cm, line.cm)) differs.push("CM")
+    if (!sameDay(old.deliveryDate, line.deliveryDate)) differs.push("delivery date")
+    if (differs.length) {
+      changed += 1
+      differs.forEach((field) => fields.add(field))
+    }
+  }
+  const removed = [...free.values()].reduce((total, rest) => total + rest.length, 0)
+  const factoryChanged = Boolean(record.factoryId) && record.factoryId !== values.factoryId
+  if (!changed && !added && !removed && !factoryChanged) return null
+  const parts = [
+    changed ? `${changed} line(s) changed (${[...fields].join(", ")})` : "",
+    added ? `${added} added` : "",
+    removed ? `${removed} removed` : "",
+    factoryChanged ? "factory changed" : "",
+  ].filter(Boolean)
+  return { changed, added, removed, factoryChanged, summary: parts.join(" · ") }
 }

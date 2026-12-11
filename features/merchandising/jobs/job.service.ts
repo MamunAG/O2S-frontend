@@ -69,6 +69,8 @@ function appendFilterParams(url: URL, filters: Partial<JobFilterValues>) {
   if (filters.ordertype?.trim()) url.searchParams.set("ordertype", filters.ordertype.trim())
   if (filters.pono?.trim()) url.searchParams.set("pono", filters.pono.trim())
   if (filters.isActive?.trim()) url.searchParams.set("isActive", filters.isActive.trim())
+  if (filters.isConfirmed?.trim()) url.searchParams.set("isConfirmed", filters.isConfirmed.trim())
+  if (filters.isAmended?.trim()) url.searchParams.set("isAmended", filters.isAmended.trim())
 }
 
 function optionalString(value: string) {
@@ -81,8 +83,28 @@ function normalizeNumber(value: string) {
   return trimmedValue ? Number(trimmedValue) : 0
 }
 
-function buildJobPayload(values: JobFormValues) {
+/**
+ * M-13: how a save of a confirmed job is recorded, sent only when `withAmendment` (the job is confirmed and a tracked
+ * value changed). A correction carries only its reason; the API refuses the buyer fields on one.
+ */
+function amendmentPayload(values: JobFormValues, withAmendment: boolean) {
+  const a = values.amendment
+  if (!withAmendment) return { isCorrection: false, amendmentReason: null }
+  const correction = a.entryType === "CORRECTION"
   return {
+    isCorrection: correction,
+    amendmentReason: a.reason.trim() || null,
+    amendmentDate: correction ? null : a.date || null,
+    amendmentBuyerReference: correction ? null : a.buyerReference.trim() || null,
+    amendmentFileAttachmentId: correction ? null : a.file?.id ?? null,
+    amendmentBuyerConfirmedDate: correction ? null : a.buyerConfirmedDate || null,
+    amendmentBuyerConfirmedByName: correction ? null : a.buyerConfirmedByName.trim() || null,
+  }
+}
+
+function buildJobPayload(values: JobFormValues, withAmendment = false) {
+  return {
+    ...amendmentPayload(values, withAmendment),
     jobNo: optionalString(values.jobNo),
     factoryId: values.factoryId.trim(),
     buyerId: values.buyerId.trim(),
@@ -392,18 +414,21 @@ export async function updateJob({
   accessToken,
   id,
   payload,
+  withAmendment = false,
   organizationId,
 }: {
   apiUrl: string
   accessToken: string
   id: string
   payload: JobFormValues
+  /** The job is confirmed and a tracked value changed: send how the change is recorded (amendment / correction). */
+  withAmendment?: boolean
   organizationId?: string
 }) {
   const response = await fetch(buildApiUrl(apiUrl, `/api/v1/job/${id}`), {
     method: "PATCH",
     headers: buildRequestHeaders({ accessToken, organizationId, contentType: "application/json" }),
-    body: JSON.stringify(buildJobPayload(payload)),
+    body: JSON.stringify(buildJobPayload(payload, withAmendment)),
   })
 
   const payloadData = await readJsonResponse<JobRecord>(response)

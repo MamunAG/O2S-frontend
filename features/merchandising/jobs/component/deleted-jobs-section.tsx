@@ -7,6 +7,7 @@ import type { ColumnDef } from "@tanstack/react-table"
 import { APP_AUDIT_COLUMN_CLASS_NAMES, appAuditColumns, AppAuditLines, formatAuditDateTime } from "@/components/app-audit-columns"
 import { AppDataSection } from "@/components/app-data-section"
 import { Badge } from "@/components/ui/badge"
+import { PINNED_ACTIONS_CLASS } from "@/features/merchandising/payments/component/payment-common"
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
@@ -168,14 +169,14 @@ export function DeletedJobsSection({
     },
     {
       id: "actions",
-      header: () => <span className="pr-4">Actions</span>,
+      header: () => <span className="sr-only">Actions</span>,
       cell: ({ row }) =>
         hasActions ? (
-          <div className="pr-4 text-right">
+          <div className="flex justify-center">
             <RowActions job={row.original} access={access} onOpenAction={onOpenAction} />
           </div>
         ) : (
-          <div className="pr-4 text-right text-xs text-slate-400 dark:text-slate-500">No actions</div>
+          <div className="text-center text-xs text-slate-400 dark:text-slate-500" title="No actions">-</div>
         ),
     },
   ], [access, hasActions, onOpenAction])
@@ -212,7 +213,7 @@ export function DeletedJobsSection({
         details: "h-8 py-1",
         deleted: "h-8 py-1",
         ...APP_AUDIT_COLUMN_CLASS_NAMES,
-        actions: "h-8 py-1",
+        actions: PINNED_ACTIONS_CLASS,
       }}
       emptyState={
         <EmptyState
