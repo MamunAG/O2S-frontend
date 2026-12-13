@@ -80,6 +80,8 @@ function buildOrderPlacementPayload(values: OrderPlacementFormValues) {
     placementDate: values.placementDate,
     exchangeRateBDT: normalizePositiveNumber(values.exchangeRateBDT),
     factoryId: values.factoryId.trim(),
+    // Sent on every save: the API clears a quotation link left out.
+    factoryQuotationId: values.factoryQuotationId || null,
     isPlaced: values.isPlaced,
     orderPlacementDetails: values.orderPlacementDetails.map((detail) => ({
       id: detail.id.length === 36 ? detail.id : null,

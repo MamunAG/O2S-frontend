@@ -32,6 +32,7 @@ import { readSelectedOrganizationId, SELECTED_ORGANIZATION_CHANGED_EVENT } from 
 import { ActiveOrderPlacementsSection, EmptyState } from "./component/active-order-placements-section"
 import { DeletedOrderPlacementsSection, type DeletedOrderPlacementActionMode } from "./component/deleted-order-placements-section"
 import { OrderPlacementFormDialog } from "./component/order-placement-form-dialog"
+import { loadPlacementQuotationOptions, type ApiContext, type PlacementQuotationOption } from "./order-placement.api"
 import {
   createOrderPlacement,
   fetchOrderPlacement,
@@ -72,6 +73,8 @@ function emptyFormValues(): OrderPlacementFormValues {
     placementDate: today(),
     exchangeRateBDT: "1",
     factoryId: "",
+    factoryQuotationId: "",
+    factoryQuotationLabel: "",
     isPlaced: false,
     orderPlacementDetails: [],
   }
@@ -227,8 +230,8 @@ function DeleteConfirmDialog({
         <AlertDialogHeader>
           <AlertDialogTitle>Delete order placement</AlertDialogTitle>
           <AlertDialogDescription>
-            This will soft delete <span className="font-medium text-slate-900 dark:text-slate-100">{getPlacementLabel(record)}</span>.
-            You can restore it from the deleted list before removing it permanently.
+            <span className="font-medium text-slate-900 dark:text-slate-100">{getPlacementLabel(record)}</span> মুছে ফেলা হবে।
+            স্থায়ীভাবে মোছার আগে ডিলিট হওয়া তালিকা থেকে এটি ফিরিয়ে আনা যাবে।
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
@@ -265,8 +268,8 @@ function DeletedActionDialog({
           <AlertDialogTitle>{action === "restore" ? "Restore order placement" : "Delete order placement permanently"}</AlertDialogTitle>
           <AlertDialogDescription>
             {action === "restore"
-              ? "Bring this order placement back into the active list."
-              : "This will permanently remove the order placement and cannot be undone."}{" "}
+              ? "এই অর্ডার প্লেসমেন্টটি আবার সক্রিয় তালিকায় ফিরে আসবে।"
+              : "এই অর্ডার প্লেসমেন্টটি স্থায়ীভাবে মুছে যাবে, আর ফেরানো যাবে না।"}{" "}
             <span className="font-medium text-slate-900 dark:text-slate-100">{getPlacementLabel(record)}</span>.
           </AlertDialogDescription>
         </AlertDialogHeader>
@@ -594,6 +597,17 @@ export function OrderPlacementWorkspace({ apiUrl }: { apiUrl: string }) {
     [apiUrl, editorBuyerId, organizationId, readToken, selectedOrganizationId],
   )
 
+  // The job's SELECTED factory quotations (M-09): picking one copies its factory and prices onto the placement.
+  const editorJobId = editorValues.jobId
+  const loadFactoryQuotationOptions = useCallback(
+    async (params: AppComboboxLoadParams) => {
+      if (!editorJobId || !selectedOrganizationId) return { items: [] as PlacementQuotationOption[], hasNextPage: false }
+      const ctx: ApiContext = { apiUrl, organizationId: selectedOrganizationId }
+      return loadPlacementQuotationOptions(ctx, params, editorJobId)
+    },
+    [apiUrl, editorJobId, selectedOrganizationId],
+  )
+
   const loadJobDetails = useCallback(
     async (jobId: string) => {
       const session = editorSessionRef.current
@@ -654,17 +668,11 @@ export function OrderPlacementWorkspace({ apiUrl }: { apiUrl: string }) {
     setEditorOpen(true)
   }
 
-  const openEditDialog = useCallback(async (id: string) => {
-    const session = ++editorSessionRef.current
+  // Fills the editor from the stored placement: Edit uses it, and so does every save (R32), so the form shows what the
+  // server kept.
+  const loadEditor = useCallback(async (id: string) => {
+    const session = editorSessionRef.current
     const isCurrent = () => editorSessionRef.current === session
-    if (!access?.canUpdate) {
-      toast.error("You do not have permission to update order placements.")
-      return
-    }
-    setEditorMode("edit")
-    setEditingId(id)
-    setEditorErrors([])
-    setEditorOpen(true)
     setEditorLoading(true)
 
     const token = readToken()
@@ -680,6 +688,8 @@ export function OrderPlacementWorkspace({ apiUrl }: { apiUrl: string }) {
         placementDate: record.placementDate ? String(record.placementDate).slice(0, 10) : "",
         exchangeRateBDT: formatPositiveNumberForInput(record.exchangeRateBDT),
         factoryId: record.factoryId,
+        factoryQuotationId: record.factoryQuotationId ?? "",
+        factoryQuotationLabel: record.factoryQuotationNo?.trim() || record.factoryQuotationId || "",
         isPlaced: Boolean(record.isPlaced),
         orderPlacementDetails: (record.orderPlacementDetails ?? []).map(placementDetailToFormValue),
       })
@@ -700,7 +710,20 @@ export function OrderPlacementWorkspace({ apiUrl }: { apiUrl: string }) {
     } finally {
       if (isCurrent()) setEditorLoading(false)
     }
-  }, [access?.canUpdate, apiUrl, handleAuthFailure, organizationId, readToken])
+  }, [apiUrl, handleAuthFailure, organizationId, readToken])
+
+  const openEditDialog = useCallback(async (id: string) => {
+    editorSessionRef.current += 1
+    if (!access?.canUpdate) {
+      toast.error("You do not have permission to update order placements.")
+      return
+    }
+    setEditorMode("edit")
+    setEditingId(id)
+    setEditorErrors([])
+    setEditorOpen(true)
+    await loadEditor(id)
+  }, [access?.canUpdate, loadEditor])
 
   async function submitEditor(values: OrderPlacementFormValues) {
     const session = editorSessionRef.current
@@ -718,16 +741,23 @@ export function OrderPlacementWorkspace({ apiUrl }: { apiUrl: string }) {
     setEditorSubmitting(true)
     setEditorErrors([])
     try {
+      // R32: the editor stays open — a new placement reopens as its edit form, an edited one is read back.
+      let savedId = editingId
       if (editorMode === "create") {
-        await createOrderPlacement({ apiUrl, accessToken: token, payload: values, organizationId })
+        const created = await createOrderPlacement({ apiUrl, accessToken: token, payload: values, organizationId })
         toast.success("Order placement created successfully.")
+        savedId = String(created.id)
       } else if (editingId) {
         await updateOrderPlacement({ apiUrl, accessToken: token, id: editingId, payload: values, organizationId })
         toast.success("Order placement updated successfully.")
       }
-      if (!isCurrent()) return
-      closeEditor()
       triggerRefresh()
+      if (!isCurrent() || !savedId) return
+      if (editorMode === "create") {
+        setEditorMode("edit")
+        setEditingId(savedId)
+      }
+      void loadEditor(savedId)
     } catch (caught) {
       if (!isCurrent()) return
       const message = errorMessage(caught, "Unable to save order placement right now.")
@@ -825,7 +855,7 @@ export function OrderPlacementWorkspace({ apiUrl }: { apiUrl: string }) {
     <ModulePageHeader
       eyebrow="Merchandising orders"
       title="Order Placement"
-      description="Place job detail rows with supplier factory CM, FOB, and shipment dates."
+      description="জবের PO লাইন সাপ্লায়ার ফ্যাক্টরিতে প্লেস করুন: ফ্যাক্টরির CM, FOB ও শিপমেন্টের তারিখসহ।"
       badges={
         problem
           ? []
@@ -961,6 +991,7 @@ export function OrderPlacementWorkspace({ apiUrl }: { apiUrl: string }) {
         loadJobOptions={loadFormJobOptions}
         loadCurrencyOptions={loadCurrencyOptions}
         loadSupplierOptions={loadSupplierOptions}
+        loadFactoryQuotationOptions={loadFactoryQuotationOptions}
         onBuyerOptionChange={setSelectedBuyer}
         onJobOptionChange={setSelectedJob}
         onCurrencyOptionChange={setSelectedCurrency}

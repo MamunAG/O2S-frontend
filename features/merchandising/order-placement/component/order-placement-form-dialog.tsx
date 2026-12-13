@@ -1,7 +1,7 @@
 "use client"
 
 import type { KeyboardEvent } from "react"
-import { useRef, useState } from "react"
+import { useCallback, useRef, useState } from "react"
 import { ArrowDownToLine, FileText, Info, Loader2, PackageCheck, Settings } from "lucide-react"
 
 import {
@@ -25,6 +25,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { Switch } from "@/components/ui/switch"
 import { cn } from "@/lib/utils"
 
+import type { PlacementQuotationOption } from "../order-placement.api"
 import type { OrderPlacementDetailFormValues, OrderPlacementDialogSectionId, OrderPlacementFormError, OrderPlacementFormValues } from "../order-placement.types"
 import { AppGridTable, AppGridTh, type AppGridColumn } from "@/components/app-grid-column-resize"
 
@@ -64,6 +65,7 @@ type OrderPlacementFormDialogProps = {
   loadJobOptions: (params: AppComboboxLoadParams) => Promise<AppComboboxLoadResult<SelectOption>>
   loadCurrencyOptions: (params: AppComboboxLoadParams) => Promise<AppComboboxLoadResult<SelectOption>>
   loadSupplierOptions: (params: AppComboboxLoadParams) => Promise<AppComboboxLoadResult<SelectOption>>
+  loadFactoryQuotationOptions: (params: AppComboboxLoadParams) => Promise<AppComboboxLoadResult<PlacementQuotationOption>>
   onBuyerOptionChange: (option: SelectOption | null) => void
   onJobOptionChange: (option: SelectOption | null) => void
   onCurrencyOptionChange: (option: SelectOption | null) => void
@@ -76,6 +78,7 @@ type OrderPlacementFormDialogProps = {
 }
 
 const INPUT_CLASS = "h-7 rounded-sm px-1.5 text-xs"
+const NO_QUOTATION = { factoryQuotationId: "", factoryQuotationLabel: "" }
 // Basic Info: label right on its input, every input h-7 (R22).
 const FIELD_INPUT_CLASS = "h-7 w-full min-w-0 rounded-md text-xs"
 const TABLE_CELL_CLASS = "px-2 py-2 align-top text-xs text-slate-700 dark:text-slate-200"
@@ -203,6 +206,7 @@ export function OrderPlacementFormDialog({
   loadJobOptions,
   loadCurrencyOptions,
   loadSupplierOptions,
+  loadFactoryQuotationOptions,
   onBuyerOptionChange,
   onJobOptionChange,
   onCurrencyOptionChange,
@@ -219,13 +223,59 @@ export function OrderPlacementFormDialog({
   const [jobDetailsError, setJobDetailsError] = useState("")
   const sectionRefs = useRef<Record<OrderPlacementDialogSectionId, HTMLDivElement | null>>({ "basic-info": null, details: null, status: null })
   const isEditMode = mode === "edit"
+  // The linked quotation as the combobox shows it; only its id and label are kept in the form.
+  const selectedQuotation: PlacementQuotationOption | null = values.factoryQuotationId
+    ? { value: values.factoryQuotationId, label: values.factoryQuotationLabel || values.factoryQuotationId, styleId: "", styleNo: "", supplierId: "", supplierName: "", fobPrice: null, cmPerDzn: null }
+    : null
   const totalQuantity = formatNumber(sumDetails(values.orderPlacementDetails, "quantity"))
   const totalFactoryCm = formatNumber(sumDetails(values.orderPlacementDetails, "totalFactoryCm"))
   const totalFactoryFob = formatNumber(sumDetails(values.orderPlacementDetails, "totalFactoryFob"))
   const totalProfit = formatNumber(sumProfitValue(values.orderPlacementDetails))
 
+  const spyPause = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  /**
+   * R33 scroll spy: the left nav follows the scroll. The selected section is the last one whose top has reached the
+   * scroll area's top (a 48px line under it); at the very bottom it is the last one rendered. A ref callback with a
+   * cleanup (React 19), so it attaches whenever the scroll area mounts.
+   */
+  const trackSections = useCallback((viewport: HTMLDivElement | null) => {
+    if (!viewport) return
+    const onScroll = () => {
+      if (spyPause.current) return
+      const rendered = SECTIONS.map((section) => section.id).filter((id) => sectionRefs.current[id])
+      if (!rendered.length) return
+      let current = rendered[0]
+      if (viewport.scrollTop + viewport.clientHeight >= viewport.scrollHeight - 2) {
+        current = rendered[rendered.length - 1]
+      } else {
+        const line = viewport.getBoundingClientRect().top + 48
+        for (const id of rendered) {
+          if ((sectionRefs.current[id]?.getBoundingClientRect().top ?? Infinity) <= line) current = id
+        }
+      }
+      setActiveSection(current)
+    }
+    viewport.addEventListener("scroll", onScroll, { passive: true })
+    return () => viewport.removeEventListener("scroll", onScroll)
+  }, [])
+
+  /** A section card, outlined in the nav's blue while selected (R33). */
+  function sectionClass(id: OrderPlacementDialogSectionId) {
+    return cn(
+      APP_FORM_SECTION_CARD_CLASS,
+      "transition-[border-color,box-shadow]",
+      activeSection === id && "border-blue-500/70 ring-2 ring-blue-500/30 dark:border-blue-400/60 dark:ring-blue-400/25",
+    )
+  }
+
   function scrollToSection(sectionId: OrderPlacementDialogSectionId) {
     setActiveSection(sectionId)
+    // the spy waits while the smooth scroll passes the sections in between
+    if (spyPause.current) clearTimeout(spyPause.current)
+    spyPause.current = setTimeout(() => {
+      spyPause.current = null
+    }, 1000)
     sectionRefs.current[sectionId]?.scrollIntoView({ behavior: "smooth", block: "start" })
   }
 
@@ -294,18 +344,48 @@ export function OrderPlacementFormDialog({
     setActiveFillDownRowIndex(null)
     setActiveFillDownField(null)
     if (!option) {
-      onValuesChange({ ...values, jobId: "", orderPlacementDetails: [] })
+      onValuesChange({ ...values, jobId: "", ...NO_QUOTATION, orderPlacementDetails: [] })
       return
     }
 
     try {
       const details = await onJobDetailsLoad(option.value)
-      onValuesChange({ ...values, jobId: option.value, orderPlacementDetails: details })
+      onValuesChange({ ...values, jobId: option.value, ...NO_QUOTATION, orderPlacementDetails: details })
     } catch (caughtError) {
       const message = caughtError instanceof Error ? caughtError.message : "Unable to load job details right now."
       setJobDetailsError(message)
-      onValuesChange({ ...values, jobId: option.value, orderPlacementDetails: [] })
+      onValuesChange({ ...values, jobId: option.value, ...NO_QUOTATION, orderPlacementDetails: [] })
     }
+  }
+
+  // A SELECTED factory quotation (M-09): its factory becomes the placement's, and its FOB / CM per dozen go onto the
+  // lines of its style (totals worked out again). Clearing it only unlinks; the prices stay as they are.
+  function handleQuotationChange(option: PlacementQuotationOption | null) {
+    if (!option) {
+      onValuesChange({ ...values, ...NO_QUOTATION })
+      return
+    }
+    if (option.supplierId) onSupplierOptionChange({ value: option.supplierId, label: option.supplierName || option.supplierId })
+    const orderPlacementDetails = values.orderPlacementDetails.map((detail) => {
+      if (!option.styleId || detail.styleId !== option.styleId) return detail
+      const next = { ...detail }
+      if (option.fobPrice != null && option.fobPrice > 0) {
+        next.factoryFob = String(option.fobPrice)
+        next.totalFactoryFob = calculateFactoryFob(next.quantity, next.factoryFob)
+      }
+      if (option.cmPerDzn != null && option.cmPerDzn > 0) {
+        next.factoryCmPerDzn = String(option.cmPerDzn)
+        next.totalFactoryCm = calculateFactoryCm(next.quantity, next.factoryCmPerDzn)
+      }
+      return next
+    })
+    onValuesChange({
+      ...values,
+      factoryQuotationId: option.value,
+      factoryQuotationLabel: option.label,
+      factoryId: option.supplierId || values.factoryId,
+      orderPlacementDetails,
+    })
   }
 
   function handleCurrencyChange(option: SelectOption | null) {
@@ -336,7 +416,7 @@ export function OrderPlacementFormDialog({
           <div className="border-b border-slate-200/70 bg-white/80 py-1 pr-10 pl-6 dark:border-white/10 dark:bg-[#0a0d19]/95">
             <DialogHeader className="gap-0.5">
               <DialogTitle>{mode === "create" ? "New order placement" : "Edit order placement"}</DialogTitle>
-              <DialogDescription>Place job detail rows with supplier factory pricing and shipment dates.</DialogDescription>
+              <DialogDescription>জবের PO লাইনে সাপ্লায়ার ফ্যাক্টরির দাম ও শিপমেন্টের তারিখ দিন।</DialogDescription>
             </DialogHeader>
             {errors.length > 0 ? (
               <div className="mt-2 mb-1 max-h-28 overflow-y-auto rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs leading-5 text-red-800 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-200">
@@ -362,6 +442,7 @@ export function OrderPlacementFormDialog({
             <div className="min-h-0 min-w-0 overflow-hidden">
               <ScrollArea
                 className="h-full min-h-0 min-w-0 max-w-full overflow-hidden"
+                viewportRef={trackSections}
                 viewportClassName="overflow-x-hidden [&>div]:!block [&>div]:!w-full [&>div]:!min-w-0 [&>div]:!max-w-full"
               >
                 <div className="w-full max-w-full min-w-0 space-y-2.5 overflow-x-hidden p-2 sm:p-3">
@@ -372,7 +453,7 @@ export function OrderPlacementFormDialog({
                     </div>
                   ) : (
                     <>
-                      <Card ref={(element) => { sectionRefs.current["basic-info"] = element }} id="basic-info" className={APP_FORM_SECTION_CARD_CLASS}>
+                      <Card ref={(element) => { sectionRefs.current["basic-info"] = element }} id="basic-info" className={sectionClass("basic-info")}>
                         <CardHeader className={APP_FORM_SECTION_HEADER_CLASS}>
                           <CardTitle className="text-sm">Basic Info</CardTitle>
                         </CardHeader>
@@ -382,7 +463,7 @@ export function OrderPlacementFormDialog({
                               <FieldLabel required>Buyer</FieldLabel>
                               <AppListPageLink href="/merchandising/masters/buyers" label="buyer" className="size-3.5 [&>svg]:size-3" />
                             </div>
-                            <AppCombobox value={selectedBuyer} onValueChange={(option) => { setActiveFillDownRowIndex(null); setActiveFillDownField(null); onBuyerOptionChange(option); onJobOptionChange(null); onValuesChange({ ...values, buyerId: option?.value ?? "", jobId: "", orderPlacementDetails: [] }) }} loadItems={loadBuyerOptions} placeholder="Search buyer" disabled={isEditMode} showClear={Boolean(values.buyerId) && !isEditMode} inputClassName={FIELD_INPUT_CLASS} />
+                            <AppCombobox value={selectedBuyer} onValueChange={(option) => { setActiveFillDownRowIndex(null); setActiveFillDownField(null); onBuyerOptionChange(option); onJobOptionChange(null); onValuesChange({ ...values, buyerId: option?.value ?? "", jobId: "", ...NO_QUOTATION, orderPlacementDetails: [] }) }} loadItems={loadBuyerOptions} placeholder="Search buyer" disabled={isEditMode} showClear={Boolean(values.buyerId) && !isEditMode} inputClassName={FIELD_INPUT_CLASS} />
                           </div>
                           <div className={FIELD_CLASS}>
                             <div className="flex items-center gap-1">
@@ -390,6 +471,26 @@ export function OrderPlacementFormDialog({
                               <AppListPageLink href="/merchandising/production/orders/purchase-order" label="job" className="size-3.5 [&>svg]:size-3" />
                             </div>
                             <AppCombobox value={selectedJob} onValueChange={(option) => void handleJobChange(option)} loadItems={loadJobOptions} placeholder={values.buyerId ? "Search job" : "Select buyer first"} disabled={isEditMode || !values.buyerId || loadingJobDetails} loading={loadingJobDetails} showClear={Boolean(values.jobId) && !isEditMode} emptyMessage="No job of this buyer in the selected factory." inputClassName={FIELD_INPUT_CLASS} />
+                          </div>
+                          <div className={FIELD_CLASS}>
+                            <div className="flex items-center gap-1">
+                              <FieldLabel>Factory Quotation</FieldLabel>
+                              <AppListPageLink href="/merchandising/production/sourcing/factory-quotations" label="factory quotation" className="size-3.5 [&>svg]:size-3" />
+                            </div>
+                            <AppCombobox<PlacementQuotationOption>
+                              key={values.jobId || "no-job"}
+                              value={selectedQuotation}
+                              onValueChange={handleQuotationChange}
+                              loadItems={loadFactoryQuotationOptions}
+                              placeholder={values.jobId ? "Search quotation no." : "Select job first"}
+                              disabled={!values.jobId}
+                              showClear={Boolean(values.factoryQuotationId)}
+                              emptyMessage="No selected factory quotation for this job."
+                              inputClassName={FIELD_INPUT_CLASS}
+                            />
+                            <p className="truncate text-[11px] text-slate-500 dark:text-slate-400" title="বাছাই করা ফ্যাক্টরি কোটেশন দিলে তার ফ্যাক্টরি ও স্টাইলের লাইনে FOB / CM বসে যায়।">
+                              বাছাই করা ফ্যাক্টরি কোটেশন দিলে তার ফ্যাক্টরি ও স্টাইলের লাইনে FOB / CM বসে যায়।
+                            </p>
                           </div>
                           <div className={FIELD_CLASS}>
                             <div className="flex items-center gap-1">
@@ -401,7 +502,7 @@ export function OrderPlacementFormDialog({
                           <div className={FIELD_CLASS}>
                             <div className="flex items-center gap-1">
                               <FieldLabel required>Factory</FieldLabel>
-                              <AppListPageLink href="/app-config/core/factory" label="factory" className="size-3.5 [&>svg]:size-3" />
+                              <AppListPageLink href="/app-config/data/suppliers" label="supplier" className="size-3.5 [&>svg]:size-3" />
                             </div>
                             <AppCombobox value={selectedSupplier} onValueChange={(option) => { onSupplierOptionChange(option); update("factoryId", option?.value ?? "") }} loadItems={loadSupplierOptions} placeholder="Search supplier factory" showClear={Boolean(values.factoryId)} inputClassName={FIELD_INPUT_CLASS} />
                           </div>
@@ -426,14 +527,14 @@ export function OrderPlacementFormDialog({
                         </CardContent>
                       </Card>
 
-                      <Card ref={(element) => { sectionRefs.current.details = element }} id="details" className={APP_FORM_SECTION_CARD_CLASS}>
+                      <Card ref={(element) => { sectionRefs.current.details = element }} id="details" className={sectionClass("details")}>
                         <CardHeader className={APP_FORM_SECTION_HEADER_BORDERED_CLASS}>
                           <div className="flex items-center gap-3">
                             <CardTitle className="text-sm">Placement Details</CardTitle>
                             <Badge variant="outline" className="rounded-full px-2.5 py-0.5 text-[11px]">{values.orderPlacementDetails.length} rows</Badge>
                           </div>
                           <div className="flex flex-wrap items-center gap-2">
-                            <p className="text-xs text-slate-500 dark:text-slate-400">Enter moves down a row, Tab across; Ctrl/Cmd+D fills the active cell down.</p>
+                            <p className="text-xs text-slate-500 dark:text-slate-400">Enter দিলে নিচের সারিতে, Tab দিলে পাশের ঘরে যায়; Ctrl/Cmd+D চলতি ঘরের মান নিচে ভরে দেয়।</p>
                             <Button
                               type="button"
                               variant="outline"
@@ -513,7 +614,7 @@ export function OrderPlacementFormDialog({
                         </CardContent>
                       </Card>
 
-                      <Card ref={(element) => { sectionRefs.current.status = element }} id="status" className={APP_FORM_SECTION_CARD_CLASS}>
+                      <Card ref={(element) => { sectionRefs.current.status = element }} id="status" className={sectionClass("status")}>
                         <CardHeader className={APP_FORM_SECTION_HEADER_CLASS}>
                           <CardTitle className="text-sm">Status</CardTitle>
                         </CardHeader>
@@ -522,7 +623,7 @@ export function OrderPlacementFormDialog({
                             <div className="flex items-center justify-between gap-4">
                               <div>
                                 <p className="text-sm font-medium">Placed</p>
-                                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Placed records are treated as confirmed factory placements.</p>
+                                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Placed দিলে প্লেসমেন্টটি ফ্যাক্টরির সাথে নিশ্চিত বলে ধরা হয়।</p>
                               </div>
                               <Switch checked={values.isPlaced} onCheckedChange={(checked) => update("isPlaced", checked)} />
                             </div>
@@ -542,14 +643,14 @@ export function OrderPlacementFormDialog({
                 type="button"
                 variant="outline"
                 onClick={() => onOpenChange(false)}
-                className="h-9 min-w-24 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed"
+                className="h-9 min-w-24 rounded-xl px-4 text-sm sm:h-7 sm:w-32 sm:min-w-0 sm:px-2 sm:text-xs/relaxed"
               >
                 Cancel
               </Button>
               <Button
                 type="submit"
                 disabled={loading || submitting || loadingJobDetails}
-                className="h-9 min-w-28 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed"
+                className="h-9 min-w-28 rounded-xl px-4 text-sm sm:h-7 sm:w-32 sm:min-w-0 sm:px-2 sm:text-xs/relaxed"
               >
                 {submitting ? <Loader2 className="size-4 animate-spin sm:size-3.5" /> : <FileText className="size-4 sm:size-3.5" />}
                 {mode === "create" ? "Save placement" : "Save changes"}
