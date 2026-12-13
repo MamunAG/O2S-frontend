@@ -518,6 +518,24 @@ export const MODULE_NAVIGATION: ModuleNavigationItem[] = [
         description: "Orders, tracking, and execution.",
         items: [
           {
+            label: "Enquiries & Quotations",
+            href: "/merchandising/production/enquiries-quotations",
+            children: [
+              {
+                label: "Buyer Enquiries",
+                href: "/merchandising/production/orders/enquiries",
+                // The page and its API check the O2S menu "Buyer Enquiry" (BuyerEnquiryEndpoints.menuName).
+                permissionMenuName: "Buyer Enquiry",
+              },
+              {
+                label: "Price Quotations",
+                href: "/merchandising/production/orders/quotations",
+                // The page and its API check the O2S menu "Price Quotation" (PriceQuotationEndpoints.menuName).
+                permissionMenuName: "Price Quotation",
+              },
+            ],
+          },
+          {
             label: "Costing & Budget",
             href: "/merchandising/production/costing-budget",
             children: [

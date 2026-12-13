@@ -138,6 +138,12 @@ type JobFormDialogProps = {
   ) => Promise<{ items: SelectOption[]; hasNextPage: boolean }>
   /** A style's sizes and colors, for PO Details' "Add by style". */
   loadStyleSizes: (styleId: string) => Promise<JobStyleSizesSource>
+  /** M-04: the job's buyer's accepted price quotations (an empty list without a buyer). */
+  loadPriceQuotationOptions: (
+    params: AppComboboxLoadParams
+  ) => Promise<{ items: SelectOption[]; hasNextPage: boolean }>
+  /** M-04: lines whose style was just picked; the workspace fills a blank FOB with the agreed price. */
+  onDetailStylesPicked: (detailIds: string[], styleId: string) => void
   onFactoryOptionChange: (option: SelectOption | null) => void
   onBuyerOptionChange: (option: SelectOption | null) => void
   onMerchandiserOptionChange: (option: SelectOption | null) => void
@@ -447,6 +453,8 @@ export function JobFormDialog({
   loadColorOptions,
   loadSeasonOptions,
   loadStyleSizes,
+  loadPriceQuotationOptions,
+  onDetailStylesPicked,
   onFactoryOptionChange,
   onBuyerOptionChange,
   onMerchandiserOptionChange,
@@ -884,6 +892,7 @@ export function JobFormDialog({
     }
     if (added.length > 0) {
       update("jobDetails", [...values.jobDetails, ...added])
+      onDetailStylesPicked(added.map((detail) => detail.id), selection.style.value)
     }
     setStyleSizesOpen(false)
     if (skipped > 0) {
@@ -1200,7 +1209,13 @@ export function JobFormDialog({
                               value={selectedBuyer}
                               onValueChange={(option) => {
                                 onBuyerOptionChange(option)
-                                update("buyerId", option?.value ?? "")
+                                // Another buyer's quotation does not belong to the job: it is cleared.
+                                const buyerId = option?.value ?? ""
+                                onValuesChange(
+                                  buyerId === values.buyerId
+                                    ? { ...values, buyerId }
+                                    : { ...values, buyerId, priceQuotationId: "", priceQuotationLabel: "" }
+                                )
                                 setBuyerOpen(false)
                               }}
                               loadItems={loadBuyerOptions}
@@ -1214,6 +1229,25 @@ export function JobFormDialog({
                             {buyerLocked ? (
                               <p className="text-[11px] text-slate-500 dark:text-slate-400">অর্ডার কনফার্ম হয়েছে: বায়ার আর বদলানো যাবে না।</p>
                             ) : null}
+                          </div>
+                          <div className={JOB_BASIC_FIELD_CLASS}>
+                            <div className="flex items-center gap-1">
+                              <FieldLabel>Price Quotation</FieldLabel>
+                              <AppListPageLink href="/merchandising/production/orders/quotations" label="price quotation" className="size-3.5 [&>svg]:size-3" />
+                            </div>
+                            <AppCombobox
+                              key={values.buyerId || "no-buyer"}
+                              value={values.priceQuotationId ? { value: values.priceQuotationId, label: values.priceQuotationLabel || values.priceQuotationId } : null}
+                              onValueChange={(option) =>
+                                onValuesChange({ ...values, priceQuotationId: option?.value ?? "", priceQuotationLabel: option?.label ?? "" })
+                              }
+                              loadItems={loadPriceQuotationOptions}
+                              initialLimit={10}
+                              searchLimit={10}
+                              placeholder={values.buyerId ? "Accepted quotation" : "Select the buyer first"}
+                              showClear={Boolean(values.priceQuotationId)}
+                              inputClassName={JOB_DIALOG_INPUT_CLASS}
+                            />
                           </div>
                           <div className={JOB_BASIC_FIELD_CLASS}>
                             <FieldLabel>Order Type</FieldLabel>
@@ -1494,6 +1528,7 @@ export function JobFormDialog({
                                               styleId: option?.value ?? "",
                                               styleLabel: option?.label ?? "",
                                             })
+                                            if (option?.value && option.value !== detail.styleId) onDetailStylesPicked([detail.id], option.value)
                                             setOpenRowControl("")
                                           }}
                                           loadItems={loadStyleOptions}
@@ -1873,6 +1908,7 @@ export function JobFormDialog({
                                                 styleId: option?.value ?? "",
                                                 styleLabel: option?.label ?? "",
                                               })
+                                              if (option?.value && option.value !== detail.styleId) onDetailStylesPicked([detail.id], option.value)
                                               setOpenRowControl("")
                                             }}
                                             loadItems={loadStyleOptions}

@@ -115,6 +115,8 @@ function buildJobPayload(values: JobFormValues, withAmendment = false) {
     isActive: values.isActive,
     // Sent on every save: an update replaces the whole job, so leaving them out would clear the override.
     ...commissionRatePayload(values, true),
+    // Sent on every save too: an update without it takes the job off its quotation.
+    priceQuotationId: values.priceQuotationId || null,
     jobDetails: values.jobDetails.map((detail) => ({
       pono: detail.pono.trim(),
       styleId: detail.styleId.trim(),

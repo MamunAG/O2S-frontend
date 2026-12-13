@@ -2,7 +2,7 @@
 // `request`, so lib/o2s passes them through (with the top bar's factory: Job is a factory-based screen) and only turns
 // the answer into { success, message, data }. Each answers the job as the API now has it (its JobDto).
 
-import { request, type ApiContext } from "@/features/merchandising/gmt-costing/gmt-costing.api"
+import { request, type ApiContext, type LoadParams, type Page } from "@/features/merchandising/gmt-costing/gmt-costing.api"
 
 import type { JobAmendmentRecord, JobFile } from "./job.types"
 
@@ -59,3 +59,32 @@ export function updateJobAmendment(ctx: ApiContext, id: string, row: JobAmendmen
     fallback: "Unable to save the amendment.",
   })
 }
+
+// ---------- M-04: the accepted price quotation a job is made from ----------
+
+type QuotationOptionRow = { id: string; name?: string | null; description?: string | null }
+
+/** The buyer's accepted quotations (`{ id, name = quotation no, description }`), newest first. */
+export async function loadJobQuotationOptions(ctx: ApiContext, p: LoadParams, buyerId: string) {
+  const page = await request<Page<QuotationOptionRow>>(ctx, "/merchandising/job/price-quotation-options", {
+    query: { buyerId, quotationNo: p.query, pageNumber: p.page, pageSize: p.limit },
+  })
+  return {
+    items: (page?.items ?? []).map((row) => ({ value: String(row.id), label: String(row.name ?? ""), description: row.description ?? undefined })),
+    hasNextPage: Boolean(page?.meta ? page.meta.page < page.meta.totalPages : false),
+  }
+}
+
+/** The latest accepted quotation's agreed price for a buyer + style (null when there is none): a job line's FOB default. */
+export type JobAgreedPrice = {
+  priceQuotationId: string
+  quotationNo: string
+  styleId: string
+  agreedPrice: number
+  currencyId: string
+  currencyCode?: string | null
+  decisionDate?: string | null
+}
+
+export const fetchJobAgreedPrice = (ctx: ApiContext, buyerId: string, styleId: string) =>
+  request<JobAgreedPrice | null>(ctx, "/merchandising/job/agreed-price", { query: { buyerId, styleId }, fallback: "Unable to read the agreed price." })

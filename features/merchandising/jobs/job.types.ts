@@ -155,6 +155,9 @@ export type JobRecord = {
   commissionType?: string | null
   commissionRate?: number | null
   commissionPaidBy?: string | null
+  /** M-04: the accepted price quotation the job was made from (read only number). */
+  priceQuotationId?: string | null
+  priceQuotationNo?: string | null
   jobDetails?: JobDetailRecord[]
   /** M-13: the buyer's order confirmation; once confirmed, changes of the lines are amendments or corrections. */
   isConfirmed?: boolean
@@ -228,6 +231,9 @@ export type JobFormValues = {
   commissionType: string
   commissionRate: string
   commissionPaidBy: string
+  /** M-04: an accepted quotation of the job's buyer ("" = none); sent on every save, or an update clears it. */
+  priceQuotationId: string
+  priceQuotationLabel: string
   jobDetails: JobDetailFormValues[]
   /** Sent only while the job is confirmed and a tracked value changed (`jobTrackedChanges`). */
   amendment: JobAmendmentFormFields

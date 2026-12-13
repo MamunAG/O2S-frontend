@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { Loader2, Search, Trash2, Undo2 } from "lucide-react"
+import { useRouter } from "next/navigation"
 import { toast } from "sonner"
 
 import { commissionRateProblem, commissionRateValues } from "@/features/merchandising/commission/component/commission-rate-fields"
@@ -58,9 +59,12 @@ import {
   updateJob,
   verifyJobPoDetailsUpload,
 } from "./job.service"
+import { fetchPriceQuotation } from "@/features/merchandising/price-quotations/price-quotation.api"
 import {
   confirmJob,
   downloadAttachment,
+  fetchJobAgreedPrice,
+  loadJobQuotationOptions,
   saveBlob,
   unconfirmJob,
   updateJobAmendment,
@@ -112,6 +116,8 @@ const DEFAULT_FORM_VALUES: JobFormValues = {
   commissionType: "",
   commissionRate: "",
   commissionPaidBy: "BUYER",
+  priceQuotationId: "",
+  priceQuotationLabel: "",
   jobDetails: [],
   amendment: EMPTY_AMENDMENT_FIELDS,
 }
@@ -378,7 +384,8 @@ function PageSkeleton() {
   )
 }
 
-export function JobWorkspace({ apiUrl }: { apiUrl: string }) {
+export function JobWorkspace({ apiUrl, fromQuotation }: { apiUrl: string; fromQuotation?: string }) {
+  const router = useRouter()
   const [refreshVersion, setRefreshVersion] = useState(0)
   const [selectedOrganizationId, setSelectedOrganizationId] = useState(() =>
     typeof window === "undefined" ? "" : readSelectedOrganizationId(),
@@ -741,7 +748,7 @@ export function JobWorkspace({ apiUrl }: { apiUrl: string }) {
     setEditorValues({ ...values, totalPoQty: totalQuantity(values.jobDetails) })
   }, [editorSuggestedJobNo, editorValues.jobNo])
 
-  function openCreateDialog() {
+  const openCreateDialog = useCallback(() => {
     const session = ++editorSessionRef.current
     const isCurrent = () => editorSessionRef.current === session
 
@@ -776,7 +783,102 @@ export function JobWorkspace({ apiUrl }: { apiUrl: string }) {
         setEditorJobNo("Unavailable")
         toast.error(message)
       })
-  }
+  }, [apiUrl, closePoUpload, handleAuthFailure, organizationId, readToken])
+
+  // ---------- M-04: the accepted price quotation ----------
+
+  const loadPriceQuotationOptions = useCallback(
+    (params: AppComboboxLoadParams) =>
+      editorBuyerId ? loadJobQuotationOptions(ctx, params, editorBuyerId) : Promise.resolve({ items: [], hasNextPage: false }),
+    [ctx, editorBuyerId],
+  )
+
+  /** A style just picked on lines: the latest accepted quotation's agreed price for the buyer + style becomes their FOB. */
+  const fillAgreedFob = useCallback(
+    (detailIds: string[], styleId: string) => {
+      if (!editorBuyerId || detailIds.length === 0) return
+      const session = editorSessionRef.current
+      const ids = new Set(detailIds)
+      fetchJobAgreedPrice(ctx, editorBuyerId, styleId)
+        .then((agreed) => {
+          if (!agreed || editorSessionRef.current !== session) return
+          setEditorValues((current) => {
+            if (current.buyerId !== editorBuyerId) return current
+            return {
+              ...current,
+              jobDetails: current.jobDetails.map((detail) => {
+                // Only while the line still has that style (the user may have picked another meanwhile).
+                if (!ids.has(detail.id) || detail.styleId !== styleId) return detail
+                return { ...detail, fob: String(agreed.agreedPrice) }
+              }),
+            }
+          })
+          toast(`FOB ${agreed.agreedPrice} from ${agreed.quotationNo} (the agreed price for this style).`)
+        })
+        .catch((caught: unknown) => {
+          const message = errorMessage(caught, "Unable to read the agreed price for the style.")
+          if (!handleAuthFailure(message)) toast.error(message)
+        })
+    },
+    [ctx, editorBuyerId, handleAuthFailure],
+  )
+
+  // Price Quotations' "Create job" (?fromQuotation=<id>): a new job with the buyer, the quotation and a line per style
+  // at the agreed price; PO, colour, size and delivery are filled in here.
+  const fromQuotationHandled = useRef(false)
+  const canCreateJobs = access?.canCreate
+  useEffect(() => {
+    if (!fromQuotation || canCreateJobs == null || fromQuotationHandled.current) return
+    fromQuotationHandled.current = true
+    // The link is used once: the address goes back to the plain page.
+    router.replace("/merchandising/production/orders/purchase-order")
+    if (!canCreateJobs) {
+      toast.error("You do not have permission to create jobs.")
+      return
+    }
+    fetchPriceQuotation(ctx, fromQuotation)
+      .then((quotation) => {
+        if (quotation.status !== "ACCEPTED") {
+          toast.error(`Quotation ${quotation.quotationNo ?? ""} is not accepted, so no job can be made from it.`)
+          return
+        }
+        openCreateDialog()
+        setSelectedBuyer({ value: quotation.buyerId, label: quotation.buyerName || quotation.buyerId })
+        setEditorValues((current) => {
+          const jobDetails = (quotation.details ?? []).map((line) => ({
+            id: crypto.randomUUID(),
+            pono: "",
+            styleId: line.styleId,
+            styleLabel: line.styleNo || line.styleId,
+            sizeId: "",
+            sizeLabel: "",
+            colorId: "",
+            colorLabel: "",
+            seasonId: "",
+            seasonLabel: "",
+            quantity: String(line.quantity ?? 0),
+            fob: String(line.agreedPrice ?? line.quotedPrice ?? 0),
+            cm: "0",
+            deliveryDate: "",
+            cuttingLimitPercentage: "0",
+            remarks: "",
+          }))
+          return {
+            ...current,
+            buyerId: quotation.buyerId,
+            priceQuotationId: quotation.id,
+            priceQuotationLabel: quotation.quotationNo || quotation.id,
+            jobDetails,
+            totalPoQty: totalQuantity(jobDetails),
+          }
+        })
+        toast.success(`A new job from ${quotation.quotationNo ?? "the quotation"}: add the PO, colour and size of each line, then save.`)
+      })
+      .catch((caught: unknown) => {
+        const message = errorMessage(caught, "Unable to read the price quotation.")
+        if (!handleAuthFailure(message)) toast.error(message)
+      })
+  }, [canCreateJobs, ctx, fromQuotation, handleAuthFailure, openCreateDialog, router])
 
   // After the organization's job number format is saved (Configuration): the preview number again, and the Job No field
   // too while it still holds the old preview (a number the user typed is kept).
@@ -852,6 +954,8 @@ export function JobWorkspace({ apiUrl }: { apiUrl: string }) {
         poReceiveDate: record.poReceiveDate ? String(record.poReceiveDate).slice(0, 10) : "",
         isActive: record.isActive !== false,
         ...commissionRateValues(record),
+        priceQuotationId: record.priceQuotationId ?? "",
+        priceQuotationLabel: record.priceQuotationNo || record.priceQuotationId || "",
         jobDetails: (record.jobDetails ?? []).map(detailToFormValue),
         amendment: EMPTY_AMENDMENT_FIELDS,
       })
@@ -1561,6 +1665,8 @@ export function JobWorkspace({ apiUrl }: { apiUrl: string }) {
         loadStyleSizes={loadStyleSizes}
         loadColorOptions={loadColorOptions}
         loadSeasonOptions={loadSeasonOptions}
+        loadPriceQuotationOptions={loadPriceQuotationOptions}
+        onDetailStylesPicked={fillAgreedFob}
         onFactoryOptionChange={setSelectedFactory}
         onBuyerOptionChange={setSelectedBuyer}
         onMerchandiserOptionChange={setSelectedMerchandiser}
