@@ -607,6 +607,12 @@ export const MODULE_NAVIGATION: ModuleNavigationItem[] = [
             href: "/merchandising/production/samples-approvals",
             children: [
               {
+                label: "Tech Packs",
+                href: "/merchandising/production/orders/tech-packs",
+                // The page and its API check the O2S menu "Tech Pack" (TechPackEndpoints.menuName).
+                permissionMenuName: "Tech Pack",
+              },
+              {
                 label: "Sample Management",
                 href: "/merchandising/production/orders/samples",
                 permissionMenuName: "Sample Management",
