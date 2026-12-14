@@ -359,6 +359,13 @@ export const merchandisingRules: O2sRule[] = [
   // Commission calls its O2S routes directly too (features/merchandising/commission/commission.api.ts); the statement's
   // .xlsx passes through as a file.
   { methods: ["GET"], match: /^\/api\/v1\/[^/]+\/merchandising\/commission\/statement\/export$/, file: true },
+  // The Merchandising Dashboard calls its O2S routes directly too (features/merchandising/dashboard/dashboard.api.ts); each
+  // report's .xlsx passes through as a file.
+  {
+    methods: ["GET"],
+    match: /^\/api\/v1\/[^/]+\/merchandising\/dashboard\/(?:summary|order-book|shipment-pending|tna-delay|sample-status|factory-capacity)\/export$/,
+    file: true,
+  },
   // Work Order calls its O2S routes directly too (features/merchandising/work-orders/work-order.api.ts); its files (one
   // work order's PDF / .xlsx) pass through as files.
   { methods: ["GET"], match: /^\/api\/v1\/[^/]+\/merchandising\/work-order\/[0-9a-fA-F-]{36}\/(?:pdf|excel)$/, file: true },

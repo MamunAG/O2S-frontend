@@ -664,6 +664,13 @@ export const MODULE_NAVIGATION: ModuleNavigationItem[] = [
         description: "Operational history and accountability.",
         items: [
           {
+            label: "Dashboard",
+            href: "/merchandising/dashboard",
+            description: "Order book, shipments pending, TNA delays, samples and factory capacity.",
+            // The page and its API check the O2S menu "Merchandising Dashboard" (MerchandisingDashboardEndpoints.menuName).
+            permissionMenuName: "Merchandising Dashboard",
+          },
+          {
             label: "Audit Log",
             href: "/merchandising/audit-log",
             description: "Review merchandising activity for this organization.",
