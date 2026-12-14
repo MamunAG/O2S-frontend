@@ -536,6 +536,24 @@ export const MODULE_NAVIGATION: ModuleNavigationItem[] = [
             ],
           },
           {
+            label: "Sourcing",
+            href: "/merchandising/production/sourcing",
+            children: [
+              {
+                label: "Vendor Profiles",
+                href: "/merchandising/production/sourcing/vendors",
+                // The page and its API check the O2S menu "Vendor Profile" (VendorProfileEndpoints.menuName).
+                permissionMenuName: "Vendor Profile",
+              },
+              {
+                label: "Factory Quotations",
+                href: "/merchandising/production/sourcing/factory-quotations",
+                // The page and its API check the O2S menu "Factory Quotation" (FactoryQuotationEndpoints.menuName).
+                permissionMenuName: "Factory Quotation",
+              },
+            ],
+          },
+          {
             label: "Costing & Budget",
             href: "/merchandising/production/costing-budget",
             children: [

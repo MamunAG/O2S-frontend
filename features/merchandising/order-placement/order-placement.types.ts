@@ -80,6 +80,9 @@ export type OrderPlacementRecord = {
   exchangeRateBDT?: number | null
   factoryId: string
   factory?: SupplierSummary | null
+  /** The selected factory quotation the placement was made from (optional; M-09). */
+  factoryQuotationId?: string | null
+  factoryQuotationNo?: string | null
   isPlaced?: boolean
   orderPlacementDetails?: OrderPlacementDetailRecord[]
   created_by_id?: string | null
@@ -154,6 +157,9 @@ export type OrderPlacementFormValues = {
   placementDate: string
   exchangeRateBDT: string
   factoryId: string
+  /** A SELECTED factory quotation of the buyer (of this job or of none) whose factory is this placement's; "" = none. */
+  factoryQuotationId: string
+  factoryQuotationLabel: string
   isPlaced: boolean
   orderPlacementDetails: OrderPlacementDetailFormValues[]
 }
