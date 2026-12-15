@@ -1,143 +1,82 @@
 "use client"
 
-import { Loader2, FileText } from "lucide-react"
-
-import { AppSelect } from "@/components/app-select"
-import { Alert, AlertDescription } from "@/components/ui/alert"
-import { Button } from "@/components/ui/button"
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import { Switch } from "@/components/ui/switch"
-
-import type { MasterDataFormValues } from "../../../master-data/master-data.types"
-import type { HrOption } from "../../../shared/hr.types"
+import { AppCombobox, type AppComboboxLoadParams, type AppComboboxLoadResult, type AppComboboxOption } from "@/components/app-combobox"
 import { AppDatePicker } from "@/components/app-date-picker"
+import { AppListPageLink } from "@/components/app-list-page-link"
+import { AppSelect } from "@/components/app-select"
+import { EMPLOYEE_LIST_PAGE } from "../../../shared/hr-options"
+import type { HrOption } from "../../../shared/hr.types"
+import { ConfigField, ConfigToggle, HrMasterDataDialog } from "../../../shared/hr-master-data-dialog"
+import { settingText, type HrMasterDataFormProps } from "../../../shared/hr-master-data-page"
 
-type Props = {
-  open: boolean
-  mode: "create" | "edit"
-  values: MasterDataFormValues
-  employees: HrOption[]
-  policies: HrOption[]
-  submitting: boolean
-  error: string
-  onOpenChange: (value: boolean) => void
-  onChange: (value: MasterDataFormValues) => void
-  onSubmit: () => void
-}
+type Loader = (params: AppComboboxLoadParams) => Promise<AppComboboxLoadResult<AppComboboxOption>>
 
 export function PolicyAssignmentEntryForm({
-  open,
-  mode,
-  values,
-  employees,
+  form,
+  employee,
   policies,
-  submitting,
-  error,
-  onOpenChange,
-  onChange,
-  onSubmit,
-}: Props) {
-  const updateSetting = (key: string, value: unknown) =>
-    onChange({ ...values, settings: { ...values.settings, [key]: value } })
-
+  loadEmployees,
+  onEmployeeChange,
+}: {
+  form: HrMasterDataFormProps
+  employee: AppComboboxOption | null
+  policies: HrOption[]
+  loadEmployees: Loader
+  onEmployeeChange: (employee: AppComboboxOption | null) => void
+}) {
+  const { values, onValuesChange } = form
+  const busy = form.submitting || form.loading
+  const settings = values.settings
+  const setting = (key: string, value: unknown) => onValuesChange({ ...values, settings: { ...settings, [key]: value } })
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-2xl">
-        <DialogHeader>
-          <DialogTitle>
-            {mode === "create" ? "Create policy assignment" : "Edit policy assignment"}
-          </DialogTitle>
-          <DialogDescription>
-            The backend rejects overlapping effective periods for the same employee.
-          </DialogDescription>
-        </DialogHeader>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div>
-            <Label>Code *</Label>
-            <Input
-              value={values.code}
-              disabled={mode === "edit"}
-              onChange={(event) =>
-                onChange({ ...values, code: event.target.value.toUpperCase() })
-              }
-              placeholder="POL-ASG-001"
-            />
-          </div>
-          <div>
-            <Label>Name *</Label>
-            <Input
-              value={values.name}
-              onChange={(event) => onChange({ ...values, name: event.target.value })}
-              placeholder="Employee policy assignment"
-            />
-          </div>
-          <div>
-            <Label>Employee *</Label>
-            <AppSelect
-              value={String(values.settings.employeeId ?? "")}
-              onValueChange={(value) => updateSetting("employeeId", value)}
-              options={employees}
-              placeholder="Select employee"
-              triggerClassName="mt-1 h-9"
-            />
-          </div>
-          <div>
-            <Label>Leave policy *</Label>
-            <AppSelect
-              value={String(values.settings.policyId ?? "")}
-              onValueChange={(value) => updateSetting("policyId", value)}
-              options={policies}
-              placeholder="Select policy"
-              triggerClassName="mt-1 h-9"
-            />
-          </div>
-          <div>
-            <Label>Effective from *</Label>
-            <AppDatePicker
-              value={String(values.settings.effectiveFrom ?? "")}
-              onValueChange={(value) => updateSetting("effectiveFrom", value)}
-            />
-          </div>
-          <div>
-            <Label>Effective to</Label>
-            <AppDatePicker
-              min={String(values.settings.effectiveFrom ?? "")}
-              value={String(values.settings.effectiveTo ?? "")}
-              onValueChange={(value) => updateSetting("effectiveTo", value)}
-            />
-          </div>
-          <label className="flex items-center gap-2 sm:col-span-2">
-            <Switch
-              checked={values.settings.active !== false}
-              onCheckedChange={(value) => updateSetting("active", value)}
-            />
-            Active assignment
-          </label>
-          {error ? (
-            <Alert variant="destructive" className="sm:col-span-2">
-              <AlertDescription>{error}</AlertDescription>
-            </Alert>
-          ) : null}
-        </div>
-        <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
-            Cancel
-          </Button>
-          <Button disabled={submitting} onClick={onSubmit}>
-            {submitting ? <Loader2 className="animate-spin" /> : <FileText className="size-3.5" />}
-            Save assignment
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    <HrMasterDataDialog
+      form={form}
+      label="policy assignment"
+      description="কর্মীকে তারিখ অনুযায়ী একটি ছুটির নীতি দিন। একই কর্মীর দুটি অ্যাসাইনমেন্টের তারিখ মিলতে পারবে না।"
+      codePlaceholder="POL-ASG-001"
+      namePlaceholder="Employee policy assignment"
+    >
+      <ConfigField
+        wide
+        label={
+          <span className="flex items-center gap-1">
+            Employee *
+            <AppListPageLink href={EMPLOYEE_LIST_PAGE.href} label={EMPLOYEE_LIST_PAGE.label} />
+          </span>
+        }
+      >
+        <AppCombobox
+          value={employee}
+          onValueChange={(next) => {
+            onEmployeeChange(next)
+            setting("employeeId", next?.value ?? "")
+          }}
+          loadItems={loadEmployees}
+          placeholder="Pick employee"
+          disabled={busy}
+          inputClassName="h-7"
+        />
+      </ConfigField>
+      <ConfigField
+        wide
+        label={
+          <span className="flex items-center gap-1">
+            Leave policy *
+            <AppListPageLink href="/hr-payroll/leave/policies" label="leave policy" />
+          </span>
+        }
+      >
+        <AppSelect value={settingText(settings.policyId)} onValueChange={(value) => setting("policyId", value)} options={policies} placeholder="Pick policy" disabled={busy} triggerClassName="h-7 w-full" />
+      </ConfigField>
+      <ConfigField label="Effective from *">
+        <AppDatePicker value={settingText(settings.effectiveFrom)} onValueChange={(value) => setting("effectiveFrom", value)} required disabled={busy} className="h-7 w-full" />
+      </ConfigField>
+      <ConfigField label="Effective to">
+        <AppDatePicker value={settingText(settings.effectiveTo)} min={settingText(settings.effectiveFrom) || undefined} onValueChange={(value) => setting("effectiveTo", value)} disabled={busy} className="h-7 w-full" />
+      </ConfigField>
+      <div className="min-w-0 sm:col-span-2">
+        <ConfigToggle label="Assignment in force" hint="বন্ধ করলে এই নীতি কর্মীর ছুটিতে খাটবে না।" checked={settings.active !== false} disabled={busy} onChange={(checked) => setting("active", checked)} />
+      </div>
+    </HrMasterDataDialog>
   )
 }

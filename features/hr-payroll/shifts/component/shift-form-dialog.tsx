@@ -1,23 +1,13 @@
 "use client"
 
-import { HrFormDialog, type HrFormValues } from "../../shared/hr-form-dialog"
-
-export type ShiftFormValues = HrFormValues & {
-  code: string
-  name: string
-  startTime: string
-  endTime: string
-  breakMinutes: number
-  graceInMinutes: number
-  graceOutMinutes: number
-  overtimeAfterMinutes: number
-  isOvernight: boolean
-  isFlexible: boolean
-}
+import { HrFormDialog, type HrFormValue } from "../../shared/hr-form-dialog"
+import type { ShiftFormValues } from "../shift.types"
 
 export function ShiftFormDialog({
   open,
+  mode,
   values,
+  loading,
   submitting,
   error,
   onOpenChange,
@@ -25,76 +15,61 @@ export function ShiftFormDialog({
   onSubmit,
 }: {
   open: boolean
+  mode: "create" | "edit"
   values: ShiftFormValues
+  loading: boolean
   submitting: boolean
   error: string
   onOpenChange: (open: boolean) => void
-  onChange: (name: string, value: ShiftFormValues[string]) => void
+  onChange: <K extends keyof ShiftFormValues>(name: K, value: ShiftFormValues[K]) => void
   onSubmit: () => void
 }) {
   return (
     <HrFormDialog
       open={open}
-      title="Create shift"
-      description="Define working hours, grace periods, and overtime rules."
+      title={mode === "create" ? "Create shift" : "Edit shift"}
+      description="কাজের সময়, বিরতি, দেরিতে আসা / আগে যাওয়ার ছাড় আর ওভারটাইমের নিয়ম ঠিক করুন।"
       values={values}
-      submitting={submitting}
+      submitting={submitting || loading}
       error={error}
-      submitLabel="Save shift"
+      submitLabel={mode === "create" ? "Save shift" : "Save changes"}
       onOpenChange={onOpenChange}
-      onChange={onChange}
+      onChange={(name: string, value: HrFormValue) =>
+        onChange(name as keyof ShiftFormValues, (typeof value === "number" ? String(value) : value) as never)
+      }
       onSubmit={onSubmit}
       fields={[
         { name: "code", label: "Code", required: true, placeholder: "DAY" },
-        {
-          name: "name",
-          label: "Shift name",
-          required: true,
-          placeholder: "Day shift",
-        },
-        {
-          name: "startTime",
-          label: "Start time",
-          kind: "time",
-          required: true,
-        },
+        { name: "name", label: "Shift name", required: true, placeholder: "Day shift" },
+        { name: "startTime", label: "Start time", kind: "time", required: true },
         { name: "endTime", label: "End time", kind: "time", required: true },
-        {
-          name: "breakMinutes",
-          label: "Break minutes",
-          kind: "number",
-          min: 0,
-        },
+        { name: "breakMinutes", label: "Break minutes", kind: "number", min: 0 },
         {
           name: "overtimeAfterMinutes",
           label: "Overtime after",
           kind: "number",
           min: 0,
-          description: "Minutes worked before overtime begins.",
+          description: "এত মিনিট কাজের পর থেকে ওভারটাইম ধরা হয়।",
         },
-        {
-          name: "graceInMinutes",
-          label: "Arrival grace",
-          kind: "number",
-          min: 0,
-        },
-        {
-          name: "graceOutMinutes",
-          label: "Departure grace",
-          kind: "number",
-          min: 0,
-        },
+        { name: "graceInMinutes", label: "Arrival grace", kind: "number", min: 0 },
+        { name: "graceOutMinutes", label: "Departure grace", kind: "number", min: 0 },
         {
           name: "isOvernight",
           label: "Overnight shift",
           kind: "switch",
-          description: "The shift ends on the following calendar day.",
+          description: "শিফট পরের দিন শেষ হয়।",
         },
         {
           name: "isFlexible",
           label: "Flexible hours",
           kind: "switch",
-          description: "Working times may vary within this shift.",
+          description: "এই শিফটের মধ্যে কাজের সময় আগে-পরে হতে পারে।",
+        },
+        {
+          name: "isActive",
+          label: "Active",
+          kind: "switch",
+          description: "বন্ধ থাকলে নতুন রোস্টারে এই শিফট দেওয়া যায় না।",
         },
       ]}
     />

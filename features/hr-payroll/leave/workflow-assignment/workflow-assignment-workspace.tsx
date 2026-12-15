@@ -1,125 +1,104 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useMemo, useState } from "react"
 
-import { MASTER_DATA_CONFIGS } from "../../master-data/master-data.config"
-import { listMasterData } from "../../master-data/master-data.service"
-import { HrPageHeader } from "../../shared/hr-page-header"
-import { HrWorkspaceLayout } from "../../shared/hr-workspace-layout"
+import type { AppComboboxLoadParams, AppComboboxOption } from "@/components/app-combobox"
+import type { MasterDataRecord } from "../../master-data/master-data.types"
+import { loadDepartmentOptions, loadDesignationOptions, loadEmployeeOptions, loadFactoryOptions } from "../../shared/hr-options"
+import type { HrDisplayColumn } from "../../shared/hr-records-section"
 import type { HrOption } from "../../shared/hr.types"
-import { ConfigurationDeleteDialog } from "../configuration/configuration-delete-dialog"
-import { useLeaveConfigurationCrud } from "../configuration/use-leave-configuration-crud"
-import { ActiveWorkflowAssignmentSection } from "./component/active-workflow-assignment-section"
-import { DeletedWorkflowAssignmentSection } from "./component/deleted-workflow-assignment-section"
+import { useHrLoad } from "../../shared/use-hr-load"
+import { useHrWorkspace } from "../../shared/use-hr-workspace"
+import { identityColumn, isRecordActive, HrMasterDataPage, settingText, StatusBadge } from "../../shared/hr-master-data-page"
+import { loadConfigOptions, optionLabel } from "../configuration/leave-lookups"
 import { WorkflowAssignmentEntryForm } from "./component/workflow-assignment-entry-form"
+import { TARGET_PICKERS, TARGET_PRIORITY, type TargetType } from "./workflow-assignment.types"
 
-const config = MASTER_DATA_CONFIGS.leaveWorkflowAssignment
-const workflowConfig = MASTER_DATA_CONFIGS.leaveWorkflow
-const empty = {
-  code: "",
-  name: "",
-  nameBn: "",
-  isActive: true,
-  settings: {
-    targetType: "ORGANIZATION",
-    targetId: "",
-    workflowId: "",
-    effectiveFrom: new Date().toISOString().slice(0, 10),
-    effectiveTo: "",
-    priority: 6,
-  },
-}
+type Lookups = { workflows: HrOption[]; targets: HrOption[] }
+const EMPTY_LOOKUPS: Lookups = { workflows: [], targets: [] }
+const today = () => new Date().toISOString().slice(0, 10)
+const FIRST = { query: "", page: 1, limit: 500 }
 
 export function WorkflowAssignmentWorkspace({ apiUrl }: { apiUrl: string }) {
-  const crud = useLeaveConfigurationCrud({ apiUrl, config, emptyValues: empty })
-  const [workflows, setWorkflows] = useState<HrOption[]>([])
+  const { organizationId, context, handleError, refreshVersion } = useHrWorkspace(apiUrl)
+  const loaders = useMemo(() => {
+    const ctx = { apiUrl, organizationId }
+    return {
+      FACTORY: (p: AppComboboxLoadParams) => loadFactoryOptions(ctx, p),
+      DEPARTMENT: (p: AppComboboxLoadParams) => loadDepartmentOptions(ctx, p),
+      DESIGNATION: (p: AppComboboxLoadParams) => loadDesignationOptions(ctx, p),
+      EMPLOYEE: (p: AppComboboxLoadParams) => loadEmployeeOptions(ctx, p),
+    }
+  }, [apiUrl, organizationId])
+  // Names for the table: the workflows and the first 500 of each target list.
+  const { data: lookups } = useHrLoad<Lookups>(
+    organizationId ? JSON.stringify([organizationId, refreshVersion]) : null,
+    async () => {
+      const [workflows, ...lists] = await Promise.all([
+        loadConfigOptions(context(), "leave-workflows"),
+        loaders.FACTORY(FIRST),
+        loaders.DEPARTMENT(FIRST),
+        loaders.DESIGNATION(FIRST),
+        loaders.EMPLOYEE(FIRST),
+      ])
+      return { workflows, targets: lists.flatMap((list) => list.items.map((item) => ({ value: item.value, label: item.label }))) }
+    },
+    EMPTY_LOOKUPS,
+    (caught) => handleError(caught, "Unable to load workflows and targets."),
+  )
+  const [target, setTarget] = useState<AppComboboxOption | null>(null)
 
-  useEffect(() => {
-    if (!crud.organizationId) return
-
-    const pending = window.setTimeout(() => {
-      void listMasterData({
-        apiUrl,
-        token: localStorage.getItem("access_token") ?? "",
-        organizationId: crud.organizationId,
-        config: workflowConfig,
-        page: 1,
-        limit: 100,
-        search: "",
-        isActive: "true",
-      })
-        .then((rows) =>
-          setWorkflows(
-            rows.items.map((item) => ({
-              value: item.id,
-              label: `${item.code} · ${item.name}`,
-            })),
-          ),
+  const columns: HrDisplayColumn<MasterDataRecord>[] = [
+    {
+      id: "target",
+      header: "Target",
+      render: (row) => {
+        const type = settingText(row.settings.targetType) || "ORGANIZATION"
+        return (
+          <div className="min-w-0">
+            <p className="text-xs font-medium">{type}</p>
+            <p className="text-[11px] break-words text-slate-500 dark:text-slate-400">
+              {type === "ORGANIZATION" ? "Whole organization" : optionLabel(lookups.targets, row.settings.targetId)}
+            </p>
+          </div>
         )
-        .catch(() => setWorkflows([]))
-    }, 0)
-
-    return () => window.clearTimeout(pending)
-  }, [apiUrl, crud.organizationId])
+      },
+    },
+    { id: "workflow", header: "Workflow", render: (row) => <span className="text-xs break-words">{optionLabel(lookups.workflows, row.settings.workflowId)}</span> },
+    {
+      id: "effective",
+      header: "Effective period",
+      render: (row) => <span className="text-xs">{settingText(row.settings.effectiveFrom) || "-"} – {settingText(row.settings.effectiveTo) || "Open ended"}</span>,
+    },
+    { id: "priority", header: "Priority", render: (row) => <span className="text-xs tabular-nums">{settingText(row.settings.priority) || "-"}</span> },
+    identityColumn("Assignment"),
+    { id: "status", header: "Status", render: (row) => <StatusBadge active={isRecordActive(row)} /> },
+  ]
 
   return (
-    <HrWorkspaceLayout>
-      <HrPageHeader
-        eyebrow="HR & Payroll · Leave · Configuration"
-        title="Workflow Assignments"
-        description="Assign approval workflows by organization, factory, department, section, designation, or employee."
-        badges={[
-          {
-            label: `${crud.activeMeta?.total ?? crud.active.length} current`,
-            variant: "secondary",
-          },
-          { label: `${crud.deletedMeta?.total ?? crud.deleted.length} deleted` },
-        ]}
-        onRefresh={crud.triggerRefresh}
-        onCreate={crud.openCreate}
-        createLabel="New assignment"
-      />
-      <ActiveWorkflowAssignmentSection
-        data={crud.active}
-        meta={crud.activeMeta}
-        loading={crud.loading}
-        page={crud.page}
-        limit={crud.limit}
-        search={crud.search}
-        workflows={workflows}
-        onSearch={crud.setSearch}
-        onPage={crud.setPage}
-        onLimit={crud.setLimit}
-        onCreate={crud.openCreate}
-        onEdit={(record) => void crud.openEdit(record)}
-        onDelete={(record) => crud.setConfirm({ action: "delete", record })}
-      />
-      <DeletedWorkflowAssignmentSection
-        data={crud.deleted}
-        meta={crud.deletedMeta}
-        loading={crud.loading}
-        page={crud.deletedPage}
-        onPage={crud.setDeletedPage}
-        onRestore={(record) => crud.setConfirm({ action: "restore", record })}
-      />
-      <WorkflowAssignmentEntryForm
-        open={crud.dialogOpen}
-        mode={crud.mode}
-        values={crud.values}
-        workflows={workflows}
-        submitting={crud.submitting}
-        error={crud.error}
-        onOpenChange={crud.setDialogOpen}
-        onChange={crud.setValues}
-        onSubmit={() => void crud.submit()}
-      />
-      <ConfigurationDeleteDialog
-        singular="workflow assignment"
-        confirm={crud.confirm}
-        submitting={crud.submitting}
-        onClose={() => crud.setConfirm(null)}
-        onConfirm={() => void crud.act()}
-      />
-    </HrWorkspaceLayout>
+    <HrMasterDataPage
+      apiUrl={apiUrl}
+      apiPath="leave-workflow-assignments"
+      label="workflow assignment"
+      plural="workflow assignments"
+      title="Workflow Assignments"
+      description="প্রতিষ্ঠান, ফ্যাক্টরি, বিভাগ, সেকশন, পদবি বা কর্মী অনুযায়ী অনুমোদনের ধাপ দিন।"
+      createLabel="New assignment"
+      emptyValues={{ code: "", name: "", nameBn: "", isActive: true, settings: { targetType: "ORGANIZATION", targetId: "", workflowId: "", effectiveFrom: today(), effectiveTo: "", priority: TARGET_PRIORITY.ORGANIZATION } }}
+      columns={columns}
+      nameLabel="Assignment"
+      deletedNote="আগের আবেদনের অনুমোদনের ইতিহাস থেকে যায়।"
+      validate={(values) => {
+        const type = settingText(values.settings.targetType) || "ORGANIZATION"
+        if (type !== "ORGANIZATION" && !settingText(values.settings.targetId).trim()) return `Pick the ${type.toLowerCase()}.`
+        return settingText(values.settings.workflowId) ? null : "Pick the approval workflow."
+      }}
+      renderForm={(form) => {
+        const type = (settingText(form.values.settings.targetType) || "ORGANIZATION") as TargetType
+        const id = settingText(form.values.settings.targetId)
+        const shown = id && TARGET_PICKERS[type] ? (target?.value === id ? target : { value: id, label: optionLabel(lookups.targets, id) }) : null
+        return <WorkflowAssignmentEntryForm form={form} workflows={lookups.workflows} target={shown} loaders={loaders} onTargetChange={setTarget} />
+      }}
+    />
   )
 }

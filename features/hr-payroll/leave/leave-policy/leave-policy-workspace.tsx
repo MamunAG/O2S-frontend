@@ -1,119 +1,55 @@
 "use client"
 
-import { useEffect, useState } from "react"
-
-import { MASTER_DATA_CONFIGS } from "../../master-data/master-data.config"
-import { loadLookupOptions } from "../../operations/operations.service"
-import { HrPageHeader } from "../../shared/hr-page-header"
-import { HrWorkspaceLayout } from "../../shared/hr-workspace-layout"
+import type { MasterDataRecord } from "../../master-data/master-data.types"
+import type { HrDisplayColumn } from "../../shared/hr-records-section"
 import type { HrOption } from "../../shared/hr.types"
-import { ConfigurationDeleteDialog } from "../configuration/configuration-delete-dialog"
-import { useLeaveConfigurationCrud } from "../configuration/use-leave-configuration-crud"
-import { ActiveLeavePolicySection } from "./component/active-leave-policy-section"
-import { DeletedLeavePolicySection } from "./component/deleted-leave-policy-section"
+import { useHrLoad } from "../../shared/use-hr-load"
+import { useHrWorkspace } from "../../shared/use-hr-workspace"
+import { identityColumn, isRecordActive, HrMasterDataPage, settingText, StatusBadge } from "../../shared/hr-master-data-page"
+import { loadConfigOptions } from "../configuration/leave-lookups"
 import { LeavePolicyEntryForm } from "./component/leave-policy-entry-form"
 
-const config = MASTER_DATA_CONFIGS.leavePolicy
-const empty = {
-  code: "",
-  name: "",
-  nameBn: "",
-  isActive: true,
-  settings: {
-    effectiveFrom: new Date().toISOString().slice(0, 10),
-    effectiveTo: "",
-    status: "DRAFT",
-    rules: [],
+const EMPTY_OPTIONS: HrOption[] = []
+const today = () => new Date().toISOString().slice(0, 10)
+
+const columns: HrDisplayColumn<MasterDataRecord>[] = [
+  identityColumn("Policy"),
+  {
+    id: "effective",
+    header: "Effective period",
+    render: (row) => <span className="text-xs">{settingText(row.settings.effectiveFrom) || "-"} – {settingText(row.settings.effectiveTo) || "Open ended"}</span>,
   },
-}
+  { id: "rules", header: "Rules", render: (row) => <span className="text-xs">{Array.isArray(row.settings.rules) ? row.settings.rules.length : 0} leave type rule(s)</span> },
+  {
+    id: "status",
+    header: "Status",
+    render: (row) => <StatusBadge active={row.settings.status === "ACTIVE" && isRecordActive(row)} label={settingText(row.settings.status) || (row.isActive ? "ACTIVE" : "INACTIVE")} />,
+  },
+]
 
 export function LeavePolicyWorkspace({ apiUrl }: { apiUrl: string }) {
-  const crud = useLeaveConfigurationCrud({ apiUrl, config, emptyValues: empty })
-  const [leaveTypes, setLeaveTypes] = useState<HrOption[]>([])
-
-  useEffect(() => {
-    if (!crud.organizationId) return
-
-    const pending = window.setTimeout(() => {
-      void loadLookupOptions(
-        {
-          apiUrl,
-          organizationId: crud.organizationId,
-          accessToken: localStorage.getItem("access_token") ?? "",
-        },
-        ["leaveTypes"],
-      )
-        .then((result) =>
-          setLeaveTypes(
-            result.leaveTypes.map((item) => ({
-              value: item.id,
-              label: `${item.code ?? ""} · ${item.name ?? item.id}`,
-            })),
-          ),
-        )
-        .catch(() => setLeaveTypes([]))
-    }, 0)
-
-    return () => window.clearTimeout(pending)
-  }, [apiUrl, crud.organizationId])
-
+  const { organizationId, context, handleError, refreshVersion } = useHrWorkspace(apiUrl)
+  const { data: leaveTypes } = useHrLoad<HrOption[]>(
+    organizationId ? JSON.stringify([organizationId, refreshVersion]) : null,
+    () => loadConfigOptions(context(), "leave-types", true),
+    EMPTY_OPTIONS,
+    (caught) => handleError(caught, "Unable to load the leave types."),
+  )
   return (
-    <HrWorkspaceLayout>
-      <HrPageHeader
-        eyebrow="HR & Payroll · Leave · Configuration"
-        title="Leave Policies"
-        description="Manage effective-dated entitlement, accrual, eligibility, notice, and documentation rules."
-        badges={[
-          {
-            label: `${crud.activeMeta?.total ?? crud.active.length} current`,
-            variant: "secondary",
-          },
-          { label: `${crud.deletedMeta?.total ?? crud.deleted.length} deleted` },
-        ]}
-        onRefresh={crud.triggerRefresh}
-        onCreate={crud.openCreate}
-        createLabel="New policy"
-      />
-      <ActiveLeavePolicySection
-        data={crud.active}
-        meta={crud.activeMeta}
-        loading={crud.loading}
-        page={crud.page}
-        limit={crud.limit}
-        search={crud.search}
-        onSearch={crud.setSearch}
-        onPage={crud.setPage}
-        onLimit={crud.setLimit}
-        onCreate={crud.openCreate}
-        onEdit={(record) => void crud.openEdit(record)}
-        onDelete={(record) => crud.setConfirm({ action: "delete", record })}
-      />
-      <DeletedLeavePolicySection
-        data={crud.deleted}
-        meta={crud.deletedMeta}
-        loading={crud.loading}
-        page={crud.deletedPage}
-        onPage={crud.setDeletedPage}
-        onRestore={(record) => crud.setConfirm({ action: "restore", record })}
-      />
-      <LeavePolicyEntryForm
-        open={crud.dialogOpen}
-        mode={crud.mode}
-        values={crud.values}
-        leaveTypes={leaveTypes}
-        submitting={crud.submitting}
-        error={crud.error}
-        onOpenChange={crud.setDialogOpen}
-        onChange={crud.setValues}
-        onSubmit={() => void crud.submit()}
-      />
-      <ConfigurationDeleteDialog
-        singular="leave policy"
-        confirm={crud.confirm}
-        submitting={crud.submitting}
-        onClose={() => crud.setConfirm(null)}
-        onConfirm={() => void crud.act()}
-      />
-    </HrWorkspaceLayout>
+    <HrMasterDataPage
+      apiUrl={apiUrl}
+      apiPath="leave-policies"
+      label="leave policy"
+      plural="leave policies"
+      title="Leave Policies"
+      description="তারিখ অনুযায়ী প্রাপ্য ছুটি, জমা, যোগ্যতা, নোটিশ আর প্রমাণপত্রের নিয়ম রাখুন।"
+      createLabel="New policy"
+      emptyValues={{ code: "", name: "", nameBn: "", isActive: true, settings: { effectiveFrom: today(), effectiveTo: "", status: "DRAFT", rules: [] } }}
+      columns={columns}
+      nameLabel="Policy"
+      deletedNote="আগের অ্যাসাইনমেন্ট আর আবেদন থেকে যায়।"
+      validate={(values) => (settingText(values.settings.effectiveFrom) ? null : "Pick the effective from date.")}
+      renderForm={(form) => <LeavePolicyEntryForm form={form} leaveTypes={leaveTypes} />}
+    />
   )
 }

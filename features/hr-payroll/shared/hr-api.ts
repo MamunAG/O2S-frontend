@@ -32,9 +32,9 @@ function requireOrganizationId(value: string) {
 export async function hrRequest<T>(
   context: HrRequestContext,
   path: string,
-  options: RequestInit & { query?: Record<string, string | number | boolean | undefined> } = {},
+  options: RequestInit & { query?: Record<string, string | number | boolean | undefined>; allowEmpty?: boolean } = {},
 ): Promise<T> {
-  const { query, ...requestOptions } = options
+  const { query, allowEmpty, ...requestOptions } = options
   const organizationId = requireOrganizationId(context.organizationId)
   const headers = new Headers(requestOptions.headers)
   headers.set("Authorization", `Bearer ${context.accessToken}`)
@@ -61,6 +61,7 @@ export async function hrRequest<T>(
     throw new Error(errorMessage(payload, "Unable to complete the HR and payroll request."))
   }
   if (payload.data === undefined || payload.data === null) {
+    if (allowEmpty) return null as T
     throw new Error("The server completed the request without returning data.")
   }
   return payload.data

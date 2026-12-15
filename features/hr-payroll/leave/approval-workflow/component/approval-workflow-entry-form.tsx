@@ -1,295 +1,148 @@
 "use client"
-import { Loader2, Plus, X } from "lucide-react"
+
+import { Plus, Trash2 } from "lucide-react"
+
+import { APP_FORM_SECTION_BUTTON_CLASS } from "@/components/app-form-section"
+import { AppGridTable, AppGridTh, type AppGridColumn } from "@/components/app-grid-column-resize"
+import { appGridCell } from "@/components/app-grid-keyboard"
+import { AppRowDragHandle, moveItem, useRowReorder } from "@/components/app-row-reorder"
 import { AppSelect } from "@/components/app-select"
-import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
+import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import { ScrollArea } from "@/components/ui/scroll-area"
-import { Switch } from "@/components/ui/switch"
-import type { MasterDataFormValues } from "../../../master-data/master-data.types"
+import { HR_FIELD_LABEL_CLASS } from "../../../shared/hr-form-dialog"
+import { ConfigToggle, HrMasterDataDialog } from "../../../shared/hr-master-data-dialog"
+import { settingText, type HrMasterDataFormProps } from "../../../shared/hr-master-data-page"
+
 type Level = Record<string, unknown>
-const text = (v: unknown) => String(v ?? "")
-export function ApprovalWorkflowEntryForm({
-  open,
-  mode,
-  values,
-  submitting,
-  error,
-  onOpenChange,
-  onChange,
-  onSubmit,
-}: {
-  open: boolean
-  mode: "create" | "edit"
-  values: MasterDataFormValues
-  submitting: boolean
-  error: string
-  onOpenChange: (v: boolean) => void
-  onChange: (v: MasterDataFormValues) => void
-  onSubmit: () => void
-}) {
-  const levels = (
-    Array.isArray(values.settings.levels) ? values.settings.levels : []
-  ) as Level[]
+const GRID = "hr-leave-workflow-levels"
+const APPROVER_TYPES = ["REPORTING_MANAGER", "DEPARTMENT_HEAD", "SECTION_HEAD", "HR", "SPECIFIC_USER", "ROLE", "DESIGNATION"].map((value) => ({
+  value,
+  label: value.replaceAll("_", " "),
+}))
+/** The approver types that name someone, and the setting that holds the id. */
+const APPROVER_ID: Record<string, string> = { SPECIFIC_USER: "userId", ROLE: "roleId", DESIGNATION: "designationId" }
+const FLAGS: Array<[string, string]> = [
+  ["mandatory", "Mandatory"],
+  ["allowSelfApproval", "Self approval"],
+  ["canReject", "Reject"],
+  ["canReturn", "Return"],
+  ["notifications", "Notify"],
+]
+const COLUMNS: AppGridColumn[] = [
+  { id: "sl", width: 56, resizable: false },
+  { id: "name", width: 170 },
+  { id: "type", width: 170 },
+  { id: "approver", width: 190 },
+  { id: "minimum", width: 80 },
+  ...FLAGS.map(([id]) => ({ id, width: 76, resizable: false })),
+  { id: "actions", width: 40, resizable: false },
+]
+const TH = "border-b border-slate-200/70 bg-slate-50 px-2 py-1.5 text-left text-[11px] font-semibold dark:border-white/10 dark:bg-white/5"
+const TD = "border-b border-slate-200/70 px-1 py-1 align-top text-xs dark:border-white/10"
+
+export const NEW_LEVEL = (number: number): Level => ({
+  levelNumber: number,
+  name: number === 1 ? "Reporting Manager" : `Level ${number}`,
+  approverType: "REPORTING_MANAGER",
+  minimumApprovals: 1,
+  mandatory: true,
+  allowSelfApproval: false,
+  canReject: true,
+  canReturn: true,
+  notifications: true,
+})
+
+export function ApprovalWorkflowEntryForm({ form }: { form: HrMasterDataFormProps }) {
+  const { values, onValuesChange } = form
+  const busy = form.submitting || form.loading
+  const levels = (Array.isArray(values.settings.levels) ? values.settings.levels : []) as Level[]
+  // The level number is the row's place: dragging a row renumbers every level.
   const setLevels = (next: Level[]) =>
-    onChange({ ...values, settings: { ...values.settings, levels: next } })
-  const update = (index: number, key: string, value: unknown) =>
-    setLevels(
-      levels.map((level, row) =>
-        row === index ? { ...level, [key]: value } : level
-      )
-    )
-  const move = (index: number, direction: -1 | 1) => {
-    const target = index + direction
-    if (target < 0 || target >= levels.length) return
-    const next = [...levels]
-    ;[next[index], next[target]] = [next[target], next[index]]
-    setLevels(next.map((level, row) => ({ ...level, levelNumber: row + 1 })))
-  }
+    onValuesChange({ ...values, settings: { ...values.settings, levels: next.map((level, row) => ({ ...level, levelNumber: row + 1 })) } })
+  const update = (index: number, patch: Level) => setLevels(levels.map((level, row) => (row === index ? { ...level, ...patch } : level)))
+  const ids = levels.map((_, index) => `level-${index}`)
+  const reorder = useRowReorder({ ids, disabled: busy, onReorder: (from, to) => setLevels(moveItem(levels, from, to)) })
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="overflow-hidden p-0 sm:max-w-5xl">
-        <div className="flex max-h-[95dvh] sm:max-h-[calc(100vh-2rem)] flex-col">
-          <DialogHeader className="border-b px-6 py-5">
-            <DialogTitle>
-              {mode === "create"
-                ? "Create approval workflow"
-                : "Edit approval workflow"}
-            </DialogTitle>
-            <DialogDescription>
-              Add and reorder levels. User, role, and designation identifiers
-              appear only for matching approver types.
-            </DialogDescription>
-          </DialogHeader>
-          <ScrollArea className="min-h-0 flex-1">
-            <div className="grid gap-4 p-6 sm:grid-cols-2">
-              <div>
-                <Label>Code *</Label>
-                <Input
-                  value={values.code}
-                  disabled={mode === "edit"}
-                  onChange={(e) =>
-                    onChange({ ...values, code: e.target.value.toUpperCase() })
-                  }
-                />
-              </div>
-              <div>
-                <Label>Name *</Label>
-                <Input
-                  value={values.name}
-                  onChange={(e) =>
-                    onChange({ ...values, name: e.target.value })
-                  }
-                />
-              </div>
-              <label className="flex items-center gap-2 sm:col-span-2">
-                <Switch
-                  checked={values.settings.active !== false}
-                  onCheckedChange={(v) =>
-                    onChange({
-                      ...values,
-                      settings: { ...values.settings, active: v },
-                    })
-                  }
-                />
-                Active workflow
-              </label>
-              <div className="space-y-3 sm:col-span-2">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="font-medium">Approval levels</p>
-                    <p className="text-muted-foreground">
-                      Level numbers must be unique.
-                    </p>
-                  </div>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() =>
-                      setLevels([
-                        ...levels,
-                        {
-                          levelNumber: levels.length + 1,
-                          name: `Level ${levels.length + 1}`,
-                          approverType: "REPORTING_MANAGER",
-                          minimumApprovals: 1,
-                          mandatory: true,
-                          allowSelfApproval: false,
-                          canReject: true,
-                          canReturn: true,
-                          notifications: true,
-                        },
-                      ])
-                    }
-                  >
-                    <Plus />
-                    Add level
-                  </Button>
-                </div>
-                {levels.map((level, index) => {
-                  const type = text(level.approverType) || "REPORTING_MANAGER"
-                  return (
-                    <div
-                      key={index}
-                      className="grid gap-3 rounded-xl border p-4 sm:grid-cols-3"
-                    >
-                      <Input
-                        type="number"
-                        min={1}
-                        value={text(level.levelNumber) || String(index + 1)}
-                        onChange={(e) =>
-                          update(index, "levelNumber", Number(e.target.value))
-                        }
-                      />
-                      <Input
-                        placeholder="Level name"
-                        value={text(level.name)}
-                        onChange={(e) => update(index, "name", e.target.value)}
-                      />
-                      <AppSelect
-                        value={type}
-                        onValueChange={(v) => update(index, "approverType", v)}
-                        options={[
-                          "SPECIFIC_USER",
-                          "ROLE",
-                          "REPORTING_MANAGER",
-                          "DEPARTMENT_HEAD",
-                          "SECTION_HEAD",
-                          "HR",
-                          "DESIGNATION",
-                        ].map((v) => ({
-                          value: v,
-                          label: v.replaceAll("_", " "),
-                        }))}
-                        triggerClassName="h-9"
-                      />
-                      {type === "SPECIFIC_USER" ? (
-                        <Input
-                          placeholder="User UUID"
-                          value={text(level.userId)}
-                          onChange={(e) =>
-                            update(index, "userId", e.target.value)
-                          }
-                        />
-                      ) : null}
-                      {type === "ROLE" ? (
-                        <Input
-                          placeholder="Role UUID"
-                          value={text(level.roleId)}
-                          onChange={(e) =>
-                            update(index, "roleId", e.target.value)
-                          }
-                        />
-                      ) : null}
-                      {type === "DESIGNATION" ? (
-                        <Input
-                          placeholder="Designation UUID"
-                          value={text(level.designationId)}
-                          onChange={(e) =>
-                            update(index, "designationId", e.target.value)
-                          }
-                        />
-                      ) : null}
-                      <Input
-                        type="number"
-                        min={1}
-                        placeholder="Minimum approvals"
-                        value={text(level.minimumApprovals) || "1"}
-                        onChange={(e) =>
-                          update(
-                            index,
-                            "minimumApprovals",
-                            Number(e.target.value)
-                          )
-                        }
-                      />
-                      <div className="flex flex-wrap gap-3 sm:col-span-2">
-                        {[
-                          ["mandatory", "Mandatory"],
-                          ["allowSelfApproval", "Self approval"],
-                          ["canReject", "Can reject"],
-                          ["canReturn", "Can return"],
-                          ["notifications", "Notifications"],
-                        ].map(([key, label]) => (
-                          <label key={key} className="flex items-center gap-1">
-                            <Switch
-                              checked={Boolean(level[key])}
-                              onCheckedChange={(v) => update(index, key, v)}
-                            />
-                            {label}
-                          </label>
-                        ))}
-                      </div>
-                      <div className="flex gap-2 sm:col-span-3">
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          disabled={index === 0}
-                          onClick={() => move(index, -1)}
-                        >
-                          Move up
-                        </Button>
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          disabled={index === levels.length - 1}
-                          onClick={() => move(index, 1)}
-                        >
-                          Move down
-                        </Button>
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="ghost"
-                          onClick={() =>
-                            setLevels(
-                              levels
-                                .filter((_, row) => row !== index)
-                                .map((item, row) => ({
-                                  ...item,
-                                  levelNumber: row + 1,
-                                }))
-                            )
-                          }
-                        >
-                          <X />
-                          Remove
-                        </Button>
-                      </div>
-                    </div>
-                  )
-                })}
-              </div>
-              {error ? (
-                <Alert variant="destructive" className="sm:col-span-2">
-                  <AlertDescription>{error}</AlertDescription>
-                </Alert>
-              ) : null}
-            </div>
-          </ScrollArea>
-          <DialogFooter className="border-t px-6 py-4">
-            <Button variant="outline" onClick={() => onOpenChange(false)}>
-              Cancel
-            </Button>
-            <Button disabled={submitting} onClick={onSubmit}>
-              {submitting ? <Loader2 className="animate-spin" /> : null}Save
-              workflow
-            </Button>
-          </DialogFooter>
+    <HrMasterDataDialog
+      form={form}
+      label="approval workflow"
+      description="অনুমোদনের ধাপগুলো ক্রম অনুযায়ী সাজান (টেনে ক্রম বদলান)। নির্দিষ্ট ব্যবহারকারী, রোল বা পদবির ধাপে তার আইডি দিন।"
+      codePlaceholder="STANDARD"
+      namePlaceholder="Standard leave approval"
+      wide
+    >
+      <div className="min-w-0 sm:col-span-2">
+        <ConfigToggle label="Workflow in force" hint="বন্ধ করলে এই ধাপে কোনো আবেদন যাবে না।" checked={values.settings.active !== false} disabled={busy} onChange={(active) => onValuesChange({ ...values, settings: { ...values.settings, active } })} />
+      </div>
+      <div className="min-w-0 space-y-1 sm:col-span-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className={HR_FIELD_LABEL_CLASS}>Approval levels *</p>
+          <Button type="button" variant="outline" size="sm" className={APP_FORM_SECTION_BUTTON_CLASS} disabled={busy} onClick={() => setLevels([...levels, NEW_LEVEL(levels.length + 1)])}>
+            <Plus className="size-3" />
+            Add level
+          </Button>
         </div>
-      </DialogContent>
-    </Dialog>
+        <div className="max-w-full overflow-x-auto rounded-lg border border-slate-200/70 [contain:inline-size] dark:border-white/10">
+          <AppGridTable gridId={GRID} columns={COLUMNS} className="w-full">
+            <thead>
+              <tr>
+                <AppGridTh column="sl" className={TH}>Level</AppGridTh>
+                <AppGridTh column="name" className={TH}>Name</AppGridTh>
+                <AppGridTh column="type" className={TH}>Approver</AppGridTh>
+                <AppGridTh column="approver" className={TH}>User / role / designation id</AppGridTh>
+                <AppGridTh column="minimum" className={`${TH} text-right`}>Min.</AppGridTh>
+                {FLAGS.map(([id, label]) => (
+                  <AppGridTh key={id} column={id} className={TH}>{label}</AppGridTh>
+                ))}
+                <AppGridTh column="actions" className={TH}><span className="sr-only">Actions</span></AppGridTh>
+              </tr>
+            </thead>
+            <tbody>
+              {levels.map((level, index) => {
+                const type = settingText(level.approverType) || "REPORTING_MANAGER"
+                const idKey = APPROVER_ID[type]
+                return (
+                  <tr key={ids[index]} {...reorder.rowProps(ids[index])} className={reorder.rowClassName(ids[index])}>
+                    <td className={TD}>
+                      <div className="flex items-center gap-1 pt-1">
+                        <AppRowDragHandle {...reorder.handleProps(ids[index], `Move level ${index + 1}`)} />
+                        <span className="tabular-nums">{index + 1}</span>
+                      </div>
+                    </td>
+                    <td className={TD}>
+                      <Input value={settingText(level.name)} disabled={busy} className="h-7 text-xs" onChange={(event) => update(index, { name: event.target.value })} {...appGridCell(GRID, index, 0)} />
+                    </td>
+                    <td className={TD}>
+                      <AppSelect value={type} onValueChange={(approverType) => update(index, { approverType })} options={APPROVER_TYPES} disabled={busy} triggerClassName="h-7 w-full text-xs" />
+                    </td>
+                    <td className={TD}>
+                      {idKey ? (
+                        <Input value={settingText(level[idKey])} placeholder={`${type.replaceAll("_", " ").toLowerCase()} id`} disabled={busy} className="h-7 font-mono text-xs" onChange={(event) => update(index, { [idKey]: event.target.value })} {...appGridCell(GRID, index, 1)} />
+                      ) : (
+                        <span className="block px-1 pt-1.5 text-[11px] text-slate-500">Not needed</span>
+                      )}
+                    </td>
+                    <td className={TD}>
+                      <Input type="number" inputMode="numeric" min={1} value={settingText(level.minimumApprovals) || "1"} disabled={busy} className="h-7 text-right text-xs" onChange={(event) => update(index, { minimumApprovals: Number(event.target.value) })} {...appGridCell(GRID, index, 2)} />
+                    </td>
+                    {FLAGS.map(([key, label]) => (
+                      <td key={key} className={`${TD} text-center`}>
+                        <Checkbox checked={Boolean(level[key])} disabled={busy} aria-label={label} className="mt-1.5" onCheckedChange={(checked) => update(index, { [key]: checked === true })} />
+                      </td>
+                    ))}
+                    <td className={`${TD} sticky right-0 z-10 border-l bg-white px-0.5 dark:bg-slate-950`}>
+                      <Button type="button" variant="ghost" size="icon" className="size-7 rounded-lg text-slate-500 hover:text-destructive" disabled={busy || levels.length === 1} aria-label={`Remove level ${index + 1}`} onClick={() => setLevels(levels.filter((_, row) => row !== index))}>
+                        <Trash2 className="size-3.5" />
+                      </Button>
+                    </td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </AppGridTable>
+        </div>
+      </div>
+    </HrMasterDataDialog>
   )
 }

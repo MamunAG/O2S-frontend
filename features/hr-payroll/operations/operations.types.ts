@@ -24,66 +24,47 @@ export type RosterRecord = HrBaseRecord & {
 
 export type AttendanceResult = HrBaseRecord & Record<string, unknown>
 
+export type LeaveHistoryEntry = { id: string; level?: number | null; decision: string; actorId?: string | null; actorName?: string | null; comment?: string | null; actionDate: string }
+
+// O2S's LeaveRequestDto: names come flat (employeeName, leaveTypeName), the file is an upload (fileAttachmentId).
+
 export type LeaveRequestRecord = HrBaseRecord & {
   applicationNumber?: string | null
   employeeId: string
+  employeeCode?: string | null
+  employeeName?: string | null
   leaveTypeId: string
+  leaveTypeName?: string | null
   startDate: string
   endDate: string
-  days: string
+  days: number | string
   isHalfDay: boolean
-  durationType?: string
+  durationType?: string | null
   reason?: string | null
   contactDuringLeave?: string | null
-  attachmentUrl?: string | null
+  fileAttachmentId?: string | null
+  fileName?: string | null
   status: string
   approvalLevel: number
   requiredApprovalLevels: number
-  approvalHistory?: Array<Record<string, unknown>>
-  dayBreakdown?: LeaveDayBreakdown[]
-  employee?: Record<string, unknown> | null
-  leaveType?: { id: string; name?: string; code?: string; settings?: Record<string, unknown> } | null
-  currentBalance?: number
+  history?: LeaveHistoryEntry[] | null
+  dayBreakdown?: LeaveDayBreakdown[] | null
+  currentBalance?: number | null
+  createdByName?: string | null
+  createdDate?: string | null
+  updatedByName?: string | null
+  updatedDate?: string | null
 }
 
 export type LeaveDayBreakdown = { date: string; dayType: string; label?: string | null; duration?: string | null; chargedDays: number }
-export type LeavePreview = { currentBalance: number; calendarDays: number; weeklyOffDays: number; holidays: number; chargeableDays: number; balanceAfterApproval: number; dayBreakdown: LeaveDayBreakdown[]; policy: Record<string, unknown> & { leaveTypeName?: string } }
-export type LeaveBalanceRecord = HrBaseRecord & { employeeId: string; leaveTypeId: string; periodYear: number; opening: string; accrued: string; adjusted: string; carriedForward: string; used: string; encashed: string; expired: string; available: number; leaveType?: { name?: string; code?: string } }
-export type LeaveDashboard = { balances: Array<{ leaveTypeId: string; leaveTypeName: string; color?: unknown; opening: number; accrued: number; adjusted: number; carriedForward: number; used: number; encashed: number; expired: number; available: number; pending: number }>; recentApplications: LeaveRequestRecord[]; upcomingLeave: LeaveRequestRecord[]; returned: LeaveRequestRecord[] }
-export type LeaveLedgerRecord = { id: string; date: string; leaveTypeId: string; transactionType: string; reference: string; credit: number; debit: number; description?: string | null }
 
-export type SalaryStructureComponent = {
-  id?: string
-  code: string
-  name: string
-  nameBn?: string | null
-  type: string
-  formula: string
-  sortOrder?: number
-  isTaxable?: boolean
-}
+export type LeavePreview = { currentBalance: number; calendarDays: number; weeklyOffDays: number; holidays: number; chargeableDays: number; balanceAfterApproval: number; dayBreakdown: LeaveDayBreakdown[]; leaveTypeName?: string | null; requiredApprovalLevels?: number; policy?: Record<string, unknown> | null }
 
-export type SalaryStructureRecord = HrBaseRecord & {
-  code: string
-  name: string
-  version: number
-  effectiveFrom: string
-  effectiveTo?: string | null
-  isActive: boolean
-  lockedAt?: string | null
-  components?: SalaryStructureComponent[]
-}
+export type LeaveBalanceRecord = { id: string; employeeId: string; leaveTypeId: string; leaveTypeName?: string | null; color?: string | null; periodYear: number; opening: number; accrued: number; adjusted: number; carriedForward: number; used: number; encashed: number; expired: number; available: number; pending: number }
 
-export type SalaryAssignmentRecord = HrBaseRecord & {
-  employeeId: string
-  salaryStructureId?: string
-  structureId?: string
-  effectiveFrom: string
-  effectiveTo?: string | null
-  baseAmount: string
-  currency: string
-  componentOverrides?: Record<string, number>
-}
+export type LeaveDashboard = { employeeId?: string | null; balances: LeaveBalanceRecord[]; recentApplications: LeaveRequestRecord[]; upcomingLeave: LeaveRequestRecord[]; returned: LeaveRequestRecord[] }
+
+export type LeaveLedgerRecord = { id: string; leaveTypeId: string; leaveTypeName?: string | null; periodYear: number; transactionDate: string; transactionType: string; credit: number; debit: number; reference?: string | null; description?: string | null; leaveRequestId?: string | null; createdByName?: string | null }
 
 export type LoanRecord = HrBaseRecord & {
   employeeId: string
@@ -112,19 +93,23 @@ export type StatutoryRuleRecord = HrBaseRecord & {
   lockedAt?: string | null
 }
 
+// O2S's PayrollRunDto: dates as date-times, the factory / pay group by name, totals as numbers.
+
 export type PayrollRunRecord = HrBaseRecord & {
   factoryId: string
+  factoryName?: string | null
   payGroupId: string
+  payGroupName?: string | null
   processingMode: "INDIVIDUAL" | "BULK"
-  selectionCriteria: {
+  selectionCriteria?: {
     employeeIds?: string[]
     departmentIds?: string[]
     designationIds?: string[]
     sectionNames?: string[]
     includeAllEligible?: boolean
-  }
-  formulaInputs?: Record<string, number>
-  snapshotMetadata?: Record<string, unknown>
+  } | null
+  formulaInputs?: Record<string, number> | null
+  snapshotMetadata?: Record<string, unknown> | null
   frequency: string
   runType: string
   sequence: number
@@ -135,14 +120,18 @@ export type PayrollRunRecord = HrBaseRecord & {
   currency: string
   rulePackId?: string | null
   paidStatus: string
-  factory?: { name?: string; displayName?: string; code?: string }
+  reversalOfRunId?: string | null
+  lockedDate?: string | null
+  createdByName?: string | null
+  createdDate?: string | null
   totals?: {
-    employees: string
-    gross: string
-    deductions: string
-    net: string
-    failed: string
-  }
+    employees: number
+    gross: number
+    deductions: number
+    employerContributions?: number
+    net: number
+    failed: number
+  } | null
 }
 
 export type PayrollScopeEmployee = {
@@ -169,7 +158,7 @@ export type PayrollLineRecord = {
   componentCode: string
   componentName: string
   type: string
-  amount: string
+  amount: number | string
   formula: string
   calculationTrace?: Record<string, unknown>
 }
@@ -177,42 +166,17 @@ export type PayrollLineRecord = {
 export type PayrollEmployeeRecord = {
   id: string
   employeeId: string
-  employeeSnapshot: Record<string, unknown>
-  inputSnapshot: Record<string, unknown>
-  grossAmount: string
-  deductionAmount: string
-  employerContributionAmount: string
-  netAmount: string
-  warnings: string[]
+  employeeSnapshot?: Record<string, unknown> | null
+  inputSnapshot?: Record<string, unknown> | null
+  grossAmount: number | string
+  deductionAmount: number | string
+  employerContributionAmount: number | string
+  netAmount: number | string
+  warnings?: string[] | null
   error?: string | null
-  lines: PayrollLineRecord[]
-}
-
-export type HrJobRecord = {
-  id: string
-  type: string
-  status: string
-  progress: number
-  attempts: number
-  maxAttempts: number
-  result?: Record<string, unknown> | null
-  error?: string | null
-  createdAt?: string
-  updatedAt?: string
+  lines?: PayrollLineRecord[] | null
 }
 
 export type ReportRow = Record<string, unknown>
+
 export type ReportResult = { items: ReportRow[]; meta: HrPaginationMeta }
-
-export type LookupRecord = {
-  id: string
-  employeeCode?: string
-  employeeName?: string
-  email?: string
-  code?: string
-  name?: string
-  displayName?: string
-  isActive?: boolean
-  settings?: Record<string, unknown>
-}
-

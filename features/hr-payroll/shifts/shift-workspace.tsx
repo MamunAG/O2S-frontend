@@ -1,134 +1,121 @@
 "use client"
 
-import { useCallback, useEffect, useMemo, useState } from "react"
-import { toast } from "sonner"
+import { useState } from "react"
+
 import { ActiveShiftsSection } from "./component/active-shifts-section"
 import { DeletedShiftsSection } from "./component/deleted-shifts-section"
+import { ShiftFormDialog } from "./component/shift-form-dialog"
 import {
-  ShiftFormDialog,
-  type ShiftFormValues,
-} from "./component/shift-form-dialog"
-import { createShift, listShifts } from "../operations/operations.service"
+  EMPTY_SHIFT_FILTERS,
+  EMPTY_SHIFT_VALUES,
+  shiftPayload,
+  shiftValuesFrom,
+  type ShiftFilters,
+} from "./shift.types"
 import type { ShiftRecord } from "../operations/operations.types"
+import { HrConfirmDialog } from "../shared/hr-confirm-dialog"
 import { HrPageHeader } from "../shared/hr-page-header"
+import { HrRecentlyDeleted } from "../shared/hr-recently-deleted"
 import { HrWorkspaceLayout } from "../shared/hr-workspace-layout"
-import { useHrWorkspace } from "../shared/use-hr-workspace"
-
-const DEFAULT_VALUES: ShiftFormValues = {
-  code: "",
-  name: "",
-  startTime: "08:00",
-  endTime: "17:00",
-  breakMinutes: 60,
-  graceInMinutes: 0,
-  graceOutMinutes: 0,
-  overtimeAfterMinutes: 0,
-  isOvernight: false,
-  isFlexible: false,
-}
+import { useHrCrud } from "../shared/use-hr-crud"
 
 export function ShiftWorkspace({ apiUrl }: { apiUrl: string }) {
-  const {
-    organizationId,
-    context,
-    handleError,
-    refreshVersion,
-    triggerRefresh,
-  } = useHrWorkspace(apiUrl)
-  const [records, setRecords] = useState<ShiftRecord[]>([])
-  const [loading, setLoading] = useState(true)
-  const [search, setSearch] = useState("")
-  const [open, setOpen] = useState(false)
-  const [values, setValues] = useState<ShiftFormValues>(DEFAULT_VALUES)
-  const [submitting, setSubmitting] = useState(false)
-  const [error, setError] = useState("")
-  const load = useCallback(async () => {
-    if (!organizationId) {
-      setRecords([])
-      setLoading(false)
-      return
-    }
-    setLoading(true)
-    try {
-      setRecords(await listShifts(context()))
-    } catch (caught) {
-      handleError(caught, "Unable to load shifts.")
-    } finally {
-      setLoading(false)
-    }
-  }, [context, handleError, organizationId])
-  useEffect(() => {
-    const pending = window.setTimeout(() => void load(), 0)
-    return () => window.clearTimeout(pending)
-  }, [load, refreshVersion])
-  const submit = async () => {
-    if (
-      !values.code.trim() ||
-      !values.name.trim() ||
-      !values.startTime ||
-      !values.endTime
-    ) {
-      setError("Code, name, start time, and end time are required.")
-      return
-    }
-    setSubmitting(true)
-    setError("")
-    try {
-      await createShift(context(), {
-        ...values,
-        code: values.code.trim().toUpperCase(),
-        name: values.name.trim(),
-      })
-      toast.success("Shift created successfully.")
-      setOpen(false)
-      setValues(DEFAULT_VALUES)
-      triggerRefresh()
-    } catch (caught) {
-      setError(handleError(caught, "Unable to create the shift.", false))
-    } finally {
-      setSubmitting(false)
-    }
-  }
-  const active = useMemo(
-    () => records.filter((record) => record.isActive).length,
-    [records]
-  )
+  const [filters, setFilters] = useState<ShiftFilters>(EMPTY_SHIFT_FILTERS)
+  const crud = useHrCrud<ShiftRecord, typeof EMPTY_SHIFT_VALUES>({
+    apiUrl,
+    resource: "/api/v1/hr/shifts",
+    label: "shift",
+    filters,
+    emptyValues: EMPTY_SHIFT_VALUES,
+    valuesFrom: shiftValuesFrom,
+    payload: shiftPayload,
+  })
+  const { active, deleted, editor, removal, pending, recentlyDeleted } = crud
+
   return (
     <HrWorkspaceLayout>
       <HrPageHeader
         title="Shift Setup"
-        description="Define employee work schedules, grace periods, breaks, and overtime thresholds."
+        description="কর্মীদের কাজের সময়সূচি, ছাড়ের সময়, বিরতি আর ওভারটাইমের সীমা ঠিক করুন।"
         badges={[
-          { label: `${records.length} total`, variant: "secondary" },
-          { label: `${active} active` },
+          { label: `${active.meta?.total ?? active.items.length} total`, variant: "secondary" },
+          { label: `${deleted.meta?.total ?? deleted.items.length} deleted` },
+          ...(recentlyDeleted ? [{ label: "Recently deleted", variant: "destructive" as const }] : []),
         ]}
-        onRefresh={triggerRefresh}
-        onCreate={() => {
-          setValues(DEFAULT_VALUES)
-          setError("")
-          setOpen(true)
-        }}
+        onRefresh={crud.triggerRefresh}
+        onCreate={editor.openCreate}
         createLabel="New shift"
       />
+      {recentlyDeleted ? (
+        <HrRecentlyDeleted
+          title="Recently deleted shift"
+          label={`${recentlyDeleted.name} (${recentlyDeleted.code})`}
+          onRestore={() => pending.ask({ mode: "restore", record: recentlyDeleted })}
+          onDeletePermanently={() => pending.ask({ mode: "permanent", record: recentlyDeleted })}
+        />
+      ) : null}
       <ActiveShiftsSection
-        data={records.filter((record) => record.isActive)}
-        loading={loading}
-        search={search}
-        onSearchChange={setSearch}
-        onRefresh={triggerRefresh}
-        onCreate={() => setOpen(true)}
+        data={active.items}
+        meta={active.meta}
+        loading={crud.loading}
+        page={crud.page}
+        limit={crud.limit}
+        filters={filters}
+        onFilterChange={(next) => {
+          setFilters(next)
+          crud.setPage(1)
+        }}
+        onPageChange={crud.setPage}
+        onLimitChange={(next) => {
+          crud.setLimit(next)
+          crud.setPage(1)
+        }}
+        onEdit={(record) => editor.openEdit(record.id)}
+        onDelete={removal.ask}
       />
-      <DeletedShiftsSection data={records} />
+      <DeletedShiftsSection
+        data={deleted.items}
+        meta={deleted.meta}
+        loading={crud.loading}
+        page={crud.deletedPage}
+        onPageChange={crud.setDeletedPage}
+        onRestore={(record) => pending.ask({ mode: "restore", record })}
+        onDeletePermanently={(record) => pending.ask({ mode: "permanent", record })}
+      />
       <ShiftFormDialog
-        open={open}
-        values={values}
-        submitting={submitting}
-        error={error}
-        onOpenChange={setOpen}
-        onChange={(name, value) =>
-          setValues((current) => ({ ...current, [name]: value }))
+        open={editor.open}
+        mode={editor.mode}
+        values={editor.values}
+        loading={editor.loading}
+        submitting={editor.submitting}
+        error={editor.error}
+        onOpenChange={editor.setOpen}
+        onChange={editor.update}
+        onSubmit={editor.submit}
+      />
+      <HrConfirmDialog
+        open={Boolean(removal.target)}
+        title="Delete shift?"
+        description={`${removal.target?.name ?? ""} মুছে ফেলা হবে। পরে "Deleted shifts" থেকে ফিরিয়ে আনা যাবে। কোনো রোস্টারে ব্যবহার হলে মোছা যাবে না।`}
+        confirmLabel="Delete"
+        destructive
+        working={removal.working}
+        onOpenChange={(open) => (open ? null : removal.ask(null))}
+        onConfirm={removal.confirm}
+      />
+      <HrConfirmDialog
+        open={Boolean(pending.value)}
+        title={pending.value?.mode === "restore" ? "Restore shift?" : "Delete shift permanently?"}
+        description={
+          pending.value?.mode === "restore"
+            ? `${pending.value?.record.name ?? ""} আবার সক্রিয় তালিকায় ফিরবে।`
+            : `${pending.value?.record.name ?? ""} চিরতরে মুছে যাবে, আর ফিরিয়ে আনা যাবে না।`
         }
-        onSubmit={submit}
+        confirmLabel={pending.value?.mode === "restore" ? "Restore" : "Delete permanently"}
+        destructive={pending.value?.mode === "permanent"}
+        working={pending.working}
+        onOpenChange={(open) => (open ? null : pending.ask(null))}
+        onConfirm={pending.confirm}
       />
     </HrWorkspaceLayout>
   )

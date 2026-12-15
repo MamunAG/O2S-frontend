@@ -1,144 +1,84 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useCallback, useState } from "react"
 
-import { MASTER_DATA_CONFIGS } from "../../master-data/master-data.config"
-import { listMasterData } from "../../master-data/master-data.service"
-import { loadLookupOptions } from "../../operations/operations.service"
-import { HrPageHeader } from "../../shared/hr-page-header"
-import { HrWorkspaceLayout } from "../../shared/hr-workspace-layout"
+import type { AppComboboxLoadParams, AppComboboxOption } from "@/components/app-combobox"
+import type { MasterDataRecord } from "../../master-data/master-data.types"
+import { loadEmployeeOptions } from "../../shared/hr-options"
+import type { HrDisplayColumn } from "../../shared/hr-records-section"
 import type { HrOption } from "../../shared/hr.types"
-import { ConfigurationDeleteDialog } from "../configuration/configuration-delete-dialog"
-import { useLeaveConfigurationCrud } from "../configuration/use-leave-configuration-crud"
-import { ActivePolicyAssignmentSection } from "./component/active-policy-assignment-section"
-import { DeletedPolicyAssignmentSection } from "./component/deleted-policy-assignment-section"
+import { useHrLoad } from "../../shared/use-hr-load"
+import { useHrWorkspace } from "../../shared/use-hr-workspace"
+import { identityColumn, isRecordActive, HrMasterDataPage, settingText, StatusBadge } from "../../shared/hr-master-data-page"
+import { loadConfigOptions, optionLabel } from "../configuration/leave-lookups"
 import { PolicyAssignmentEntryForm } from "./component/policy-assignment-entry-form"
 
-const config = MASTER_DATA_CONFIGS.leavePolicyAssignment
-const policyConfig = MASTER_DATA_CONFIGS.leavePolicy
-const empty = {
-  code: "",
-  name: "",
-  nameBn: "",
-  isActive: true,
-  settings: {
-    employeeId: "",
-    policyId: "",
-    effectiveFrom: new Date().toISOString().slice(0, 10),
-    effectiveTo: "",
-    active: true,
-  },
-}
+type Lookups = { employees: HrOption[]; policies: HrOption[] }
+const EMPTY_LOOKUPS: Lookups = { employees: [], policies: [] }
+const today = () => new Date().toISOString().slice(0, 10)
 
 export function PolicyAssignmentWorkspace({ apiUrl }: { apiUrl: string }) {
-  const crud = useLeaveConfigurationCrud({ apiUrl, config, emptyValues: empty })
-  const [employees, setEmployees] = useState<HrOption[]>([])
-  const [policies, setPolicies] = useState<HrOption[]>([])
-
-  useEffect(() => {
-    if (!crud.organizationId) return
-
-    const pending = window.setTimeout(() => {
-      const accessToken = localStorage.getItem("access_token") ?? ""
-      void Promise.all([
-        loadLookupOptions(
-          { apiUrl, organizationId: crud.organizationId, accessToken },
-          ["employees"],
-        ),
-        listMasterData({
-          apiUrl,
-          token: accessToken,
-          organizationId: crud.organizationId,
-          config: policyConfig,
-          page: 1,
-          limit: 100,
-          search: "",
-          isActive: "true",
-        }),
+  const { organizationId, context, handleError, refreshVersion } = useHrWorkspace(apiUrl)
+  // Names for the table: the organization's employees (the select-options' first 500) and policies.
+  const { data: lookups } = useHrLoad<Lookups>(
+    organizationId ? JSON.stringify([organizationId, refreshVersion]) : null,
+    async () => {
+      const [employees, policies] = await Promise.all([
+        loadEmployeeOptions({ apiUrl, organizationId }, { query: "", page: 1, limit: 500 }),
+        loadConfigOptions(context(), "leave-policies"),
       ])
-        .then(([lookups, policyRows]) => {
-          setEmployees(
-            lookups.employees.map((item) => ({
-              value: item.id,
-              label: `${item.employeeCode ?? ""} · ${item.employeeName ?? item.id}`,
-            })),
-          )
-          setPolicies(
-            policyRows.items.map((item) => ({
-              value: item.id,
-              label: `${item.code} · ${item.name}`,
-            })),
-          )
-        })
-        .catch(() => {
-          setEmployees([])
-          setPolicies([])
-        })
-    }, 0)
+      return { employees: employees.items.map((item) => ({ value: item.value, label: item.label })), policies }
+    },
+    EMPTY_LOOKUPS,
+    (caught) => handleError(caught, "Unable to load employees and policies."),
+  )
+  const loadEmployees = useCallback((params: AppComboboxLoadParams) => loadEmployeeOptions({ apiUrl, organizationId }, params), [apiUrl, organizationId])
+  // The picked employee's label while the form is open (the combobox shows a label, the record keeps the id).
+  const [employee, setEmployee] = useState<AppComboboxOption | null>(null)
 
-    return () => window.clearTimeout(pending)
-  }, [apiUrl, crud.organizationId])
+  const columns: HrDisplayColumn<MasterDataRecord>[] = [
+    {
+      id: "employee",
+      header: "Employee",
+      render: (row) => <span className="text-xs font-medium break-words">{optionLabel(lookups.employees, row.settings.employeeId)}</span>,
+    },
+    { id: "policy", header: "Policy", render: (row) => <span className="text-xs break-words">{optionLabel(lookups.policies, row.settings.policyId)}</span> },
+    {
+      id: "effective",
+      header: "Effective period",
+      render: (row) => <span className="text-xs">{settingText(row.settings.effectiveFrom) || "-"} – {settingText(row.settings.effectiveTo) || "Open ended"}</span>,
+    },
+    identityColumn("Assignment"),
+    { id: "status", header: "Status", render: (row) => <StatusBadge active={isRecordActive(row)} /> },
+  ]
 
   return (
-    <HrWorkspaceLayout>
-      <HrPageHeader
-        eyebrow="HR & Payroll · Leave · Configuration"
-        title="Policy Assignments"
-        description="Assign effective-dated leave policies to employees and retain assignment history."
-        badges={[
-          {
-            label: `${crud.activeMeta?.total ?? crud.active.length} current`,
-            variant: "secondary",
-          },
-          { label: `${crud.deletedMeta?.total ?? crud.deleted.length} deleted` },
-        ]}
-        onRefresh={crud.triggerRefresh}
-        onCreate={crud.openCreate}
-        createLabel="New assignment"
-      />
-      <ActivePolicyAssignmentSection
-        data={crud.active}
-        meta={crud.activeMeta}
-        loading={crud.loading}
-        page={crud.page}
-        limit={crud.limit}
-        search={crud.search}
-        employees={employees}
-        policies={policies}
-        onSearch={crud.setSearch}
-        onPage={crud.setPage}
-        onLimit={crud.setLimit}
-        onCreate={crud.openCreate}
-        onEdit={(record) => void crud.openEdit(record)}
-        onDelete={(record) => crud.setConfirm({ action: "delete", record })}
-      />
-      <DeletedPolicyAssignmentSection
-        data={crud.deleted}
-        meta={crud.deletedMeta}
-        loading={crud.loading}
-        page={crud.deletedPage}
-        onPage={crud.setDeletedPage}
-        onRestore={(record) => crud.setConfirm({ action: "restore", record })}
-      />
-      <PolicyAssignmentEntryForm
-        open={crud.dialogOpen}
-        mode={crud.mode}
-        values={crud.values}
-        employees={employees}
-        policies={policies}
-        submitting={crud.submitting}
-        error={crud.error}
-        onOpenChange={crud.setDialogOpen}
-        onChange={crud.setValues}
-        onSubmit={() => void crud.submit()}
-      />
-      <ConfigurationDeleteDialog
-        singular="policy assignment"
-        confirm={crud.confirm}
-        submitting={crud.submitting}
-        onClose={() => crud.setConfirm(null)}
-        onConfirm={() => void crud.act()}
-      />
-    </HrWorkspaceLayout>
+    <HrMasterDataPage
+      apiUrl={apiUrl}
+      apiPath="leave-policy-assignments"
+      label="policy assignment"
+      plural="policy assignments"
+      title="Policy Assignments"
+      description="কর্মীদের তারিখ অনুযায়ী ছুটির নীতি দিন; আগের অ্যাসাইনমেন্টের ইতিহাস থেকে যায়।"
+      createLabel="New assignment"
+      emptyValues={{ code: "", name: "", nameBn: "", isActive: true, settings: { employeeId: "", policyId: "", effectiveFrom: today(), effectiveTo: "", active: true } }}
+      columns={columns}
+      nameLabel="Assignment"
+      deletedNote="আগের ছুটির আবেদন থেকে যায়।"
+      validate={(values) =>
+        !settingText(values.settings.employeeId)
+          ? "Pick the employee."
+          : !settingText(values.settings.policyId)
+            ? "Pick the leave policy."
+            : !settingText(values.settings.effectiveFrom)
+              ? "Pick the effective from date."
+              : null
+      }
+      renderForm={(form) => {
+        const id = settingText(form.values.settings.employeeId)
+        const shown = id ? (employee?.value === id ? employee : { value: id, label: optionLabel(lookups.employees, id) }) : null
+        return <PolicyAssignmentEntryForm form={form} employee={shown} policies={lookups.policies} loadEmployees={loadEmployees} onEmployeeChange={setEmployee} />
+      }}
+    />
   )
 }

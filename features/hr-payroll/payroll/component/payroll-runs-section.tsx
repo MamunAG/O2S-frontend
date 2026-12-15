@@ -1,0 +1,192 @@
+"use client"
+
+import { useMemo } from "react"
+
+import type { AppDataFilterField } from "@/components/app-data-filter-form"
+import { Badge } from "@/components/ui/badge"
+
+import type { PayrollRunRecord } from "../../operations/operations.types"
+import { HrRecordsSection, type HrDisplayColumn } from "../../shared/hr-records-section"
+import { HrRowActions } from "../../shared/hr-row-actions"
+import {
+  ACTION_LABELS,
+  EMPTY_PAYROLL_FILTERS,
+  PAYROLL_STATUSES,
+  day,
+  label,
+  money,
+  payrollActions,
+  scopeLabel,
+  statusVariant,
+  type PayrollAction,
+  type PayrollFilters,
+} from "../payroll.types"
+
+function runColumns(onView: (run: PayrollRunRecord) => void, onAction?: (run: PayrollRunRecord, action: PayrollAction) => void): HrDisplayColumn<PayrollRunRecord>[] {
+  return [
+    {
+      id: "scope",
+      header: "Payroll scope",
+      render: (run) => (
+        <button type="button" className="min-w-0 text-left text-xs" onClick={() => onView(run)}>
+          <p className="font-medium underline-offset-4 hover:underline">{run.factoryName || "Factory"} · {run.payGroupName || "Pay group"}</p>
+          <p className="text-[11px] text-slate-500 dark:text-slate-400">
+            {scopeLabel(run)} · {label(run.runType)} · {run.frequency.toLowerCase()} · seq {run.sequence}
+          </p>
+        </button>
+      ),
+    },
+    {
+      id: "period",
+      header: "Period",
+      render: (run) => (
+        <div className="text-xs">
+          <p>
+            {day(run.periodStart)} – {day(run.periodEnd)}
+          </p>
+          <p className="text-[11px] text-slate-500 dark:text-slate-400">Pay {day(run.paymentDate)}</p>
+        </div>
+      ),
+    },
+    {
+      id: "net",
+      header: "Net pay",
+      render: (run) => (
+        <div className="text-right text-xs">
+          <p className="font-medium tabular-nums">{run.totals ? money(run.totals.net, run.currency) : "-"}</p>
+          <p className="text-[11px] text-slate-500 dark:text-slate-400">
+            {run.totals?.employees ?? 0} employee(s){run.totals?.failed ? ` · ${run.totals.failed} failed` : ""}
+          </p>
+        </div>
+      ),
+    },
+    {
+      id: "status",
+      header: "Status",
+      render: (run) => (
+        <div className="flex flex-col items-start gap-0.5 text-xs">
+          <Badge variant={statusVariant(run.status)} className="rounded-full text-[11px]">
+            {label(run.status)}
+          </Badge>
+          <span className="text-[11px] text-slate-500 dark:text-slate-400">{label(run.paidStatus)}</span>
+        </div>
+      ),
+    },
+    {
+      id: "actions",
+      header: "Actions",
+      render: (run) => (
+        <HrRowActions
+          actions={[
+            { label: "View salary details", onSelect: () => onView(run) },
+            ...(onAction
+              ? payrollActions(run.status).map((action, index) => ({
+                  label: ACTION_LABELS[action],
+                  onSelect: () => onAction(run, action),
+                  destructive: action === "reject" || action === "reverse",
+                  separated: index === 0,
+                }))
+              : []),
+          ]}
+        />
+      ),
+    },
+  ]
+}
+
+/** The page's main table (R15): every run but the reversed ones, of the factory selected in the top bar. */
+export function PayrollRunsSection({
+  data,
+  loading,
+  page,
+  totalPages,
+  limit,
+  filters,
+  onFilterChange,
+  onPageChange,
+  onLimitChange,
+  onView,
+  onAction,
+}: {
+  data: PayrollRunRecord[]
+  loading: boolean
+  page: number
+  totalPages: number
+  limit: number
+  filters: PayrollFilters
+  onFilterChange: (next: PayrollFilters) => void
+  onPageChange: (page: number) => void
+  onLimitChange: (size: number) => void
+  onView: (run: PayrollRunRecord) => void
+  onAction: (run: PayrollRunRecord, action: PayrollAction) => void
+}) {
+  const columns = useMemo(() => runColumns(onView, onAction), [onAction, onView])
+  const filterFields: AppDataFilterField[] = [
+    {
+      id: "payroll-status",
+      label: "Status",
+      kind: "select",
+      value: filters.status || "ALL",
+      options: [{ value: "ALL", label: "All statuses" }, ...PAYROLL_STATUSES.map((value) => ({ value, label: label(value) }))],
+      onValueChange: (value) => onFilterChange({ ...filters, status: value === "ALL" ? "" : value }),
+    },
+  ]
+  return (
+    <HrRecordsSection
+      kind="active"
+      data={data}
+      loading={loading}
+      columns={columns}
+      getRowId={(run) => run.id}
+      search={filters.search}
+      searchPlaceholder="Factory, pay group, run type"
+      onSearchChange={(search) => onFilterChange({ ...filters, search })}
+      filterFields={filterFields}
+      onReset={() => onFilterChange(EMPTY_PAYROLL_FILTERS)}
+      page={page}
+      totalPages={totalPages}
+      pageSize={limit}
+      onPageChange={onPageChange}
+      onPageSizeChange={onLimitChange}
+      emptyMessage="No payroll runs match these filters."
+    />
+  )
+}
+
+/** Reversed runs (R14): kept for the audit, never deleted; a REVERSAL run of negative amounts stands beside each. */
+export function ReversedRunsSection({
+  data,
+  total,
+  loading,
+  page,
+  totalPages,
+  onPageChange,
+  onView,
+}: {
+  data: PayrollRunRecord[]
+  total: number
+  loading: boolean
+  page: number
+  totalPages: number
+  onPageChange: (page: number) => void
+  onView: (run: PayrollRunRecord) => void
+}) {
+  const columns = useMemo(() => runColumns(onView), [onView])
+  return (
+    <HrRecordsSection
+      kind="secondary"
+      title="Reversed runs"
+      description="উল্টানো রান অডিটের জন্য থেকে যায়; প্রতিটির পাশে ঋণাত্মক অঙ্কের একটি REVERSAL রান থাকে।"
+      countLabel="reversed"
+      count={total}
+      data={data}
+      loading={loading}
+      columns={columns}
+      getRowId={(run) => run.id}
+      page={page}
+      totalPages={totalPages}
+      onPageChange={onPageChange}
+      emptyMessage="No reversed payroll runs."
+    />
+  )
+}

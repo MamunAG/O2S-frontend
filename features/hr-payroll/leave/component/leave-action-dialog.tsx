@@ -33,13 +33,13 @@ export function LeaveActionDialog({
       }
       description={
         mode === "decision"
-          ? "Approve or reject this request using its current row version."
-          : "Cancel the selected pending or approved request."
+          ? "অনুমোদন, বাতিল বা সংশোধনের জন্য ফেরত দিন; বাতিল বা ফেরতে কারণ লিখতে হবে।"
+          : "অপেক্ষমাণ আবেদন বাতিল হবে; অনুমোদিত ছুটির বাতিল আবার অনুমোদনে যায়।"
       }
       values={values}
       submitting={submitting}
       error={error}
-      submitLabel={mode === "decision" ? "Record decision" : "Cancel request"}
+      submitLabel={mode === "decision" ? "Save" : "Confirm"}
       onOpenChange={onOpenChange}
       onChange={onChange}
       onSubmit={onSubmit}
@@ -64,7 +64,7 @@ export function LeaveActionDialog({
           name: "comment",
           label: "Comment",
           kind: "textarea",
-          placeholder: values.decision === "APPROVED" ? "Optional approval comment" : "Required reason",
+          placeholder: mode === "cancel" || values.decision === "APPROVED" ? "Optional comment" : "Required reason",
           className: "sm:col-span-2",
         },
       ]}

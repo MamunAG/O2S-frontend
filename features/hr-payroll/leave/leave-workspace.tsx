@@ -1,189 +1,644 @@
 "use client"
 
-import Link from "next/link"
-import { useSearchParams } from "next/navigation"
-import { useCallback, useEffect, useMemo, useState } from "react"
-import { CalendarDays, CheckCircle2, Clock3, FileText, LayoutDashboard, Loader2, MoreHorizontal, Plus, Scale, Settings2, ShieldCheck, Users } from "lucide-react"
+import { usePathname, useRouter, useSearchParams } from "next/navigation"
+import { useCallback, useEffect, useMemo, useState, type MouseEvent } from "react"
+import { Scale } from "lucide-react"
 import { toast } from "sonner"
-import { AppSelect } from "@/components/app-select"
-import { Alert, AlertDescription } from "@/components/ui/alert"
-import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import { Textarea } from "@/components/ui/textarea"
-import { LeaveActionDialog, type LeaveActionValues } from "./component/leave-action-dialog"
-import { LeaveDetailsDialog } from "./component/leave-details-dialog"
-import { LeaveFormDialog, type LeaveFormValues } from "./component/leave-form-dialog"
-import { adjustLeaveBalance, cancelLeave, createLeave, decideLeave, getLeaveBalances, getLeaveDashboard, getLeaveDetails, getLeaveLedger, listApprovalInbox, listLeave, listMyLeave, loadLookupOptions, previewLeave, resubmitLeave } from "../operations/operations.service"
-import type { LeaveBalanceRecord, LeaveDashboard, LeaveLedgerRecord, LeavePreview, LeaveRequestRecord, LookupRecord } from "../operations/operations.types"
-import { HrPageHeader } from "../shared/hr-page-header"
-import { HrRecordsSection, type HrDisplayColumn } from "../shared/hr-records-section"
-import type { HrOption, HrPaginationMeta } from "../shared/hr.types"
-import { HrWorkspaceLayout } from "../shared/hr-workspace-layout"
-import { useHrWorkspace } from "../shared/use-hr-workspace"
-import { isGlobalAdmin, parseStoredAuthUser } from "@/lib/auth-session"
-import { AppDatePicker } from "@/components/app-date-picker"
 
-type View = "dashboard" | "applications" | "balance" | "approvals" | "calendar" | "administration" | "configuration"
-const VIEWS: Array<{ id: View; label: string; icon: typeof LayoutDashboard }> = [
-  { id: "dashboard", label: "Dashboard", icon: LayoutDashboard }, { id: "applications", label: "My applications", icon: FileText }, { id: "balance", label: "My balance", icon: Scale }, { id: "approvals", label: "Approval inbox", icon: ShieldCheck }, { id: "calendar", label: "Team calendar", icon: CalendarDays }, { id: "administration", label: "Administration", icon: Users }, { id: "configuration", label: "Configuration", icon: Settings2 },
-]
-const EMPTY_FORM: LeaveFormValues = { employeeId: "", leaveTypeId: "", startDate: "", endDate: "", durationType: "FULL_DAY", reason: "", contactDuringLeave: "", attachmentUrl: "" }
+import { AppCombobox, type AppComboboxLoadParams, type AppComboboxOption } from "@/components/app-combobox"
+import type { AppDataFilterField } from "@/components/app-data-filter-form"
+import { Button } from "@/components/ui/button"
+import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area"
+import { downloadAttachment, saveBlob, uploadFile } from "@/features/merchandising/gmt-costing/gmt-costing.api"
+import { isGlobalAdmin, parseStoredAuthUser } from "@/lib/auth-session"
+import { cn } from "@/lib/utils"
+
+import { LeaveActionDialog, type LeaveActionValues } from "./component/leave-action-dialog"
+import { LeaveAdjustmentDialog, type LeaveAdjustmentResult } from "./component/leave-adjustment-dialog"
+import { LeaveDetailsDialog } from "./component/leave-details-dialog"
+import { LeaveFormDialog } from "./component/leave-form-dialog"
+import { LeaveLedgerSection, type LedgerFilters } from "./component/leave-ledger-section"
+import { LeaveBalanceCards, LeaveCalendarView, LeaveConfigurationView, LeaveDashboardView } from "./component/leave-overview-views"
+import { LeaveRequestsSection } from "./component/leave-requests-section"
+import {
+  EMPTY_LEAVE_FILTERS,
+  EMPTY_LEAVE_FORM,
+  LEAVE_VIEWS,
+  durationOptions,
+  employeeOf,
+  leavePayload,
+  leaveTypeOptions,
+  leaveViewOf,
+  monthRange,
+  todayIso,
+  type LeaveAdjustmentValues,
+  type LeaveFilters,
+  type LeaveFormValues,
+  type LeaveTypeRecord,
+  type LeaveView,
+} from "./leave.types"
+import type {
+  LeaveBalanceRecord,
+  LeaveDashboard,
+  LeaveLedgerRecord,
+  LeavePreview,
+  LeaveRequestRecord,
+} from "../operations/operations.types"
+import { hrRequest } from "../shared/hr-api"
+import { loadEmployeeOptions } from "../shared/hr-options"
+import { HrPageHeader } from "../shared/hr-page-header"
+import type { HrPaginatedResponse } from "../shared/hr.types"
+import { HrWorkspaceLayout } from "../shared/hr-workspace-layout"
+import { useHrLoad } from "../shared/use-hr-load"
+import { useHrWorkspace } from "../shared/use-hr-workspace"
+
+type Page<T> = HrPaginatedResponse<T>
+const EMPTY_PAGE = { items: [], meta: { total: 0, page: 1, limit: 10, totalPages: 1, hasNextPage: false, hasPreviousPage: false } }
+const EMPTY_TYPES: LeaveTypeRecord[] = []
+const EMPTY_BALANCES: LeaveBalanceRecord[] = []
 const EMPTY_ACTION: LeaveActionValues = { decision: "APPROVED", comment: "" }
-const statusVariant = (status: string) => status === "APPROVED" ? "secondary" as const : status === "REJECTED" ? "destructive" as const : "outline" as const
-const formatQuantity = (value: string | number | undefined) => Number(value ?? 0).toLocaleString(undefined, { maximumFractionDigits: 2 })
+const LIST_PATHS: Partial<Record<LeaveView, string>> = {
+  applications: "/api/v1/hr/leave/my-applications",
+  approvals: "/api/v1/hr/leave/approval-inbox",
+  administration: "/api/v1/hr/leave",
+}
+// The calendar's statuses: leave that is taken or may be.
+const CALENDAR_STATUSES = ["APPROVED", "PENDING", "CANCELLATION_PENDING"]
+
+function monthOptions() {
+  const now = new Date()
+  return Array.from({ length: 24 }, (_, index) => {
+    const date = new Date(now.getFullYear(), now.getMonth() - 12 + index, 1)
+    const value = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`
+    return { value, label: date.toLocaleDateString("en-US", { month: "long", year: "numeric" }) }
+  })
+}
 
 export function LeaveWorkspace({ apiUrl }: { apiUrl: string }) {
+  const router = useRouter()
+  const pathname = usePathname()
   const searchParams = useSearchParams()
+  const view = leaveViewOf(searchParams.get("view"))
   const { organizationId, context, handleError, refreshVersion, triggerRefresh } = useHrWorkspace(apiUrl)
-  const [view, setView] = useState<View>("dashboard")
-  const [isAdmin, setIsAdmin] = useState(false)
-  const [employees, setEmployees] = useState<HrOption[]>([])
-  const [leaveTypes, setLeaveTypes] = useState<HrOption[]>([])
-  const [leaveTypeRecords, setLeaveTypeRecords] = useState<LookupRecord[]>([])
-  const [selectedEmployee, setSelectedEmployee] = useState("")
-  const [records, setRecords] = useState<LeaveRequestRecord[]>([])
-  const [meta, setMeta] = useState<HrPaginationMeta | null>(null)
-  const [dashboard, setDashboard] = useState<LeaveDashboard | null>(null)
-  const [balances, setBalances] = useState<LeaveBalanceRecord[]>([])
-  const [ledger, setLedger] = useState<LeaveLedgerRecord[]>([])
-  const [loading, setLoading] = useState(true)
-  const [page, setPage] = useState(1)
+  // Read once the organization is known (after mount), so the server render and the first client render agree.
+  const isAdmin = useMemo(
+    () => Boolean(organizationId) && isGlobalAdmin(parseStoredAuthUser(window.localStorage.getItem("auth_user"))),
+    [organizationId],
+  )
+
+  // A leave notification (approved, rejected ...) reloads what is on screen.
+  useEffect(() => {
+    window.addEventListener("leave-notification", triggerRefresh)
+    return () => window.removeEventListener("leave-notification", triggerRefresh)
+  }, [triggerRefresh])
+
+  function selectView(next: LeaveView, event: MouseEvent<HTMLButtonElement>) {
+    event.currentTarget.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "nearest" })
+    const params = new URLSearchParams(searchParams.toString())
+    params.set("view", next)
+    params.delete("apply")
+    router.replace(`${pathname}?${params.toString()}`, { scroll: false })
+  }
+
+  const loadEmployees = useCallback(
+    (params: AppComboboxLoadParams) => loadEmployeeOptions({ apiUrl, organizationId }, params),
+    [apiUrl, organizationId],
+  )
+
+  // --- lookups: leave types (with their settings, for the durations they allow) and the caller's dashboard ---
+  const { data: leaveTypeRows } = useHrLoad<LeaveTypeRecord[]>(
+    organizationId ? JSON.stringify(["types", organizationId, refreshVersion]) : null,
+    async () =>
+      (await hrRequest<{ items: LeaveTypeRecord[] }>(context(), "/api/v1/hr/master-data/leave-types", { query: { page: 1, limit: 100, isActive: "true" } }))
+        .items ?? [],
+    EMPTY_TYPES,
+    (caught) => handleError(caught, "Unable to load the leave types."),
+  )
+  const leaveTypes = useMemo(() => leaveTypeOptions(leaveTypeRows), [leaveTypeRows])
+  const { data: dashboard, loading: dashboardLoading } = useHrLoad<LeaveDashboard | null>(
+    organizationId ? JSON.stringify(["dashboard", organizationId, refreshVersion]) : null,
+    () => hrRequest<LeaveDashboard>(context(), "/api/v1/hr/leave/dashboard"),
+    null,
+    (caught) => handleError(caught, "Unable to load the leave dashboard."),
+  )
+  // Anyone but an admin works on the employee linked to their login (the API refuses another).
+  const ownEmployee = useMemo<AppComboboxOption | null>(() => {
+    const id = dashboard?.employeeId
+    if (!id) return null
+    const mine = dashboard.recentApplications.find((item) => item.employeeId === id)
+    return { value: id, label: mine ? employeeOf(mine) : "My employee profile" }
+  }, [dashboard])
+
+  // --- the list views (My applications, Approval inbox, Administration) ---
+  const [filters, setFilters] = useState<LeaveFilters>(EMPTY_LEAVE_FILTERS)
+  const [employeeFilter, setEmployeeFilter] = useState<AppComboboxOption | null>(null)
+  const [pageBy, setPageBy] = useState<Partial<Record<LeaveView, number>>>({})
   const [limit, setLimit] = useState(10)
-  const [search, setSearch] = useState("")
-  const [status, setStatus] = useState("")
-  const [typeFilter, setTypeFilter] = useState("")
+  const page = pageBy[view] ?? 1
+  const setPage = (next: number) => setPageBy((current) => ({ ...current, [view]: next }))
+  const listPath = LIST_PATHS[view]
+  const listQuery = useMemo(
+    () => ({
+      page,
+      limit,
+      search: filters.search,
+      leaveTypeId: filters.leaveTypeId,
+      fromDate: filters.fromDate,
+      toDate: filters.toDate,
+      status: view === "approvals" ? "" : filters.status,
+      employeeId: view === "administration" ? filters.employeeId : "",
+    }),
+    [filters, limit, page, view],
+  )
+  const { data: list, loading: listLoading } = useHrLoad<Page<LeaveRequestRecord>>(
+    organizationId && listPath ? JSON.stringify([listPath, organizationId, listQuery, refreshVersion]) : null,
+    () => hrRequest<Page<LeaveRequestRecord>>(context(), listPath!, { query: listQuery }),
+    EMPTY_PAGE,
+    (caught) => handleError(caught, "Unable to load leave applications."),
+  )
+
+  // --- Balance: the balances and the ledger of one employee ---
+  const thisYear = new Date().getFullYear()
+  const years = useMemo(() => [thisYear + 1, thisYear, thisYear - 1, thisYear - 2, thisYear - 3].map(String), [thisYear])
+  const [pickedEmployee, setPickedEmployee] = useState<AppComboboxOption | null>(null)
+  const [ledgerFilters, setLedgerFilters] = useState<LedgerFilters>({ leaveTypeId: "", year: String(thisYear) })
+  const [ledgerPage, setLedgerPage] = useState(1)
+  const [ledgerLimit, setLedgerLimit] = useState(10)
+  const balanceEmployee = isAdmin ? pickedEmployee : ownEmployee
+  const balanceId = view === "balance" && organizationId ? (balanceEmployee?.value ?? "") : ""
+  const { data: balances, loading: balancesLoading } = useHrLoad<LeaveBalanceRecord[]>(
+    balanceId ? JSON.stringify(["balances", balanceId, ledgerFilters.year, refreshVersion]) : null,
+    () => hrRequest<LeaveBalanceRecord[]>(context(), `/api/v1/hr/leave/balances/${balanceId}`, { query: { year: ledgerFilters.year } }),
+    EMPTY_BALANCES,
+    (caught) => handleError(caught, "Unable to load leave balances."),
+  )
+  const { data: ledger, loading: ledgerLoading } = useHrLoad<Page<LeaveLedgerRecord>>(
+    balanceId ? JSON.stringify(["ledger", balanceId, ledgerFilters, ledgerPage, ledgerLimit, refreshVersion]) : null,
+    () =>
+      hrRequest<Page<LeaveLedgerRecord>>(context(), `/api/v1/hr/leave/ledger/${balanceId}`, {
+        query: { page: ledgerPage, limit: ledgerLimit, leaveTypeId: ledgerFilters.leaveTypeId, year: ledgerFilters.year },
+      }),
+    EMPTY_PAGE,
+    (caught) => handleError(caught, "Unable to load the leave ledger."),
+  )
+
+  // --- Team calendar: a month of approved and pending leave ---
+  const months = useMemo(() => monthOptions(), [])
+  const [calendar, setCalendar] = useState({ month: todayIso().slice(0, 7), leaveTypeId: "" })
+  const [calendarEmployee, setCalendarEmployee] = useState<AppComboboxOption | null>(null)
+  const calendarQuery = useMemo(
+    () => ({ page: 1, limit: 200, ...monthRange(calendar.month), leaveTypeId: calendar.leaveTypeId, employeeId: calendarEmployee?.value ?? "" }),
+    [calendar, calendarEmployee],
+  )
+  const { data: calendarPage, loading: calendarLoading } = useHrLoad<Page<LeaveRequestRecord>>(
+    view === "calendar" && organizationId ? JSON.stringify(["calendar", organizationId, calendarQuery, refreshVersion]) : null,
+    () => hrRequest<Page<LeaveRequestRecord>>(context(), "/api/v1/hr/leave", { query: calendarQuery }),
+    EMPTY_PAGE,
+    (caught) => handleError(caught, "Unable to load the team calendar."),
+  )
+  const calendarRecords = useMemo(() => calendarPage.items.filter((item) => CALENDAR_STATUSES.includes(item.status)), [calendarPage])
+  const calendarFields: AppDataFilterField[] = [
+    {
+      id: "calendar-month",
+      label: "Month",
+      kind: "select",
+      value: calendar.month,
+      options: months,
+      onValueChange: (month) => setCalendar((current) => ({ ...current, month })),
+    },
+    ...(isAdmin
+      ? [
+          {
+            id: "calendar-employee",
+            label: "Employee",
+            kind: "custom" as const,
+            control: (
+              <AppCombobox
+                value={calendarEmployee}
+                onValueChange={setCalendarEmployee}
+                loadItems={loadEmployees}
+                placeholder="All employees"
+                showClear
+                inputClassName="h-7 text-xs"
+              />
+            ),
+          },
+        ]
+      : []),
+    {
+      id: "calendar-type",
+      label: "Leave type",
+      kind: "select",
+      value: calendar.leaveTypeId || "ALL",
+      options: [{ value: "ALL", label: "All leave types" }, ...leaveTypes],
+      onValueChange: (value) => setCalendar((current) => ({ ...current, leaveTypeId: value === "ALL" ? "" : value })),
+    },
+  ]
+
+  // --- files ---
+  const upload = useCallback(async (file: File) => {
+    const saved = await uploadFile(context(), file)
+    return { id: saved.id, name: saved.fileName || file.name }
+  }, [context])
+  const download = useCallback(
+    async (record: LeaveRequestRecord) => {
+      if (!record.fileAttachmentId) return
+      try {
+        saveBlob(await downloadAttachment(context(), record.fileAttachmentId), record.fileName || "attachment")
+      } catch (caught) {
+        handleError(caught, "The file could not be downloaded.")
+      }
+    },
+    [context, handleError],
+  )
+
+  // --- details ---
+  const [detailsOpen, setDetailsOpen] = useState(false)
+  const [details, setDetails] = useState<LeaveRequestRecord | null>(null)
+  const [detailsLoading, setDetailsLoading] = useState(false)
+  const openDetails = useCallback(
+    async (record: LeaveRequestRecord) => {
+      setDetails(record)
+      setDetailsOpen(true)
+      setDetailsLoading(true)
+      try {
+        setDetails(await hrRequest<LeaveRequestRecord>(context(), `/api/v1/hr/leave/${record.id}`))
+      } catch (caught) {
+        handleError(caught, "Unable to load the leave application.")
+      } finally {
+        setDetailsLoading(false)
+      }
+    },
+    [context, handleError],
+  )
+
+  // --- apply (?apply=1 opens it, for the notification bell / home links) ---
   const [formOpen, setFormOpen] = useState(false)
-  const [form, setForm] = useState<LeaveFormValues>(EMPTY_FORM)
-  const [preview, setPreview] = useState<LeavePreview | null>(null)
-  const [previewing, setPreviewing] = useState(false)
+  const [form, setForm] = useState<LeaveFormValues>(EMPTY_LEAVE_FORM)
+  const [saved, setSaved] = useState<LeaveRequestRecord | null>(null)
   const [submitting, setSubmitting] = useState(false)
   const [formError, setFormError] = useState("")
-  const [details, setDetails] = useState<LeaveRequestRecord | null>(null)
-  const [detailsOpen, setDetailsOpen] = useState(false)
-  const [detailsLoading, setDetailsLoading] = useState(false)
+  const applyRequested = searchParams.get("apply") === "1"
+  const applyOpen = formOpen || (applyRequested && Boolean(organizationId))
+  // The employee: an admin picks one; anyone else applies for their own.
+  const formValues = useMemo(() => (isAdmin ? form : { ...form, employee: ownEmployee }), [form, isAdmin, ownEmployee])
+
+  function openApply() {
+    setForm(EMPTY_LEAVE_FORM)
+    setSaved(null)
+    setFormError("")
+    setFormOpen(true)
+  }
+  function closeApply(next: boolean) {
+    if (next) return
+    setFormOpen(false)
+    setSaved(null)
+    if (applyRequested) {
+      const params = new URLSearchParams(searchParams.toString())
+      params.delete("apply")
+      router.replace(params.size ? `${pathname}?${params.toString()}` : pathname, { scroll: false })
+    }
+  }
+
+  const formType = leaveTypeRows.find((item) => item.id === formValues.leaveTypeId)
+  const formDurations = useMemo(() => durationOptions(formType?.settings), [formType])
+  const previewBody = leavePayload(formValues)
+  const previewReady =
+    applyOpen && !saved && Boolean(previewBody.employeeId && previewBody.leaveTypeId && previewBody.startDate && previewBody.endDate)
+  const previewKey = previewReady
+    ? JSON.stringify([previewBody.employeeId, previewBody.leaveTypeId, previewBody.startDate, previewBody.endDate, previewBody.durationType])
+    : null
+  const {
+    data: previewData,
+    loading: previewing,
+    error: previewError,
+  } = useHrLoad<LeavePreview | null>(
+    previewKey,
+    () => hrRequest<LeavePreview>(context(), "/api/v1/hr/leave/preview", { method: "POST", body: JSON.stringify(previewBody) }),
+    null,
+    (caught) => handleError(caught, "Unable to calculate the leave.", false),
+  )
+  const preview = previewKey && !previewError ? previewData : null
+
+  async function submitLeave() {
+    if (!preview) return
+    setSubmitting(true)
+    setFormError("")
+    try {
+      const created = await hrRequest<LeaveRequestRecord>(context(), "/api/v1/hr/leave", { method: "POST", body: JSON.stringify(leavePayload(formValues)) })
+      toast.success(`Leave application ${created.applicationNumber ?? ""} submitted.`)
+      triggerRefresh()
+      setSaved(created)
+      setSaved(await hrRequest<LeaveRequestRecord>(context(), `/api/v1/hr/leave/${created.id}`))
+    } catch (caught) {
+      setFormError(handleError(caught, "Unable to submit the leave application.", false))
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  // --- decide / cancel / resubmit ---
   const [actionMode, setActionMode] = useState<"decision" | "cancel" | null>(null)
   const [target, setTarget] = useState<LeaveRequestRecord | null>(null)
   const [action, setAction] = useState<LeaveActionValues>(EMPTY_ACTION)
   const [actionError, setActionError] = useState("")
-  const [adjustOpen, setAdjustOpen] = useState(false)
-  const [adjustment, setAdjustment] = useState({ employeeId: "", leaveTypeId: "", amount: "", effectiveDate: new Date().toISOString().slice(0, 10), reason: "", reference: "" })
-
-  const label = useCallback((options: HrOption[], id: string) => options.find((item) => item.value === id)?.label ?? id, [])
-  const filters = useMemo(() => ({ search, status: status || undefined, leaveTypeId: typeFilter || undefined }), [search, status, typeFilter])
-  useEffect(() => { const requested = searchParams.get("view") as View | null; if (!requested || !VIEWS.some((item) => item.id === requested)) return; const pending = window.setTimeout(() => setView(requested), 0); return () => window.clearTimeout(pending) }, [searchParams])
-  useEffect(() => { if (searchParams.get("apply") !== "1") return; const pending = window.setTimeout(() => setFormOpen(true), 0); return () => window.clearTimeout(pending) }, [searchParams])
-  useEffect(() => { const refresh = () => triggerRefresh(); window.addEventListener("leave-notification", refresh); return () => window.removeEventListener("leave-notification", refresh) }, [triggerRefresh])
-
-  useEffect(() => { const pending = window.setTimeout(() => { setPage(1); setRecords([]) }, 0); return () => window.clearTimeout(pending) }, [view, organizationId])
-  useEffect(() => {
-    if (!organizationId) return
-    void loadLookupOptions(context(), ["employees", "leaveTypes"]).then((lookups) => {
-      setLeaveTypeRecords(lookups.leaveTypes)
-      const user = parseStoredAuthUser(window.localStorage.getItem("auth_user")); const admin = isGlobalAdmin(user); setIsAdmin(admin)
-      const visibleEmployees = admin ? lookups.employees : lookups.employees.filter((item) => item.email?.toLowerCase() === user?.email?.toLowerCase())
-      setEmployees(visibleEmployees.map((item) => ({ value: item.id, label: `${item.employeeCode ?? ""} · ${item.employeeName ?? item.id}` })))
-      if (!admin && visibleEmployees[0]) setSelectedEmployee(visibleEmployees[0].id)
-      setLeaveTypes(lookups.leaveTypes.map((item) => ({ value: item.id, label: `${item.code ?? ""} · ${item.name ?? item.id}` })))
-    }).catch((error) => handleError(error, "Unable to load leave options."))
-  }, [context, handleError, organizationId, refreshVersion])
-
-  const load = useCallback(async () => {
-    if (!organizationId) { setLoading(false); return }
-    setLoading(true)
-    try {
-      if (view === "dashboard") setDashboard(await getLeaveDashboard(context()))
-      else if (view === "applications") { const result = await listMyLeave(context(), page, limit, filters); setRecords(result.items); setMeta(result.meta) }
-      else if (view === "approvals") { const result = await listApprovalInbox(context(), page, limit, filters); setRecords(result.items); setMeta(result.meta) }
-      else if (["administration", "calendar"].includes(view)) { const result = await listLeave(context(), page, view === "calendar" ? 50 : limit, search, filters); setRecords(view === "calendar" ? result.items.filter((item) => ["APPROVED", "PENDING"].includes(item.status)) : result.items); setMeta(result.meta) }
-      else if (view === "balance" && selectedEmployee) { const [balanceRows, ledgerRows] = await Promise.all([getLeaveBalances(context(), selectedEmployee), getLeaveLedger(context(), selectedEmployee, page, limit)]); setBalances(balanceRows); setLedger(ledgerRows.items); setMeta(ledgerRows.meta) }
-    } catch (error) { handleError(error, "Unable to load leave management data.") } finally { setLoading(false) }
-  }, [context, filters, handleError, limit, organizationId, page, search, selectedEmployee, view])
-  useEffect(() => { const pending = window.setTimeout(() => void load(), 0); return () => window.clearTimeout(pending) }, [load, refreshVersion])
-
-  useEffect(() => {
-    if (!formOpen || !form.employeeId || !form.leaveTypeId || !form.startDate || !form.endDate) { const empty = window.setTimeout(() => setPreview(null), 0); return () => window.clearTimeout(empty) }
-    const pending = window.setTimeout(async () => { setPreviewing(true); setFormError(""); try { setPreview(await previewLeave(context(), { ...form, isHalfDay: ["FIRST_HALF", "SECOND_HALF"].includes(form.durationType), contactDuringLeave: form.contactDuringLeave || undefined, attachmentUrl: form.attachmentUrl || undefined })) } catch (error) { setPreview(null); setFormError(handleError(error, "Unable to calculate leave.", false)) } finally { setPreviewing(false) } }, 350)
-    return () => window.clearTimeout(pending)
-  }, [context, form, formOpen, handleError])
-
-  const durationOptions = useMemo(() => {
-    const settings = leaveTypeRecords.find((item) => item.id === form.leaveTypeId)?.settings ?? preview?.policy ?? {}
-    const options: HrOption[] = [{ value: "FULL_DAY", label: "Full day" }]
-    if (settings.halfDayAllowed !== false) options.push({ value: "FIRST_HALF", label: "First half" }, { value: "SECOND_HALF", label: "Second half" })
-    if (settings.dayUnit === "HOUR" || settings.hourlyAllowed) options.push({ value: "HOURLY", label: "Hourly" })
-    return options
-  }, [form.leaveTypeId, leaveTypeRecords, preview])
-
-  async function submitLeave() {
-    if (!preview) return
-    setSubmitting(true); setFormError("")
-    try { await createLeave(context(), { ...form, isHalfDay: ["FIRST_HALF", "SECOND_HALF"].includes(form.durationType), contactDuringLeave: form.contactDuringLeave || undefined, attachmentUrl: form.attachmentUrl || undefined }); toast.success("Leave application submitted."); setFormOpen(false); setForm(EMPTY_FORM); setView("applications"); triggerRefresh() }
-    catch (error) { setFormError(handleError(error, "Unable to submit leave.", false)) } finally { setSubmitting(false) }
-  }
-  async function openDetails(record: LeaveRequestRecord) { setDetailsOpen(true); setDetailsLoading(true); try { setDetails(await getLeaveDetails(context(), record.id)) } catch (error) { handleError(error, "Unable to load leave details.") } finally { setDetailsLoading(false) } }
-  function openAction(record: LeaveRequestRecord, mode: "decision" | "cancel") { setTarget(record); setActionMode(mode); setAction(EMPTY_ACTION); setActionError("") }
+  const [acting, setActing] = useState(false)
+  const openAction = useCallback((record: LeaveRequestRecord, mode: "decision" | "cancel") => {
+    setTarget(record)
+    setActionMode(mode)
+    setAction(EMPTY_ACTION)
+    setActionError("")
+  }, [])
   async function performAction() {
     if (!target || !actionMode) return
-    if (actionMode === "decision" && ["REJECTED", "RETURNED"].includes(action.decision) && !action.comment.trim()) { setActionError("A reason is required for rejection or return."); return }
-    setSubmitting(true); setActionError("")
-    try { if (actionMode === "decision") await decideLeave(context(), target.id, { decision: action.decision, comment: action.comment.trim() || undefined, rowVersion: target.rowVersion ?? 1 }); else await cancelLeave(context(), target.id, { comment: action.comment.trim() || undefined, rowVersion: target.rowVersion ?? 1 }); toast.success(actionMode === "decision" ? "Leave decision recorded." : "Leave request cancelled."); setActionMode(null); triggerRefresh() }
-    catch (error) { setActionError(handleError(error, "Unable to update leave.", false)) } finally { setSubmitting(false) }
+    const comment = action.comment.trim()
+    if (actionMode === "decision" && ["REJECTED", "RETURNED"].includes(action.decision) && !comment) {
+      setActionError("A reason is required to reject or return an application.")
+      return
+    }
+    setActing(true)
+    setActionError("")
+    try {
+      const body = { comment: comment || undefined, rowVersion: target.rowVersion ?? 1 }
+      if (actionMode === "decision")
+        await hrRequest(context(), `/api/v1/hr/leave/${target.id}/decision`, { method: "POST", body: JSON.stringify({ ...body, decision: action.decision }) })
+      else await hrRequest(context(), `/api/v1/hr/leave/${target.id}/cancel`, { method: "POST", body: JSON.stringify(body) })
+      toast.success(actionMode === "decision" ? "Leave decision recorded." : "Leave application cancelled.")
+      setActionMode(null)
+      triggerRefresh()
+    } catch (caught) {
+      setActionError(handleError(caught, "Unable to update the leave application.", false))
+    } finally {
+      setActing(false)
+    }
   }
-  async function resubmit(record: LeaveRequestRecord) { try { await resubmitLeave(context(), record.id); toast.success("Leave application resubmitted."); triggerRefresh() } catch (error) { handleError(error, "Unable to resubmit leave.") } }
+  const resubmit = useCallback(
+    async (record: LeaveRequestRecord) => {
+      try {
+        await hrRequest(context(), `/api/v1/hr/leave/${record.id}/resubmit`, { method: "POST" })
+        toast.success("Leave application resubmitted.")
+        triggerRefresh()
+      } catch (caught) {
+        handleError(caught, "Unable to resubmit the leave application.")
+      }
+    },
+    [context, handleError, triggerRefresh],
+  )
+  const decide = useCallback((record: LeaveRequestRecord) => openAction(record, "decision"), [openAction])
+  const cancel = useCallback((record: LeaveRequestRecord) => openAction(record, "cancel"), [openAction])
+
+  // --- balance adjustment (admins) ---
+  const emptyAdjustment = (): LeaveAdjustmentValues => ({
+    employee: pickedEmployee,
+    leaveTypeId: ledgerFilters.leaveTypeId,
+    amount: "",
+    effectiveDate: todayIso(),
+    reason: "",
+    reference: "",
+  })
+  const [adjustOpen, setAdjustOpen] = useState(false)
+  const [adjustment, setAdjustment] = useState<LeaveAdjustmentValues>(emptyAdjustment)
+  const [adjustResult, setAdjustResult] = useState<LeaveAdjustmentResult | null>(null)
+  const [adjustError, setAdjustError] = useState("")
+  const [adjusting, setAdjusting] = useState(false)
+  const adjustBalance =
+    adjustment.employee?.value === balanceEmployee?.value
+      ? (balances.find((item) => item.leaveTypeId === adjustment.leaveTypeId)?.available ?? null)
+      : null
   async function submitAdjustment() {
     const amount = Number(adjustment.amount)
-    if (!adjustment.employeeId || !adjustment.leaveTypeId || !Number.isFinite(amount) || amount === 0 || !adjustment.reason.trim()) { toast.error("Employee, leave type, non-zero amount, and reason are required."); return }
-    setSubmitting(true); try { const result = await adjustLeaveBalance(context(), { ...adjustment, amount }); toast.success(`Balance adjusted from ${formatQuantity(result.previousBalance)} to ${formatQuantity(result.available)}.`); setAdjustOpen(false); setSelectedEmployee(adjustment.employeeId); setView("balance"); triggerRefresh() } catch (error) { handleError(error, "Unable to adjust leave balance.") } finally { setSubmitting(false) }
+    if (!adjustment.employee || !adjustment.leaveTypeId || !Number.isFinite(amount) || amount === 0 || !adjustment.reason.trim() || !adjustment.effectiveDate) {
+      setAdjustError("Employee, leave type, a non-zero adjustment, the date and a reason are required.")
+      return
+    }
+    setAdjusting(true)
+    setAdjustError("")
+    try {
+      const result = await hrRequest<LeaveBalanceRecord>(context(), "/api/v1/hr/leave/balances/adjust", {
+        method: "POST",
+        body: JSON.stringify({
+          employeeId: adjustment.employee.value,
+          leaveTypeId: adjustment.leaveTypeId,
+          amount,
+          effectiveDate: adjustment.effectiveDate,
+          reason: adjustment.reason.trim(),
+          reference: adjustment.reference.trim() || null,
+        }),
+      })
+      toast.success("Leave balance adjusted.")
+      setAdjustResult({ previousBalance: result.available - amount, available: result.available })
+      setPickedEmployee(adjustment.employee)
+      triggerRefresh()
+    } catch (caught) {
+      setAdjustError(handleError(caught, "Unable to adjust the leave balance.", false))
+    } finally {
+      setAdjusting(false)
+    }
   }
 
-  const columns: HrDisplayColumn<LeaveRequestRecord>[] = [
-    { id: "application", header: "Application #", render: (item) => <button className="font-medium underline-offset-4 hover:underline" onClick={() => void openDetails(item)}>{item.applicationNumber ?? item.id.slice(0, 8)}</button> },
-    { id: "employee", header: "Employee", render: (item) => label(employees, item.employeeId) },
-    { id: "type", header: "Leave type", render: (item) => label(leaveTypes, item.leaveTypeId) },
-    { id: "period", header: "Dates", render: (item) => <div><p>{item.startDate} – {item.endDate}</p><p className="text-muted-foreground">{formatQuantity(item.days)} day(s) · {(item.durationType ?? "FULL_DAY").replaceAll("_", " ")}</p></div> },
-    { id: "status", header: "Status", render: (item) => <div><Badge variant={statusVariant(item.status)}>{item.status.replaceAll("_", " ")}</Badge><p className="mt-1 text-muted-foreground">Level {item.approvalLevel}/{item.requiredApprovalLevels}</p></div> },
-    { id: "applied", header: "Applied", render: (item) => item.createdAt ? new Date(item.createdAt).toLocaleDateString() : "—" },
-    { id: "actions", header: "Actions", render: (item) => <DropdownMenu><DropdownMenuTrigger asChild><Button size="icon-sm" variant="ghost" aria-label={`Actions for ${item.applicationNumber ?? item.id}`}><MoreHorizontal/></Button></DropdownMenuTrigger><DropdownMenuContent align="end"><DropdownMenuItem onSelect={() => void openDetails(item)}>View details</DropdownMenuItem>{view === "approvals" && item.status === "PENDING" ? <DropdownMenuItem onSelect={() => openAction(item, "decision")}>Approve, reject, or return</DropdownMenuItem> : null}{view === "applications" && item.status === "RETURNED" ? <DropdownMenuItem onSelect={() => void resubmit(item)}>Resubmit</DropdownMenuItem> : null}{view === "applications" && ["PENDING", "APPROVED"].includes(item.status) ? <><DropdownMenuSeparator/><DropdownMenuItem variant="destructive" onSelect={() => openAction(item, "cancel")}>{item.status === "APPROVED" ? "Request cancellation" : "Cancel request"}</DropdownMenuItem></> : null}</DropdownMenuContent></DropdownMenu> },
-  ]
+  const badges =
+    listPath
+      ? [{ label: `${list.meta.total} application${list.meta.total === 1 ? "" : "s"}`, variant: "secondary" as const }]
+      : [
+          { label: `${leaveTypes.length} leave types`, variant: "secondary" as const },
+          { label: `${dashboard?.returned.length ?? 0} returned to you` },
+        ]
 
-  return <HrWorkspaceLayout>
-    <HrPageHeader title="Leave Management" description="Apply, track balances, manage approvals, and administer leave from one permission-aware workspace." badges={[{ label: `${dashboard?.balances.length ?? leaveTypes.length} leave types`, variant: "secondary" }, { label: `${dashboard?.returned.length ?? 0} awaiting action` }]} onRefresh={triggerRefresh} onCreate={() => { setForm({ ...EMPTY_FORM, employeeId: selectedEmployee }); setFormError(""); setFormOpen(true) }} createLabel="Apply leave" />
-    <nav aria-label="Leave management sections" className="flex gap-2 overflow-x-auto rounded-xl border bg-card p-2">{VIEWS.map((item) => <Button key={item.id} variant={view === item.id ? "default" : "ghost"} size="sm" className="shrink-0" onClick={() => setView(item.id)}><item.icon/>{item.label}</Button>)}</nav>
-    {!organizationId ? <Card><CardContent className="py-12 text-center text-muted-foreground">Select an organization to use Leave Management.</CardContent></Card> : null}
-    {organizationId && view === "dashboard" ? <Dashboard dashboard={dashboard} loading={loading} onApply={() => setFormOpen(true)} onViewApplications={() => setView("applications")} /> : null}
-    {organizationId && ["applications", "approvals", "administration"].includes(view) ? <div className="space-y-4"><FilterBar status={status} type={typeFilter} leaveTypes={leaveTypes} onStatus={setStatus} onType={setTypeFilter} /> <HrRecordsSection title={view === "applications" ? "My applications" : view === "approvals" ? "Pending approvals" : "All leave applications"} description={view === "approvals" && !records.length && !loading ? "You have no pending leave approvals." : undefined} data={records} loading={loading} columns={columns} getRowId={(item) => item.id} search={search} onSearchChange={setSearch} page={page} totalPages={meta?.totalPages ?? 1} pageSize={limit} onPageChange={setPage} onPageSizeChange={(size) => { setLimit(size); setPage(1) }} emptyMessage={view === "applications" ? "You have not submitted any leave applications." : view === "approvals" ? "You have no pending leave approvals." : "No leave applications match these filters."} /></div> : null}
-    {organizationId && view === "balance" ? <BalanceView employees={employees} employeeId={selectedEmployee} balances={balances} ledger={ledger} loading={loading} meta={meta} page={page} limit={limit} leaveTypes={leaveTypes} isAdmin={isAdmin} onEmployee={setSelectedEmployee} onPage={setPage} onAdjust={() => { setAdjustment((value) => ({ ...value, employeeId: selectedEmployee })); setAdjustOpen(true) }} /> : null}
-    {organizationId && view === "calendar" ? <CalendarView records={records} employees={employees} leaveTypes={leaveTypes} loading={loading} /> : null}
-    {organizationId && view === "configuration" ? <ConfigurationView /> : null}
-    <LeaveFormDialog open={formOpen} values={form} employees={employees} leaveTypes={leaveTypes} durationOptions={durationOptions} preview={preview} previewing={previewing} submitting={submitting} error={formError} onOpenChange={setFormOpen} onChange={(name, value) => setForm((current) => ({ ...current, [name]: value }))} onSubmit={() => void submitLeave()} />
-    <LeaveDetailsDialog open={detailsOpen} loading={detailsLoading} record={details} onOpenChange={setDetailsOpen} />
-    <LeaveActionDialog open={Boolean(actionMode)} mode={actionMode ?? "decision"} values={action} submitting={submitting} error={actionError} onOpenChange={(open) => { if (!open) setActionMode(null) }} onChange={(name, value) => setAction((current) => ({ ...current, [name]: value }))} onSubmit={() => void performAction()} />
-    <AdjustmentDialog open={adjustOpen} values={adjustment} employees={employees} leaveTypes={leaveTypes} balances={balances} submitting={submitting} onOpenChange={setAdjustOpen} onChange={(name, value) => setAdjustment((current) => ({ ...current, [name]: value }))} onSubmit={() => void submitAdjustment()} />
-  </HrWorkspaceLayout>
+  return (
+    <HrWorkspaceLayout>
+      <HrPageHeader
+        eyebrow="HR & Payroll · Leave"
+        title="Leave Management"
+        description="ছুটির আবেদন, ব্যালান্স, অনুমোদন আর দলের ছুটির ক্যালেন্ডার এক জায়গায়।"
+        badges={badges}
+        onRefresh={triggerRefresh}
+        onCreate={openApply}
+        createLabel="Apply leave"
+        actions={
+          view === "balance" && isAdmin ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="rounded-xl"
+              onClick={() => {
+                setAdjustment(emptyAdjustment())
+                setAdjustResult(null)
+                setAdjustError("")
+                setAdjustOpen(true)
+              }}
+            >
+              <Scale />
+              Adjust balance
+            </Button>
+          ) : undefined
+        }
+      />
+
+      <ScrollArea type="auto" className="w-full">
+        <div role="tablist" aria-label="Leave management views" className="flex w-max gap-1 pb-3">
+          {LEAVE_VIEWS.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              role="tab"
+              aria-selected={item.id === view}
+              onClick={(event) => selectView(item.id, event)}
+              className={cn(
+                "h-7 rounded-lg border px-3 text-xs font-medium whitespace-nowrap transition-colors",
+                item.id === view
+                  ? "border-slate-900 bg-slate-900 text-white dark:border-slate-100 dark:bg-slate-100 dark:text-slate-950"
+                  : "border-slate-200 bg-white/80 text-slate-700 hover:bg-slate-50 dark:border-white/10 dark:bg-white/5 dark:text-slate-200 dark:hover:bg-white/10",
+              )}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+        <ScrollBar orientation="horizontal" />
+      </ScrollArea>
+
+      {view === "dashboard" ? (
+        <LeaveDashboardView
+          dashboard={dashboard}
+          loading={dashboardLoading}
+          onApply={openApply}
+          onOpenApplications={() => router.replace(`${pathname}?view=applications`, { scroll: false })}
+          onView={openDetails}
+        />
+      ) : null}
+
+      {listPath ? (
+        <LeaveRequestsSection
+          view={view}
+          data={list.items}
+          loading={listLoading}
+          page={page}
+          totalPages={Math.max(1, list.meta.totalPages)}
+          limit={limit}
+          filters={filters}
+          employeeFilter={employeeFilter}
+          leaveTypes={leaveTypes}
+          loadEmployees={loadEmployees}
+          onFilterChange={(next, employee) => {
+            setFilters(next)
+            if (employee !== undefined) setEmployeeFilter(employee)
+            setPageBy({})
+          }}
+          onPageChange={setPage}
+          onLimitChange={(next) => {
+            setLimit(next)
+            setPageBy({})
+          }}
+          onView={openDetails}
+          onDecide={decide}
+          onResubmit={resubmit}
+          onCancel={cancel}
+        />
+      ) : null}
+
+      {view === "balance" ? (
+        <div className="space-y-4">
+          {balanceEmployee ? (
+            balancesLoading && !balances.length ? null : <LeaveBalanceCards balances={balances} detailed />
+          ) : !isAdmin ? (
+            <p className="rounded-xl border px-3 py-6 text-center text-xs text-slate-500 dark:text-slate-400">
+              No employee profile is linked to your login. Ask HR to link your profile.
+            </p>
+          ) : null}
+          <LeaveLedgerSection
+            data={balanceEmployee ? ledger.items : []}
+            loading={Boolean(balanceEmployee) && ledgerLoading}
+            page={ledgerPage}
+            totalPages={Math.max(1, ledger.meta.totalPages)}
+            limit={ledgerLimit}
+            isAdmin={isAdmin}
+            employee={balanceEmployee}
+            filters={ledgerFilters}
+            years={years}
+            leaveTypes={leaveTypes}
+            loadEmployees={loadEmployees}
+            onEmployeeChange={(employee) => {
+              setPickedEmployee(employee)
+              setLedgerPage(1)
+            }}
+            onFilterChange={(next) => {
+              setLedgerFilters(next)
+              setLedgerPage(1)
+            }}
+            onPageChange={setLedgerPage}
+            onLimitChange={(next) => {
+              setLedgerLimit(next)
+              setLedgerPage(1)
+            }}
+          />
+        </div>
+      ) : null}
+
+      {view === "calendar" ? (
+        <LeaveCalendarView
+          records={calendarRecords}
+          loading={calendarLoading}
+          filterFields={calendarFields}
+          onReset={() => {
+            setCalendar({ month: todayIso().slice(0, 7), leaveTypeId: "" })
+            setCalendarEmployee(null)
+          }}
+          onView={openDetails}
+        />
+      ) : null}
+
+      {view === "configuration" ? <LeaveConfigurationView /> : null}
+
+      <LeaveFormDialog
+        open={applyOpen}
+        values={formValues}
+        isAdmin={isAdmin}
+        leaveTypes={leaveTypes}
+        durationOptions={formDurations}
+        preview={preview}
+        previewing={Boolean(previewKey) && previewing}
+        previewError={previewKey ? previewError : ""}
+        saved={saved}
+        submitting={submitting}
+        error={formError}
+        loadEmployees={loadEmployees}
+        onUploadFile={upload}
+        onOpenChange={closeApply}
+        onChange={(name, value) => {
+          setFormOpen(true)
+          setForm((current) => ({ ...current, [name]: value }))
+        }}
+        onSubmit={() => void submitLeave()}
+        onApplyAgain={openApply}
+        onDownload={download}
+      />
+      <LeaveDetailsDialog open={detailsOpen} loading={detailsLoading} record={details} onOpenChange={setDetailsOpen} onDownload={download} />
+      <LeaveActionDialog
+        open={Boolean(actionMode)}
+        mode={actionMode ?? "decision"}
+        values={action}
+        submitting={acting}
+        error={actionError}
+        onOpenChange={(next) => {
+          if (!next) setActionMode(null)
+        }}
+        onChange={(name, value) => setAction((current) => ({ ...current, [name]: String(value ?? "") }))}
+        onSubmit={() => void performAction()}
+      />
+      <LeaveAdjustmentDialog
+        open={adjustOpen}
+        values={adjustment}
+        leaveTypes={leaveTypes}
+        currentBalance={adjustBalance}
+        result={adjustResult}
+        submitting={adjusting}
+        error={adjustError}
+        loadEmployees={loadEmployees}
+        onOpenChange={setAdjustOpen}
+        onChange={(name, value) => setAdjustment((current) => ({ ...current, [name]: value }))}
+        onSubmit={() => void submitAdjustment()}
+      />
+    </HrWorkspaceLayout>
+  )
 }
-
-function Dashboard({ dashboard, loading, onApply, onViewApplications }: { dashboard: LeaveDashboard | null; loading: boolean; onApply: () => void; onViewApplications: () => void }) {
-  if (loading) return <Card><CardContent className="flex min-h-56 items-center justify-center"><Loader2 className="animate-spin"/></CardContent></Card>
-  return <div className="space-y-5"><div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">{dashboard?.balances.map((balance) => <Card key={balance.leaveTypeId}><CardHeader><CardTitle>{balance.leaveTypeName}</CardTitle><CardDescription>Current entitlement</CardDescription></CardHeader><CardContent><p className="text-3xl font-semibold">{formatQuantity(balance.available)}</p><div className="mt-3 flex gap-3 text-muted-foreground"><span>Used {formatQuantity(balance.used)}</span><span>Pending {formatQuantity(balance.pending)}</span></div></CardContent></Card>)}{!dashboard?.balances.length ? <Card className="sm:col-span-2"><CardContent className="py-10 text-center text-muted-foreground">No leave balances are available yet.</CardContent></Card> : null}</div>
-    <div className="grid gap-4 lg:grid-cols-3"><Card className="lg:col-span-2"><CardHeader><CardTitle>Recent applications</CardTitle><CardDescription>Your latest leave activity</CardDescription></CardHeader><CardContent className="space-y-2">{dashboard?.recentApplications.slice(0, 5).map((item) => <div key={item.id} className="flex items-center justify-between rounded-lg border p-3"><div><p className="font-medium">{item.applicationNumber ?? "Leave application"}</p><p className="text-muted-foreground">{item.startDate} – {item.endDate} · {formatQuantity(item.days)} day(s)</p></div><Badge variant={statusVariant(item.status)}>{item.status}</Badge></div>)}{!dashboard?.recentApplications.length ? <p className="py-8 text-center text-muted-foreground">You have not submitted any leave applications.</p> : null}<Button variant="outline" onClick={onViewApplications}>View all applications</Button></CardContent></Card>
-    <Card><CardHeader><CardTitle>Quick actions</CardTitle><CardDescription>Keep leave work moving</CardDescription></CardHeader><CardContent className="space-y-3"><Button className="w-full" onClick={onApply}><Plus/>Apply leave</Button>{dashboard?.returned.length ? <Alert><Clock3/><AlertDescription>{dashboard.returned.length} returned application(s) need your changes.</AlertDescription></Alert> : <Alert><CheckCircle2/><AlertDescription>No applications are awaiting your action.</AlertDescription></Alert>}{dashboard?.upcomingLeave.length ? <p className="text-muted-foreground">Upcoming approved leave: {dashboard.upcomingLeave[0]?.startDate}</p> : null}</CardContent></Card></div>
-  </div>
-}
-
-function FilterBar({ status, type, leaveTypes, onStatus, onType }: { status: string; type: string; leaveTypes: HrOption[]; onStatus: (value: string) => void; onType: (value: string) => void }) { return <Card><CardContent className="grid gap-3 pt-0 sm:grid-cols-2"><div><Label>Status</Label><AppSelect value={status || "ALL"} onValueChange={(value) => onStatus(value === "ALL" ? "" : value)} options={["ALL", "DRAFT", "PENDING", "APPROVED", "REJECTED", "RETURNED", "CANCELLED", "CANCELLATION_PENDING"].map((value) => ({ value, label: value.replaceAll("_", " ") }))} triggerClassName="mt-1 h-9" /></div><div><Label>Leave type</Label><AppSelect value={type || "ALL"} onValueChange={(value) => onType(value === "ALL" ? "" : value)} options={[{ value: "ALL", label: "All leave types" }, ...leaveTypes]} triggerClassName="mt-1 h-9" /></div></CardContent></Card> }
-
-function BalanceView({ employees, employeeId, balances, ledger, loading, meta, page, limit, leaveTypes, isAdmin, onEmployee, onPage, onAdjust }: { employees: HrOption[]; employeeId: string; balances: LeaveBalanceRecord[]; ledger: LeaveLedgerRecord[]; loading: boolean; meta: HrPaginationMeta | null; page: number; limit: number; leaveTypes: HrOption[]; isAdmin: boolean; onEmployee: (id: string) => void; onPage: (page: number) => void; onAdjust: () => void }) {
-  const ledgerColumns: HrDisplayColumn<LeaveLedgerRecord>[] = [{ id: "date", header: "Date", render: (row) => new Date(row.date).toLocaleDateString() }, { id: "type", header: "Leave type", render: (row) => leaveTypes.find((item) => item.value === row.leaveTypeId)?.label ?? row.leaveTypeId }, { id: "transaction", header: "Transaction", render: (row) => row.transactionType }, { id: "reference", header: "Reference", render: (row) => row.reference }, { id: "credit", header: "Credit", render: (row) => formatQuantity(row.credit) }, { id: "debit", header: "Debit", render: (row) => formatQuantity(row.debit) }]
-  return <div className="space-y-4"><Card><CardContent className="flex flex-col gap-3 pt-0 sm:flex-row sm:items-end"><div className="flex-1"><Label>{isAdmin ? "Employee" : "My employee profile"}</Label><AppSelect value={employeeId} onValueChange={onEmployee} options={employees} placeholder="Select employee" disabled={!isAdmin} triggerClassName="mt-1 h-9" /></div>{isAdmin ? <Button variant="outline" disabled={!employeeId} onClick={onAdjust}>Adjust balance</Button> : null}</CardContent></Card>{employeeId ? <><div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{balances.map((balance) => <Card key={balance.id}><CardHeader><CardTitle>{balance.leaveType?.name ?? leaveTypes.find((item) => item.value === balance.leaveTypeId)?.label}</CardTitle></CardHeader><CardContent><p className="text-2xl font-semibold">{formatQuantity(balance.available)} available</p><div className="mt-3 grid grid-cols-2 gap-1 text-muted-foreground"><span>Opening {formatQuantity(balance.opening)}</span><span>Accrued {formatQuantity(balance.accrued)}</span><span>Adjusted {formatQuantity(balance.adjusted)}</span><span>Carry {formatQuantity(balance.carriedForward)}</span><span>Used {formatQuantity(balance.used)}</span><span>Expired {formatQuantity(balance.expired)}</span></div></CardContent></Card>)}</div><HrRecordsSection title="Leave ledger" data={ledger} loading={loading} columns={ledgerColumns} getRowId={(row) => row.id} page={page} totalPages={meta?.totalPages ?? 1} pageSize={limit} onPageChange={onPage} emptyMessage="No leave ledger transactions found." /></> : <Card><CardContent className="py-12 text-center text-muted-foreground">No employee profile linked to your signed-in email. Contact HR to link your profile.</CardContent></Card>}</div>
-}
-
-function CalendarView({ records, employees, leaveTypes, loading }: { records: LeaveRequestRecord[]; employees: HrOption[]; leaveTypes: HrOption[]; loading: boolean }) { const [employee, setEmployee] = useState("ALL"); const [leaveType, setLeaveType] = useState("ALL"); const [month, setMonth] = useState(new Date().toISOString().slice(0, 7)); const visible = records.filter((item) => (employee === "ALL" || item.employeeId === employee) && (leaveType === "ALL" || item.leaveTypeId === leaveType) && (!month || item.startDate.slice(0, 7) <= month && item.endDate.slice(0, 7) >= month)); return <Card><CardHeader><CardTitle>Team leave calendar</CardTitle><CardDescription>Approved leave and pending requests are visually distinct. Results remain limited by backend permissions.</CardDescription></CardHeader><CardContent><div className="mb-4 grid gap-3 sm:grid-cols-3"><div><Label>Month</Label><Input type="month" className="mt-1 h-9" value={month} onChange={(event) => setMonth(event.target.value)} /></div><div><Label>Employee</Label><AppSelect value={employee} onValueChange={setEmployee} options={[{ value: "ALL", label: "All employees" }, ...employees]} triggerClassName="mt-1 h-9" /></div><div><Label>Leave type</Label><AppSelect value={leaveType} onValueChange={setLeaveType} options={[{ value: "ALL", label: "All leave types" }, ...leaveTypes]} triggerClassName="mt-1 h-9" /></div></div>{loading ? <div className="flex justify-center py-16"><Loader2 className="animate-spin"/></div> : visible.length ? <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">{visible.map((item) => <div key={item.id} className="rounded-xl border p-4"><div className="flex justify-between gap-2"><p className="font-medium">{employees.find((option) => option.value === item.employeeId)?.label ?? item.employeeId}</p><Badge variant={item.status === "APPROVED" ? "secondary" : "outline"}>{item.status}</Badge></div><p className="mt-2">{item.startDate} – {item.endDate}</p><p className="text-muted-foreground">{leaveTypes.find((type) => type.value === item.leaveTypeId)?.label} · {formatQuantity(item.days)} day(s)</p></div>)}</div> : <p className="py-12 text-center text-muted-foreground">No team leave is scheduled in this period.</p>}</CardContent></Card> }
-
-function ConfigurationView() { const cards = [{ title: "Leave types", description: "Entitlement, half-day, carry forward, documentation, and active status.", href: "/hr-payroll/leave/leave-type" }, { title: "Holiday calendar", description: "Business holidays and weekly rest-day calendars.", href: "/hr-payroll/core/holiday-calendar" }, { title: "Leave policies", description: "Effective-dated policies and rules by leave type.", href: "/hr-payroll/leave/policies" }, { title: "Policy assignments", description: "Assign policies to employees with effective dates.", href: "/hr-payroll/leave/policy-assignments" }, { title: "Approval workflows", description: "Configure ordered approval levels and approver types.", href: "/hr-payroll/leave/workflows" }, { title: "Workflow assignments", description: "Resolve workflows from organization through employee priority.", href: "/hr-payroll/leave/workflow-assignments" }]; return <div><Alert className="mb-4"><Settings2/><AlertDescription>Workflow resolution priority: Employee &gt; Designation &gt; Section &gt; Department &gt; Factory &gt; Organization.</AlertDescription></Alert><div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{cards.map((card) => <Card key={card.title}><CardHeader><CardTitle>{card.title}</CardTitle><CardDescription>{card.description}</CardDescription></CardHeader><CardContent><Button asChild variant="outline"><Link href={card.href}>Open configuration</Link></Button></CardContent></Card>)}</div></div> }
-
-function AdjustmentDialog({ open, values, employees, leaveTypes, balances, submitting, onOpenChange, onChange, onSubmit }: { open: boolean; values: { employeeId: string; leaveTypeId: string; amount: string; effectiveDate: string; reason: string; reference: string }; employees: HrOption[]; leaveTypes: HrOption[]; balances: LeaveBalanceRecord[]; submitting: boolean; onOpenChange: (open: boolean) => void; onChange: (name: string, value: string) => void; onSubmit: () => void }) { const current = balances.find((item) => item.employeeId === values.employeeId && item.leaveTypeId === values.leaveTypeId)?.available ?? 0; const next = current + (Number(values.amount) || 0); return <Dialog open={open} onOpenChange={onOpenChange}><DialogContent className="sm:max-w-lg"><DialogHeader><DialogTitle>Adjust leave balance</DialogTitle><DialogDescription>The backend validates and records the authoritative adjustment.</DialogDescription></DialogHeader><div className="grid gap-3 sm:grid-cols-2"><div><Label>Employee</Label><AppSelect value={values.employeeId} onValueChange={(value) => onChange("employeeId", value)} options={employees} triggerClassName="mt-1 h-9" /></div><div><Label>Leave type</Label><AppSelect value={values.leaveTypeId} onValueChange={(value) => onChange("leaveTypeId", value)} options={leaveTypes} triggerClassName="mt-1 h-9" /></div><div><Label>Adjustment</Label><Input type="number" step="0.5" value={values.amount} onChange={(event) => onChange("amount", event.target.value)} placeholder="+2 or -1.5" /></div><div><Label>Effective date</Label><AppDatePicker value={values.effectiveDate} onValueChange={(value) => onChange("effectiveDate", value)} /></div><div className="sm:col-span-2"><Label>Reason</Label><Textarea value={values.reason} onChange={(event) => onChange("reason", event.target.value)} /></div><div className="sm:col-span-2"><Label>Reference</Label><Input value={values.reference} onChange={(event) => onChange("reference", event.target.value)} /></div></div><Alert><AlertDescription>Current balance: {formatQuantity(current)} · Adjustment: {Number(values.amount) > 0 ? "+" : ""}{formatQuantity(values.amount)} · New balance: {formatQuantity(next)}</AlertDescription></Alert><DialogFooter><Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button><Button disabled={submitting} onClick={onSubmit}>{submitting ? <Loader2 className="animate-spin"/> : null}Confirm adjustment</Button></DialogFooter></DialogContent></Dialog> }

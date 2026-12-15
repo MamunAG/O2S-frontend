@@ -1,0 +1,250 @@
+"use client"
+
+import { Plus, Trash2 } from "lucide-react"
+
+import { AppDatePicker } from "@/components/app-date-picker"
+import { APP_FORM_SECTION_BUTTON_CLASS } from "@/components/app-form-section"
+import { AppGridTable, AppGridTh, type AppGridColumn } from "@/components/app-grid-column-resize"
+import { appGridCell } from "@/components/app-grid-keyboard"
+import { AppSelect } from "@/components/app-select"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import { Checkbox } from "@/components/ui/checkbox"
+import { Input } from "@/components/ui/input"
+import { HR_FIELD_LABEL_CLASS, HrFormDialog } from "../../shared/hr-form-dialog"
+import {
+  COMPONENT_TYPES,
+  newComponentRow,
+  period,
+  type ComponentFormRow,
+  type StructureFormValues,
+  type StructureRow,
+} from "../compensation.types"
+
+const GRID = "hr-salary-components"
+const EDIT_COLUMNS: AppGridColumn[] = [
+  { id: "code", width: 120 },
+  { id: "name", width: 160 },
+  { id: "nameBn", width: 140 },
+  { id: "type", width: 150 },
+  { id: "formula", width: 220 },
+  { id: "taxable", width: 70, resizable: false },
+  { id: "actions", width: 40, resizable: false },
+]
+const VIEW_COLUMNS: AppGridColumn[] = [
+  { id: "code", width: 120 },
+  { id: "name", width: 170 },
+  { id: "type", width: 150 },
+  { id: "formula", width: 240 },
+  { id: "taxable", width: 70 },
+]
+const TH = "border-b border-slate-200/70 bg-slate-50 px-2 py-1.5 text-left text-[11px] font-semibold dark:border-white/10 dark:bg-white/5"
+const TD = "border-b border-slate-200/70 px-1 py-1 align-top text-xs dark:border-white/10"
+const CELL_INPUT = "h-7 text-xs"
+const typeLabel = (value: string) => COMPONENT_TYPES.find((item) => item.value === value)?.label ?? value
+
+function Field({ label, children, wide }: { label: string; children: React.ReactNode; wide?: boolean }) {
+  return (
+    <div className={wide ? "min-w-0 space-y-0.5 sm:col-span-2" : "min-w-0 space-y-0.5"}>
+      <p className={HR_FIELD_LABEL_CLASS}>{label}</p>
+      {children}
+    </div>
+  )
+}
+
+/**
+ * Create a salary structure (a new code, or a new version of one), or (`structure` given) view a saved one with its
+ * components: a structure is never edited.
+ */
+export function SalaryStructureDialog({
+  open,
+  values,
+  structure,
+  loading,
+  submitting,
+  error,
+  onOpenChange,
+  onValuesChange,
+  onSubmit,
+}: {
+  open: boolean
+  values: StructureFormValues
+  structure: StructureRow | null
+  loading: boolean
+  submitting: boolean
+  error: string
+  onOpenChange: (open: boolean) => void
+  onValuesChange: (values: StructureFormValues) => void
+  onSubmit: () => void
+}) {
+  if (structure) {
+    const components = structure.components ?? []
+    return (
+      <HrFormDialog
+        open={open}
+        title={`${structure.code} · v${structure.version}`}
+        description="বেতন কাঠামোর উপাদান আর ফর্মুলা। কাঠামো বদলানো যায় না; বদলাতে তালিকার মেনু থেকে নতুন ভার্সন করুন।"
+        values={{}}
+        readOnly
+        submitting={loading}
+        error={error}
+        contentClassName="sm:max-w-4xl"
+        onOpenChange={onOpenChange}
+        onChange={() => undefined}
+        onSubmit={() => undefined}
+      >
+        <Field label="Name">
+          <p className="text-sm">{structure.name}</p>
+        </Field>
+        <Field label="Status">
+          <Badge variant={structure.isActive ? "secondary" : "outline"} className="rounded-full">{structure.isActive ? "Active" : "Draft"}</Badge>
+        </Field>
+        <Field label="Effective period" wide>
+          <p className="text-sm">{period(structure.effectiveFrom, structure.effectiveTo)}</p>
+        </Field>
+        <div className="min-w-0 space-y-1 sm:col-span-2">
+          <p className={HR_FIELD_LABEL_CLASS}>Components</p>
+          <div className="max-w-full overflow-x-auto rounded-lg border border-slate-200/70 [contain:inline-size] dark:border-white/10">
+            <AppGridTable gridId="hr-salary-components-view" columns={VIEW_COLUMNS} className="w-full">
+              <thead>
+                <tr>
+                  <AppGridTh column="code" className={TH}>Code</AppGridTh>
+                  <AppGridTh column="name" className={TH}>Name</AppGridTh>
+                  <AppGridTh column="type" className={TH}>Type</AppGridTh>
+                  <AppGridTh column="formula" className={TH}>Formula</AppGridTh>
+                  <AppGridTh column="taxable" className={TH}>Taxable</AppGridTh>
+                </tr>
+              </thead>
+              <tbody>
+                {components.map((item) => (
+                  <tr key={item.id ?? item.code}>
+                    <td className={`${TD} px-2 font-mono`}>{item.code}</td>
+                    <td className={`${TD} px-2 break-words`}>
+                      {item.name}
+                      {item.nameBn ? <span className="block text-[11px] text-slate-500">{item.nameBn}</span> : null}
+                    </td>
+                    <td className={`${TD} px-2`}>{typeLabel(item.type)}</td>
+                    <td className={`${TD} px-2 font-mono break-words`}>{item.formula || "-"}</td>
+                    <td className={`${TD} px-2`}>{item.isTaxable ? "Yes" : "No"}</td>
+                  </tr>
+                ))}
+                {!components.length ? (
+                  <tr>
+                    <td colSpan={5} className={`${TD} py-3 text-center text-slate-500`}>{loading ? "Loading…" : "No components."}</td>
+                  </tr>
+                ) : null}
+              </tbody>
+            </AppGridTable>
+          </div>
+        </div>
+      </HrFormDialog>
+    )
+  }
+
+  const set = <K extends keyof StructureFormValues>(name: K, value: StructureFormValues[K]) => onValuesChange({ ...values, [name]: value })
+  const setRow = (key: string, patch: Partial<ComponentFormRow>) =>
+    set("components", values.components.map((row) => (row.key === key ? { ...row, ...patch } : row)))
+  return (
+    <HrFormDialog
+      open={open}
+      title="New salary structure"
+      description="একই কোড দিলে নতুন ভার্সন হয়। ফর্মুলায় BASE, অন্য উপাদানের কোড আর পেরোলের ভেরিয়েবল ব্যবহার করা যায়; সেভের পর Activate করলে পেরোলে পাওয়া যাবে।"
+      values={{}}
+      submitting={submitting}
+      error={error}
+      submitLabel="Save structure"
+      contentClassName="sm:max-w-5xl"
+      onOpenChange={onOpenChange}
+      onChange={() => undefined}
+      onSubmit={onSubmit}
+    >
+      <div className="min-w-0 space-y-0.5">
+        <label htmlFor="structure-code" className={HR_FIELD_LABEL_CLASS}>Code *</label>
+        <Input id="structure-code" value={values.code} placeholder="MONTHLY-STAFF" disabled={submitting} onChange={(event) => set("code", event.target.value)} />
+      </div>
+      <div className="min-w-0 space-y-0.5">
+        <label htmlFor="structure-name" className={HR_FIELD_LABEL_CLASS}>Name *</label>
+        <Input id="structure-name" value={values.name} placeholder="Monthly staff" disabled={submitting} onChange={(event) => set("name", event.target.value)} />
+      </div>
+      <div className="min-w-0 space-y-0.5">
+        <label className={HR_FIELD_LABEL_CLASS}>Effective from *</label>
+        <AppDatePicker value={values.effectiveFrom} onValueChange={(value) => set("effectiveFrom", value)} required disabled={submitting} className="h-7 w-full" />
+      </div>
+      <div className="min-w-0 space-y-0.5">
+        <label className={HR_FIELD_LABEL_CLASS}>Effective to</label>
+        <AppDatePicker value={values.effectiveTo} onValueChange={(value) => set("effectiveTo", value)} min={values.effectiveFrom || undefined} disabled={submitting} className="h-7 w-full" />
+      </div>
+      <div className="min-w-0 space-y-1 sm:col-span-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className={HR_FIELD_LABEL_CLASS}>Components *</p>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className={APP_FORM_SECTION_BUTTON_CLASS}
+            disabled={submitting}
+            onClick={() => set("components", [...values.components, newComponentRow()])}
+          >
+            <Plus className="size-3" />
+            Add row
+          </Button>
+        </div>
+        <div className="max-w-full overflow-x-auto rounded-lg border border-slate-200/70 [contain:inline-size] dark:border-white/10">
+          <AppGridTable gridId={GRID} columns={EDIT_COLUMNS} className="w-full">
+            <thead>
+              <tr>
+                <AppGridTh column="code" className={TH}>Code *</AppGridTh>
+                <AppGridTh column="name" className={TH}>Name *</AppGridTh>
+                <AppGridTh column="nameBn" className={TH}>Name (Bangla)</AppGridTh>
+                <AppGridTh column="type" className={TH}>Type</AppGridTh>
+                <AppGridTh column="formula" className={TH}>Formula</AppGridTh>
+                <AppGridTh column="taxable" className={TH}>Taxable</AppGridTh>
+                <AppGridTh column="actions" className={TH}><span className="sr-only">Actions</span></AppGridTh>
+              </tr>
+            </thead>
+            <tbody>
+              {values.components.map((row, index) => (
+                <tr key={row.key}>
+                  <td className={TD}>
+                    <Input value={row.code} placeholder="BASIC" disabled={submitting} className={`${CELL_INPUT} font-mono`} onChange={(event) => setRow(row.key, { code: event.target.value })} {...appGridCell(GRID, index, 0)} />
+                  </td>
+                  <td className={TD}>
+                    <Input value={row.name} disabled={submitting} className={CELL_INPUT} onChange={(event) => setRow(row.key, { name: event.target.value })} {...appGridCell(GRID, index, 1)} />
+                  </td>
+                  <td className={TD}>
+                    <Input value={row.nameBn} disabled={submitting} className={CELL_INPUT} onChange={(event) => setRow(row.key, { nameBn: event.target.value })} {...appGridCell(GRID, index, 2)} />
+                  </td>
+                  <td className={TD}>
+                    <AppSelect value={row.type} onValueChange={(type) => setRow(row.key, { type })} options={COMPONENT_TYPES} disabled={submitting} triggerClassName="h-7 w-full text-xs" />
+                  </td>
+                  <td className={TD}>
+                    <Input value={row.formula} placeholder="BASE * 0.5" disabled={submitting} className={`${CELL_INPUT} font-mono`} onChange={(event) => setRow(row.key, { formula: event.target.value })} {...appGridCell(GRID, index, 3)} />
+                  </td>
+                  <td className={`${TD} text-center`}>
+                    <Checkbox checked={row.isTaxable} disabled={submitting} aria-label="Taxable" className="mt-1.5" onCheckedChange={(checked) => setRow(row.key, { isTaxable: checked === true })} />
+                  </td>
+                  <td className={`${TD} sticky right-0 z-10 border-l bg-white px-0.5 dark:bg-slate-950`}>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="size-7 rounded-lg text-slate-500 hover:text-destructive"
+                      disabled={submitting || values.components.length === 1}
+                      aria-label={`Remove ${row.code || "component"}`}
+                      onClick={() => set("components", values.components.filter((item) => item.key !== row.key))}
+                    >
+                      <Trash2 className="size-3.5" />
+                    </Button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </AppGridTable>
+        </div>
+        <p className="text-[11px] text-slate-500 dark:text-slate-400">
+          ফর্মুলা: + - * / %, তুলনা, MIN MAX ROUND FLOOR CEIL ABS COALESCE IF; অজানা ভেরিয়েবল বা চক্র থাকলে সেভ হবে না।
+        </p>
+      </div>
+    </HrFormDialog>
+  )
+}

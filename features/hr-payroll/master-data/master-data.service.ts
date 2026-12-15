@@ -1,12 +1,12 @@
 import { requireSelectedOrganizationId } from "@/lib/organization-selection"
 
-import type { MasterDataConfig, MasterDataFormValues, MasterDataRecord, PaginatedMasterData } from "./master-data.types"
+import type { MasterDataConfig, PaginatedMasterData } from "./master-data.types"
 
 type ApiResponse<T> = { success: boolean; message: string; data?: T }
 
-function headers(token: string, organizationId: string, json = false) {
+function headers(token: string, organizationId: string) {
   const selectedOrganizationId = requireSelectedOrganizationId(organizationId)
-  return { Authorization: `Bearer ${token}`, Accept: "application/json", "x-organization-id": selectedOrganizationId, ...(json ? { "Content-Type": "application/json" } : {}) }
+  return { Authorization: `Bearer ${token}`, Accept: "application/json", "x-organization-id": selectedOrganizationId }
 }
 
 async function read<T>(response: Response, config: MasterDataConfig) {
@@ -29,33 +29,4 @@ export async function listMasterData(args: { apiUrl: string; token: string; orga
   if (args.isActive) endpoint.searchParams.set("isActive", args.isActive)
   if (args.deletedOnly) endpoint.searchParams.set("deletedOnly", "true")
   return read<PaginatedMasterData>(await fetch(endpoint, { headers: headers(args.token, args.organizationId), cache: "no-store" }), args.config)
-}
-
-export async function getMasterData(apiUrl: string, token: string, organizationId: string, config: MasterDataConfig, id: string) {
-  return read<MasterDataRecord>(await fetch(url(apiUrl, config, `/${id}`), { headers: headers(token, organizationId), cache: "no-store" }), config)
-}
-
-export async function saveMasterData(apiUrl: string, token: string, organizationId: string, config: MasterDataConfig, values: MasterDataFormValues, id?: string) {
-  const common = { name: values.name.trim(), nameBn: values.nameBn.trim() || undefined, settings: values.settings, isActive: values.isActive }
-  const payload = id ? { ...common, rowVersion: values.rowVersion } : { code: values.code.trim(), ...common }
-  return read<MasterDataRecord>(await fetch(url(apiUrl, config, id ? `/${id}` : ""), { method: id ? "PATCH" : "POST", headers: headers(token, organizationId, true), body: JSON.stringify(payload) }), config)
-}
-
-export async function deleteMasterData(apiUrl: string, token: string, organizationId: string, config: MasterDataConfig, id: string, permanent = false) {
-  return read(await fetch(url(apiUrl, config, `/${id}${permanent ? "/permanent" : ""}`), { method: "DELETE", headers: headers(token, organizationId) }), config)
-}
-
-export async function restoreMasterData(apiUrl: string, token: string, organizationId: string, config: MasterDataConfig, id: string) {
-  return read<MasterDataRecord>(await fetch(url(apiUrl, config, `/${id}/restore`), { method: "POST", headers: headers(token, organizationId) }), config)
-}
-
-export async function downloadTemplate(apiUrl: string, token: string, organizationId: string, config: MasterDataConfig) {
-  const response = await fetch(url(apiUrl, config, "/template/upload"), { headers: headers(token, organizationId) })
-  if (!response.ok) throw new Error(`Unable to download the ${config.singular} template.`)
-  return response.blob()
-}
-
-export async function uploadTemplate(apiUrl: string, token: string, organizationId: string, config: MasterDataConfig, file: File) {
-  const form = new FormData(); form.append("file", file)
-  return read<{ inserted: number; skipped: number; errors: Array<{ row: number; message: string }> }>(await fetch(url(apiUrl, config, "/upload"), { method: "POST", headers: headers(token, organizationId), body: form }), config)
 }

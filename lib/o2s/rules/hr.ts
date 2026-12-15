@@ -45,11 +45,20 @@ export const hrRules: O2sRule[] = [
     match: /^\/api\/v1\/hr\/(shifts|rosters)$/,
     handle: async (m, ctx) => {
       const result = await crudListHandler(`/hr/${m[1].slice(0, -1)}`)(m, ctx)
-      return { data: asList(result.data, ctx) }
+      // A paged call (the Shift Setup / Roster pages) gets the page with its meta; a plain one (pickers) the items.
+      return ctx.query.has("page") ? result : { data: asList(result.data, ctx) }
     },
   },
   ...crudRules("hr/shifts", "/hr/shift", { label: "This shift" }),
-  ...crudRules("hr/rosters", "/hr/roster", { label: "This roster" }),
+  ...crudRules("hr/rosters", "/hr/roster", {
+    label: "This roster",
+    // display only: never sent back (R7)
+    toO2s: (body) => {
+      const { shift: _shift, shifts: _shifts, employeeCode: _code, employeeName: _name, ...rest } = body
+      void _shift; void _shifts; void _code; void _name
+      return rest
+    },
+  }),
 
   // --- HR master data (employment types, grades, ..., leave policies) ---
   {
