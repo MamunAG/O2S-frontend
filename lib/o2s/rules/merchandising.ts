@@ -202,6 +202,17 @@ export const merchandisingRules: O2sRule[] = [
     },
   }),
   ...crudRules("payment-term", `${MERCH}/payment-term`, { label: "This payment term" }),
+  // The banks the L/Cs, PIs, receipts and payments pick (Commercial → Masters → Banks).
+  ...crudRules("bank", `${MERCH}/bank`, {
+    label: "This bank",
+    // `countryName` and `displayName` are display only: never sent back.
+    toO2s: (b) => {
+      const { countryName: _c, displayName: _d, ...rest } = b
+      void _c
+      void _d
+      return rest
+    },
+  }),
   // The Shipment's lists.
   ...crudRules("forwarder", `${MERCH}/forwarder`, { label: "This forwarder" }),
   ...crudRules("port-of-discharge", `${MERCH}/port-of-discharge`, {

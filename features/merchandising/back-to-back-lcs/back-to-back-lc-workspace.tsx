@@ -31,6 +31,8 @@ import {
   type LcFile,
 } from "@/features/merchandising/export-lcs/export-lc.types"
 
+import type { AppComboboxLoadParams } from "@/components/app-combobox"
+import { loadBankOptions } from "@/features/merchandising/banks/bank.options"
 import {
   changeBackToBackLcStatus,
   createBackToBackLc,
@@ -210,6 +212,8 @@ export function BackToBackLcWorkspace({ apiUrl }: { apiUrl: string }) {
 
   const organizationId = selectedOrganizationId || undefined
   const ctx = useMemo<ApiContext>(() => ({ apiUrl, organizationId: selectedOrganizationId }), [apiUrl, selectedOrganizationId])
+  // The dialog's bank pickers: the organization's active banks.
+  const bankLoader = useCallback((params: AppComboboxLoadParams) => loadBankOptions(ctx, params), [ctx])
 
   // Which organization's access was last read, and which list request last finished: "loading" and "error" are
   // derived from these instead of set inside the effects (react-hooks/set-state-in-effect).
@@ -790,6 +794,7 @@ export function BackToBackLcWorkspace({ apiUrl }: { apiUrl: string }) {
       </ScrollArea>
 
       <BackToBackLcFormDialog
+        bankLoader={bankLoader}
         open={editorOpen}
         mode={editorMode}
         readOnly={editorReadOnly}

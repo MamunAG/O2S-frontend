@@ -51,6 +51,8 @@ export type SupplierPaymentRecord = {
   backToBackLcId?: string | null
   backToBackLcNo?: string | null
   backToBackLcBankNo?: string | null
+  /** A bank of the Bank screen; bankName is display only. */
+  bankId?: string | null
   bankName?: string | null
   reference?: string | null
   remarks?: string | null
@@ -137,7 +139,7 @@ export type SupplierPaymentFormValues = {
   currency: AppComboboxOption | null
   paymentMethod: PaymentMethod
   backToBackLc: AppComboboxOption | null
-  bankName: string
+  bank: AppComboboxOption | null
   reference: string
   remarks: string
   lines: PaymentLineValues[]
@@ -166,7 +168,7 @@ export function emptyFormValues(): SupplierPaymentFormValues {
     currency: null,
     paymentMethod: "BANK_TRANSFER",
     backToBackLc: null,
-    bankName: "",
+    bank: null,
     reference: "",
     remarks: "",
     lines: [],
@@ -200,7 +202,7 @@ export function recordToFormValues(record: SupplierPaymentRecord): SupplierPayme
     currency: option(record.currencyId, record.currencyCode || record.currencyName),
     paymentMethod: (PAYMENT_METHODS.includes(record.paymentMethod as PaymentMethod) ? record.paymentMethod : "BANK_TRANSFER") as PaymentMethod,
     backToBackLc: option(record.backToBackLcId, btbLabel(record.backToBackLcNo, record.backToBackLcBankNo)),
-    bankName: record.bankName ?? "",
+    bank: option(record.bankId, record.bankName),
     reference: record.reference ?? "",
     remarks: record.remarks ?? "",
     lines: (record.details ?? []).map((line) => ({
@@ -250,7 +252,7 @@ export function buildSupplierPaymentPayload(values: SupplierPaymentFormValues) {
     currencyId: values.currency?.value ?? null,
     paymentMethod: values.paymentMethod,
     backToBackLcId: values.paymentMethod === "BTB_LC_MATURITY" ? (values.backToBackLc?.value ?? null) : null,
-    bankName: values.bankName.trim() || null,
+    bankId: values.bank?.value ?? null,
     reference: values.reference.trim() || null,
     remarks: values.remarks.trim() || null,
     details: values.lines.map((line) => ({

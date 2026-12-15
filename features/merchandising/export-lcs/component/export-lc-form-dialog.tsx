@@ -3,7 +3,7 @@
 import type { ReactNode } from "react"
 import { Ban, CircleCheck, FileLock2, FileText, Loader2, Plus, RotateCcw, Trash2 } from "lucide-react"
 
-import { AppCombobox, type AppComboboxOption } from "@/components/app-combobox"
+import { AppCombobox, type AppComboboxOption, type AppComboboxLoadParams, type AppComboboxLoadResult } from "@/components/app-combobox"
 import { AppDatePicker } from "@/components/app-date-picker"
 import { DocumentNumberFormatPopover } from "@/components/app-document-number-format"
 import {
@@ -42,6 +42,7 @@ import {
   type ExportLcLineValues,
   type LcAmendment,
 } from "../export-lc.types"
+import { BankPickerField } from "@/features/merchandising/banks/component/bank-picker-field"
 import type { ExportLcOptionLoader } from "./export-lc-filters"
 import { LcAmendmentEntryCard, LcAmendmentsTable, LcStatusBadge, type LcFileHandlers } from "./lc-common"
 
@@ -70,6 +71,8 @@ export type ExportLcFormDialogProps = {
   open: boolean
   mode: "create" | "edit"
   /** A closed / cancelled L/C, or a user without Update: everything is text, no Save. */
+  /** The bank pickers: the organization's active banks. */
+  bankLoader: (params: AppComboboxLoadParams) => Promise<AppComboboxLoadResult<AppComboboxOption>>
   readOnly: boolean
   loading: boolean
   submitting: boolean
@@ -143,7 +146,7 @@ function Figure({ label, value, tone }: { label: string; value: string; tone?: "
   )
 }
 
-type TextKey = "lcNo" | "expiryPlace" | "issuingBank" | "advisingBank" | "lienBank"
+type TextKey = "lcNo" | "expiryPlace"
 type NumberKey = "lcValue" | "tolerancePercent" | "btbLimitPercent"
 type DayKey = "lcDate" | "expiryDate" | "lastShipmentDate"
 type LookupKey = "paymentTerm" | "deliveryTerm" | "shipMode" | "portOfLoading" | "portOfDischarge"
@@ -151,6 +154,7 @@ type LookupKey = "paymentTerm" | "deliveryTerm" | "shipMode" | "portOfLoading" |
 export function ExportLcFormDialog({
   open,
   mode,
+  bankLoader,
   readOnly,
   loading,
   submitting,
@@ -450,9 +454,9 @@ export function ExportLcFormDialog({
                       {dayField("expiryDate", "Expiry Date")}
                       {textField("expiryPlace", "Expiry Place", 100)}
                       {numberField("btbLimitPercent", "BTB Limit %")}
-                      {textField("issuingBank", "Issuing Bank", 200)}
-                      {textField("advisingBank", "Advising Bank", 200)}
-                      {textField("lienBank", "Lien Bank", 200)}
+                      <BankPickerField label="Issuing Bank" value={values.issuingBank} onValueChange={(option) => update("issuingBank", option)} loadItems={bankLoader} readOnly={readOnly} readOnlyClassName={READ_ONLY_FIELD_CLASS} />
+                      <BankPickerField label="Advising Bank" value={values.advisingBank} onValueChange={(option) => update("advisingBank", option)} loadItems={bankLoader} readOnly={readOnly} readOnlyClassName={READ_ONLY_FIELD_CLASS} />
+                      <BankPickerField label="Lien Bank" value={values.lienBank} onValueChange={(option) => update("lienBank", option)} loadItems={bankLoader} readOnly={readOnly} readOnlyClassName={READ_ONLY_FIELD_CLASS} />
                       {info && info.status !== "DRAFT" ? (
                         <ReadOnlyField
                           label={info.status === "CANCELLED" ? "Cancelled On" : info.status === "CLOSED" ? "Closed On" : "Opened On"}

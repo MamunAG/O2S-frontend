@@ -3,7 +3,7 @@
 import type { Dispatch, SetStateAction } from "react"
 import { Plus, Trash2 } from "lucide-react"
 
-import { AppCombobox } from "@/components/app-combobox"
+import { AppCombobox, type AppComboboxLoadParams, type AppComboboxLoadResult, type AppComboboxOption } from "@/components/app-combobox"
 import { AppDatePicker } from "@/components/app-date-picker"
 import {
   APP_FORM_SECTION_BUTTON_CLASS,
@@ -55,6 +55,7 @@ import {
   type CommissionReceiptFormInfo,
   type CommissionReceiptFormValues,
 } from "../commission.types"
+import { BankPickerField } from "@/features/merchandising/banks/component/bank-picker-field"
 import type { CommissionReceiptFilterLoaders } from "./commission-receipt-filters"
 
 const LINES_GRID_ID = "commission-receipt-lines"
@@ -62,6 +63,7 @@ const LINES_GRID_ID = "commission-receipt-lines"
 export function CommissionReceiptFormDialog({
   open,
   mode,
+  bankLoader,
   readOnly,
   loading,
   submitting,
@@ -78,6 +80,8 @@ export function CommissionReceiptFormDialog({
 }: {
   open: boolean
   mode: "create" | "edit"
+  /** The bank pickers: the organization's active banks. */
+  bankLoader: (params: AppComboboxLoadParams) => Promise<AppComboboxLoadResult<AppComboboxOption>>
   readOnly: boolean
   loading: boolean
   submitting: boolean
@@ -137,7 +141,7 @@ export function CommissionReceiptFormDialog({
     )
   }
 
-  function textField(key: "bankName" | "reference", label: string, maxLength: number) {
+  function textField(key: "reference", label: string, maxLength: number) {
     return (
       <div className={FIELD_CLASS}>
         <FieldLabel>{label}</FieldLabel>
@@ -235,7 +239,7 @@ export function CommissionReceiptFormDialog({
             ? partyField("buyer", "Buyer", "/merchandising/masters/buyers", loaders.buyer)
             : partyField("supplier", "Factory (Supplier)", "/app-config/data/suppliers", loaders.supplier)}
           {partyField("currency", "Currency", "/app-config/data/currencies", loaders.currency)}
-          {textField("bankName", "Bank", 200)}
+          <BankPickerField label="Bank" value={values.bank} onValueChange={(option) => update("bank", option)} loadItems={bankLoader} readOnly={readOnly} readOnlyClassName={READ_ONLY_FIELD_CLASS} />
           {textField("reference", "Reference", 100)}
           <ReadOnlyField label="Total Received" value={moneyIn(code, total)} />
         </CardContent>

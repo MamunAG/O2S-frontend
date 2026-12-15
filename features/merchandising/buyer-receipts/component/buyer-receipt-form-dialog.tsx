@@ -3,7 +3,7 @@
 import { useMemo, type Dispatch, type SetStateAction } from "react"
 import { Plus, Trash2 } from "lucide-react"
 
-import { AppCombobox, type AppComboboxLoadParams } from "@/components/app-combobox"
+import { AppCombobox, type AppComboboxLoadParams, type AppComboboxLoadResult, type AppComboboxOption } from "@/components/app-combobox"
 import { AppDatePicker } from "@/components/app-date-picker"
 import {
   APP_FORM_SECTION_BUTTON_CLASS,
@@ -50,6 +50,7 @@ import {
   type BuyerReceiptFormValues,
   type ReceiptLineValues,
 } from "../buyer-receipt.types"
+import { BankPickerField } from "@/features/merchandising/banks/component/bank-picker-field"
 import type { BuyerReceiptOptionLoader } from "./buyer-receipt-filters"
 
 const LINES_GRID_ID = "buyer-receipt-lines"
@@ -58,6 +59,7 @@ const NO_ITEMS: BuyerReceiptOptionLoader = async () => ({ items: [], hasNextPage
 export function BuyerReceiptFormDialog({
   open,
   mode,
+  bankLoader,
   readOnly,
   loading,
   submitting,
@@ -75,6 +77,8 @@ export function BuyerReceiptFormDialog({
 }: {
   open: boolean
   mode: "create" | "edit"
+  /** The bank pickers: the organization's active banks. */
+  bankLoader: (params: AppComboboxLoadParams) => Promise<AppComboboxLoadResult<AppComboboxOption>>
   readOnly: boolean
   loading: boolean
   submitting: boolean
@@ -141,7 +145,7 @@ export function BuyerReceiptFormDialog({
     )
   }
 
-  function textField(key: "bankName" | "reference", label: string, maxLength: number) {
+  function textField(key: "reference", label: string, maxLength: number) {
     return (
       <div className={FIELD_CLASS}>
         <FieldLabel>{label}</FieldLabel>
@@ -221,7 +225,7 @@ export function BuyerReceiptFormDialog({
           </div>
           {partyField("buyer", "Buyer", "/merchandising/masters/buyers", loaders.buyer)}
           {partyField("currency", "Currency", "/app-config/data/currencies", loaders.currency)}
-          {textField("bankName", "Bank", 200)}
+          <BankPickerField label="Bank" value={values.bank} onValueChange={(option) => update("bank", option)} loadItems={bankLoader} readOnly={readOnly} readOnlyClassName={READ_ONLY_FIELD_CLASS} />
           {textField("reference", "Reference", 100)}
           <div className={FIELD_CLASS}>
             <FieldLabel>Bank Charges</FieldLabel>

@@ -761,6 +761,18 @@ export const MODULE_NAVIGATION: ModuleNavigationItem[] = [
           },
         ],
       },
+      {
+        label: "Masters",
+        description: "The banks the L/Cs, invoices and payments pick.",
+        items: [
+          {
+            label: "Banks",
+            href: "/commercial/masters/banks",
+            // The page and its API check the O2S menu "Bank" (BankEndpoints.menuName).
+            permissionMenuName: "Bank",
+          },
+        ],
+      },
     ],
   },
   {

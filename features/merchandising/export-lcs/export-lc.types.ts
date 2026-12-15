@@ -153,9 +153,15 @@ export type ExportLcRecord = {
   expiryDate?: string | null
   expiryPlace?: string | null
   lastShipmentDate?: string | null
-  issuingBank?: string | null
-  advisingBank?: string | null
-  lienBank?: string | null
+  /** A bank of the Bank screen; the name is display only. */
+  issuingBankId?: string | null
+  issuingBankName?: string | null
+  /** A bank of the Bank screen; the name is display only. */
+  advisingBankId?: string | null
+  advisingBankName?: string | null
+  /** A bank of the Bank screen; the name is display only. */
+  lienBankId?: string | null
+  lienBankName?: string | null
   paymentTermId?: string | null
   paymentTermName?: string | null
   deliveryTermId?: string | null
@@ -276,9 +282,9 @@ export type ExportLcFormValues = {
   expiryPlace: string
   lastShipmentDate: string
   btbLimitPercent: string
-  issuingBank: string
-  advisingBank: string
-  lienBank: string
+  issuingBank: AppComboboxOption | null
+  advisingBank: AppComboboxOption | null
+  lienBank: AppComboboxOption | null
   paymentTerm: AppComboboxOption | null
   deliveryTerm: AppComboboxOption | null
   shipMode: AppComboboxOption | null
@@ -374,9 +380,9 @@ export function emptyFormValues(): ExportLcFormValues {
     expiryPlace: "",
     lastShipmentDate: "",
     btbLimitPercent: "75",
-    issuingBank: "",
-    advisingBank: "",
-    lienBank: "",
+    issuingBank: null,
+    advisingBank: null,
+    lienBank: null,
     paymentTerm: null,
     deliveryTerm: null,
     shipMode: null,
@@ -425,9 +431,9 @@ export function recordToFormValues(record: ExportLcRecord): ExportLcFormValues {
     expiryPlace: record.expiryPlace ?? "",
     lastShipmentDate: dayOf(record.lastShipmentDate),
     btbLimitPercent: numberText(record.btbLimitPercent),
-    issuingBank: record.issuingBank ?? "",
-    advisingBank: record.advisingBank ?? "",
-    lienBank: record.lienBank ?? "",
+    issuingBank: option(record.issuingBankId, record.issuingBankName),
+    advisingBank: option(record.advisingBankId, record.advisingBankName),
+    lienBank: option(record.lienBankId, record.lienBankName),
     paymentTerm: option(record.paymentTermId, record.paymentTermName),
     deliveryTerm: option(record.deliveryTermId, record.deliveryTermName),
     shipMode: option(record.shipModeId, record.shipModeName),
@@ -525,9 +531,9 @@ export function buildExportLcPayload(values: ExportLcFormValues, amending: boole
     expiryPlace: optional(values.expiryPlace),
     lastShipmentDate: values.lastShipmentDate || null,
     btbLimitPercent: known(parseNumber(values.btbLimitPercent)) ?? 0,
-    issuingBank: optional(values.issuingBank),
-    advisingBank: optional(values.advisingBank),
-    lienBank: optional(values.lienBank),
+    issuingBankId: values.issuingBank?.value ?? null,
+    advisingBankId: values.advisingBank?.value ?? null,
+    lienBankId: values.lienBank?.value ?? null,
     paymentTermId: values.paymentTerm?.value ?? null,
     deliveryTermId: values.deliveryTerm?.value ?? null,
     shipModeId: values.shipMode?.value ?? null,

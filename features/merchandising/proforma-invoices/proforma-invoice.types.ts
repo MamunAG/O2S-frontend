@@ -51,7 +51,9 @@ export type ProformaInvoiceRecord = {
   portOfLoadingId?: string | null
   portOfLoadingName?: string | null
   hsCode?: string | null
-  beneficiaryBank?: string | null
+  /** A bank of the Bank screen; the name is display only. */
+  beneficiaryBankId?: string | null
+  beneficiaryBankName?: string | null
   remarks?: string | null
   totalQuantity: number
   totalAmount: number
@@ -134,7 +136,7 @@ export type ProformaInvoiceFormValues = {
   shipMode: AppComboboxOption | null
   portOfLoading: AppComboboxOption | null
   hsCode: string
-  beneficiaryBank: string
+  beneficiaryBank: AppComboboxOption | null
   remarks: string
   lines: PiLineValues[]
 }
@@ -193,7 +195,7 @@ export function emptyFormValues(): ProformaInvoiceFormValues {
     shipMode: null,
     portOfLoading: null,
     hsCode: "",
-    beneficiaryBank: "",
+    beneficiaryBank: null,
     remarks: "",
     lines: [],
   }
@@ -231,7 +233,7 @@ export function recordToFormValues(record: ProformaInvoiceRecord): ProformaInvoi
     shipMode: option(record.shipModeId, record.shipModeName),
     portOfLoading: option(record.portOfLoadingId, record.portOfLoadingName),
     hsCode: record.hsCode ?? "",
-    beneficiaryBank: record.beneficiaryBank ?? "",
+    beneficiaryBank: option(record.beneficiaryBankId, record.beneficiaryBankName),
     remarks: record.remarks ?? "",
     lines: (record.details ?? []).map((line) => ({
       key: line.workOrderDetailId,
@@ -302,7 +304,7 @@ export function buildProformaInvoicePayload(values: ProformaInvoiceFormValues) {
     shipModeId: values.shipMode?.value ?? null,
     portOfLoadingId: values.portOfLoading?.value ?? null,
     hsCode: optional(values.hsCode),
-    beneficiaryBank: optional(values.beneficiaryBank),
+    beneficiaryBankId: values.beneficiaryBank?.value ?? null,
     remarks: optional(values.remarks),
     details: values.lines.map((line) => ({
       workOrderDetailId: line.workOrderDetailId,

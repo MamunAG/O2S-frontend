@@ -3,7 +3,7 @@
 import type { Dispatch, SetStateAction } from "react"
 import { Plus, Trash2 } from "lucide-react"
 
-import { AppCombobox, type AppComboboxOption } from "@/components/app-combobox"
+import { AppCombobox, type AppComboboxOption, type AppComboboxLoadParams, type AppComboboxLoadResult } from "@/components/app-combobox"
 import { AppDatePicker } from "@/components/app-date-picker"
 import {
   APP_FORM_SECTION_BUTTON_CLASS,
@@ -55,6 +55,7 @@ import {
   type SupplierPaymentFormInfo,
   type SupplierPaymentFormValues,
 } from "../supplier-payment.types"
+import { BankPickerField } from "@/features/merchandising/banks/component/bank-picker-field"
 import type { SupplierPaymentOptionLoader } from "./supplier-payment-filters"
 
 const LINES_GRID_ID = "supplier-payment-lines"
@@ -65,6 +66,7 @@ export type BtbComboboxOption = AppComboboxOption & { currencyId?: string; curre
 export function SupplierPaymentFormDialog({
   open,
   mode,
+  bankLoader,
   readOnly,
   loading,
   submitting,
@@ -81,6 +83,8 @@ export function SupplierPaymentFormDialog({
 }: {
   open: boolean
   mode: "create" | "edit"
+  /** The bank pickers: the organization's active banks. */
+  bankLoader: (params: AppComboboxLoadParams) => Promise<AppComboboxLoadResult<AppComboboxOption>>
   readOnly: boolean
   loading: boolean
   submitting: boolean
@@ -111,7 +115,7 @@ export function SupplierPaymentFormDialog({
     return <p className={READ_ONLY_FIELD_CLASS} title={value}>{value || "-"}</p>
   }
 
-  function textField(key: "bankName" | "reference", label: string, maxLength: number) {
+  function textField(key: "reference", label: string, maxLength: number) {
     return (
       <div className={FIELD_CLASS}>
         <FieldLabel>{label}</FieldLabel>
@@ -290,7 +294,7 @@ export function SupplierPaymentFormDialog({
               />
             )}
           </div>
-          {textField("bankName", "Bank", 200)}
+          <BankPickerField label="Bank" value={values.bank} onValueChange={(option) => update("bank", option)} loadItems={bankLoader} readOnly={readOnly} readOnlyClassName={READ_ONLY_FIELD_CLASS} />
           {textField("reference", "Reference", 100)}
           <ReadOnlyField label="Total Paid" value={moneyIn(code, total)} />
         </CardContent>

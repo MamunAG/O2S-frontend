@@ -3,7 +3,7 @@
 import type { ReactNode } from "react"
 import { Ban, CircleCheck, FileLock2, FileText, Loader2, Plus, RotateCcw, Trash2 } from "lucide-react"
 
-import { AppCombobox, type AppComboboxOption } from "@/components/app-combobox"
+import { AppCombobox, type AppComboboxOption, type AppComboboxLoadParams, type AppComboboxLoadResult } from "@/components/app-combobox"
 import { AppDatePicker } from "@/components/app-date-picker"
 import { DocumentNumberFormatPopover } from "@/components/app-document-number-format"
 import {
@@ -41,6 +41,7 @@ import {
   type BackToBackLcFormValues,
   type BtbLimit,
 } from "../back-to-back-lc.types"
+import { BankPickerField } from "@/features/merchandising/banks/component/bank-picker-field"
 import type { BackToBackLcOptionLoader } from "./back-to-back-lc-filters"
 
 type ValuesUpdate = BackToBackLcFormValues | ((current: BackToBackLcFormValues) => BackToBackLcFormValues)
@@ -63,6 +64,8 @@ export type BackToBackLcFormDialogProps = {
   open: boolean
   mode: "create" | "edit"
   /** A closed / cancelled L/C, or a user without Update: everything is text, no Save. */
+  /** The bank pickers: the organization's active banks. */
+  bankLoader: (params: AppComboboxLoadParams) => Promise<AppComboboxLoadResult<AppComboboxOption>>
   readOnly: boolean
   loading: boolean
   submitting: boolean
@@ -137,13 +140,14 @@ function Figure({ label, value, tone }: { label: string; value: string; tone?: "
   )
 }
 
-type TextKey = "lcNo" | "issuingBank" | "advisingBank"
+type TextKey = "lcNo"
 type NumberKey = "tolerancePercent" | "tenorDays"
 type DayKey = "applicationDate" | "lcDate" | "expiryDate" | "lastShipmentDate"
 
 export function BackToBackLcFormDialog({
   open,
   mode,
+  bankLoader,
   readOnly,
   loading,
   submitting,
@@ -410,8 +414,8 @@ export function BackToBackLcFormDialog({
                       {numberField("tenorDays", "Tenor (days, 0 = at sight)")}
                       {dayField("lastShipmentDate", "Last Shipment Date")}
                       {dayField("expiryDate", "Expiry Date")}
-                      {textField("issuingBank", "Issuing Bank", 200)}
-                      {textField("advisingBank", "Advising Bank", 200)}
+                      <BankPickerField label="Issuing Bank" value={values.issuingBank} onValueChange={(option) => update("issuingBank", option)} loadItems={bankLoader} readOnly={readOnly} readOnlyClassName={READ_ONLY_FIELD_CLASS} />
+                      <BankPickerField label="Advising Bank" value={values.advisingBank} onValueChange={(option) => update("advisingBank", option)} loadItems={bankLoader} readOnly={readOnly} readOnlyClassName={READ_ONLY_FIELD_CLASS} />
                       {info && info.status !== "DRAFT" ? (
                         <ReadOnlyField
                           label={info.status === "CANCELLED" ? "Cancelled On" : info.status === "CLOSED" ? "Closed On" : "Opened On"}

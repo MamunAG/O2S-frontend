@@ -62,8 +62,12 @@ export type BackToBackLcRecord = {
   tenorDays: number
   expiryDate?: string | null
   lastShipmentDate?: string | null
-  issuingBank?: string | null
-  advisingBank?: string | null
+  /** A bank of the Bank screen; the name is display only. */
+  issuingBankId?: string | null
+  issuingBankName?: string | null
+  /** A bank of the Bank screen; the name is display only. */
+  advisingBankId?: string | null
+  advisingBankName?: string | null
   remarks?: string | null
   status?: BackToBackLcStatus | null
   openedDate?: string | null
@@ -150,8 +154,8 @@ export type BackToBackLcFormValues = {
   tenorDays: string
   expiryDate: string
   lastShipmentDate: string
-  issuingBank: string
-  advisingBank: string
+  issuingBank: AppComboboxOption | null
+  advisingBank: AppComboboxOption | null
   remarks: string
   pis: BtbPiValues[]
 } & LcAmendmentFormFields
@@ -203,8 +207,8 @@ export function emptyFormValues(): BackToBackLcFormValues {
     tenorDays: "",
     expiryDate: "",
     lastShipmentDate: "",
-    issuingBank: "",
-    advisingBank: "",
+    issuingBank: null,
+    advisingBank: null,
     remarks: "",
     ...emptyAmendmentFields(),
     pis: [],
@@ -235,8 +239,8 @@ export function recordToFormValues(record: BackToBackLcRecord): BackToBackLcForm
     tenorDays: record.tenorDays ? String(record.tenorDays) : "",
     expiryDate: dayOf(record.expiryDate),
     lastShipmentDate: dayOf(record.lastShipmentDate),
-    issuingBank: record.issuingBank ?? "",
-    advisingBank: record.advisingBank ?? "",
+    issuingBank: option(record.issuingBankId, record.issuingBankName),
+    advisingBank: option(record.advisingBankId, record.advisingBankName),
     remarks: record.remarks ?? "",
     ...emptyAmendmentFields(),
     pis: (record.details ?? []).map((pi) => ({
@@ -322,8 +326,8 @@ export function buildBackToBackLcPayload(values: BackToBackLcFormValues, amendin
     tenorDays: known(parseNumber(values.tenorDays)) ?? 0,
     expiryDate: values.expiryDate || null,
     lastShipmentDate: values.lastShipmentDate || null,
-    issuingBank: optional(values.issuingBank),
-    advisingBank: optional(values.advisingBank),
+    issuingBankId: values.issuingBank?.value ?? null,
+    advisingBankId: values.advisingBank?.value ?? null,
     remarks: optional(values.remarks),
     ...amendmentPayload(values, amending),
     details: values.pis.map((pi) => ({ proformaInvoiceId: pi.key })),
