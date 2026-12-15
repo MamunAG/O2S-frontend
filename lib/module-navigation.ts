@@ -384,6 +384,12 @@ export const MODULE_NAVIGATION: ModuleNavigationItem[] = [
                 permissionMenuName: "Buyer Setup",
               },
               {
+                label: "Merchandiser Teams",
+                href: "/merchandising/masters/merchandiser-teams",
+                // The page and its API check the O2S menu "Merchandiser Team" (MerchandiserTeamEndpoints.menuName).
+                permissionMenuName: "Merchandiser Team",
+              },
+              {
                 label: "Brand Setup",
                 href: "/merchandising/masters/brands",
                 permissionMenuName: "Brand Setup",

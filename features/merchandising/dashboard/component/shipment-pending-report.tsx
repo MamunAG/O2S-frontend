@@ -27,6 +27,7 @@ import { CELL_CLASS, FigureTile, pageSummaryOf, ReportFrame, rightHeader, TwoLin
 const KEYS: Array<keyof DashboardFilterValues> = [
   "factoryId",
   "buyerId",
+  "merchandiserTeamId",
   "seasonId",
   "jobNo",
   "fromDeliveryDate",
@@ -141,7 +142,7 @@ export function ShipmentPendingReport({ ctx, header, filters, onFiltersChange, o
       filters={
         <DashboardFilters
           idPrefix="shipmentPending"
-          fields={["factoryId", "buyerId", "seasonId", "jobNo", "deliveryDates", "dueBucket", "unplannedOnly"]}
+          fields={["factoryId", "buyerId", "merchandiserTeamId", "seasonId", "jobNo", "deliveryDates", "dueBucket", "unplannedOnly"]}
           filters={filters}
           loaders={loaders}
           picked={picked}

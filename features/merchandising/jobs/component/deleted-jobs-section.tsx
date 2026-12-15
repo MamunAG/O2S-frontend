@@ -24,7 +24,7 @@ import {
   type JobRecord,
   type PaginationMeta,
 } from "../job.types"
-import { getBuyerLabel, getFactoryLabel, getPoLabel } from "./active-jobs-section"
+import { BuyerCell, getBuyerLabel, getFactoryLabel, getPoLabel } from "./active-jobs-section"
 import { JobFilters, type JobOptionLoader } from "./job-filters"
 
 export type DeletedJobActionMode = "restore" | "permanent"
@@ -41,6 +41,7 @@ type DeletedJobsSectionProps = {
   loadBuyerOptions: JobOptionLoader
   loadEmployeeOptions: JobOptionLoader
   loadSeasonOptions: JobOptionLoader
+  loadTeamOptions: JobOptionLoader
   onFilterChange: (next: JobFilterValues) => void
   onPageChange: (nextPage: number) => void
   onLimitChange: (nextPageSize: number) => void
@@ -107,6 +108,7 @@ export function DeletedJobsSection({
   loadBuyerOptions,
   loadEmployeeOptions,
   loadSeasonOptions,
+  loadTeamOptions,
   onFilterChange,
   onPageChange,
   onLimitChange,
@@ -141,7 +143,7 @@ export function DeletedJobsSection({
     {
       id: "buyer",
       header: "Buyer",
-      cell: ({ row }) => <span className="text-xs font-medium text-slate-700 dark:text-slate-200">{getBuyerLabel(row.original)}</span>,
+      cell: ({ row }) => <BuyerCell job={row.original} />,
     },
     {
       id: "details",
@@ -231,6 +233,7 @@ export function DeletedJobsSection({
           loadBuyerOptions={loadBuyerOptions}
           loadEmployeeOptions={loadEmployeeOptions}
           loadSeasonOptions={loadSeasonOptions}
+          loadTeamOptions={loadTeamOptions}
           onFilterChange={onFilterChange}
           onReset={() => {
             onFilterChange(EMPTY_FILTERS)

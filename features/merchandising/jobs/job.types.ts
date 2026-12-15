@@ -147,6 +147,9 @@ export type JobRecord = {
   buyer?: BuyerSummary | null
   merchandiserId?: string | null
   merchandiser?: EmployeeSummary | null
+  /** M-20: the merchandiser team of the job's buyer (read only). */
+  merchandiserTeamId?: string | null
+  merchandiserTeamName?: string | null
   ordertype?: OrderType | null
   totalPoQty?: number | null
   poReceiveDate?: string | null
@@ -190,6 +193,8 @@ export type JobFilterValues = {
   merchandiserId: string
   /** M-19: jobs with a line of this season. */
   seasonId: string
+  /** M-20: jobs whose buyer is on this merchandiser team. */
+  merchandiserTeamId: string
   ordertype: string
   pono: string
   isActive: string
@@ -416,6 +421,7 @@ export const EMPTY_FILTERS: JobFilterValues = {
   buyerId: "",
   merchandiserId: "",
   seasonId: "",
+  merchandiserTeamId: "",
   ordertype: "",
   pono: "",
   isActive: "",

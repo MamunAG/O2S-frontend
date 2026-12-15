@@ -23,6 +23,7 @@ export type { ApiContext } from "@/features/merchandising/gmt-costing/gmt-costin
 export { loadBuyerOptions, loadSupplierOptions, saveBlob } from "@/features/merchandising/gmt-costing/gmt-costing.api"
 export { loadFactoryOptions } from "@/features/merchandising/gmt-budget/gmt-budget.api"
 export { loadSeasonOptions } from "@/features/merchandising/buyer-enquiries/buyer-enquiry.api"
+export { loadMerchandiserTeamOptions } from "@/features/merchandising/merchandiser-teams/merchandiser-team.api"
 
 const ROOT = "/merchandising/dashboard"
 

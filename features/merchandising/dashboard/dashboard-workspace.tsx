@@ -14,7 +14,7 @@ import { endSession, parseStoredAuthUser } from "@/lib/auth-session"
 import { readSelectedOrganizationId, SELECTED_ORGANIZATION_CHANGED_EVENT } from "@/lib/organization-selection"
 import { cn } from "@/lib/utils"
 
-import { loadBuyerOptions, loadFactoryOptions, loadSeasonOptions, loadSupplierOptions, type ApiContext } from "./dashboard.api"
+import { loadBuyerOptions, loadFactoryOptions, loadMerchandiserTeamOptions, loadSeasonOptions, loadSupplierOptions, type ApiContext } from "./dashboard.api"
 import { EMPTY_DASHBOARD_FILTERS, type DashboardFilterValues } from "./dashboard.types"
 import type { DashboardLoaders, DashboardLookupKey, DashboardPicked } from "./component/dashboard-filters"
 import type { DashboardTab } from "./component/dashboard-overview"
@@ -145,6 +145,7 @@ export function MerchandisingDashboardWorkspace({ apiUrl }: { apiUrl: string }) 
     () => ({
       factory: (p) => loadFactoryOptions(ctx, p),
       buyer: (p) => loadBuyerOptions(ctx, p),
+      team: (p) => loadMerchandiserTeamOptions(ctx, p),
       season: (p) => loadSeasonOptions(ctx, p),
       supplier: (p) => loadSupplierOptions(ctx, p),
     }),
@@ -162,10 +163,15 @@ export function MerchandisingDashboardWorkspace({ apiUrl }: { apiUrl: string }) 
         const overview = current.overview
         const carried =
           next === "sample-status"
-            ? { buyerId: overview.buyerId }
+            ? { buyerId: overview.buyerId, merchandiserTeamId: overview.merchandiserTeamId }
             : next === "tna-delay"
-              ? { factoryId: overview.factoryId, buyerId: overview.buyerId }
-              : { factoryId: overview.factoryId, buyerId: overview.buyerId, seasonId: overview.seasonId }
+              ? { factoryId: overview.factoryId, buyerId: overview.buyerId, merchandiserTeamId: overview.merchandiserTeamId }
+              : {
+                  factoryId: overview.factoryId,
+                  buyerId: overview.buyerId,
+                  merchandiserTeamId: overview.merchandiserTeamId,
+                  seasonId: overview.seasonId,
+                }
         return { ...current, [next]: { ...EMPTY_DASHBOARD_FILTERS, ...carried, ...patch } }
       })
       setTab(next)
