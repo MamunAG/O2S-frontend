@@ -1,47 +1,58 @@
 "use client"
 
-import { useMemo } from "react"
-import { Badge } from "@/components/ui/badge"
-import { HrRecordsSection } from "../../shared/hr-records-section"
-import type { RosterRecord } from "../../operations/operations.types"
+import { formatAuditDateTime } from "@/components/app-audit-columns"
+import type { HrPaginationMeta } from "../../shared/hr.types"
+import { HrRecordsSection, type HrDisplayColumn } from "../../shared/hr-records-section"
+import { HrRowActions } from "../../shared/hr-row-actions"
+import type { RosterRow } from "../roster.types"
+import { rosterColumns } from "./active-rosters-section"
 
-export function DeletedRostersSection() {
-  const columns = useMemo(
-    () => [
-      {
-        id: "employee",
-        header: "Employee",
-        render: (item: RosterRecord) => <span>{item.employeeId}</span>,
-      },
-      {
-        id: "period",
-        header: "Period",
-        render: (item: RosterRecord) => (
-          <span>
-            {item.effectiveFrom} – {item.effectiveTo || "Open ended"}
-          </span>
-        ),
-      },
-      {
-        id: "status",
-        header: "Status",
-        render: () => (
-          <Badge variant="destructive" className="rounded-full">
-            Deleted
-          </Badge>
-        ),
-      },
-    ],
-    []
-  )
+export function DeletedRostersSection({
+  data,
+  meta,
+  loading,
+  page,
+  onPageChange,
+  onRestore,
+  onDeletePermanently,
+}: {
+  data: RosterRow[]
+  meta: HrPaginationMeta | null
+  loading: boolean
+  page: number
+  onPageChange: (page: number) => void
+  onRestore: (row: RosterRow) => void
+  onDeletePermanently: (row: RosterRow) => void
+}) {
+  const columns: HrDisplayColumn<RosterRow>[] = [
+    ...rosterColumns(),
+    { id: "deletedAt", header: "Deleted At", render: (row) => <span className="text-xs">{formatAuditDateTime(row.deletedDate)}</span> },
+    {
+      id: "actions",
+      header: "Actions",
+      render: (row) => (
+        <HrRowActions
+          actions={[
+            { label: "Restore roster", onSelect: () => onRestore(row) },
+            { label: "Delete permanently", onSelect: () => onDeletePermanently(row), destructive: true, separated: true },
+          ]}
+        />
+      ),
+    },
+  ]
   return (
     <HrRecordsSection
+      kind="secondary"
       title="Deleted roster assignments"
-      description="The roster API is append-only and does not expose list, delete, or restore operations."
-      data={[]}
+      count={meta?.total}
+      data={data}
+      loading={loading}
       columns={columns}
-      getRowId={(item) => item.id}
-      emptyMessage="No deleted roster assignments are available."
+      getRowId={(row) => row.id}
+      page={page}
+      totalPages={meta?.totalPages ?? 1}
+      onPageChange={onPageChange}
+      emptyMessage="No deleted roster assignments."
     />
   )
 }

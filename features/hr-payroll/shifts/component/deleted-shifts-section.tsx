@@ -1,54 +1,62 @@
 "use client"
 
-import { useMemo } from "react"
-import { Badge } from "@/components/ui/badge"
-import { HrRecordsSection } from "../../shared/hr-records-section"
+import { formatAuditDateTime } from "@/components/app-audit-columns"
+import type { HrPaginationMeta } from "../../shared/hr.types"
+import { HrRecordsSection, type HrDisplayColumn } from "../../shared/hr-records-section"
+import { HrRowActions } from "../../shared/hr-row-actions"
 import type { ShiftRecord } from "../../operations/operations.types"
+import { shiftColumns } from "./active-shifts-section"
 
-export function DeletedShiftsSection({ data }: { data: ShiftRecord[] }) {
-  const columns = useMemo(
-    () => [
-      {
-        id: "shift",
-        header: "Shift",
-        render: (item: ShiftRecord) => (
-          <div>
-            <p className="font-semibold">{item.name}</p>
-            <p className="font-mono text-xs text-muted-foreground">
-              {item.code}
-            </p>
-          </div>
-        ),
-      },
-      {
-        id: "hours",
-        header: "Hours",
-        render: (item: ShiftRecord) => (
-          <span className="text-xs">
-            {item.startTime} – {item.endTime}
-          </span>
-        ),
-      },
-      {
-        id: "status",
-        header: "Status",
-        render: () => (
-          <Badge variant="outline" className="rounded-full">
-            Inactive
-          </Badge>
-        ),
-      },
-    ],
-    []
-  )
+export function DeletedShiftsSection({
+  data,
+  meta,
+  loading,
+  page,
+  onPageChange,
+  onRestore,
+  onDeletePermanently,
+}: {
+  data: ShiftRecord[]
+  meta: HrPaginationMeta | null
+  loading: boolean
+  page: number
+  onPageChange: (page: number) => void
+  onRestore: (record: ShiftRecord) => void
+  onDeletePermanently: (record: ShiftRecord) => void
+}) {
+  const columns: HrDisplayColumn<ShiftRecord & { deletedDate?: string | null }>[] = [
+    ...shiftColumns(),
+    {
+      id: "deletedAt",
+      header: "Deleted At",
+      render: (item) => <span className="text-xs">{formatAuditDateTime(item.deletedDate)}</span>,
+    },
+    {
+      id: "actions",
+      header: "Actions",
+      render: (item) => (
+        <HrRowActions
+          actions={[
+            { label: "Restore shift", onSelect: () => onRestore(item) },
+            { label: "Delete permanently", onSelect: () => onDeletePermanently(item), destructive: true, separated: true },
+          ]}
+        />
+      ),
+    },
+  ]
   return (
     <HrRecordsSection
-      title="Inactive shifts"
-      description="The shift API retains configurations and does not expose soft-delete or restore operations."
-      data={data.filter((item) => !item.isActive)}
+      kind="secondary"
+      title="Deleted shifts"
+      count={meta?.total}
+      data={data}
+      loading={loading}
       columns={columns}
       getRowId={(item) => item.id}
-      emptyMessage="No inactive shifts found."
+      page={page}
+      totalPages={meta?.totalPages ?? 1}
+      onPageChange={onPageChange}
+      emptyMessage="No deleted shifts."
     />
   )
 }

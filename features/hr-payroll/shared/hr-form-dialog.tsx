@@ -3,6 +3,7 @@
 import type { ReactNode } from "react"
 import { Loader2, FileText } from "lucide-react"
 
+import { AppDatePicker } from "@/components/app-date-picker"
 import { AppSelect } from "@/components/app-select"
 import { Button } from "@/components/ui/button"
 import {
@@ -18,6 +19,22 @@ import { ScrollArea } from "@/components/ui/scroll-area"
 import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
 import { cn } from "@/lib/utils"
+
+// The HR dialogs' shared look (R16, R25, R30): compact header / footer bars, full-size buttons on a phone only, one
+// width for Cancel and the main button on desktop, a body that scrolls inside a block of the dialog's width.
+export const HR_DIALOG_FORM_CLASS = "flex max-h-[95dvh] flex-col sm:max-h-[calc(100vh-2rem)]"
+export const HR_DIALOG_HEADER_CLASS = "border-b border-slate-200/70 py-1 pr-10 pl-6 dark:border-white/10"
+export const HR_DIALOG_ERROR_CLASS =
+  "mt-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs leading-5 text-red-800 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-200"
+export const HR_DIALOG_FOOTER_CLASS = "border-t border-slate-200/70 px-6 py-2 dark:border-white/10"
+export const HR_CANCEL_BUTTON_CLASS =
+  "h-9 min-w-24 rounded-xl px-4 text-sm sm:h-7 sm:w-20 sm:min-w-0 sm:px-2 sm:text-xs/relaxed"
+export const HR_SAVE_BUTTON_CLASS =
+  "h-9 min-w-28 rounded-xl px-4 text-sm sm:h-7 sm:w-20 sm:min-w-0 sm:px-2 sm:text-xs/relaxed"
+export const HR_SCROLL_AREA_CLASS = "min-h-0 w-full min-w-0 max-w-full flex-1"
+export const HR_SCROLL_VIEWPORT_CLASS =
+  "overflow-x-hidden [&>div]:!block [&>div]:!w-full [&>div]:!min-w-0 [&>div]:!max-w-full"
+export const HR_FIELD_LABEL_CLASS = "block text-sm font-medium"
 
 export type HrFormValue = string | number | boolean | File | null | undefined
 export type HrFormValues = Record<string, HrFormValue>
@@ -65,11 +82,11 @@ export function HrFormFields({
         <div
           key={field.name}
           className={cn(
-            "flex items-center justify-between gap-4 rounded-xl border bg-slate-50/70 p-4 dark:bg-white/[0.03]",
+            "flex min-w-0 items-center justify-between gap-4 rounded-xl border bg-slate-50/70 px-3 py-2 dark:bg-white/[0.03]",
             field.className
           )}
         >
-          <div>
+          <div className="min-w-0">
             <p className="text-sm font-medium">{field.label}</p>
             {field.description ? (
               <p className="text-xs text-muted-foreground">
@@ -85,8 +102,8 @@ export function HrFormFields({
         </div>
       )
     return (
-      <div key={field.name} className={cn("space-y-2", field.className)}>
-        <label htmlFor={field.name} className="text-sm font-medium">
+      <div key={field.name} className={cn("min-w-0 space-y-0.5", field.className)}>
+        <label htmlFor={field.name} className={HR_FIELD_LABEL_CLASS}>
           {field.label}
           {field.required ? " *" : ""}
         </label>
@@ -102,7 +119,7 @@ export function HrFormFields({
         ) : field.kind === "select" ? (
           <AppSelect
             triggerId={field.name}
-            triggerClassName="h-9 text-sm"
+            triggerClassName="h-7 w-full"
             value={String(value ?? "")}
             onValueChange={(next) => onChange(field.name, next)}
             options={field.options ?? []}
@@ -110,6 +127,16 @@ export function HrFormFields({
               field.placeholder ?? `Select ${field.label.toLowerCase()}`
             }
             disabled={fieldDisabled}
+          />
+        ) : field.kind === "date" ? (
+          <AppDatePicker
+            id={field.name}
+            value={typeof value === "string" ? value : ""}
+            onValueChange={(next) => onChange(field.name, next)}
+            required={field.required}
+            disabled={fieldDisabled}
+            placeholder={field.placeholder}
+            className="h-7 w-full"
           />
         ) : field.kind === "file" ? (
           <Input
@@ -168,6 +195,8 @@ export function HrFormDialog({
   onChange,
   onSubmit,
   children,
+  readOnly,
+  contentClassName,
 }: {
   open: boolean
   title: string
@@ -181,58 +210,57 @@ export function HrFormDialog({
   onChange: (name: string, value: HrFormValue) => void
   onSubmit: () => void
   children?: ReactNode
+  /** View only: fields disabled, Close instead of Cancel, no submit button. */
+  readOnly?: boolean
+  /** Sizing only, for a dialog that holds a grid (e.g. `sm:max-w-5xl`). */
+  contentClassName?: string
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="overflow-hidden p-0 sm:max-w-3xl">
+      <DialogContent className={cn("overflow-hidden p-0 sm:max-w-3xl", contentClassName)}>
         <form
-          className="flex max-h-[95dvh] sm:max-h-[calc(100vh-2rem)] flex-col"
+          className={HR_DIALOG_FORM_CLASS}
           onSubmit={(event) => {
             event.preventDefault()
             onSubmit()
           }}
         >
-          <div className="border-b border-slate-200/70 px-6 pt-6 pb-4 dark:border-white/10">
-            <DialogHeader>
+          <div className={HR_DIALOG_HEADER_CLASS}>
+            <DialogHeader className="gap-0.5">
               <DialogTitle>{title}</DialogTitle>
               <DialogDescription>{description}</DialogDescription>
             </DialogHeader>
-            {error ? (
-              <p className="mt-4 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs leading-5 text-red-800 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-200">
-                {error}
-              </p>
-            ) : null}
+            {error ? <p className={HR_DIALOG_ERROR_CLASS}>{error}</p> : null}
           </div>
-          <ScrollArea className="min-h-0 flex-1">
-            <div className="grid gap-4 px-6 py-5 sm:grid-cols-2">
-              <HrFormFields
-                fields={fields ?? []}
-                values={values}
-                disabled={submitting}
-                onChange={onChange}
-              />
+          <ScrollArea className={HR_SCROLL_AREA_CLASS} viewportClassName={HR_SCROLL_VIEWPORT_CLASS}>
+            <div className="grid gap-x-3 gap-y-2 px-6 py-4 sm:grid-cols-2">
+              <HrFormFields fields={fields ?? []} values={values} disabled={submitting || readOnly} onChange={onChange} />
               {children}
             </div>
           </ScrollArea>
-          <DialogFooter className="border-t border-slate-200/70 px-6 py-4 dark:border-white/10">
-            <Button
-              type="button"
-              variant="outline"
-              className="rounded-xl"
-              disabled={submitting}
-              onClick={() => onOpenChange(false)}
-            >
-              Cancel
-            </Button>
-            <Button type="submit" className="rounded-xl" disabled={submitting}>
-              {submitting ? (
-                <Loader2 className="size-3.5 animate-spin" />
-              ) : (
-                <FileText className="size-3.5" />
+          <div className={HR_DIALOG_FOOTER_CLASS}>
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                className={HR_CANCEL_BUTTON_CLASS}
+                disabled={submitting}
+                onClick={() => onOpenChange(false)}
+              >
+                {readOnly ? "Close" : "Cancel"}
+              </Button>
+              {readOnly ? null : (
+                <Button type="submit" className={HR_SAVE_BUTTON_CLASS} disabled={submitting}>
+                  {submitting ? (
+                    <Loader2 className="size-4 animate-spin sm:size-3.5" />
+                  ) : (
+                    <FileText className="size-4 sm:size-3.5" />
+                  )}
+                  {submitLabel}
+                </Button>
               )}
-              {submitLabel}
-            </Button>
-          </DialogFooter>
+            </DialogFooter>
+          </div>
         </form>
       </DialogContent>
     </Dialog>

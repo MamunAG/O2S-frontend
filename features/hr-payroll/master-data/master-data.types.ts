@@ -31,14 +31,17 @@ export type FieldOption = { label: string; value: string }
 export type MasterDataField = {
   key: string
   label: string
-  kind: "text" | "date" | "number" | "select" | "boolean" | "weekday-multi" | "holidays" | "json" | "policy-rules" | "workflow-levels"
-  description?: string
+  kind: "text" | "number" | "select" | "boolean" | "factory" | "weekday-multi" | "holidays"
+  /** A one-line hint in Bangla (R34). */
+  hint?: string
   placeholder?: string
   options?: FieldOption[]
   min?: number
   max?: number
   step?: number
   defaultValue?: unknown
+  /** The settings check of the API refuses an empty value. */
+  required?: boolean
 }
 
 export type MasterDataConfig = {
@@ -46,7 +49,13 @@ export type MasterDataConfig = {
   apiPath: string
   title: string
   singular: string
+  plural: string
+  /** One Bangla sentence (R13, R34). */
   description: string
+  /** Bangla: what deleting a record keeps or blocks. */
+  deletedNote: string
   permissionMenuName: string
   fields: MasterDataField[]
+  /** The settings shown as list columns, in order. */
+  columns: string[]
 }

@@ -1,9 +1,8 @@
 "use client"
 
 import { useMemo, useState } from "react"
-import { FileText, Loader2, TestTube2, Trash2 } from "lucide-react"
+import { CheckCircle2, FileText, Loader2, TestTube2, Trash2 } from "lucide-react"
 import { AppSelect } from "@/components/app-select"
-import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import {
@@ -16,6 +15,7 @@ import {
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { ScrollArea } from "@/components/ui/scroll-area"
 import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
 import type {
@@ -25,6 +25,17 @@ import type {
   AttendancePullTargetField,
   AttendancePullTestResult,
 } from "../attendance-pull.service"
+import {
+  HR_CANCEL_BUTTON_CLASS,
+  HR_DIALOG_ERROR_CLASS,
+  HR_DIALOG_FOOTER_CLASS,
+  HR_DIALOG_FORM_CLASS,
+  HR_DIALOG_HEADER_CLASS,
+  HR_FIELD_LABEL_CLASS,
+  HR_SAVE_BUTTON_CLASS,
+  HR_SCROLL_AREA_CLASS,
+  HR_SCROLL_VIEWPORT_CLASS,
+} from "../../shared/hr-form-dialog"
 
 export type AttendancePullDraft = {
   name: string
@@ -86,13 +97,13 @@ export function draftFromIntegration(
     source: record.source,
     endpointUrl: record.endpointUrl,
     method: record.method,
-    headersJson: JSON.stringify(record.requestConfig.headers ?? {}, null, 2),
-    queryJson: JSON.stringify(record.requestConfig.query ?? {}, null, 2),
-    bodyJson: JSON.stringify(record.requestConfig.body ?? {}, null, 2),
-    secretLocation: record.requestConfig.secret?.location ?? "HEADER",
-    secretKey: record.requestConfig.secret?.key ?? "X-API-Key",
+    headersJson: JSON.stringify(record.headers ?? {}, null, 2),
+    queryJson: JSON.stringify(record.query ?? {}, null, 2),
+    bodyJson: JSON.stringify(record.body ?? {}, null, 2),
+    secretLocation: record.secret?.location ?? "HEADER",
+    secretKey: record.secret?.key ?? "X-API-Key",
     secretValue: "",
-    secretConfigured: Boolean(record.requestConfig.secret?.configured),
+    secretConfigured: Boolean(record.secret?.configured),
     responseItemsPath: record.responseItemsPath ?? "",
     mappings: record.mappings ?? [],
     directionMapJson: JSON.stringify(record.directionMap ?? {}, null, 2),
@@ -190,6 +201,7 @@ export function AttendancePullIntegrationDialog({
   saving,
   testing,
   error,
+  savedNote,
   onOpenChange,
   onSave,
   onTest,
@@ -200,6 +212,8 @@ export function AttendancePullIntegrationDialog({
   saving: boolean
   testing: boolean
   error: string
+  /** After a save (R32): the dialog stays open on the saved integration with this note. */
+  savedNote?: string
   onOpenChange: (open: boolean) => void
   onSave: (draft: AttendancePullDraft) => void
   onTest: (
@@ -279,26 +293,26 @@ export function AttendancePullIntegrationDialog({
   }
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="h-[95dvh] max-h-[95dvh] w-[calc(100vw-1rem)] max-w-[calc(100vw-1rem)] gap-0 overflow-hidden rounded-xl p-0 sm:top-1/2 sm:left-1/2 sm:h-[calc(100dvh-2rem)] sm:w-[calc(100vw-2rem)] sm:max-w-5xl sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-xl">
-        <div className="flex h-full min-h-0 flex-col">
-          <DialogHeader className="shrink-0 border-b px-4 py-5 pr-12 sm:px-6">
-            <DialogTitle>
-              {integration
-                ? "Edit attendance API integration"
-                : "Add attendance API integration"}
-            </DialogTitle>
-            <DialogDescription>
-              Pull attendance events from a vendor API and map its response to
-              attendance punches.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="min-h-0 flex-1 space-y-6 overflow-x-hidden overflow-y-auto px-4 py-5 sm:px-6">
-            {error || localError ? (
-              <Alert variant="destructive">
-                <AlertDescription>{error || localError}</AlertDescription>
-              </Alert>
+      <DialogContent className="w-[calc(100vw-1rem)] max-w-[calc(100vw-1rem)] gap-0 overflow-hidden rounded-xl p-0 sm:max-w-5xl">
+        <div className={HR_DIALOG_FORM_CLASS}>
+          <div className={HR_DIALOG_HEADER_CLASS}>
+            <DialogHeader className="gap-0.5">
+              <DialogTitle>{integration ? "Edit vendor API" : "Add vendor API"}</DialogTitle>
+              <DialogDescription>
+                ভেন্ডরের API থেকে হাজিরার ইভেন্ট টেনে আনুন এবং তার উত্তরকে পাঞ্চে ম্যাপ করুন।
+              </DialogDescription>
+            </DialogHeader>
+            {error || localError ? <p className={HR_DIALOG_ERROR_CLASS}>{error || localError}</p> : null}
+          </div>
+          <ScrollArea className={HR_SCROLL_AREA_CLASS} viewportClassName={HR_SCROLL_VIEWPORT_CLASS}>
+          <div className="space-y-5 px-6 py-4">
+            {savedNote ? (
+              <p className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-200">
+                <CheckCircle2 className="size-4 shrink-0" />
+                {savedNote}
+              </p>
             ) : null}
-            <section className="space-y-4">
+            <section className="space-y-3">
               <div>
                 <h3 className="font-semibold">Endpoint and schedule</h3>
                 <p className="text-xs text-muted-foreground">
@@ -306,7 +320,7 @@ export function AttendancePullIntegrationDialog({
                   server configuration.
                 </p>
               </div>
-              <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid gap-x-3 gap-y-2 sm:grid-cols-2">
                 <Field label="Integration name" required>
                   <Input
                     value={draft.name}
@@ -346,7 +360,7 @@ export function AttendancePullIntegrationDialog({
                       { value: "GET", label: "GET" },
                       { value: "POST", label: "POST" },
                     ]}
-                    triggerClassName="h-10 rounded-xl px-3 text-sm"
+                    triggerClassName="h-9 text-sm"
                   />
                 </Field>
                 <Field label="Repeat every (minutes)">
@@ -378,7 +392,7 @@ export function AttendancePullIntegrationDialog({
                 </label>
               </div>
             </section>
-            <section className="space-y-4 border-t pt-5">
+            <section className="space-y-3 border-t pt-4">
               <div>
                 <h3 className="font-semibold">Request configuration</h3>
                 <p className="text-xs text-muted-foreground">
@@ -387,7 +401,7 @@ export function AttendancePullIntegrationDialog({
                   {"{{organizationId}}"}.
                 </p>
               </div>
-              <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid gap-x-3 gap-y-2 sm:grid-cols-2">
                 <JsonField
                   label="Headers (JSON object)"
                   value={draft.headersJson}
@@ -420,7 +434,7 @@ export function AttendancePullIntegrationDialog({
                       { value: "QUERY", label: "Request parameter" },
                       { value: "BODY", label: "Request body" },
                     ]}
-                    triggerClassName="h-10 rounded-xl px-3 text-sm"
+                    triggerClassName="h-9 text-sm"
                   />
                 </Field>
                 <Field label="Secret key">
@@ -448,7 +462,7 @@ export function AttendancePullIntegrationDialog({
                 </Field>
               </div>
             </section>
-            <section className="space-y-4 border-t pt-5">
+            <section className="space-y-3 border-t pt-4">
               <div>
                 <h3 className="font-semibold">Response and cursor</h3>
                 <p className="text-xs text-muted-foreground">
@@ -456,7 +470,7 @@ export function AttendancePullIntegrationDialog({
                   whole response is the array.
                 </p>
               </div>
-              <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid gap-x-3 gap-y-2 sm:grid-cols-2">
                 <Field label="Response items path">
                   <Input
                     value={draft.responseItemsPath}
@@ -586,19 +600,18 @@ export function AttendancePullIntegrationDialog({
               ) : null}
             </section>
           </div>
-          <DialogFooter className="shrink-0 border-t px-4 py-3 sm:px-6 sm:py-4">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => onOpenChange(false)}
-            >
-              Cancel
-            </Button>
-            <Button type="button" onClick={save} disabled={saving || testing}>
-              {saving ? <Loader2 className="animate-spin" /> : <FileText />}
-              {integration ? "Save changes" : "Create integration"}
-            </Button>
-          </DialogFooter>
+          </ScrollArea>
+          <div className={HR_DIALOG_FOOTER_CLASS}>
+            <DialogFooter>
+              <Button type="button" variant="outline" className={HR_CANCEL_BUTTON_CLASS} disabled={saving} onClick={() => onOpenChange(false)}>
+                {savedNote ? "Close" : "Cancel"}
+              </Button>
+              <Button type="button" className={HR_SAVE_BUTTON_CLASS} onClick={save} disabled={saving || testing}>
+                {saving ? <Loader2 className="size-4 animate-spin sm:size-3.5" /> : <FileText className="size-4 sm:size-3.5" />}
+                Save
+              </Button>
+            </DialogFooter>
+          </div>
         </div>
       </DialogContent>
     </Dialog>
@@ -617,8 +630,8 @@ function Field({
   children: React.ReactNode
 }) {
   return (
-    <div className={`min-w-0 space-y-1.5 ${className ?? ""}`}>
-      <Label>
+    <div className={`min-w-0 space-y-0.5 ${className ?? ""}`}>
+      <Label className={HR_FIELD_LABEL_CLASS}>
         {label}
         {required ? <span className="text-destructive"> *</span> : null}
       </Label>

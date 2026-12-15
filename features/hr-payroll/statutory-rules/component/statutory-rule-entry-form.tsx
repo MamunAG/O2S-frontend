@@ -1,8 +1,9 @@
 "use client"
 
-import { HrFormDialog, type HrFormValues } from "../../shared/hr-form-dialog"
+import { HrFormDialog, type HrFormValue, type HrFormValues } from "../../shared/hr-form-dialog"
+import type { StatutoryRuleRecord } from "../../operations/operations.types"
 
-export type StatutoryRuleEntryFormValues = HrFormValues & {
+export type StatutoryRuleFormValues = HrFormValues & {
   code: string
   name: string
   jurisdiction: string
@@ -13,34 +14,64 @@ export type StatutoryRuleEntryFormValues = HrFormValues & {
   sourcePublishedAt: string
 }
 
-type Props = {
-  open: boolean
-  values: StatutoryRuleEntryFormValues
-  submitting: boolean
-  error: string
-  onOpenChange: (open: boolean) => void
-  onChange: (name: string, value: StatutoryRuleEntryFormValues[string]) => void
-  onSubmit: () => void
+export const EMPTY_STATUTORY_RULE: StatutoryRuleFormValues = {
+  code: "",
+  name: "",
+  jurisdiction: "BD",
+  effectiveFrom: "",
+  effectiveTo: "",
+  rules: "{}",
+  sourceUrl: "",
+  sourcePublishedAt: "",
 }
 
+export function statutoryRuleValues(record: StatutoryRuleRecord): StatutoryRuleFormValues {
+  return {
+    code: record.code,
+    name: record.name,
+    jurisdiction: record.jurisdiction,
+    effectiveFrom: record.effectiveFrom?.slice(0, 10) ?? "",
+    effectiveTo: record.effectiveTo?.slice(0, 10) ?? "",
+    rules: JSON.stringify(record.rules ?? {}, null, 2),
+    sourceUrl: record.sourceUrl ?? "",
+    sourcePublishedAt: record.sourcePublishedAt?.slice(0, 10) ?? "",
+  }
+}
+
+/** Create a draft pack, or (`viewing`) show a saved one: a pack is never edited, a new version is a new pack. */
 export function StatutoryRuleEntryForm({
   open,
+  viewing,
   values,
   submitting,
   error,
   onOpenChange,
   onChange,
   onSubmit,
-}: Props) {
+}: {
+  open: boolean
+  viewing: StatutoryRuleRecord | null
+  values: StatutoryRuleFormValues
+  submitting: boolean
+  error: string
+  onOpenChange: (open: boolean) => void
+  onChange: (name: string, value: HrFormValue) => void
+  onSubmit: () => void
+}) {
   return (
     <HrFormDialog
       open={open}
-      title="Create statutory rule pack"
-      description="Create a versioned policy pack with source provenance for legal review."
-      values={values}
+      title={viewing ? `${viewing.code} · v${viewing.version}` : "Create statutory rule pack"}
+      description={
+        viewing
+          ? `${viewing.reviewStatus === "APPROVED" ? "অনুমোদিত ও লক করা" : "খসড়া, অনুমোদনের অপেক্ষায়"}। নিয়ম-প্যাক বদলানো যায় না; নতুন সংস্করণের জন্য নতুন প্যাক তৈরি করুন।`
+          : "আইনি যাচাইয়ের জন্য উৎসসহ একটি নতুন সংস্করণের নিয়ম-প্যাক খসড়া হিসেবে তৈরি করুন।"
+      }
+      values={viewing ? statutoryRuleValues(viewing) : values}
+      readOnly={Boolean(viewing)}
       submitting={submitting}
       error={error}
-      submitLabel="Save draft rule pack"
+      submitLabel="Save draft"
       onOpenChange={onOpenChange}
       onChange={onChange}
       onSubmit={onSubmit}
@@ -48,12 +79,7 @@ export function StatutoryRuleEntryForm({
         { name: "code", label: "Code", required: true, placeholder: "BD-2026" },
         { name: "name", label: "Name", required: true },
         { name: "jurisdiction", label: "Jurisdiction", required: true, placeholder: "BD" },
-        {
-          name: "sourceUrl",
-          label: "Source URL",
-          required: true,
-          placeholder: "https://...",
-        },
+        { name: "sourceUrl", label: "Source URL", required: true, placeholder: "https://..." },
         { name: "effectiveFrom", label: "Effective from", kind: "date", required: true },
         { name: "effectiveTo", label: "Effective to", kind: "date" },
         { name: "sourcePublishedAt", label: "Source published", kind: "date" },
@@ -63,12 +89,9 @@ export function StatutoryRuleEntryForm({
           kind: "textarea",
           required: true,
           className: "sm:col-span-2",
-          description: "Enter the verified rule configuration as a JSON object.",
+          description: "যাচাই করা নিয়মের কনফিগারেশন একটি JSON object হিসেবে লিখুন।",
         },
       ]}
     />
   )
 }
-
-export type StatutoryRuleFormValues = StatutoryRuleEntryFormValues
-export const StatutoryRuleFormDialog = StatutoryRuleEntryForm

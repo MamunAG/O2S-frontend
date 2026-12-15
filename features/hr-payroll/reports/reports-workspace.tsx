@@ -1,281 +1,214 @@
 "use client"
 
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useMemo, useState } from "react"
+import { FileDown, Loader2, ReceiptText } from "lucide-react"
 import { toast } from "sonner"
+
+import type { AppComboboxLoadParams, AppComboboxOption } from "@/components/app-combobox"
 import { AppReportToolbar } from "@/components/app-report-toolbar"
 import { Button } from "@/components/ui/button"
+
+import { PayslipsDialog } from "./component/payslips-dialog"
+import { ReportDownloadsSection } from "./component/report-downloads-section"
+import { ReportPreviewSection, type PreviewRow } from "./component/report-preview-section"
 import {
-  ActiveReportsSection,
-  type DisplayReportRow,
-} from "./component/active-reports-section"
-import {
-  DeletedReportsSection,
+  EMPTY_PAYSLIP_VALUES,
+  EMPTY_REPORT_FILTERS,
+  reportLabel,
+  reportQuery,
   type ReportDownload,
-} from "./component/deleted-reports-section"
-import {
-  ReportFormDialog,
-  type ReportFormValues,
-  type ReportMode,
-} from "./component/report-form-dialog"
-import {
-  downloadPayslips,
-  downloadReport,
-  getReport,
-  loadLookupOptions,
-} from "../operations/operations.service"
-import { saveBlob } from "../shared/hr-api"
+  type ReportFilters,
+} from "./reports.types"
+import { downloadPayslips, downloadReport, getReport } from "../operations/operations.service"
+import type { PayrollRunRecord, ReportResult } from "../operations/operations.types"
+import { day } from "../payroll/payroll.types"
+import { hrRequest, saveBlob } from "../shared/hr-api"
+import { loadEmployeeOptions, loadFactoryOptions } from "../shared/hr-options"
 import { HrPageHeader } from "../shared/hr-page-header"
-import type { HrOption } from "../shared/hr.types"
+import type { HrPaginatedResponse } from "../shared/hr.types"
 import { HrWorkspaceLayout } from "../shared/hr-workspace-layout"
+import { useHrLoad } from "../shared/use-hr-load"
 import { useHrWorkspace } from "../shared/use-hr-workspace"
 
-const DEFAULT_VALUES: ReportFormValues = {
-  type: "attendance",
-  dateFrom: "",
-  dateTo: "",
-  factoryId: "__all__",
-  employeeId: "__all__",
-  format: "json",
-  language: "en",
-  payrollRunId: "",
+const EMPTY_RESULT: ReportResult = {
+  items: [],
+  meta: { total: 0, page: 1, limit: 20, totalPages: 1, hasNextPage: false, hasPreviousPage: false },
 }
+
 export function ReportsWorkspace({ apiUrl }: { apiUrl: string }) {
-  const { organizationId, context, handleError } = useHrWorkspace(apiUrl)
-  const [rows, setRows] = useState<DisplayReportRow[]>([])
-  const [title, setTitle] = useState("")
-  const [page, setPage] = useState(1)
-  const [pageSize, setPageSize] = useState(20)
-  const [totalPages, setTotalPages] = useState(1)
-  const [downloads, setDownloads] = useState<ReportDownload[]>([])
-  const [employees, setEmployees] = useState<HrOption[]>([])
-  const [factories, setFactories] = useState<HrOption[]>([])
-  const [loading, setLoading] = useState(false)
-  const [mode, setMode] = useState<ReportMode>("report")
-  const [open, setOpen] = useState(false)
-  const [values, setValues] = useState<ReportFormValues>(DEFAULT_VALUES)
-  const [error, setError] = useState("")
-  // The report the preview shows (type + filters, no paging), so Export Excel downloads that one even after the
-  // form's values change.
-  const [preview, setPreview] = useState<{ type: string; query: Record<string, string | number | boolean | undefined> } | null>(null)
-  const [exporting, setExporting] = useState(false)
-  const loadLookups = useCallback(async () => {
-    if (!organizationId) return
-    try {
-      const result = await loadLookupOptions(context(), [
-        "employees",
-        "factories",
-      ])
-      setEmployees(
-        result.employees.map((item) => ({
-          value: item.id,
-          label: `${item.employeeCode ?? ""} · ${item.employeeName ?? item.id}`,
-        }))
-      )
-      setFactories(
-        result.factories.map((item) => ({
-          value: item.id,
-          label: `${item.code ?? ""} · ${item.displayName ?? item.name ?? item.id}`,
-        }))
-      )
-    } catch (caught) {
-      handleError(caught, "Unable to load report filters.")
-    }
-  }, [context, handleError, organizationId])
-  useEffect(() => {
-    const pending = window.setTimeout(() => void loadLookups(), 0)
-    return () => window.clearTimeout(pending)
-  }, [loadLookups])
-  const query = useCallback(
-    () => ({
-      dateFrom: values.dateFrom || undefined,
-      dateTo: values.dateTo || undefined,
-      factoryId: values.factoryId === "__all__" ? undefined : values.factoryId,
-      employeeId:
-        values.employeeId === "__all__" ? undefined : values.employeeId,
-      language: values.language,
-      page,
-      limit: pageSize,
-    }),
-    [page, pageSize, values]
+  const { organizationId, context, handleError, refreshVersion, triggerRefresh } = useHrWorkspace(apiUrl)
+
+  const loadEmployees = useCallback(
+    (params: AppComboboxLoadParams) => loadEmployeeOptions({ apiUrl, organizationId }, params),
+    [apiUrl, organizationId],
   )
-  const runReport = useCallback(
-    async (closeDialog = false) => {
-      setLoading(true)
-      setError("")
-      try {
-        const result = await getReport(context(), values.type, query())
-        setRows(
-          result.items.map((item, index) => ({
-            ...item,
-            __rowId: `${result.meta.page}-${index}`,
-          }))
-        )
-        setTotalPages(result.meta.totalPages || 1)
-        setTitle(`${values.type.replaceAll("-", " ")} report`)
-        const filters: Record<string, string | number | boolean | undefined> = { ...query() }
-        delete filters.page
-        delete filters.limit
-        setPreview({ type: values.type, query: filters })
-        if (closeDialog) setOpen(false)
-      } catch (caught) {
-        setError(handleError(caught, "Unable to generate the report.", !open))
-      } finally {
-        setLoading(false)
+  const loadFactories = useCallback(
+    (params: AppComboboxLoadParams) => loadFactoryOptions({ apiUrl, organizationId }, params),
+    [apiUrl, organizationId],
+  )
+  // Payslips are made from locked runs only.
+  const loadRuns = useCallback(
+    async ({ query, page, limit }: AppComboboxLoadParams) => {
+      const result = await hrRequest<HrPaginatedResponse<PayrollRunRecord>>(context(), "/api/v1/hr/payroll-runs", {
+        query: { page, limit, search: query, status: "LOCKED" },
+      })
+      return {
+        items: (result.items ?? []).map((run) => ({
+          value: run.id,
+          label: [`${day(run.periodStart)} – ${day(run.periodEnd)}`, run.factoryName, run.payGroupName, run.runType].filter(Boolean).join(" · "),
+        })),
+        hasNextPage: Boolean(result.meta?.hasNextPage),
       }
     },
-    [context, handleError, open, query, values.type]
+    [context],
   )
-  // Report filters are intentionally applied only when the user submits the form; pagination reuses that submitted query.
-  useEffect(() => {
-    const pending = window.setTimeout(() => {
-      if (title) void runReport(false)
-    }, 0)
-    return () => window.clearTimeout(pending)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [page, pageSize])
-  const submit = async () => {
-    setLoading(true)
-    setError("")
+
+  // --- the report: filters apply at once (R1a), the preview is a page; Export Excel / PDF take every row ---
+  const [filters, setFilters] = useState<ReportFilters>(EMPTY_REPORT_FILTERS)
+  const [factoryFilter, setFactoryFilter] = useState<AppComboboxOption | null>(null)
+  const [employeeFilter, setEmployeeFilter] = useState<AppComboboxOption | null>(null)
+  const [page, setPage] = useState(1)
+  const [limit, setLimit] = useState(25)
+  const query = useMemo(() => reportQuery(filters), [filters])
+  const { data: result, loading } = useHrLoad<ReportResult>(
+    organizationId ? JSON.stringify([filters.type, organizationId, query, page, limit, refreshVersion]) : null,
+    () => getReport(context(), filters.type, { ...query, page, limit }),
+    EMPTY_RESULT,
+    (caught) => handleError(caught, "Unable to load the report."),
+  )
+  const rows = useMemo<PreviewRow[]>(
+    () => (result.items ?? []).map((item, index) => ({ ...item, __rowId: `${result.meta?.page ?? page}-${index}` })),
+    [page, result],
+  )
+  const totalPages = Math.max(1, result.meta?.totalPages ?? 1)
+  const total = result.meta?.total ?? rows.length
+
+  const onFilterChange = (next: ReportFilters, picked?: { factory?: AppComboboxOption | null; employee?: AppComboboxOption | null }) => {
+    setFilters(next)
+    if (picked && "factory" in picked) setFactoryFilter(picked.factory ?? null)
+    if (picked && "employee" in picked) setEmployeeFilter(picked.employee ?? null)
+    setPage(1)
+  }
+
+  const [downloads, setDownloads] = useState<ReportDownload[]>([])
+  const remember = (name: string, format: string) =>
+    setDownloads((current) => [{ id: crypto.randomUUID(), name, format, createdDate: new Date().toISOString() }, ...current])
+
+  const [exporting, setExporting] = useState<"" | "xlsx" | "pdf">("")
+  async function exportReport(format: "xlsx" | "pdf") {
+    if (format === "pdf" && filters.language === "bn") {
+      toast.error("A Bangla report comes as Excel only. Choose English for the PDF.")
+      return
+    }
+    setExporting(format)
     try {
-      if (mode === "payslips") {
-        if (!values.payrollRunId.trim())
-          throw new Error("Payroll run ID is required.")
-        const blob = await downloadPayslips(
-          context(),
-          values.payrollRunId.trim(),
-          values.language
-        )
-        saveBlob(blob, `payslips-${values.payrollRunId}.pdf`)
-        setDownloads((current) => [
-          {
-            id: crypto.randomUUID(),
-            name: `Payslips ${values.payrollRunId}`,
-            format: "pdf",
-            createdAt: new Date().toISOString(),
-          },
-          ...current,
-        ])
-      } else if (values.format === "json") {
-        await runReport(true)
-        return
-      } else {
-        const blob = await downloadReport(context(), values.type, {
-          ...query(),
-          format: values.format,
-        })
-        saveBlob(
-          blob,
-          `hr-${values.type}.${values.format === "xlsx" ? "xlsx" : "pdf"}`
-        )
-        setDownloads((current) => [
-          {
-            id: crypto.randomUUID(),
-            name: values.type.replaceAll("-", " "),
-            format: values.format,
-            createdAt: new Date().toISOString(),
-          },
-          ...current,
-        ])
-      }
-      toast.success("Report downloaded successfully.")
-      setOpen(false)
+      const blob = await downloadReport(context(), filters.type, { ...query, format })
+      const name = `hr-${filters.type}-${new Date().toISOString().slice(0, 10)}.${format}`
+      saveBlob(blob, name)
+      remember(name, format)
+      toast.success(`${reportLabel(filters.type)} report downloaded.`)
     } catch (caught) {
-      setError(handleError(caught, "Unable to generate the report.", false))
+      handleError(caught, "Unable to download the report.")
     } finally {
-      setLoading(false)
+      setExporting("")
     }
   }
-  // R20: the previewed report as an .xlsx (every row, not only the page shown).
-  const exportPreview = async () => {
-    if (!preview) return
-    setExporting(true)
+
+  // --- bulk payslips ---
+  const [payslips, setPayslips] = useState({ open: false, values: EMPTY_PAYSLIP_VALUES, submitting: false, error: "", savedName: "" })
+  async function downloadRunPayslips() {
+    const { run, format, language } = payslips.values
+    if (!run) {
+      setPayslips((current) => ({ ...current, error: "Choose a locked payroll run." }))
+      return
+    }
+    setPayslips((current) => ({ ...current, submitting: true, error: "" }))
     try {
-      const blob = await downloadReport(context(), preview.type, { ...preview.query, format: "xlsx" })
-      saveBlob(blob, `hr-${preview.type}.xlsx`)
-      setDownloads((current) => [
-        {
-          id: crypto.randomUUID(),
-          name: preview.type.replaceAll("-", " "),
-          format: "xlsx",
-          createdAt: new Date().toISOString(),
-        },
-        ...current,
-      ])
-      toast.success("Report downloaded successfully.")
+      const blob = await downloadPayslips(context(), run.value, language, format)
+      const name = `payslips-${run.label.slice(0, 23).replaceAll(" ", "")}.${format}`
+      saveBlob(blob, name)
+      remember(name, format)
+      setPayslips((current) => ({ ...current, submitting: false, savedName: name }))
+      toast.success("Payslips downloaded.")
     } catch (caught) {
-      handleError(caught, "Unable to export the report.")
-    } finally {
-      setExporting(false)
+      const message = handleError(caught, "Unable to download the payslips.", false)
+      setPayslips((current) => ({ ...current, submitting: false, error: message }))
     }
   }
-  const openMode = (next: ReportMode) => {
-    setMode(next)
-    setValues(DEFAULT_VALUES)
-    setError("")
-    setOpen(true)
-  }
+
+  const blocked = loading || rows.length === 0
+
   return (
     <HrWorkspaceLayout>
       <HrPageHeader
+        eyebrow="HR & Payroll · Reports"
         title="HR Reports"
-        description="Preview operational reports, export Excel or PDF files, and generate locked-run payslips."
-        badges={[
-          { label: `${rows.length} preview rows`, variant: "secondary" },
-          { label: `${downloads.length} downloads this session` },
-        ]}
-        onCreate={() => openMode("report")}
-        createLabel="Generate report"
+        description="হাজিরা, ছুটি, বেতন ও কর্তনের রিপোর্ট দেখুন, Excel বা PDF নামান এবং লক করা পে-রোলের পে-স্লিপ নিন।"
+        badges={[{ label: `${total} rows`, variant: "secondary" }]}
+        onRefresh={triggerRefresh}
         actions={
           <Button
             variant="outline"
+            size="sm"
             className="rounded-xl"
-            onClick={() => openMode("payslips")}
+            onClick={() => setPayslips({ open: true, values: EMPTY_PAYSLIP_VALUES, submitting: false, error: "", savedName: "" })}
           >
+            <ReceiptText className="size-3.5" />
             Bulk payslips
           </Button>
         }
       />
-      {/* R20: Export Excel and Print for the previewed report, sticky while it scrolls. */}
-      <AppReportToolbar
-        className="rounded-xl border"
-        summary={
-          preview
-            ? `${title} · page ${page} of ${totalPages} (Print prints this page; Export Excel has every row)`
-            : "Run a report to export or print it."
-        }
-        disabled={!preview || loading || rows.length === 0}
-        exporting={exporting}
-        onExportExcel={() => void exportPreview()}
-      />
-      <div className="app-print-area">
-      <ActiveReportsSection
-        title={title}
-        data={rows}
-        loading={loading}
-        page={page}
-        totalPages={totalPages}
-        pageSize={pageSize}
-        onPageChange={setPage}
-        onPageSizeChange={(size) => {
-          setPageSize(size)
-          setPage(1)
-        }}
-      />
+      <div className="app-print-area space-y-2">
+        {/* R20: Export Excel and Print, sticky while the report scrolls; PDF after them. */}
+        <AppReportToolbar
+          className="rounded-xl border"
+          summary={
+            rows.length
+              ? `${reportLabel(filters.type)} · ${total} rows · page ${page} of ${totalPages} (Print prints this page; Export Excel has every row)`
+              : `${reportLabel(filters.type)}: choose the filters below.`
+          }
+          disabled={blocked}
+          exporting={exporting === "xlsx"}
+          onExportExcel={() => void exportReport("xlsx")}
+        >
+          <Button type="button" variant="outline" size="sm" className="rounded-xl" disabled={blocked || exporting !== ""} onClick={() => void exportReport("pdf")}>
+            {exporting === "pdf" ? <Loader2 className="size-3.5 animate-spin" /> : <FileDown className="size-3.5" />}
+            PDF
+          </Button>
+        </AppReportToolbar>
+        <h2 className="hidden text-base font-semibold print:block">{reportLabel(filters.type)} report</h2>
+        <ReportPreviewSection
+          data={rows}
+          loading={loading}
+          page={page}
+          totalPages={totalPages}
+          limit={limit}
+          filters={filters}
+          factoryFilter={factoryFilter}
+          employeeFilter={employeeFilter}
+          loadFactories={loadFactories}
+          loadEmployees={loadEmployees}
+          onFilterChange={onFilterChange}
+          onPageChange={setPage}
+          onLimitChange={(size) => {
+            setLimit(size)
+            setPage(1)
+          }}
+        />
       </div>
-      <DeletedReportsSection data={downloads} />
-      <ReportFormDialog
-        open={open}
-        mode={mode}
-        values={values}
-        employees={employees}
-        factories={factories}
-        submitting={loading}
-        error={error}
-        onOpenChange={setOpen}
-        onChange={(name, value) =>
-          setValues((current) => ({ ...current, [name]: value }))
-        }
-        onSubmit={submit}
+      <div className="print:hidden">
+        <ReportDownloadsSection data={downloads} />
+      </div>
+      <PayslipsDialog
+        open={payslips.open}
+        values={payslips.values}
+        submitting={payslips.submitting}
+        error={payslips.error}
+        savedName={payslips.savedName}
+        loadRuns={loadRuns}
+        onValuesChange={(patch) => setPayslips((current) => ({ ...current, values: { ...current.values, ...patch } }))}
+        onOpenChange={(open) => setPayslips((current) => (open ? current : { ...current, open: false }))}
+        onSubmit={() => void downloadRunPayslips()}
       />
     </HrWorkspaceLayout>
   )

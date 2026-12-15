@@ -1,132 +1,142 @@
 "use client"
 
-import { useCallback, useEffect, useState } from "react"
-import { toast } from "sonner"
+import { useCallback, useState } from "react"
+
+import type { AppComboboxLoadParams, AppComboboxOption } from "@/components/app-combobox"
 import { ActiveRostersSection } from "./component/active-rosters-section"
 import { DeletedRostersSection } from "./component/deleted-rosters-section"
+import { RosterFormDialog } from "./component/roster-form-dialog"
 import {
-  RosterFormDialog,
-  type RosterFormValues,
-} from "./component/roster-form-dialog"
-import {
-  createRoster,
-  loadLookupOptions,
-} from "../operations/operations.service"
-import type { RosterRecord } from "../operations/operations.types"
+  EMPTY_ROSTER_FILTERS,
+  EMPTY_ROSTER_VALUES,
+  rosterEmployeeLabel,
+  rosterPayload,
+  rosterValuesFrom,
+  type RosterFilters,
+  type RosterRow,
+} from "./roster.types"
+import { HrConfirmDialog } from "../shared/hr-confirm-dialog"
+import { loadEmployeeOptions, loadShiftOptions } from "../shared/hr-options"
 import { HrPageHeader } from "../shared/hr-page-header"
-import type { HrOption } from "../shared/hr.types"
+import { HrRecentlyDeleted } from "../shared/hr-recently-deleted"
 import { HrWorkspaceLayout } from "../shared/hr-workspace-layout"
-import { useHrWorkspace } from "../shared/use-hr-workspace"
+import { useHrCrud } from "../shared/use-hr-crud"
 
-const DEFAULT_VALUES: RosterFormValues = {
-  employeeId: "",
-  shiftId: "",
-  effectiveFrom: "",
-  effectiveTo: "",
-  weeklyOffDays: "5",
-}
 export function RosterWorkspace({ apiUrl }: { apiUrl: string }) {
-  const { organizationId, context, handleError } = useHrWorkspace(apiUrl)
-  const [records, setRecords] = useState<RosterRecord[]>([])
-  const [employees, setEmployees] = useState<HrOption[]>([])
-  const [shifts, setShifts] = useState<HrOption[]>([])
-  const [open, setOpen] = useState(false)
-  const [values, setValues] = useState<RosterFormValues>(DEFAULT_VALUES)
-  const [submitting, setSubmitting] = useState(false)
-  const [error, setError] = useState("")
-  const load = useCallback(async () => {
-    if (!organizationId) return
-    try {
-      const result = await loadLookupOptions(context(), ["employees", "shifts"])
-      setEmployees(
-        result.employees.map((item) => ({
-          value: item.id,
-          label: `${item.employeeCode ?? ""} · ${item.employeeName ?? item.id}`,
-        }))
-      )
-      setShifts(
-        result.shifts.map((item) => ({
-          value: item.id,
-          label: `${item.code} · ${item.name}`,
-        }))
-      )
-    } catch (caught) {
-      handleError(caught, "Unable to load roster options.")
-    }
-  }, [context, handleError, organizationId])
-  useEffect(() => {
-    const pending = window.setTimeout(() => void load(), 0)
-    return () => window.clearTimeout(pending)
-  }, [load])
-  const submit = async () => {
-    if (!values.employeeId || !values.shiftId || !values.effectiveFrom) {
-      setError("Employee, shift, and effective-from date are required.")
-      return
-    }
-    const weeklyOffDays = values.weeklyOffDays
-      .split(",")
-      .map((value) => Number(value.trim()))
-      .filter((value) => Number.isInteger(value) && value >= 0 && value <= 6)
-    if (!weeklyOffDays.length) {
-      setError("Enter at least one valid weekly-off day from 0 to 6.")
-      return
-    }
-    setSubmitting(true)
-    setError("")
-    try {
-      const saved = await createRoster(context(), {
-        employeeId: values.employeeId,
-        shiftId: values.shiftId,
-        effectiveFrom: values.effectiveFrom,
-        effectiveTo: values.effectiveTo || undefined,
-        weeklyOffDays,
-      })
-      setRecords((current) => [saved, ...current])
-      toast.success("Roster assigned successfully.")
-      setOpen(false)
-      setValues(DEFAULT_VALUES)
-    } catch (caught) {
-      setError(handleError(caught, "Unable to assign the roster.", false))
-    } finally {
-      setSubmitting(false)
-    }
-  }
+  const [filters, setFilters] = useState<RosterFilters>(EMPTY_ROSTER_FILTERS)
+  const [employeeFilter, setEmployeeFilter] = useState<AppComboboxOption | null>(null)
+  const [shiftFilter, setShiftFilter] = useState<AppComboboxOption | null>(null)
+  const crud = useHrCrud<RosterRow, typeof EMPTY_ROSTER_VALUES>({
+    apiUrl,
+    resource: "/api/v1/hr/rosters",
+    label: "roster",
+    filters,
+    emptyValues: EMPTY_ROSTER_VALUES,
+    valuesFrom: rosterValuesFrom,
+    payload: rosterPayload,
+  })
+  const { organizationId, active, deleted, editor, removal, pending, recentlyDeleted } = crud
+  const loadEmployees = useCallback(
+    (params: AppComboboxLoadParams) => loadEmployeeOptions({ apiUrl, organizationId }, params),
+    [apiUrl, organizationId],
+  )
+  const loadShifts = useCallback(
+    (params: AppComboboxLoadParams) => loadShiftOptions({ apiUrl, organizationId }, params),
+    [apiUrl, organizationId],
+  )
+
   return (
     <HrWorkspaceLayout>
       <HrPageHeader
         title="Roster Management"
-        description="Assign effective-dated shifts and weekly-off patterns without overlapping employee rosters."
+        description="কর্মীদের নির্দিষ্ট তারিখ থেকে শিফট আর সাপ্তাহিক ছুটি দিন; একই কর্মীর রোস্টারের সময় মিলে যায় না।"
         badges={[
-          {
-            label: `${records.length} assigned this session`,
-            variant: "secondary",
-          },
+          { label: `${active.meta?.total ?? active.items.length} total`, variant: "secondary" },
+          { label: `${deleted.meta?.total ?? deleted.items.length} deleted` },
+          ...(recentlyDeleted ? [{ label: "Recently deleted", variant: "destructive" as const }] : []),
         ]}
-        onCreate={() => {
-          setValues(DEFAULT_VALUES)
-          setError("")
-          setOpen(true)
-        }}
+        onRefresh={crud.triggerRefresh}
+        onCreate={editor.openCreate}
         createLabel="Assign roster"
       />
+      {recentlyDeleted ? (
+        <HrRecentlyDeleted
+          title="Recently deleted roster"
+          label={`${rosterEmployeeLabel(recentlyDeleted)}-এর রোস্টার`}
+          onRestore={() => pending.ask({ mode: "restore", record: recentlyDeleted })}
+          onDeletePermanently={() => pending.ask({ mode: "permanent", record: recentlyDeleted })}
+        />
+      ) : null}
       <ActiveRostersSection
-        data={records}
-        employeeOptions={employees}
-        shiftOptions={shifts}
+        data={active.items}
+        meta={active.meta}
+        loading={crud.loading}
+        page={crud.page}
+        limit={crud.limit}
+        filters={filters}
+        employeeFilter={employeeFilter}
+        shiftFilter={shiftFilter}
+        loadEmployees={loadEmployees}
+        loadShifts={loadShifts}
+        onFilterChange={(next, picked) => {
+          setFilters(next)
+          if (picked && "employee" in picked) setEmployeeFilter(picked.employee ?? null)
+          if (picked && "shift" in picked) setShiftFilter(picked.shift ?? null)
+          crud.setPage(1)
+        }}
+        onPageChange={crud.setPage}
+        onLimitChange={(next) => {
+          crud.setLimit(next)
+          crud.setPage(1)
+        }}
+        onEdit={(row) => editor.openEdit(row.id)}
+        onDelete={removal.ask}
       />
-      <DeletedRostersSection />
+      <DeletedRostersSection
+        data={deleted.items}
+        meta={deleted.meta}
+        loading={crud.loading}
+        page={crud.deletedPage}
+        onPageChange={crud.setDeletedPage}
+        onRestore={(record) => pending.ask({ mode: "restore", record })}
+        onDeletePermanently={(record) => pending.ask({ mode: "permanent", record })}
+      />
       <RosterFormDialog
-        open={open}
-        values={values}
-        employees={employees}
-        shifts={shifts}
-        submitting={submitting}
-        error={error}
-        onOpenChange={setOpen}
-        onChange={(name, value) =>
-          setValues((current) => ({ ...current, [name]: value }))
+        open={editor.open}
+        mode={editor.mode}
+        values={editor.values}
+        loading={editor.loading}
+        submitting={editor.submitting}
+        error={editor.error}
+        loadEmployees={loadEmployees}
+        loadShifts={loadShifts}
+        onOpenChange={editor.setOpen}
+        onChange={editor.update}
+        onSubmit={editor.submit}
+      />
+      <HrConfirmDialog
+        open={Boolean(removal.target)}
+        title="Delete roster?"
+        description={`${removal.target ? rosterEmployeeLabel(removal.target) : ""}-এর এই রোস্টার মুছে ফেলা হবে। পরে "Deleted roster assignments" থেকে ফিরিয়ে আনা যাবে।`}
+        confirmLabel="Delete"
+        destructive
+        working={removal.working}
+        onOpenChange={(open) => (open ? null : removal.ask(null))}
+        onConfirm={removal.confirm}
+      />
+      <HrConfirmDialog
+        open={Boolean(pending.value)}
+        title={pending.value?.mode === "restore" ? "Restore roster?" : "Delete roster permanently?"}
+        description={
+          pending.value?.mode === "restore"
+            ? "রোস্টারটি আবার সক্রিয় তালিকায় ফিরবে (অন্য রোস্টারের সঙ্গে সময় মিলে গেলে ফেরানো যাবে না)।"
+            : "রোস্টারটি চিরতরে মুছে যাবে, আর ফিরিয়ে আনা যাবে না।"
         }
-        onSubmit={submit}
+        confirmLabel={pending.value?.mode === "restore" ? "Restore" : "Delete permanently"}
+        destructive={pending.value?.mode === "permanent"}
+        working={pending.working}
+        onOpenChange={(open) => (open ? null : pending.ask(null))}
+        onConfirm={pending.confirm}
       />
     </HrWorkspaceLayout>
   )
