@@ -14,6 +14,7 @@ import { fetchCurrentMenuPermission } from "@/features/iam/menu-permissions/menu
 import { endSession, parseStoredAuthUser } from "@/lib/auth-session"
 import { readSelectedOrganizationId, SELECTED_ORGANIZATION_CHANGED_EVENT } from "@/lib/organization-selection"
 
+import { loadBankOptions } from "@/features/merchandising/banks/bank.options"
 import { ActiveExportLcsSection, exportLcSteps, type ExportLcRowAction } from "./component/active-export-lcs-section"
 import { DeletedExportLcsSection, type DeletedExportLcActionMode } from "./component/deleted-export-lcs-section"
 import type { ExportLcFilterLoaders } from "./component/export-lc-filters"
@@ -207,6 +208,8 @@ export function ExportLcWorkspace({ apiUrl }: { apiUrl: string }) {
 
   const organizationId = selectedOrganizationId || undefined
   const ctx = useMemo<ApiContext>(() => ({ apiUrl, organizationId: selectedOrganizationId }), [apiUrl, selectedOrganizationId])
+  // The dialog's bank pickers: the organization's active banks.
+  const bankLoader = useCallback((params: AppComboboxLoadParams) => loadBankOptions(ctx, params), [ctx])
 
   // Which organization's access was last read, and which list request last finished: "loading" and "error" are
   // derived from these instead of set inside the effects (react-hooks/set-state-in-effect).
@@ -753,6 +756,7 @@ export function ExportLcWorkspace({ apiUrl }: { apiUrl: string }) {
       </ScrollArea>
 
       <ExportLcFormDialog
+        bankLoader={bankLoader}
         open={editorOpen}
         mode={editorMode}
         readOnly={editorReadOnly}

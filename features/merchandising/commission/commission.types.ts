@@ -126,6 +126,8 @@ export type CommissionReceiptRecord = {
   currencyId: string
   currencyCode?: string | null
   currencyName?: string | null
+  /** A bank of the Bank screen; bankName is display only. */
+  bankId?: string | null
   bankName?: string | null
   reference?: string | null
   remarks?: string | null
@@ -188,7 +190,7 @@ export type CommissionReceiptFormValues = {
   buyer: AppComboboxOption | null
   supplier: AppComboboxOption | null
   currency: AppComboboxOption | null
-  bankName: string
+  bank: AppComboboxOption | null
   reference: string
   remarks: string
   lines: CommissionLineValues[]
@@ -217,7 +219,7 @@ export function emptyReceiptValues(): CommissionReceiptFormValues {
     buyer: null,
     supplier: null,
     currency: null,
-    bankName: "",
+    bank: null,
     reference: "",
     remarks: "",
     lines: [],
@@ -252,7 +254,7 @@ export function recordToReceiptValues(record: CommissionReceiptRecord): Commissi
     buyer: option(record.buyerId, record.buyerName),
     supplier: option(record.supplierId, record.supplierName),
     currency: option(record.currencyId, record.currencyCode || record.currencyName),
-    bankName: record.bankName ?? "",
+    bank: option(record.bankId, record.bankName),
     reference: record.reference ?? "",
     remarks: record.remarks ?? "",
     lines: (record.details ?? []).map((line) => ({
@@ -306,7 +308,7 @@ export function buildReceiptPayload(values: CommissionReceiptFormValues) {
     buyerId: values.payerType === "BUYER" ? (values.buyer?.value ?? null) : null,
     supplierId: values.payerType === "FACTORY" ? (values.supplier?.value ?? null) : null,
     currencyId: values.currency?.value ?? null,
-    bankName: values.bankName.trim() || null,
+    bankId: values.bank?.value ?? null,
     reference: values.reference.trim() || null,
     remarks: values.remarks.trim() || null,
     details: values.lines.map((line) => ({

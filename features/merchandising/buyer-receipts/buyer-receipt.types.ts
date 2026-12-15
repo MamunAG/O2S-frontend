@@ -38,6 +38,8 @@ export type BuyerReceiptRecord = {
   currencyId: string
   currencyCode?: string | null
   currencyName?: string | null
+  /** A bank of the Bank screen; bankName is display only. */
+  bankId?: string | null
   bankName?: string | null
   reference?: string | null
   bankCharges: number
@@ -124,7 +126,7 @@ export type BuyerReceiptFormValues = {
   receiptDate: string
   buyer: AppComboboxOption | null
   currency: AppComboboxOption | null
-  bankName: string
+  bank: AppComboboxOption | null
   reference: string
   bankCharges: string
   remarks: string
@@ -160,7 +162,7 @@ export function emptyFormValues(): BuyerReceiptFormValues {
     receiptDate: todayValue(),
     buyer: null,
     currency: null,
-    bankName: "",
+    bank: null,
     reference: "",
     bankCharges: "",
     remarks: "",
@@ -191,7 +193,7 @@ export function recordToFormValues(record: BuyerReceiptRecord): BuyerReceiptForm
     receiptDate: dayOf(record.receiptDate),
     buyer: option(record.buyerId, record.buyerName),
     currency: option(record.currencyId, record.currencyCode || record.currencyName),
-    bankName: record.bankName ?? "",
+    bank: option(record.bankId, record.bankName),
     reference: record.reference ?? "",
     bankCharges: numberText(record.bankCharges),
     remarks: record.remarks ?? "",
@@ -248,7 +250,7 @@ export function buildBuyerReceiptPayload(values: BuyerReceiptFormValues) {
     receiptDate: values.receiptDate,
     buyerId: values.buyer?.value ?? null,
     currencyId: values.currency?.value ?? null,
-    bankName: values.bankName.trim() || null,
+    bankId: values.bank?.value ?? null,
     reference: values.reference.trim() || null,
     bankCharges: amountOf(values.bankCharges),
     remarks: values.remarks.trim() || null,

@@ -3,7 +3,7 @@
 import type { ReactNode } from "react"
 import { FileText, Loader2, Plus, Trash2 } from "lucide-react"
 
-import { AppCombobox } from "@/components/app-combobox"
+import { AppCombobox, type AppComboboxLoadParams, type AppComboboxLoadResult, type AppComboboxOption } from "@/components/app-combobox"
 import { AppDatePicker } from "@/components/app-date-picker"
 import { DocumentNumberFormatPopover } from "@/components/app-document-number-format"
 import {
@@ -42,6 +42,7 @@ import {
   type ProformaInvoiceFormInfo,
   type ProformaInvoiceFormValues,
 } from "../proforma-invoice.types"
+import { BankPickerField } from "@/features/merchandising/banks/component/bank-picker-field"
 import type { ProformaInvoiceOptionLoader } from "./proforma-invoice-filters"
 
 type ValuesUpdate = ProformaInvoiceFormValues | ((current: ProformaInvoiceFormValues) => ProformaInvoiceFormValues)
@@ -58,6 +59,8 @@ export type ProformaInvoiceFormDialogProps = {
   open: boolean
   mode: "create" | "edit"
   /** A PI on a live back-to-back L/C, or a user without Update: everything is text, no Save. */
+  /** The bank pickers: the organization's active banks. */
+  bankLoader: (params: AppComboboxLoadParams) => Promise<AppComboboxLoadResult<AppComboboxOption>>
   readOnly: boolean
   loading: boolean
   submitting: boolean
@@ -110,13 +113,14 @@ function ReadOnlyField({ label, value }: { label: string; value: ReactNode }) {
   )
 }
 
-type TextKey = "supplierPiNo" | "hsCode" | "beneficiaryBank"
+type TextKey = "supplierPiNo" | "hsCode"
 type DayKey = "piDate" | "validityDate"
 type LookupKey = "paymentTerm" | "deliveryTerm" | "shipMode" | "portOfLoading"
 
 export function ProformaInvoiceFormDialog({
   open,
   mode,
+  bankLoader,
   readOnly,
   loading,
   submitting,
@@ -321,7 +325,7 @@ export function ProformaInvoiceFormDialog({
                       {lookupField("shipMode", "Ship Mode", lookups.shipMode, "/merchandising/masters/ship-modes")}
                       {lookupField("portOfLoading", "Port of Loading", lookups.portOfLoading, "/merchandising/masters/ports-of-loading")}
                       {textField("hsCode", "HS Code", 50)}
-                      {textField("beneficiaryBank", "Beneficiary Bank", 200)}
+                      <BankPickerField label="Beneficiary Bank" value={values.beneficiaryBank} onValueChange={(option) => update("beneficiaryBank", option)} loadItems={bankLoader} readOnly={readOnly} readOnlyClassName={READ_ONLY_FIELD_CLASS} />
                       {isEdit ? (
                         <div className={FIELD_CLASS}>
                           <div className="flex items-center gap-1">

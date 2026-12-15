@@ -17,6 +17,7 @@ import {
 } from "@/features/merchandising/payments/component/payment-common"
 import { NO_ACCESS, usePaymentDocuments, type PaymentDocumentConfig } from "@/features/merchandising/payments/use-payment-documents"
 
+import { loadBankOptions } from "@/features/merchandising/banks/bank.options"
 import {
   createBuyerReceipt,
   deleteBuyerReceipt,
@@ -86,6 +87,8 @@ const INVOICE_COLUMNS: PaymentPickerColumn<BuyerReceiptInvoiceOption>[] = [
 export function BuyerReceiptWorkspace({ apiUrl }: { apiUrl: string }) {
   const page = usePaymentDocuments(apiUrl, CONFIG)
   const { ctx, access, problem, starting, loading, list, deleted, editor, removal } = page
+  // The dialog's bank pickers: the organization's active banks.
+  const bankLoader = useCallback((params: AppComboboxLoadParams) => loadBankOptions(ctx, params), [ctx])
   const [pickerOpen, setPickerOpen] = useState(false)
 
   const loaders = useMemo<BuyerReceiptFilterLoaders>(
@@ -216,6 +219,7 @@ export function BuyerReceiptWorkspace({ apiUrl }: { apiUrl: string }) {
       </ScrollArea>
 
       <BuyerReceiptFormDialog
+        bankLoader={bankLoader}
         open={editor.open}
         mode={editor.mode}
         readOnly={readOnly}
