@@ -12,12 +12,13 @@ import { AppDatePicker } from "@/components/app-date-picker"
 import { DUE_BUCKET_LABELS, GROUP_BY_LABELS, type DashboardFilterValues, type DueBucket, type GroupBy } from "../dashboard.types"
 
 export type DashboardOptionLoader = (params: AppComboboxLoadParams) => Promise<AppComboboxLoadResult<AppComboboxOption>>
-export type DashboardLoaders = Record<"factory" | "buyer" | "season" | "supplier", DashboardOptionLoader>
+export type DashboardLoaders = Record<"factory" | "buyer" | "team" | "season" | "supplier", DashboardOptionLoader>
 
 /** The filters a report shows, in this order (each one a MerchandisingDashboardParams property the report reads). */
 export type DashboardFilterKey =
   | "factoryId"
   | "buyerId"
+  | "merchandiserTeamId"
   | "seasonId"
   | "supplierId"
   | "jobNo"
@@ -32,7 +33,7 @@ export type DashboardFilterKey =
   | "includeShipped"
   | "placedOnly"
 
-export type DashboardLookupKey = "factoryId" | "buyerId" | "seasonId" | "supplierId"
+export type DashboardLookupKey = "factoryId" | "buyerId" | "merchandiserTeamId" | "seasonId" | "supplierId"
 /** The options picked in the lookups, kept by the workspace so a filter carried to another tab still shows its name. */
 export type DashboardPicked = Partial<Record<DashboardLookupKey, AppComboboxOption | null>>
 type LookupKey = DashboardLookupKey
@@ -43,6 +44,7 @@ const CONTROL_CLASS = "h-7 w-full min-w-0 rounded-md text-xs"
 const LOOKUPS: Record<LookupKey, { loader: keyof DashboardLoaders; label: string; placeholder: string; noun: string }> = {
   factoryId: { loader: "factory", label: "Factory", placeholder: "All factories", noun: "factories" },
   buyerId: { loader: "buyer", label: "Buyer", placeholder: "All buyers", noun: "buyers" },
+  merchandiserTeamId: { loader: "team", label: "Team", placeholder: "All teams", noun: "teams" },
   seasonId: { loader: "season", label: "Season", placeholder: "All seasons", noun: "seasons" },
   supplierId: { loader: "supplier", label: "Placed with", placeholder: "All factories", noun: "suppliers" },
 }
@@ -143,6 +145,7 @@ export function DashboardFilters({
     switch (field) {
       case "factoryId":
       case "buyerId":
+      case "merchandiserTeamId":
       case "seasonId":
       case "supplierId":
         return [lookup(field)]

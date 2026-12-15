@@ -14,7 +14,7 @@ import { useDashboardLoad } from "../use-dashboard-load"
 import { DashboardFilters } from "./dashboard-filters"
 import { CELL_CLASS, FigureTile, ReportFrame, rightHeader, TwoLines, useReportExport, useReportQuery, type ReportProps } from "./report-common"
 
-const KEYS: Array<keyof DashboardFilterValues> = ["buyerId", "fromRequestDate", "toRequestDate"]
+const KEYS: Array<keyof DashboardFilterValues> = ["buyerId", "merchandiserTeamId", "fromRequestDate", "toRequestDate"]
 
 const STATUS_LABELS: Record<string, string> = {
   OPEN: "Open",
@@ -121,7 +121,7 @@ export function SampleStatusReport({ ctx, header, filters, onFiltersChange, onAu
       filters={
         <DashboardFilters
           idPrefix="sampleStatus"
-          fields={["buyerId", "requestDates"]}
+          fields={["buyerId", "merchandiserTeamId", "requestDates"]}
           filters={filters}
           loaders={loaders}
           picked={picked}

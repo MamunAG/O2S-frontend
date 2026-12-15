@@ -26,8 +26,13 @@ export function OverviewReport({
   onOpenTab,
 }: ReportProps & { onOpenTab: (tab: DashboardTab, patch?: Partial<DashboardFilterValues>) => void }) {
   const query = useMemo(
-    () => ({ factoryId: filters.factoryId, buyerId: filters.buyerId, seasonId: filters.seasonId }),
-    [filters.buyerId, filters.factoryId, filters.seasonId],
+    () => ({
+      factoryId: filters.factoryId,
+      buyerId: filters.buyerId,
+      merchandiserTeamId: filters.merchandiserTeamId,
+      seasonId: filters.seasonId,
+    }),
+    [filters.buyerId, filters.factoryId, filters.merchandiserTeamId, filters.seasonId],
   )
   const requestKey = JSON.stringify([ctx.organizationId, query, refreshVersion])
   const load = useCallback(() => fetchDashboardSummary(ctx, query), [ctx, query])
@@ -47,7 +52,7 @@ export function OverviewReport({
       filters={
         <DashboardFilters
           idPrefix="dashboardOverview"
-          fields={["factoryId", "buyerId", "seasonId"]}
+          fields={["factoryId", "buyerId", "merchandiserTeamId", "seasonId"]}
           filters={filters}
           loaders={loaders}
           picked={picked}

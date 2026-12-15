@@ -46,6 +46,7 @@ type ActiveJobsSectionProps = RowActionHandlers & {
   loadBuyerOptions: JobOptionLoader
   loadEmployeeOptions: JobOptionLoader
   loadSeasonOptions: JobOptionLoader
+  loadTeamOptions: JobOptionLoader
   onFilterChange: (next: JobFilterValues) => void
   onPageChange: (nextPage: number) => void
   onLimitChange: (nextPageSize: number) => void
@@ -57,6 +58,20 @@ export function getFactoryLabel(job: JobRecord) {
 
 export function getBuyerLabel(job: JobRecord) {
   return job.buyer?.displayName?.trim() || job.buyer?.name?.trim() || "No buyer"
+}
+
+/** The buyer, with its merchandiser team (M-20) under it. */
+export function BuyerCell({ job }: { job: JobRecord }) {
+  return (
+    <div className="max-w-48">
+      <p className="truncate text-xs font-medium text-slate-700 dark:text-slate-200">{getBuyerLabel(job)}</p>
+      {job.merchandiserTeamName ? (
+        <p className="truncate text-[11px] text-slate-500 dark:text-slate-400" title={`Merchandiser team: ${job.merchandiserTeamName}`}>
+          {job.merchandiserTeamName}
+        </p>
+      ) : null}
+    </div>
+  )
 }
 
 export function getPoLabel(job: JobRecord) {
@@ -146,6 +161,7 @@ export function ActiveJobsSection({
   loadBuyerOptions,
   loadEmployeeOptions,
   loadSeasonOptions,
+  loadTeamOptions,
   onFilterChange,
   onPageChange,
   onLimitChange,
@@ -185,7 +201,7 @@ export function ActiveJobsSection({
     {
       id: "buyer",
       header: "Buyer",
-      cell: ({ row }) => <span className="text-xs font-medium text-slate-700 dark:text-slate-200">{getBuyerLabel(row.original)}</span>,
+      cell: ({ row }) => <BuyerCell job={row.original} />,
     },
     {
       id: "orderType",
@@ -304,6 +320,7 @@ export function ActiveJobsSection({
           loadBuyerOptions={loadBuyerOptions}
           loadEmployeeOptions={loadEmployeeOptions}
           loadSeasonOptions={loadSeasonOptions}
+          loadTeamOptions={loadTeamOptions}
           onFilterChange={onFilterChange}
           onReset={clearFilters}
         />

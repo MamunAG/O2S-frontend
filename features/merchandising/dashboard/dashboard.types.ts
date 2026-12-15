@@ -199,6 +199,8 @@ export type FactoryCapacity = { months: string[]; rows: FactoryCapacityRow[]; to
 export type DashboardFilterValues = {
   factoryId: string
   buyerId: string
+  /** M-20: the buyers of this merchandiser team. */
+  merchandiserTeamId: string
   seasonId: string
   supplierId: string
   jobNo: string
@@ -218,6 +220,7 @@ export type DashboardFilterValues = {
 export const EMPTY_DASHBOARD_FILTERS: DashboardFilterValues = {
   factoryId: "",
   buyerId: "",
+  merchandiserTeamId: "",
   seasonId: "",
   supplierId: "",
   jobNo: "",

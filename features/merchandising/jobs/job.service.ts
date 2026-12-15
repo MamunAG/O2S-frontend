@@ -66,6 +66,7 @@ function appendFilterParams(url: URL, filters: Partial<JobFilterValues>) {
   if (filters.buyerId?.trim()) url.searchParams.set("buyerId", filters.buyerId.trim())
   if (filters.merchandiserId?.trim()) url.searchParams.set("merchandiserId", filters.merchandiserId.trim())
   if (filters.seasonId?.trim()) url.searchParams.set("seasonId", filters.seasonId.trim())
+  if (filters.merchandiserTeamId?.trim()) url.searchParams.set("merchandiserTeamId", filters.merchandiserTeamId.trim())
   if (filters.ordertype?.trim()) url.searchParams.set("ordertype", filters.ordertype.trim())
   if (filters.pono?.trim()) url.searchParams.set("pono", filters.pono.trim())
   if (filters.isActive?.trim()) url.searchParams.set("isActive", filters.isActive.trim())

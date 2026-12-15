@@ -28,6 +28,7 @@ export function JobFilters({
   loadBuyerOptions,
   loadEmployeeOptions,
   loadSeasonOptions,
+  loadTeamOptions,
   onFilterChange,
   onReset,
 }: {
@@ -37,13 +38,17 @@ export function JobFilters({
   loadBuyerOptions: JobOptionLoader
   loadEmployeeOptions: JobOptionLoader
   loadSeasonOptions: JobOptionLoader
+  loadTeamOptions: JobOptionLoader
   onFilterChange: (next: JobFilterValues) => void
   onReset: () => void
 }) {
-  const [picked, setPicked] = useState<Record<"factoryId" | "buyerId" | "merchandiserId" | "seasonId", AppComboboxOption | null>>({
+  const [picked, setPicked] = useState<
+    Record<"factoryId" | "buyerId" | "merchandiserId" | "merchandiserTeamId" | "seasonId", AppComboboxOption | null>
+  >({
     factoryId: null,
     buyerId: null,
     merchandiserId: null,
+    merchandiserTeamId: null,
     seasonId: null,
   })
 
@@ -90,6 +95,7 @@ export function JobFilters({
         lookup("factoryId", "Factory", "All factories", loadFactoryOptions, "factories"),
         lookup("buyerId", "Buyer", "All buyers", loadBuyerOptions, "buyers"),
         lookup("merchandiserId", "Merchandiser", "All merchandisers", loadEmployeeOptions, "merchandisers"),
+        lookup("merchandiserTeamId", "Team", "All teams", loadTeamOptions, "teams"),
         lookup("seasonId", "Season", "All seasons", loadSeasonOptions, "seasons"),
         {
           id: `${idPrefix}ordertype`,

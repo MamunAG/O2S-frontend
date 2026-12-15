@@ -20,7 +20,7 @@ import { useDashboardLoad } from "../use-dashboard-load"
 import { DashboardFilters } from "./dashboard-filters"
 import { CELL_CLASS, FigureTile, ReportFrame, rightHeader, TwoLines, useReportExport, useReportQuery, type ReportProps } from "./report-common"
 
-const KEYS: Array<keyof DashboardFilterValues> = ["factoryId", "buyerId", "supplierId", "fromDeliveryDate", "toDeliveryDate", "placedOnly"]
+const KEYS: Array<keyof DashboardFilterValues> = ["factoryId", "buyerId", "merchandiserTeamId", "supplierId", "fromDeliveryDate", "toDeliveryDate", "placedOnly"]
 
 const APPROVAL_LABELS: Record<string, string> = {
   PENDING: "Pending",
@@ -125,7 +125,7 @@ export function FactoryCapacityReport({ ctx, header, filters, onFiltersChange, o
       filters={
         <DashboardFilters
           idPrefix="factoryCapacity"
-          fields={["capacityMonths", "supplierId", "factoryId", "buyerId", "placedOnly"]}
+          fields={["capacityMonths", "supplierId", "factoryId", "buyerId", "merchandiserTeamId", "placedOnly"]}
           filters={filters}
           loaders={loaders}
           picked={picked}

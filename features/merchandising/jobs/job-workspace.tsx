@@ -738,6 +738,17 @@ export function JobWorkspace({ apiUrl, fromQuotation }: { apiUrl: string; fromQu
     [apiUrl, organizationId],
   )
 
+  // The list's Team filter (M-20): the organization's merchandiser teams (select-options, no menu needed).
+  const loadTeamOptions = useCallback(
+    (params: AppComboboxLoadParams) =>
+      selectOptions({ apiUrl, organizationId: organizationId ?? "" }, "/merchandising/merchandiser-team", (r) => String(r.name ?? ""), {
+        name: params.query,
+        pageNumber: params.page,
+        pageSize: params.limit,
+      }),
+    [apiUrl, organizationId],
+  )
+
   // ---------- editor ----------
 
   const updateEditorValues = useCallback((values: JobFormValues) => {
@@ -1608,6 +1619,7 @@ export function JobWorkspace({ apiUrl, fromQuotation }: { apiUrl: string; fromQu
                 loadBuyerOptions={loadBuyerOptions}
                 loadEmployeeOptions={loadEmployeeOptions}
                 loadSeasonOptions={loadSeasonOptions}
+                loadTeamOptions={loadTeamOptions}
                 onFilterChange={(next) => {
                   setActiveFilters(next)
                   setPage(1)
@@ -1631,6 +1643,7 @@ export function JobWorkspace({ apiUrl, fromQuotation }: { apiUrl: string; fromQu
                 loadBuyerOptions={loadBuyerOptions}
                 loadEmployeeOptions={loadEmployeeOptions}
                 loadSeasonOptions={loadSeasonOptions}
+                loadTeamOptions={loadTeamOptions}
                 onFilterChange={(next) => {
                   setDeletedFilters(next)
                   setDeletedPage(1)
