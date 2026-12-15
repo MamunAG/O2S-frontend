@@ -19,9 +19,9 @@ import {
   fetchMerchandiserTeam,
   fetchMerchandiserTeams,
   loadAssignedBuyerOptions,
-  loadAssignedEmployeeOptions,
+  loadAssignedUserOptions,
   loadTeamBuyerOptions,
-  loadTeamEmployeeOptions,
+  loadTeamUserOptions,
   permanentlyDeleteMerchandiserTeam,
   restoreMerchandiserTeam,
   updateMerchandiserTeam,
@@ -72,7 +72,7 @@ export function MerchandiserTeamWorkspace({ apiUrl }: { apiUrl: string }) {
 
   const lookups = useMemo<MerchandiserTeamLookups>(
     () => ({
-      employee: (params, teamId) => loadTeamEmployeeOptions(ctx, params, teamId),
+      user: (params, teamId) => loadTeamUserOptions(ctx, params, teamId),
       buyer: (params, teamId) => loadTeamBuyerOptions(ctx, params, teamId),
     }),
     [ctx],
@@ -80,7 +80,7 @@ export function MerchandiserTeamWorkspace({ apiUrl }: { apiUrl: string }) {
 
   const filterLoaders = useMemo<MerchandiserTeamFilterLoaders>(
     () => ({
-      member: (params) => loadAssignedEmployeeOptions(ctx, params),
+      member: (params) => loadAssignedUserOptions(ctx, params),
       buyer: (params) => loadAssignedBuyerOptions(ctx, params),
     }),
     [ctx],

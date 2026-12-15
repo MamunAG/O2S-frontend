@@ -14,13 +14,13 @@ import { ACTIVE_OPTIONS, type MerchandiserTeamFilterValues } from "../merchandis
 
 export type TeamOptionLoader = (params: AppComboboxLoadParams) => Promise<AppComboboxLoadResult<AppComboboxOption>>
 
-/** The filter row's pickers: the employees and buyers that are on a team. */
+/** The filter row's pickers: the users and buyers that are on a team. */
 export type MerchandiserTeamFilterLoaders = {
   member: TeamOptionLoader
   buyer: TeamOptionLoader
 }
 
-type PickKey = "employeeId" | "buyerId"
+type PickKey = "userId" | "buyerId"
 
 const CONTROL_CLASS = "h-7 w-full min-w-0 rounded-md text-xs"
 // A select needs a non-empty value for "all".
@@ -84,7 +84,7 @@ export function MerchandiserTeamFilters({
           placeholder: "Team name",
           onValueChange: (value: string) => onFilterChange({ ...filters, name: value }),
         },
-        pick("employeeId", "Member", loaders.member, "Any member"),
+        pick("userId", "Member", loaders.member, "Any member"),
         pick("buyerId", "Buyer", loaders.buyer, "Any buyer"),
         {
           id: `${idPrefix}isActive`,

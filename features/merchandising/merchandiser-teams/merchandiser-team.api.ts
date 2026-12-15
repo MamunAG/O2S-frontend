@@ -5,7 +5,7 @@
 import { request, selectOptions, type ApiContext, type LoadParams, type Page } from "@/features/merchandising/gmt-costing/gmt-costing.api"
 import { pickerOptions } from "@/features/merchandising/export-lcs/export-lc.api"
 
-import type { EmployeeOption, MerchandiserTeamFilterValues, MerchandiserTeamRecord } from "./merchandiser-team.types"
+import type { UserOption, MerchandiserTeamFilterValues, MerchandiserTeamRecord } from "./merchandiser-team.types"
 
 export type { ApiContext, LoadParams } from "@/features/merchandising/gmt-costing/gmt-costing.api"
 
@@ -51,15 +51,15 @@ export const permanentlyDeleteMerchandiserTeam = (ctx: ApiContext, id: string) =
 type PickerRow = { id: string; name: string; description?: string | null }
 
 /**
- * A member: the organization's active employees in the caller's factories that are on no other live team ("code - name",
- * designation · factory as the description). `merchandiserTeamId` = the team being edited (its own members are offered).
+ * A member: the organization's active users (an active membership) on no other live team (the full name, else the login;
+ * "login · email" as the description). `merchandiserTeamId` = the team being edited (its own members are offered).
  */
-export async function loadTeamEmployeeOptions(ctx: ApiContext, p: LoadParams, merchandiserTeamId?: string) {
-  const page = await request<Page<PickerRow>>(ctx, `${ROOT}/employee-options`, {
+export async function loadTeamUserOptions(ctx: ApiContext, p: LoadParams, merchandiserTeamId?: string) {
+  const page = await request<Page<PickerRow>>(ctx, `${ROOT}/user-options`, {
     query: { name: p.query, merchandiserTeamId, pageNumber: p.page, pageSize: p.limit },
   })
   return {
-    items: (page?.items ?? []).map<EmployeeOption>((row) => ({
+    items: (page?.items ?? []).map<UserOption>((row) => ({
       value: String(row.id),
       label: String(row.name ?? ""),
       description: row.description?.trim() || undefined,
@@ -76,9 +76,9 @@ export const loadTeamBuyerOptions = (ctx: ApiContext, p: LoadParams, merchandise
 export const loadMerchandiserTeamOptions = (ctx: ApiContext, p: LoadParams) =>
   selectOptions(ctx, ROOT, (row) => String(row.name ?? ""), { name: p.query, pageNumber: p.page, pageSize: p.limit })
 
-/** The filter row's pickers: the employees / buyers on a live team (the list filters by a member or a buyer). */
-export const loadAssignedEmployeeOptions = (ctx: ApiContext, p: LoadParams) =>
-  pickerOptions(ctx, `${ROOT}/employee-options`, { name: p.query, assignedOnly: true, pageNumber: p.page, pageSize: p.limit }, false)
+/** The filter row's pickers: the users / buyers on a live team (the list filters by a member or a buyer). */
+export const loadAssignedUserOptions = (ctx: ApiContext, p: LoadParams) =>
+  pickerOptions(ctx, `${ROOT}/user-options`, { name: p.query, assignedOnly: true, pageNumber: p.page, pageSize: p.limit }, false)
 
 export const loadAssignedBuyerOptions = (ctx: ApiContext, p: LoadParams) =>
   pickerOptions(ctx, `${ROOT}/buyer-options`, { name: p.query, assignedOnly: true, pageNumber: p.page, pageSize: p.limit }, false)
