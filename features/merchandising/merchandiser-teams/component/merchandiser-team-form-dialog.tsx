@@ -39,7 +39,7 @@ import {
   emptyBuyer,
   emptyMember,
   type BuyerValues,
-  type EmployeeOption,
+  type UserOption,
   type MemberValues,
   type MerchandiserTeamFormInfo,
   type MerchandiserTeamFormValues,
@@ -53,7 +53,7 @@ const NONE = "__none__"
 
 const MEMBER_COLUMNS: AppGridColumn[] = [
   { id: "sl", width: 40 },
-  { id: "employee", width: 240 },
+  { id: "user", width: 240 },
   { id: "details", width: 220 },
   { id: "responsibility", width: 220 },
   { id: "leader", width: 80 },
@@ -64,9 +64,9 @@ const BUYER_COLUMNS: AppGridColumn[] = [
   { id: "buyer", width: 320 },
 ]
 
-/** The dialog's pickers: employees and buyers on no other live team (`teamId` = the team being edited). */
+/** The dialog's pickers: users and buyers on no other live team (`teamId` = the team being edited). */
 export type MerchandiserTeamLookups = {
-  employee: (params: AppComboboxLoadParams, teamId?: string) => Promise<AppComboboxLoadResult<EmployeeOption>>
+  user: (params: AppComboboxLoadParams, teamId?: string) => Promise<AppComboboxLoadResult<UserOption>>
   buyer: (params: AppComboboxLoadParams, teamId?: string) => Promise<AppComboboxLoadResult<AppComboboxOption>>
 }
 
@@ -100,8 +100,8 @@ export function MerchandiserTeamFormDialog({
 }) {
   const isEdit = mode === "edit"
   const teamId = isEdit ? info?.id : undefined
-  const { employee, buyer } = lookups
-  const loadEmployees = useMemo(() => (params: AppComboboxLoadParams) => employee(params, teamId), [employee, teamId])
+  const { user, buyer } = lookups
+  const loadUsers = useMemo(() => (params: AppComboboxLoadParams) => user(params, teamId), [user, teamId])
   const loadBuyers = useMemo(() => (params: AppComboboxLoadParams) => buyer(params, teamId), [buyer, teamId])
 
   const update = <K extends keyof MerchandiserTeamFormValues>(key: K, value: MerchandiserTeamFormValues[K]) =>
@@ -133,12 +133,12 @@ export function MerchandiserTeamFormDialog({
     )
   }
 
-  const pickedMembers = values.members.filter((member) => member.employee)
+  const pickedMembers = values.members.filter((member) => member.user)
   const leaderOptions = [
     { value: NONE, label: "No leader" },
-    ...pickedMembers.map((member) => ({ value: member.employee?.value ?? "", label: member.employee?.label ?? "" })),
+    ...pickedMembers.map((member) => ({ value: member.user?.value ?? "", label: member.user?.label ?? "" })),
   ]
-  const leaderLabel = pickedMembers.find((member) => member.employee?.value === values.teamLeaderId)?.employee?.label ?? ""
+  const leaderLabel = pickedMembers.find((member) => member.user?.value === values.teamLeaderId)?.user?.label ?? ""
   const memberColumns: AppGridColumn[] = readOnly ? MEMBER_COLUMNS : [...MEMBER_COLUMNS, { id: "actions", width: 40, resizable: false }]
   const buyerColumns: AppGridColumn[] = readOnly ? BUYER_COLUMNS : [...BUYER_COLUMNS, { id: "actions", width: 40, resizable: false }]
 
@@ -229,7 +229,7 @@ export function MerchandiserTeamFormDialog({
         <CardHeader className={APP_FORM_SECTION_HEADER_CLASS}>
           <div className="flex flex-wrap items-center gap-2">
             <CardTitle className="text-sm">Members</CardTitle>
-            <AppListPageLink href="/hr-payroll/employee" label="employee" className={LINK_CLASS} />
+            <AppListPageLink href="/iam/identity/user-setup" label="user" className={LINK_CLASS} />
             <Badge variant="outline" className="rounded-full px-2.5 py-0.5 text-[11px]">
               {pickedMembers.length}
             </Badge>
@@ -258,8 +258,8 @@ export function MerchandiserTeamFormDialog({
                 <thead className={HEAD_CLASS}>
                   <tr>
                     <AppGridTh column="sl" className="px-2 py-2 text-center">SL</AppGridTh>
-                    <AppGridTh column="employee" className="px-2 py-2">Employee</AppGridTh>
-                    <AppGridTh column="details" className="px-2 py-2">Designation · Factory</AppGridTh>
+                    <AppGridTh column="user" className="px-2 py-2">User</AppGridTh>
+                    <AppGridTh column="details" className="px-2 py-2">Login · Email</AppGridTh>
                     <AppGridTh column="responsibility" className="px-2 py-2">Responsibility</AppGridTh>
                     <AppGridTh column="leader" className="px-2 py-2 text-center">Leader</AppGridTh>
                     {readOnly ? null : (
@@ -271,26 +271,26 @@ export function MerchandiserTeamFormDialog({
                 </thead>
                 <tbody className="divide-y divide-slate-200/70 dark:divide-white/10">
                   {values.members.map((row, index) => {
-                    const isLeader = Boolean(row.employee && row.employee.value === values.teamLeaderId)
+                    const isLeader = Boolean(row.user && row.user.value === values.teamLeaderId)
                     return (
                       <tr key={row.key} className="bg-white dark:bg-transparent">
                         <td className={cn(TD_CLASS, "text-center text-slate-500")}>{index + 1}</td>
                         {readOnly ? (
-                          <td className={TEXT_CELL_CLASS} title={row.employee?.label}>{row.employee?.label || "-"}</td>
+                          <td className={TEXT_CELL_CLASS} title={row.user?.label}>{row.user?.label || "-"}</td>
                         ) : (
                           <td className="px-1 py-1">
-                            <AppCombobox<EmployeeOption>
-                              value={row.employee}
+                            <AppCombobox<UserOption>
+                              value={row.user}
                               onValueChange={(option) =>
-                                updateMember(row.key, { employee: option, details: option?.description ?? "" })
+                                updateMember(row.key, { user: option, details: option?.description ?? "" })
                               }
-                              loadItems={loadEmployees}
+                              loadItems={loadUsers}
                               initialLimit={20}
                               searchLimit={20}
-                              placeholder="Search employee"
-                              emptyMessage="No active employee off another team matches."
-                              showClear={Boolean(row.employee)}
-                              inputProps={{ "aria-label": "Employee", ...appGridCell(MEMBERS_GRID_ID, index, 0) }}
+                              placeholder="Search user"
+                              emptyMessage="No active user off another team matches."
+                              showClear={Boolean(row.user)}
+                              inputProps={{ "aria-label": "User", ...appGridCell(MEMBERS_GRID_ID, index, 0) }}
                               inputClassName={CELL_INPUT_CLASS}
                             />
                           </td>
@@ -312,7 +312,7 @@ export function MerchandiserTeamFormDialog({
                           </td>
                         )}
                         <td className={cn(TD_CLASS, "text-center")}>
-                          {readOnly || !row.employee ? (
+                          {readOnly || !row.user ? (
                             isLeader ? <Crown className="mx-auto size-3.5 text-amber-500" aria-label="Team leader" /> : null
                           ) : (
                             <Button
@@ -323,7 +323,7 @@ export function MerchandiserTeamFormDialog({
                               aria-pressed={isLeader}
                               aria-label={isLeader ? "Team leader" : "Make team leader"}
                               title={isLeader ? "Team leader (click to clear)" : "Make team leader"}
-                              onClick={() => update("teamLeaderId", isLeader ? "" : (row.employee?.value ?? ""))}
+                              onClick={() => update("teamLeaderId", isLeader ? "" : (row.user?.value ?? ""))}
                             >
                               <Crown className="size-3.5" />
                             </Button>
@@ -334,7 +334,7 @@ export function MerchandiserTeamFormDialog({
                           : removeCell("Remove member", () =>
                               onValuesChange((current) => ({
                                 ...current,
-                                teamLeaderId: row.employee?.value === current.teamLeaderId ? "" : current.teamLeaderId,
+                                teamLeaderId: row.user?.value === current.teamLeaderId ? "" : current.teamLeaderId,
                                 members: current.members.filter((item) => item.key !== row.key),
                               })),
                             )}
