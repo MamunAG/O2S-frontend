@@ -132,12 +132,12 @@ export function MonthTable({ months, today }: { months: DashboardMonth[]; today:
 }
 
 const PROFIT_COLUMNS: AppGridColumn[] = [
-  { id: "buyer", width: 132 },
-  { id: "qty", width: 84 },
-  { id: "buyerValue", width: 104 },
-  { id: "factoryValue", width: 104 },
-  { id: "profit", width: 104 },
-  { id: "margin", width: 72 },
+  { id: "buyer", width: 104 },
+  { id: "qty", width: 72 },
+  { id: "buyerValue", width: 92 },
+  { id: "factoryValue", width: 92 },
+  { id: "profit", width: 88 },
+  { id: "margin", width: 60 },
 ]
 
 /**
