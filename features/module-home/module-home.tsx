@@ -17,6 +17,11 @@ import { readSelectedOrganizationId, SELECTED_ORGANIZATION_CHANGED_EVENT } from 
 import { cn } from "@/lib/utils"
 
 import { countRecords, loadVisibleGroups, visibleHrefs, type ApiContext } from "./module-home.api"
+import { COMMERCIAL_TILES, QUALITY_TILES } from "./module-home.tiles"
+
+// The tile sets by name: a server page passes the name, since icons and filter functions cannot cross to the client.
+const TILE_SETS = { commercial: COMMERCIAL_TILES, quality: QUALITY_TILES } satisfies Record<string, HomeTile[]>
+const NO_TILES: HomeTile[] = []
 
 /** One number on a tile: an O2S list route and its filters (a function for filters worked out at load time). */
 export type HomeTileCount = {
@@ -216,15 +221,16 @@ export function ModuleHome({
   eyebrow,
   title,
   description,
-  tiles = [],
+  tileSet,
 }: {
   apiUrl: string
   moduleKey: ModuleNavigationItem["key"]
   eyebrow: string
   title: string
   description: string
-  tiles?: HomeTile[]
+  tileSet?: keyof typeof TILE_SETS
 }) {
+  const tiles = tileSet ? TILE_SETS[tileSet] : NO_TILES
   const [refreshVersion, setRefreshVersion] = useState(0)
   const [selectedOrganizationId, setSelectedOrganizationId] = useState(() => (typeof window === "undefined" ? "" : readSelectedOrganizationId()))
   const ctx = useMemo<ApiContext>(() => ({ apiUrl, organizationId: selectedOrganizationId }), [apiUrl, selectedOrganizationId])
