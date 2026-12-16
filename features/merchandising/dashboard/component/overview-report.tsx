@@ -11,7 +11,13 @@ import { DashboardFilters } from "./dashboard-filters"
 import { DashboardOverview, type DashboardTab } from "./dashboard-overview"
 import { ReportFrame, useReportExport, type ReportProps } from "./report-common"
 
-/** The dashboard's first tab: tiles and charts over the open orders (filters factory, buyer, season). */
+/** The dashboard's first tab: tiles, charts and lists (filters factory, buyer, team, season and the delivery period). */
+function periodOf(from?: string | null, to?: string | null) {
+  if (!from && !to) return "every delivery date"
+  if (from && to) return `delivery ${formatDay(from)} – ${formatDay(to)}`
+  return from ? `delivery from ${formatDay(from)}` : `delivery until ${formatDay(to)}`
+}
+
 export function OverviewReport({
   ctx,
   header,
@@ -31,8 +37,10 @@ export function OverviewReport({
       buyerId: filters.buyerId,
       merchandiserTeamId: filters.merchandiserTeamId,
       seasonId: filters.seasonId,
+      fromDeliveryDate: filters.fromDeliveryDate,
+      toDeliveryDate: filters.toDeliveryDate,
     }),
-    [filters.buyerId, filters.factoryId, filters.merchandiserTeamId, filters.seasonId],
+    [filters.buyerId, filters.factoryId, filters.fromDeliveryDate, filters.merchandiserTeamId, filters.seasonId, filters.toDeliveryDate],
   )
   const requestKey = JSON.stringify([ctx.organizationId, query, refreshVersion])
   const load = useCallback(() => fetchDashboardSummary(ctx, query), [ctx, query])
@@ -43,7 +51,7 @@ export function OverviewReport({
     <ReportFrame
       header={header}
       title="Merchandising Dashboard"
-      summary={loading ? "Loading..." : data ? `As of ${formatDay(data.today)}` : ""}
+      summary={loading ? "Loading..." : data ? `As of ${formatDay(data.today)} · ${periodOf(data.fromDeliveryDate, data.toDeliveryDate)}` : ""}
       disabled={loading || !data}
       exporting={exporter.exporting}
       onExportExcel={() => void exporter.run("merchandising-dashboard")}
@@ -52,7 +60,7 @@ export function OverviewReport({
       filters={
         <DashboardFilters
           idPrefix="dashboardOverview"
-          fields={["factoryId", "buyerId", "merchandiserTeamId", "seasonId"]}
+          fields={["period", "deliveryDates", "factoryId", "buyerId", "merchandiserTeamId", "seasonId"]}
           filters={filters}
           loaders={loaders}
           picked={picked}

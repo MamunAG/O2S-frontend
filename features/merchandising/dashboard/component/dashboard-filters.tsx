@@ -9,7 +9,15 @@ import {
 import { AppDataFilterForm, FILTER_DEBOUNCE_MS, type AppDataFilterField } from "@/components/app-data-filter-form"
 import { AppDatePicker } from "@/components/app-date-picker"
 
-import { DUE_BUCKET_LABELS, GROUP_BY_LABELS, type DashboardFilterValues, type DueBucket, type GroupBy } from "../dashboard.types"
+import {
+  DUE_BUCKET_LABELS,
+  GROUP_BY_LABELS,
+  TNA_TASK_STATE_LABELS,
+  type DashboardFilterValues,
+  type DueBucket,
+  type GroupBy,
+  type TnaTaskState,
+} from "../dashboard.types"
 
 export type DashboardOptionLoader = (params: AppComboboxLoadParams) => Promise<AppComboboxLoadResult<AppComboboxOption>>
 export type DashboardLoaders = Record<"factory" | "buyer" | "team" | "season" | "supplier", DashboardOptionLoader>
@@ -22,6 +30,7 @@ export type DashboardFilterKey =
   | "seasonId"
   | "supplierId"
   | "jobNo"
+  | "period"
   | "deliveryDates"
   | "capacityMonths"
   | "requestDates"
@@ -32,6 +41,9 @@ export type DashboardFilterKey =
   | "delayedOnly"
   | "includeShipped"
   | "placedOnly"
+  | "taskState"
+  | "upcomingDays"
+  | "taskName"
 
 export type DashboardLookupKey = "factoryId" | "buyerId" | "merchandiserTeamId" | "seasonId" | "supplierId"
 /** The options picked in the lookups, kept by the workspace so a filter carried to another tab still shows its name. */
@@ -48,6 +60,43 @@ const LOOKUPS: Record<LookupKey, { loader: keyof DashboardLoaders; label: string
   seasonId: { loader: "season", label: "Season", placeholder: "All seasons", noun: "seasons" },
   supplierId: { loader: "supplier", label: "Placed with", placeholder: "All factories", noun: "suppliers" },
 }
+
+const pad = (value: number) => String(value).padStart(2, "0")
+const dayValue = (date: Date) => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
+/** The first and last day of the months `from`..`to` months away from this one (the device's date). */
+function monthsRange(from: number, to: number) {
+  const now = new Date()
+  return { fromDeliveryDate: dayValue(new Date(now.getFullYear(), now.getMonth() + from, 1)), toDeliveryDate: dayValue(new Date(now.getFullYear(), now.getMonth() + to + 1, 0)) }
+}
+
+/** Quick delivery periods; the Period select shows the one the two dates match, else "Custom range". */
+export const DELIVERY_PERIODS: Array<{ value: string; label: string; range: () => { fromDeliveryDate: string; toDeliveryDate: string } }> = [
+  { value: "this-month", label: "This month", range: () => monthsRange(0, 0) },
+  { value: "next-month", label: "Next month", range: () => monthsRange(1, 1) },
+  { value: "last-month", label: "Last month", range: () => monthsRange(-1, -1) },
+  { value: "next-3", label: "Next 3 months", range: () => monthsRange(0, 2) },
+  { value: "last-3", label: "Last 3 months", range: () => monthsRange(-2, 0) },
+  { value: "next-6", label: "Next 6 months", range: () => monthsRange(0, 5) },
+  {
+    value: "this-year",
+    label: "This year",
+    range: () => {
+      const year = new Date().getFullYear()
+      return { fromDeliveryDate: `${year}-01-01`, toDeliveryDate: `${year}-12-31` }
+    },
+  },
+  {
+    value: "last-year",
+    label: "Last year",
+    range: () => {
+      const year = new Date().getFullYear() - 1
+      return { fromDeliveryDate: `${year}-01-01`, toDeliveryDate: `${year}-12-31` }
+    },
+  },
+]
+const CUSTOM_PERIOD = "__custom__"
+
+const UPCOMING_DAYS = ["3", "7", "14", "30", "60", "90"]
 
 const FLAG_LABELS: Record<"openOnly" | "unplannedOnly" | "delayedOnly" | "includeShipped" | "placedOnly", { label: string; yes: string; all: string }> = {
   openOnly: { label: "Balance", yes: "Open balance only", all: "All orders" },
@@ -158,6 +207,53 @@ export function DashboardFilters({
             value: filters.jobNo,
             placeholder: "Input job number",
             onValueChange: (jobNo) => onFilterChange({ ...filters, jobNo }),
+          },
+        ]
+      case "period": {
+        const current = DELIVERY_PERIODS.find((period) => {
+          const range = period.range()
+          return range.fromDeliveryDate === filters.fromDeliveryDate && range.toDeliveryDate === filters.toDeliveryDate
+        })
+        const custom = !current && Boolean(filters.fromDeliveryDate || filters.toDeliveryDate)
+        return [
+          {
+            id: `${idPrefix}-period`,
+            label: "Period",
+            kind: "select",
+            value: current?.value ?? (custom ? CUSTOM_PERIOD : ALL_VALUE),
+            options: [
+              { value: ALL_VALUE, label: "All delivery dates" },
+              ...DELIVERY_PERIODS.map((period) => ({ value: period.value, label: period.label })),
+              ...(custom ? [{ value: CUSTOM_PERIOD, label: "Custom range" }] : []),
+            ],
+            onValueChange: (value) => {
+              if (value === CUSTOM_PERIOD) return
+              const period = DELIVERY_PERIODS.find((item) => item.value === value)
+              onFilterChange({ ...filters, ...(period ? period.range() : { fromDeliveryDate: "", toDeliveryDate: "" }) })
+            },
+          },
+        ]
+      }
+      case "taskState":
+        return [
+          select(
+            "taskState",
+            "Task status",
+            (Object.keys(TNA_TASK_STATE_LABELS) as TnaTaskState[]).map((value) => ({ value, label: TNA_TASK_STATE_LABELS[value] })),
+            "Every open task",
+          ),
+        ]
+      case "upcomingDays":
+        return [{ ...select("upcomingDays", "Upcoming within", UPCOMING_DAYS.map((value) => ({ value, label: `${value} days` }))), value: filters.upcomingDays || "7" }]
+      case "taskName":
+        return [
+          {
+            id: `${idPrefix}-taskName`,
+            label: "Task",
+            kind: "text",
+            value: filters.taskName,
+            placeholder: "Input task name",
+            onValueChange: (taskName) => onFilterChange({ ...filters, taskName }),
           },
         ]
       case "deliveryDates":

@@ -15,6 +15,8 @@ import type {
   SampleStatus,
   ShipmentPendingRow,
   ShipmentPendingSummary,
+  DashboardTnaCounts,
+  DashboardTnaTask,
   TnaDelayRow,
   TnaDelayTask,
 } from "./dashboard.types"
@@ -27,7 +29,7 @@ export { loadMerchandiserTeamOptions } from "@/features/merchandising/merchandis
 
 const ROOT = "/merchandising/dashboard"
 
-export type DashboardReport = "summary" | "order-book" | "shipment-pending" | "tna-delay" | "sample-status" | "factory-capacity"
+export type DashboardReport = "summary" | "order-book" | "shipment-pending" | "tna-delay" | "tna-tasks" | "sample-status" | "factory-capacity"
 
 const FLAGS = ["openOnly", "unplannedOnly", "delayedOnly", "includeShipped", "placedOnly"] as const
 
@@ -64,6 +66,13 @@ export const fetchTnaDelay = (ctx: ApiContext, p: Paged) =>
     `${ROOT}/tna-delay`,
     { query: { pageNumber: p.page, pageSize: p.limit, ...dashboardQuery(p.filters) }, fallback: "Unable to load the TNA delays." },
   )
+
+/** TNA tasks not done of the open jobs; `metaData` = the counts per state before the state filter. */
+export const fetchTnaTasks = (ctx: ApiContext, p: Paged) =>
+  request<Page<DashboardTnaTask> & { metaData?: DashboardTnaCounts }>(ctx, `${ROOT}/tna-tasks`, {
+    query: { pageNumber: p.page, pageSize: p.limit, ...dashboardQuery(p.filters) },
+    fallback: "Unable to load the TNA tasks.",
+  })
 
 export const fetchSampleStatus = (ctx: ApiContext, filters: Partial<DashboardFilterValues>) =>
   request<SampleStatus>(ctx, `${ROOT}/sample-status`, { query: dashboardQuery(filters), fallback: "Unable to load the sample status." })
