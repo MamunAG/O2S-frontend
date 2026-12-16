@@ -1,6 +1,6 @@
 "use client"
 
-import { useCallback, useEffect, useMemo, useState, type MouseEvent } from "react"
+import { useCallback, useEffect, useMemo, useState, type MouseEvent, type ReactNode } from "react"
 import { toast } from "sonner"
 
 import type { AppComboboxOption } from "@/components/app-combobox"
@@ -80,8 +80,9 @@ function isAuthFailure(message: string) {
  * M-22 Merchandising Dashboard: the overview (tiles and charts) and five reports, each a tab with its own filters,
  * Export Excel and Print (R20). Organization-wide; orders, shipments, TNA and placements only of the caller's factories
  * (the API narrows them), the factory a filter. One menu, "Merchandising Dashboard", for every tab.
+ * `deniedFallback`: what a user without the menu sees instead of "Access denied" (the module's home page shows its pages).
  */
-export function MerchandisingDashboardWorkspace({ apiUrl }: { apiUrl: string }) {
+export function MerchandisingDashboardWorkspace({ apiUrl, deniedFallback }: { apiUrl: string; deniedFallback?: ReactNode }) {
   const [refreshVersion, setRefreshVersion] = useState(0)
   const [selectedOrganizationId, setSelectedOrganizationId] = useState(() => (typeof window === "undefined" ? "" : readSelectedOrganizationId()))
   const [tab, setTab] = useState<DashboardTab>("overview")
@@ -228,6 +229,9 @@ export function MerchandisingDashboardWorkspace({ apiUrl }: { apiUrl: string }) 
     picked,
     onPick: pick,
   }
+
+  // Only a real "no permission": a failed access check still shows its error and Retry.
+  if (denied && !loadedAccess.error && deniedFallback) return <>{deniedFallback}</>
 
   return (
     <div className="flex h-full min-h-0 flex-col overflow-hidden print:block print:h-auto print:overflow-visible">
