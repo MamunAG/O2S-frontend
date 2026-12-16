@@ -5,7 +5,14 @@ export { dayOf, formatDay, formatMoney, formatQty, todayValue, type PaginationMe
 
 export type DashboardAmount = { currencyId: string; currencyCode?: string | null; amount: number }
 export type DashboardMonth = { month: string; orderQty: number; shippedQty: number; balanceQty: number }
-export type DashboardBuyer = { buyerId: string; buyerName?: string | null; orderQty: number; balanceQty: number }
+export type DashboardBuyer = {
+  buyerId: string
+  buyerName?: string | null
+  orderQty: number
+  balanceQty: number
+  shippedQty: number
+  orderValues: DashboardAmount[]
+}
 export type DashboardBucket = { bucket: DueBucket; label: string; rowCount: number; balanceQty: number }
 
 export type CommissionTotal = {
@@ -16,6 +23,69 @@ export type CommissionTotal = {
   earnedAmount: number
   receivedAmount: number
   balanceAmount: number
+}
+
+/** A buyer's margin in one currency: buyer FOB - factory FOB on the order placement lines. */
+export type DashboardBuyerProfit = {
+  buyerId: string
+  buyerName?: string | null
+  currencyId: string
+  currencyCode?: string | null
+  placedQty: number
+  buyerValue: number
+  factoryValue: number
+  profit: number
+  marginPercent: number
+}
+export type DashboardProfitTotal = Omit<DashboardBuyerProfit, "buyerId" | "buyerName"> & { unpricedQty: number }
+
+export type TnaTaskState = "OVERDUE" | "TODAY" | "UPCOMING" | "LATER"
+export const TNA_TASK_STATE_LABELS: Record<TnaTaskState, string> = { OVERDUE: "Missed", TODAY: "Today", UPCOMING: "Upcoming", LATER: "Later" }
+export type DashboardTnaTask = {
+  tnaDetailId: string
+  jobId: string
+  jobNo?: string | null
+  buyerName?: string | null
+  factoryName?: string | null
+  styleNos?: string | null
+  taskId: string
+  taskName?: string | null
+  plannedDate: string
+  state: TnaTaskState
+  daysLate: number
+  daysLeft: number
+  shipDate?: string | null
+}
+export type DashboardTnaCounts = { overdue: number; today: number; upcoming: number; open: number; upcomingDays: number }
+
+export type DashboardRecentJob = {
+  jobId: string
+  jobNo?: string | null
+  buyerName?: string | null
+  factoryName?: string | null
+  styleNos?: string | null
+  quantity: number
+  createdDate?: string | null
+  createdByName?: string | null
+}
+export type DashboardRecentPo = {
+  poId: string
+  poNo?: string | null
+  jobId: string
+  jobNo?: string | null
+  buyerName?: string | null
+  quantity: number
+  deliveryDate?: string | null
+  createdDate?: string | null
+  createdByName?: string | null
+}
+export type DashboardRecentStyle = {
+  styleId: string
+  styleNo?: string | null
+  styleName?: string | null
+  buyerName?: string | null
+  createdDate?: string | null
+  createdByName?: string | null
 }
 
 export type DashboardSummary = {
@@ -41,6 +111,21 @@ export type DashboardSummary = {
   byMonth: DashboardMonth[]
   topBuyers: DashboardBuyer[]
   dueBuckets: DashboardBucket[]
+  /** The delivery days the order figures cover (null = every day). */
+  fromDeliveryDate?: string | null
+  toDeliveryDate?: string | null
+  orderValues: DashboardAmount[]
+  shippedValues: DashboardAmount[]
+  buyersByOrder: DashboardBuyer[]
+  buyerProfit: DashboardBuyerProfit[]
+  profitTotals: DashboardProfitTotal[]
+  tnaCounts: DashboardTnaCounts
+  tnaToday: DashboardTnaTask[]
+  tnaOverdue: DashboardTnaTask[]
+  tnaUpcoming: DashboardTnaTask[]
+  latestJobs: DashboardRecentJob[]
+  latestPos: DashboardRecentPo[]
+  latestStyles: DashboardRecentStyle[]
 }
 
 export type GroupBy = "BUYER" | "SEASON" | "FACTORY" | "MONTH" | "STYLE"
@@ -215,6 +300,11 @@ export type DashboardFilterValues = {
   delayedOnly: string
   includeShipped: string
   placedOnly: string
+  /** TNA Tasks: OVERDUE / TODAY / UPCOMING / LATER, "" = every open task. */
+  taskState: string
+  /** TNA Tasks: how many days after today count as upcoming (default 7). */
+  upcomingDays: string
+  taskName: string
 }
 
 export const EMPTY_DASHBOARD_FILTERS: DashboardFilterValues = {
@@ -235,6 +325,9 @@ export const EMPTY_DASHBOARD_FILTERS: DashboardFilterValues = {
   delayedOnly: "",
   includeShipped: "",
   placedOnly: "",
+  taskState: "",
+  upcomingDays: "",
+  taskName: "",
 }
 
 /** "2026-12" -> "Dec 2026". */

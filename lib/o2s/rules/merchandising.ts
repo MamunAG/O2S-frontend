@@ -374,7 +374,7 @@ export const merchandisingRules: O2sRule[] = [
   // report's .xlsx passes through as a file.
   {
     methods: ["GET"],
-    match: /^\/api\/v1\/[^/]+\/merchandising\/dashboard\/(?:summary|order-book|shipment-pending|tna-delay|sample-status|factory-capacity)\/export$/,
+    match: /^\/api\/v1\/[^/]+\/merchandising\/dashboard\/(?:summary|order-book|shipment-pending|tna-delay|tna-tasks|sample-status|factory-capacity)\/export$/,
     file: true,
   },
   // Work Order calls its O2S routes directly too (features/merchandising/work-orders/work-order.api.ts); its files (one

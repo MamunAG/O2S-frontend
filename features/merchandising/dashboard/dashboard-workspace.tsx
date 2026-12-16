@@ -25,6 +25,7 @@ import { PAGE_CLASS, type ReportProps } from "./component/report-common"
 import { SampleStatusReport } from "./component/sample-status-report"
 import { ShipmentPendingReport } from "./component/shipment-pending-report"
 import { TnaDelayReport } from "./component/tna-delay-report"
+import { TnaTasksReport } from "./component/tna-tasks-report"
 
 const MENU_NAME = "Merchandising Dashboard"
 const FULL_ACCESS: PaymentAccessRules = { canView: true, canCreate: true, canUpdate: true, canDelete: true }
@@ -33,7 +34,7 @@ const TABS: Array<{ id: DashboardTab; label: string; description: string }> = [
   {
     id: "overview",
     label: "Overview",
-    description: "খোলা অর্ডার, শিপমেন্ট, দেরি হওয়া TNA, স্যাম্পল আর কমিশনের এক নজরে সারাংশ; টাইল বা লিংকে ক্লিক করলে বিস্তারিত রিপোর্ট খোলে।",
+    description: "ডেলিভারির সময়সীমা ধরে অর্ডার, শিপ আর বাকি পিস, বায়ারের অর্ডার ও প্রফিট, আজকের-মিস করা-সামনের TNA আর নতুন জব/PO/স্টাইল; টাইল বা লিংকে ক্লিক করলে বিস্তারিত রিপোর্ট খোলে।",
   },
   {
     id: "order-book",
@@ -49,6 +50,11 @@ const TABS: Array<{ id: DashboardTab; label: string; description: string }> = [
     id: "tna-delay",
     label: "TNA Delay",
     description: "প্রতিটি জবের TNA টাস্ক এক সারিতে: কোনটা দেরি, কোনটা দেরিতে শেষ, কোনটা তিন দিনের মধ্যে করতে হবে; সবচেয়ে বেশি দেরির জব আগে।",
+  },
+  {
+    id: "tna-tasks",
+    label: "TNA Tasks",
+    description: "যে TNA টাস্ক এখনো শেষ হয়নি: কোনটা মিস হয়েছে, কোনটা আজ, কোনটা সামনের কয়েক দিনে; টাস্ক, জব, বায়ার বা ফ্যাক্টরি দিয়ে খুঁজুন।",
   },
   {
     id: "sample-status",
@@ -67,6 +73,7 @@ const EMPTY_FILTERS: Record<DashboardTab, DashboardFilterValues> = {
   "order-book": EMPTY_DASHBOARD_FILTERS,
   "shipment-pending": EMPTY_DASHBOARD_FILTERS,
   "tna-delay": EMPTY_DASHBOARD_FILTERS,
+  "tna-tasks": EMPTY_DASHBOARD_FILTERS,
   "sample-status": EMPTY_DASHBOARD_FILTERS,
   "factory-capacity": EMPTY_DASHBOARD_FILTERS,
 }
@@ -77,7 +84,7 @@ function isAuthFailure(message: string) {
 }
 
 /**
- * M-22 Merchandising Dashboard: the overview (tiles and charts) and five reports, each a tab with its own filters,
+ * M-22 Merchandising Dashboard: the overview (tiles, charts and lists) and six reports, each a tab with its own filters,
  * Export Excel and Print (R20). Organization-wide; orders, shipments, TNA and placements only of the caller's factories
  * (the API narrows them), the factory a filter. One menu, "Merchandising Dashboard", for every tab.
  * `deniedFallback`: what a user without the menu sees instead of "Access denied" (the module's home page shows its pages).
@@ -165,7 +172,7 @@ export function MerchandisingDashboardWorkspace({ apiUrl, deniedFallback }: { ap
         const carried =
           next === "sample-status"
             ? { buyerId: overview.buyerId, merchandiserTeamId: overview.merchandiserTeamId }
-            : next === "tna-delay"
+            : next === "tna-delay" || next === "tna-tasks"
               ? { factoryId: overview.factoryId, buyerId: overview.buyerId, merchandiserTeamId: overview.merchandiserTeamId }
               : {
                   factoryId: overview.factoryId,
@@ -258,6 +265,8 @@ export function MerchandisingDashboardWorkspace({ apiUrl, deniedFallback }: { ap
           <ShipmentPendingReport key={`shipment-pending-${organizationId}`} {...props} />
         ) : tab === "tna-delay" ? (
           <TnaDelayReport key={`tna-delay-${organizationId}`} {...props} />
+        ) : tab === "tna-tasks" ? (
+          <TnaTasksReport key={`tna-tasks-${organizationId}`} {...props} />
         ) : tab === "sample-status" ? (
           <SampleStatusReport key={`sample-status-${organizationId}`} {...props} />
         ) : (
