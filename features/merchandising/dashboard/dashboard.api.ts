@@ -43,8 +43,12 @@ export function dashboardQuery(filters: Partial<DashboardFilterValues>): Query {
   return query
 }
 
-export const fetchDashboardSummary = (ctx: ApiContext, filters: Partial<DashboardFilterValues>) =>
-  request<DashboardSummary>(ctx, `${ROOT}/summary`, { query: dashboardQuery(filters), fallback: "Unable to load the dashboard." })
+/** The overview's cards, each loaded on its own (GET /summary/{section}: only that card's fields are filled). */
+export const SUMMARY_SECTIONS = ["orders", "months", "buyers", "due", "shipments", "tna", "samples", "commission", "profit", "latest"] as const
+export type SummarySection = (typeof SUMMARY_SECTIONS)[number]
+
+export const fetchDashboardSection = (ctx: ApiContext, section: SummarySection, filters: Partial<DashboardFilterValues>) =>
+  request<DashboardSummary>(ctx, `${ROOT}/summary/${section}`, { query: dashboardQuery(filters), fallback: "Unable to load this part of the dashboard." })
 
 type Paged = { page: number; limit: number; filters: Partial<DashboardFilterValues> }
 
