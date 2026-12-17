@@ -131,10 +131,10 @@ export function RecordRemindersDialog({
   const columns = useMemo<AppGridColumn[]>(
     () => [
       { id: "sl", width: 40, resizable: false },
-      ...(hasEvents ? [{ id: "task", width: 200 }] : []),
-      { id: "title", width: 240, fill: true },
+      ...(hasEvents ? [{ id: "task", width: 180 }] : []),
+      { id: "title", width: 200, fill: true },
       { id: "date", width: 140 },
-      { id: "time", width: 100 },
+      { id: "time", width: 130 },
       { id: "actions", width: 36, resizable: false },
     ],
     [hasEvents],
@@ -234,7 +234,8 @@ export function RecordRemindersDialog({
     <Dialog open onOpenChange={(open) => (!open && !submitting ? onClose() : undefined)}>
       <DialogContent className="overflow-hidden p-0 sm:max-w-3xl">
         <form
-          className="flex max-h-[95dvh] flex-col sm:max-h-[calc(100vh-2rem)]"
+          // min-w-0: a grid item of the dialog, it would otherwise grow to the new-reminders grid's width (R25)
+          className="flex max-h-[95dvh] w-full min-w-0 flex-col sm:max-h-[calc(100vh-2rem)]"
           onSubmit={(event) => {
             event.preventDefault()
             void save()
@@ -283,7 +284,8 @@ export function RecordRemindersDialog({
                 ) : (
                   <ul className="divide-y divide-slate-200/70 rounded-lg border border-slate-200/70 dark:divide-white/10 dark:border-white/10">
                     {reminders.map((reminder) => {
-                      const task = reminderText(reminder)
+                      const taskName = reminderText(reminder)
+                      const task = taskName && taskName !== reminder.title.trim() ? taskName : ""
                       const busy = busyId === reminder.id
                       return (
                         <li key={reminder.id} className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 px-3 py-1.5">
@@ -359,7 +361,7 @@ export function RecordRemindersDialog({
                     Use Add row for each thing to be reminded of.
                   </div>
                 ) : (
-                  <div className="max-w-full min-w-0 overflow-x-auto rounded-lg border border-slate-200/70 dark:border-white/10">
+                  <div className="max-w-full min-w-0 overflow-x-auto rounded-lg border [contain:inline-size] border-slate-200/70 dark:border-white/10">
                     <AppGridTable gridId={GRID_ID} columns={columns} className="text-left text-xs">
                       <thead className={HEAD_CLASS}>
                         <tr>
