@@ -10,6 +10,7 @@ import type {
   RecordSubscriptionStatus,
   RecordType,
   RecordWatchRecord,
+  ReminderCount,
   ReminderFilters,
   ReminderRecord,
   ReminderSummary,
@@ -24,6 +25,27 @@ const WATCH = "/support/record-watch"
 export const fetchReminders = (ctx: ApiContext, filters: ReminderFilters, page: number, limit: number) =>
   request<Page<ReminderRecord>>(ctx, `${REMINDER}/paginated-list`, {
     query: { pageNumber: page, pageSize: limit, search: filters.search.trim(), status: filters.status, entityType: filters.entityType },
+    fallback: "Unable to load your reminders.",
+  })
+
+/** Reminders on rows of a page: the caller's own, by record type (`entityType`) or by page (`pageName`), per id. */
+export const fetchReminderCounts = (ctx: ApiContext, by: { entityType?: string; pageName?: string }, ids: string[]) =>
+  request<ReminderCount[]>(ctx, `${REMINDER}/counts`, {
+    query: { entityType: by.entityType ?? "", pageName: by.pageName ?? "", ids: ids.join(",") },
+    fallback: "Unable to load your reminders.",
+  })
+
+/** The caller's reminders on one row of a page (pageName + otherPageId) or one record, newest time first. */
+export const fetchRowReminders = (ctx: ApiContext, by: { entityType?: string; entityId?: string; pageName?: string; otherPageId?: string }) =>
+  request<Page<ReminderRecord>>(ctx, `${REMINDER}/paginated-list`, {
+    query: {
+      pageNumber: 1,
+      pageSize: 100,
+      entityType: by.entityType ?? "",
+      entityId: by.entityId ?? "",
+      pageName: by.pageName ?? "",
+      otherPageId: by.otherPageId ?? "",
+    },
     fallback: "Unable to load your reminders.",
   })
 

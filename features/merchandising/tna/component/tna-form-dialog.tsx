@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 
 import { zodResolver } from "@hookform/resolvers/zod"
 import { Controller, useController, useFieldArray, useForm, useFormState, useWatch } from "react-hook-form"
-import { ArrowDownNarrowWide, CalendarClock, CalendarIcon, Download, GripVertical, Loader2, Plus, Trash2, X, FileText } from "lucide-react"
+import { ArrowDownNarrowWide, Bell, CalendarClock, CalendarIcon, Download, GripVertical, Loader2, Plus, Trash2, X, FileText } from "lucide-react"
 import type { DragEvent } from "react"
 import { z } from "zod"
 
@@ -39,7 +39,7 @@ const TNA_DETAIL_COLUMNS: AppGridColumn[] = [
   { id: "date", width: 150 },
   { id: "days", width: 90 },
   { id: "formula", width: 200 },
-  { id: "actions", width: 64, resizable: false },
+  { id: "actions", width: 92, resizable: false },
 ]
 
 type TnaEditorMode = "create" | "edit"
@@ -66,6 +66,8 @@ type TnaFormDialogProps = {
   loadDetailRevisions: (tnaId: string, detailId: string) => Promise<TnaDetailRevisionRecord[]>
   onOpenChange: (open: boolean) => void
   onNewTask?: () => void
+  /** A saved task row's "Set reminder" (the signed-in user's own reminder on that task). */
+  onSetTaskReminder?: (detailId: string) => void
   onSubmit: (values: TnaFormValues) => void | Promise<void>
 }
 
@@ -120,10 +122,10 @@ const DETAIL_TABLE_INPUT_CLASS = "h-7 rounded-md px-1.5 text-[11px]"
 const DETAIL_HEADER_CLASS =
   "sticky top-0 z-20 bg-white px-1.5 py-1 text-left font-medium whitespace-nowrap text-foreground shadow-[inset_0_-1px_0_rgba(226,232,240,0.9)] dark:bg-slate-950"
 const DETAIL_CELL_CLASS = "px-1.5 py-0.5 align-middle"
-// The row actions are pinned to the right at every width and as narrow as their two buttons (R22).
-const PINNED_ACTIONS_HEADER_CLASS = `${DETAIL_HEADER_CLASS} right-0 z-30 w-16 border-l border-slate-200/70 px-0.5 dark:border-white/10`
+// The row actions are pinned to the right at every width and as narrow as their three buttons (R22).
+const PINNED_ACTIONS_HEADER_CLASS = `${DETAIL_HEADER_CLASS} right-0 z-30 w-24 border-l border-slate-200/70 px-0.5 dark:border-white/10`
 const PINNED_ACTIONS_CELL_CLASS =
-  "sticky right-0 z-10 w-16 border-l border-slate-200/70 bg-white px-0.5 py-0.5 align-middle dark:border-white/10 dark:bg-slate-950"
+  "sticky right-0 z-10 w-24 border-l border-slate-200/70 bg-white px-0.5 py-0.5 align-middle dark:border-white/10 dark:bg-slate-950"
 // Full-size footer buttons on mobile, compact from sm up (R16).
 const CANCEL_BUTTON_CLASS = "h-9 min-w-24 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed"
 const SAVE_BUTTON_CLASS = "h-9 min-w-28 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed"
@@ -240,12 +242,14 @@ function DetailActionsCell({
   index,
   onOpenRevision,
   onRemove,
+  onSetReminder,
 }: {
   control: ReturnType<typeof useForm<TnaFormValues>>["control"]
   fieldsLength: number
   index: number
   onOpenRevision: (index: number) => void
   onRemove: (index: number) => void
+  onSetReminder?: (detailId: string) => void
 }) {
   const detail = useWatch({ control, name: `tnaDetails.${index}` })
   const hasFormula = Boolean(detail?.relationFormula?.trim())
@@ -257,8 +261,24 @@ function DetailActionsCell({
       ? "Save this TNA before creating revision history."
       : ""
 
+  const reminderDetailId = detail?.isPersisted && detail.id ? detail.id : ""
+
   return (
     <div className="flex items-center justify-end gap-0.5">
+      {onSetReminder ? (
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          className="size-7 rounded-md text-slate-500 hover:text-amber-700 dark:hover:text-amber-300"
+          onClick={() => reminderDetailId && onSetReminder(reminderDetailId)}
+          disabled={!reminderDetailId}
+          title={reminderDetailId ? "Set a reminder on this task" : "Save this TNA before setting a reminder on the task."}
+          aria-label={`Set a reminder on row ${index + 1}`}
+        >
+          <Bell className="size-3.5" />
+        </Button>
+      ) : null}
       <Button
         type="button"
         variant="ghost"
@@ -517,6 +537,7 @@ function TnaForm({
   loadDetailRevisions,
   onOpenChange,
   onNewTask,
+  onSetTaskReminder,
   onSubmit,
 }: TnaFormDialogProps) {
   const isMobile = useIsMobile()
@@ -1207,6 +1228,23 @@ function TnaForm({
                                 <p className="text-xs font-semibold text-slate-900 dark:text-slate-100">Row {index + 1}</p>
                               </div>
                               <div className="flex items-center gap-1">
+                                {onSetTaskReminder ? (
+                                  <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="icon"
+                                    className="size-6 rounded-md text-slate-500 hover:text-amber-700 dark:hover:text-amber-300"
+                                    onClick={() => {
+                                      const detail = watchedDetails[index]
+                                      if (detail?.isPersisted && detail.id) onSetTaskReminder(detail.id)
+                                    }}
+                                    disabled={!(watchedDetails[index]?.isPersisted && watchedDetails[index]?.id)}
+                                    title="Set a reminder on this task (a saved TNA only)"
+                                    aria-label={`Set a reminder on row ${index + 1}`}
+                                  >
+                                    <Bell className="size-3" />
+                                  </Button>
+                                ) : null}
                                 <Button
                                   type="button"
                                   variant="ghost"
@@ -1399,6 +1437,7 @@ function TnaForm({
                                     index={index}
                                     onOpenRevision={handleOpenRevisionDialog}
                                     onRemove={remove}
+                                    onSetReminder={onSetTaskReminder}
                                   />
                                 </td>
                               </tr>

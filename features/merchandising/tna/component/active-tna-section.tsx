@@ -1,7 +1,7 @@
 "use client"
 
 import { useMemo } from "react"
-import { CalendarRange, MoreHorizontal } from "lucide-react"
+import { Bell, CalendarRange, MoreHorizontal } from "lucide-react"
 import type { ColumnDef } from "@tanstack/react-table"
 
 import { APP_AUDIT_COLUMN_CLASS_NAMES, appAuditColumns, AppAuditLines } from "@/components/app-audit-columns"
@@ -15,6 +15,8 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
+import { ReminderCountCell } from "@/features/reminders/component/record-reminders-dialog"
+import type { ReminderCount } from "@/features/reminders/reminders.types"
 
 import { renderTnaRelationFormula } from "../tna-formula.utils"
 import { EMPTY_FILTERS, type PaginationMeta, type TnaAccessRules, type TnaFilterValues, type TnaRecord } from "../tna.types"
@@ -24,10 +26,14 @@ type RowActionHandlers = {
   access: TnaAccessRules
   onEdit: (id: string) => void
   onDelete: (record: TnaRecord) => void
+  /** The signed-in user's own reminders on the TNA's tasks (anyone who can open the list may set them). */
+  onSetReminder: (record: TnaRecord) => void
 }
 
 type ActiveTnaSectionProps = RowActionHandlers & {
   data: TnaRecord[]
+  /** The caller's reminders per TNA id (the Reminders column). */
+  reminderCounts: Record<string, ReminderCount>
   meta: PaginationMeta | null
   page: number
   limit: number
@@ -105,8 +111,7 @@ export function EmptyState({
   )
 }
 
-function RowActions({ record, access, onEdit, onDelete }: RowActionHandlers & { record: TnaRecord }) {
-  if (!access.canUpdate && !access.canDelete) return null
+function RowActions({ record, access, onEdit, onDelete, onSetReminder }: RowActionHandlers & { record: TnaRecord }) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -116,6 +121,11 @@ function RowActions({ record, access, onEdit, onDelete }: RowActionHandlers & { 
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-44">
+        <DropdownMenuItem onSelect={() => onSetReminder(record)}>
+          <Bell className="size-3.5" />
+          Set reminder
+        </DropdownMenuItem>
+        {access.canUpdate || access.canDelete ? <DropdownMenuSeparator /> : null}
         {access.canUpdate ? <DropdownMenuItem onSelect={() => onEdit(record.id)}>Edit TNA</DropdownMenuItem> : null}
         {access.canUpdate && access.canDelete ? <DropdownMenuSeparator /> : null}
         {access.canDelete ? (
@@ -143,6 +153,8 @@ export function ActiveTnaSection({
   onLimitChange,
   onEdit,
   onDelete,
+  onSetReminder,
+  reminderCounts,
 }: ActiveTnaSectionProps) {
   const filtersActive = Object.values(filters).some((value) => value.trim())
 
@@ -179,17 +191,29 @@ export function ActiveTnaSection({
         </div>
       ),
     },
+    {
+      // the signed-in user's own reminders on the TNA's tasks: pending count, a click lists them and sets new ones
+      id: "reminders",
+      header: "Reminders",
+      cell: ({ row }) => (
+        <ReminderCountCell
+          count={reminderCounts[row.original.id]}
+          label={`the TNA of ${getJobLabel(row.original)}`}
+          onOpen={() => onSetReminder(row.original)}
+        />
+      ),
+    },
     ...appAuditColumns<TnaRecord>(),
     {
       id: "actions",
       header: () => <span className="sr-only">Actions</span>,
       cell: ({ row }) => (
         <div className="flex justify-center">
-          <RowActions record={row.original} access={access} onEdit={onEdit} onDelete={onDelete} />
+          <RowActions record={row.original} access={access} onEdit={onEdit} onDelete={onDelete} onSetReminder={onSetReminder} />
         </div>
       ),
     },
-  ], [access, onDelete, onEdit])
+  ], [access, onDelete, onEdit, onSetReminder, reminderCounts])
 
   const clearFilters = () => {
     onFilterChange(EMPTY_FILTERS)
@@ -233,6 +257,7 @@ export function ActiveTnaSection({
         tna: "h-8 py-1",
         leadTime: "h-8 py-1",
         details: "h-8 py-1",
+        reminders: "h-8 py-1",
         actions: PINNED_ACTIONS_CLASS,
       }}
       filters={
@@ -253,7 +278,7 @@ export function ActiveTnaSection({
               <p className="mt-1 truncate text-xs font-medium text-slate-600 dark:text-slate-300">{getJobLabel(record)}</p>
               <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Lead time: {getLeadTime(record)}</p>
             </div>
-            <RowActions record={record} access={access} onEdit={onEdit} onDelete={onDelete} />
+            <RowActions record={record} access={access} onEdit={onEdit} onDelete={onDelete} onSetReminder={onSetReminder} />
           </div>
 
           <div className="mt-3 flex flex-wrap gap-2">
@@ -261,6 +286,14 @@ export function ActiveTnaSection({
             <Badge variant="outline" className="max-w-full truncate rounded-full px-3 py-1">{getFirstFormulaLabel(record)}</Badge>
           </div>
           <div className="mt-4 space-y-1 text-xs text-slate-500 dark:text-slate-400">
+            <div className="flex items-center gap-2">
+              <span>Reminders:</span>
+              <ReminderCountCell
+                count={reminderCounts[record.id]}
+                label={`the TNA of ${getJobLabel(record)}`}
+                onOpen={() => onSetReminder(record)}
+              />
+            </div>
             <AppAuditLines record={record} />
           </div>
         </article>

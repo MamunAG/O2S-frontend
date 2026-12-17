@@ -34,6 +34,7 @@ import { createColor, fetchColor, fetchColors, updateColor } from "@/features/me
 import { createSize, fetchSize, fetchSizes, updateSize } from "@/features/merchandising/sizes/size.service"
 import { createStyle, fetchStyle, fetchStyles, updateStyle } from "@/features/merchandising/styles/style.service"
 import { EMPTY_FORM_VALUES as EMPTY_STYLE_FORM_VALUES, styleFormValuesFromRecord } from "@/features/merchandising/styles/style.types"
+import { useRowReminders } from "@/features/reminders/use-row-reminders"
 import { endSession, parseStoredAuthUser } from "@/lib/auth-session"
 import { readSelectedOrganizationId, SELECTED_ORGANIZATION_CHANGED_EVENT } from "@/lib/organization-selection"
 
@@ -385,6 +386,22 @@ function PageSkeleton() {
     </>
   )
 }
+
+// What a merchandiser is usually reminded of on a job (offered while typing; any text is fine).
+const JOB_REMINDER_SUGGESTIONS = [
+  "Fabric dyeing approval",
+  "Lab dip approval",
+  "Fabric receive",
+  "Accessories receive",
+  "Trims approval",
+  "PP sample approval",
+  "Size set approval",
+  "Cutting start",
+  "Sewing start",
+  "Final inspection",
+  "Ex-factory",
+  "Payment follow-up",
+]
 
 export function JobWorkspace({ apiUrl, fromQuotation }: { apiUrl: string; fromQuotation?: string }) {
   const router = useRouter()
@@ -1439,6 +1456,24 @@ export function JobWorkspace({ apiUrl, fromQuotation }: { apiUrl: string; fromQu
     [apiUrl, handleAuthFailure, organizationId, readToken],
   )
 
+  // The signed-in user's own reminders on a job: the list's Reminders column and the row menu's "Set reminder".
+  const jobIds = useMemo(() => jobs.map((job) => job.id), [jobs])
+  const jobReminders = useRowReminders(ctx, "job", jobIds)
+  const openJobReminders = jobReminders.open
+  const openSetReminder = useCallback(
+    (job: JobRecord) =>
+      openJobReminders({
+        entityType: "job",
+        entityId: job.id,
+        label: job.jobNo || "the job",
+        pageName: "Job",
+        otherPageId: job.id,
+        link: "/merchandising/production/orders/purchase-order",
+        suggestions: JOB_REMINDER_SUGGESTIONS,
+      }),
+    [openJobReminders],
+  )
+
   const openPoSummaryDialog = useCallback((job?: JobRecord | null) => {
     setPoSummaryInitialPoNumbers(getJobPoNumbers(job))
     setPoSummaryOpen(true)
@@ -1643,6 +1678,8 @@ export function JobWorkspace({ apiUrl, fromQuotation }: { apiUrl: string; fromQu
                 onEdit={openEditDialog}
                 onDelete={setDeleteTarget}
                 onOpenPoSummary={openPoSummaryDialog}
+                onSetReminder={openSetReminder}
+                reminderCounts={jobReminders.counts}
               />
 
               <DeletedJobsSection
@@ -1811,6 +1848,8 @@ export function JobWorkspace({ apiUrl, fromQuotation }: { apiUrl: string; fromQu
         onUploadFile={uploadBuyerFile}
         onDownloadFile={(file) => void downloadBuyerFile(file)}
       />
+
+      {jobReminders.dialog}
 
       {poSummaryOpen ? (
         <JobPoSummaryDialog
