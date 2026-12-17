@@ -29,7 +29,7 @@ function runColumns(onView: (run: PayrollRunRecord) => void, onAction?: (run: Pa
       header: "Payroll scope",
       render: (run) => (
         <button type="button" className="min-w-0 text-left text-xs" onClick={() => onView(run)}>
-          <p className="font-medium underline-offset-4 hover:underline">{run.factoryName || "Factory"} · {run.payGroupName || "Pay group"}</p>
+          <p className="font-medium underline-offset-4 hover:underline">{run.companyName || "Company"} · {run.payGroupName || "Pay group"}</p>
           <p className="text-[11px] text-slate-500 dark:text-slate-400">
             {scopeLabel(run)} · {label(run.runType)} · {run.frequency.toLowerCase()} · seq {run.sequence}
           </p>
@@ -94,7 +94,7 @@ function runColumns(onView: (run: PayrollRunRecord) => void, onAction?: (run: Pa
   ]
 }
 
-/** The page's main table (R15): every run but the reversed ones, of the factory selected in the top bar. */
+/** The page's main table (R15): every run but the reversed ones, of the company selected in the top bar. */
 export function PayrollRunsSection({
   data,
   loading,
@@ -139,7 +139,7 @@ export function PayrollRunsSection({
       columns={columns}
       getRowId={(run) => run.id}
       search={filters.search}
-      searchPlaceholder="Factory, pay group, run type"
+      searchPlaceholder="Company, pay group, run type"
       onSearchChange={(search) => onFilterChange({ ...filters, search })}
       filterFields={filterFields}
       onReset={() => onFilterChange(EMPTY_PAYROLL_FILTERS)}

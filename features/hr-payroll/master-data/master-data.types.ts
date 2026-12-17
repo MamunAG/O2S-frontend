@@ -31,7 +31,7 @@ export type FieldOption = { label: string; value: string }
 export type MasterDataField = {
   key: string
   label: string
-  kind: "text" | "number" | "select" | "boolean" | "factory" | "weekday-multi" | "holidays"
+  kind: "text" | "number" | "select" | "boolean" | "company" | "weekday-multi" | "holidays"
   /** A one-line hint in Bangla (R34). */
   hint?: string
   placeholder?: string

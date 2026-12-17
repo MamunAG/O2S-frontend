@@ -58,7 +58,7 @@ export function PayrollDetailsDialog({
           <div className={HR_DIALOG_HEADER_CLASS}>
             <DialogHeader className="gap-0.5">
               <DialogTitle>
-                Salary details{run ? ` · ${run.factoryName ?? ""} · ${day(run.periodStart)} – ${day(run.periodEnd)}` : ""}
+                Salary details{run ? ` · ${run.companyName ?? ""} · ${day(run.periodStart)} – ${day(run.periodEnd)}` : ""}
               </DialogTitle>
               <DialogDescription>প্রত্যেক কর্মীর মোট, কর্তন, নিট বেতন আর কোন ফর্মুলায় কত এল।</DialogDescription>
             </DialogHeader>

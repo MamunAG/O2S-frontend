@@ -1,4 +1,4 @@
-// Vendor Profile (backlog M-08): a factory we place orders with, as the O2S routes under /merchandising/vendor-profile
+// Vendor Profile (backlog M-08): a company we place orders with, as the O2S routes under /merchandising/vendor-profile
 // answer and take it (VendorProfileDto, VendorAuditDto, VendorCertificateDto). One profile per supplier; audits and
 // certificates are reconciled by id. The compliance fields are read only, worked out by the API from the expiry dates
 // (the latest audit per type and the latest certificate per name are the ones in force). Days come as "yyyy-MM-dd".
@@ -384,7 +384,7 @@ const isBlankCertificate = (certificate: VendorCertificateValues) =>
 export function formErrors(values: VendorProfileFormValues) {
   const errors: string[] = []
   const today = todayValue()
-  if (!values.supplier) errors.push("Pick the supplier (factory) this profile is for.")
+  if (!values.supplier) errors.push("Pick the supplier (company) this profile is for.")
   const numbers: [string, string][] = [
     ["Monthly capacity", values.monthlyCapacity],
     ["Sewing lines", values.sewingLines],

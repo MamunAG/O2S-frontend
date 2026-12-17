@@ -30,9 +30,9 @@ export type BookingFabricRow = {
   useAreaId: string | null
   gmtParts: string
   comBomParentMtlConPerPcs: number
-  factoryPricePerUnitMtl: number
+  companyPricePerUnitMtl: number
   totalComBomProcessWastage: number
-  factoryGmtWastagePer: number
+  companyGmtWastagePer: number
   customConsumptionPerPcs: number
   finishDia: string
   fabricGsm: string
@@ -79,9 +79,9 @@ export type BookingYarnRow = {
   useAreaId: string | null
   gmtParts: string
   comBomParentMtlConPerPcs: number
-  factoryPricePerUnitMtl: number
+  companyPricePerUnitMtl: number
   totalComBomProcessWastage: number
-  factoryGmtWastagePer: number
+  companyGmtWastagePer: number
   customConsumptionPerPcs: number
   finishDia: string
   fabricGsm: string
@@ -90,11 +90,11 @@ export type BookingYarnRow = {
   yarnDyeingColorId: string | null
   yarnDyeingColor: string
   budgetTotalGreyQtyPerPcsGmt: number
-  factoryTotalGreyBookingConPerpcsGmt: number
-  factoryTotalGreyBookingQuantity: number
+  companyTotalGreyBookingConPerpcsGmt: number
+  companyTotalGreyBookingQuantity: number
   budgetTotalDyedYarnQtyPerPcsGmt: number
-  factoryTotalDyedYarnBookingConPerpcsGmt: number
-  factoryTotalDyedYarnBookingQuantity: number
+  companyTotalDyedYarnBookingConPerpcsGmt: number
+  companyTotalDyedYarnBookingQuantity: number
   stripMeasurement: string
 }
 
@@ -110,7 +110,7 @@ export type BookingWastage = {
   gmtParts: string
   costId: string | null
   costName: string
-  factoryWastagePercentage: number
+  companyWastagePercentage: number
   momWastage: number
   finishDia: string
   finishGsm: string

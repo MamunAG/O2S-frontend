@@ -49,7 +49,7 @@ import {
   findPoStyle,
   loadCostingOptions,
   loadFabricSourceOptions,
-  loadFactoryOptions,
+  loadCompanyOptions,
   loadPoOptions,
   loadSpecialTreatmentOptions,
   updateGmtBudget,
@@ -243,7 +243,7 @@ export function GmtBudgetFormDialog({
   const loadPos = useCallback((p: AppComboboxLoadParams) => loadPoOptions(ctx, p, buyerKey, styleKey, false), [buyerKey, ctx, styleKey])
   const loadCostings = useCallback((p: AppComboboxLoadParams) => loadCostingOptions(ctx, p, styleKey), [ctx, styleKey])
   const loadSources = useCallback((p: AppComboboxLoadParams) => loadFabricSourceOptions(ctx, p), [ctx])
-  const loadFactories = useCallback((p: AppComboboxLoadParams) => loadFactoryOptions(ctx, p), [ctx])
+  const loadCompanies = useCallback((p: AppComboboxLoadParams) => loadCompanyOptions(ctx, p), [ctx])
   const loadTreatments = useCallback((p: AppComboboxLoadParams) => loadSpecialTreatmentOptions(ctx, p), [ctx])
   const loadMaterials = useCallback((p: AppComboboxLoadParams) => loadMaterialOptions(ctx, p), [ctx])
   const loadParts = useCallback((p: AppComboboxLoadParams) => loadPartOptions(ctx, p), [ctx])
@@ -551,10 +551,10 @@ export function GmtBudgetFormDialog({
                           </div>
                           <div className={FIELD_CLASS}>
                             <div className="flex items-center gap-1">
-                              <FieldLabel>Commercial Factory</FieldLabel>
-                              <AppListPageLink href="/app-config/core/factory" label="factory" className="size-3.5 [&>svg]:size-3" />
+                              <FieldLabel>Commercial Company</FieldLabel>
+                              <AppListPageLink href="/app-config/core/company" label="company" className="size-3.5 [&>svg]:size-3" />
                             </div>
-                            <LookupCombobox value={budget.commercialFactoryId} label={budget.commercialFactory} loadItems={loadFactories} placeholder="Factory" disabled={readOnly} inputClassName={INPUT_CLASS} onChange={(o) => update({ commercialFactoryId: o ? String(o.value) : null, commercialFactory: o?.label ?? "" })} />
+                            <LookupCombobox value={budget.commercialCompanyId} label={budget.commercialCompany} loadItems={loadCompanies} placeholder="Company" disabled={readOnly} inputClassName={INPUT_CLASS} onChange={(o) => update({ commercialCompanyId: o ? String(o.value) : null, commercialCompany: o?.label ?? "" })} />
                           </div>
                           <div className={FIELD_CLASS}>
                             <FieldLabel>Total FOB ($)</FieldLabel>

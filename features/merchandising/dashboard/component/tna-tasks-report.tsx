@@ -15,7 +15,7 @@ import { useDashboardLoad } from "../use-dashboard-load"
 import { DashboardFilters } from "./dashboard-filters"
 import { CELL_CLASS, pageSummaryOf, ReportFrame, rightHeader, TILE_CLASS, TwoLines, useReportExport, useReportQuery, type ReportProps } from "./report-common"
 
-const KEYS: Array<keyof DashboardFilterValues> = ["factoryId", "buyerId", "merchandiserTeamId", "jobNo", "taskName", "taskState", "upcomingDays"]
+const KEYS: Array<keyof DashboardFilterValues> = ["companyId", "buyerId", "merchandiserTeamId", "jobNo", "taskName", "taskState", "upcomingDays"]
 
 const STATE_LOOK: Record<TnaTaskState, { icon: typeof AlertTriangle | null; className: string }> = {
   OVERDUE: { icon: AlertTriangle, className: "bg-red-100 text-red-800 dark:bg-red-500/20 dark:text-red-200" },
@@ -51,7 +51,7 @@ const COLUMNS: ColumnDef<DashboardTnaTask>[] = [
     header: "Job",
     cell: ({ row }) => <TwoLines top={row.original.jobNo || "-"} bottom={[row.original.buyerName, row.original.styleNos].filter(Boolean).join(" · ") || "-"} />,
   },
-  { id: "factory", header: "Factory", cell: ({ row }) => <TwoLines top={row.original.factoryName || "-"} /> },
+  { id: "company", header: "Company", cell: ({ row }) => <TwoLines top={row.original.companyName || "-"} /> },
   { id: "ship", header: rightHeader("Ship date"), cell: ({ row }) => <TwoLines align="right" top={formatDay(row.original.shipDate)} /> },
 ]
 
@@ -110,7 +110,7 @@ export function TnaTasksReport({ ctx, header, filters, onFiltersChange, onAuthFa
       filters={
         <DashboardFilters
           idPrefix="tnaTasks"
-          fields={["taskState", "upcomingDays", "factoryId", "buyerId", "merchandiserTeamId", "jobNo", "taskName"]}
+          fields={["taskState", "upcomingDays", "companyId", "buyerId", "merchandiserTeamId", "jobNo", "taskName"]}
           filters={filters}
           loaders={loaders}
           picked={picked}
@@ -154,7 +154,7 @@ export function TnaTasksReport({ ctx, header, filters, onFiltersChange, onAuthFa
             <p className="mt-1 truncate text-xs text-slate-600 dark:text-slate-300">{[row.jobNo, row.buyerName, row.styleNos].filter(Boolean).join(" · ")}</p>
             <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
               Planned {formatDay(row.plannedDate)} · {whenOf(row)}
-              {row.factoryName ? ` · ${row.factoryName}` : ""}
+              {row.companyName ? ` · ${row.companyName}` : ""}
             </p>
           </article>
         )}

@@ -1,6 +1,6 @@
 // O2S calls of the Export LCs screen: O2S routes (/api/v1/{organizationId}/merchandising/export-lc/...) through GMT
 // costing's `request`, so lib/o2s passes them through and only turns the answer into { success, message, data } (a page
-// into { items, meta }). An export L/C is organization-wide (not factory-based).
+// into { items, meta }). An export L/C is organization-wide (not company-based).
 
 import { request, type ApiContext, type LoadParams, type Page, type Query } from "@/features/merchandising/gmt-costing/gmt-costing.api"
 
@@ -94,7 +94,7 @@ export async function pickerOptions(ctx: ApiContext, path: string, query: Query,
   }
 }
 
-/** The Add PO lines picker's Job: the buyer's jobs (every factory). */
+/** The Add PO lines picker's Job: the buyer's jobs (every company). */
 export const loadLcJobOptions = (ctx: ApiContext, p: LoadParams, buyerId: string) =>
   pickerOptions(ctx, `${ROOT}/job-options`, { buyerId, jobNo: p.query, pageNumber: p.page, pageSize: p.limit })
 

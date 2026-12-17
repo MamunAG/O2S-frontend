@@ -11,7 +11,7 @@ import {
   type Page,
   type Query,
 } from "@/features/merchandising/gmt-costing/gmt-costing.api"
-import { readSelectedFactoryId } from "@/lib/factory-selection"
+import { readSelectedCompanyId } from "@/lib/company-selection"
 import { requireSelectedOrganizationId } from "@/lib/organization-selection"
 
 import type { WorkOrderFilterValues, WorkOrderRecord } from "./work-order.types"
@@ -138,14 +138,14 @@ export const downloadWorkOrderExcel = (ctx: ApiContext, id: string) =>
   downloadWorkOrderFile(ctx, `/${encodeURIComponent(id)}/excel`, {}, "The work order could not be exported.")
 
 /**
- * The jobs of the factory selected in the top bar, by job number (the list's Job filter and the lines' Job); a line's
+ * The jobs of the company selected in the top bar, by job number (the list's Job filter and the lines' Job); a line's
  * buyer narrows them to that buyer's.
  */
 export const loadJobOptions = (ctx: ApiContext, p: LoadParams, buyerId?: string) =>
   selectOptions(ctx, "/merchandising/job", (r) => String(r.jobNo ?? ""), {
     jobNo: p.query,
     buyerId: buyerId || undefined,
-    factoryId: readSelectedFactoryId() || undefined,
+    companyId: readSelectedCompanyId() || undefined,
     pageNumber: p.page,
     pageSize: p.limit,
   })

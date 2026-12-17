@@ -2,10 +2,10 @@
 
 import { useRef, useState } from "react"
 
-import { FactoryQuickEntryDialog } from "@/features/app-config/factory/factory-quick-entry-dialog"
+import { CompanyQuickEntryDialog } from "@/features/app-config/company/company-quick-entry-dialog"
 import { OrganizationEntryDialog } from "@/features/organization/organization-entry-dialog"
 import type { OrganizationRecord } from "@/features/organization/organization.types"
-import { writeSelectedFactoryId } from "@/lib/factory-selection"
+import { writeSelectedCompanyId } from "@/lib/company-selection"
 import { switchOrganization } from "@/lib/organization-selection"
 
 type CreateOrganizationFlowProps = {
@@ -15,7 +15,7 @@ type CreateOrganizationFlowProps = {
 }
 
 /**
- * Create an organization, then its first factory (required: nothing works without one). The creator is the
+ * Create an organization, then its first company (required: nothing works without one). The creator is the
  * organization's admin. The page then reloads into the new organization, so the top bar, menus and screens follow it.
  */
 export function CreateOrganizationFlow({ open, onCancel }: CreateOrganizationFlowProps) {
@@ -24,7 +24,7 @@ export function CreateOrganizationFlow({ open, onCancel }: CreateOrganizationFlo
   const savedRef = useRef(false)
 
   function finish(organizationId: string) {
-    writeSelectedFactoryId("", organizationId)
+    writeSelectedCompanyId("", organizationId)
     window.location.replace("/")
   }
 
@@ -39,16 +39,16 @@ export function CreateOrganizationFlow({ open, onCancel }: CreateOrganizationFlo
         }}
         onSaved={(organization) => {
           savedRef.current = true
-          // Work in the new organization (its token) before its first factory is added there.
+          // Work in the new organization (its token) before its first company is added there.
           switchOrganization(organization.id)
             .catch(() => {
-              // The organization exists; the factory step below then reports the problem itself.
+              // The organization exists; the company step below then reports the problem itself.
             })
             .finally(() => setCreated(organization))
         }}
       />
       {created ? (
-        <FactoryQuickEntryDialog
+        <CompanyQuickEntryDialog
           open
           required
           organizationId={created.id}

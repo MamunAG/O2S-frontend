@@ -22,7 +22,7 @@ import { useDashboardLoad } from "../use-dashboard-load"
 import { DashboardFilters } from "./dashboard-filters"
 import { CELL_CLASS, FigureTile, pageSummaryOf, ReportFrame, rightHeader, TwoLines, useReportExport, useReportQuery, type ReportProps } from "./report-common"
 
-const KEYS: Array<keyof DashboardFilterValues> = ["factoryId", "buyerId", "merchandiserTeamId", "seasonId", "fromDeliveryDate", "toDeliveryDate", "groupBy", "openOnly"]
+const KEYS: Array<keyof DashboardFilterValues> = ["companyId", "buyerId", "merchandiserTeamId", "seasonId", "fromDeliveryDate", "toDeliveryDate", "groupBy", "openOnly"]
 
 function columns(groupBy: GroupBy): ColumnDef<OrderBookRow>[] {
   return [
@@ -59,7 +59,7 @@ function columns(groupBy: GroupBy): ColumnDef<OrderBookRow>[] {
   ]
 }
 
-/** M-22 Order book: the job lines' pieces and value by buyer / season / factory / delivery month / style, per currency. */
+/** M-22 Order book: the job lines' pieces and value by buyer / season / company / delivery month / style, per currency. */
 export function OrderBookReport({ ctx, header, filters, onFiltersChange, onAuthFailure, refreshVersion, onRefresh, loaders, picked, onPick }: ReportProps) {
   const [page, setPage] = useState(1)
   const [limit, setLimit] = useState(25)
@@ -91,7 +91,7 @@ export function OrderBookReport({ ctx, header, filters, onFiltersChange, onAuthF
       filters={
         <DashboardFilters
           idPrefix="orderBook"
-          fields={["groupBy", "factoryId", "buyerId", "merchandiserTeamId", "seasonId", "deliveryDates", "openOnly"]}
+          fields={["groupBy", "companyId", "buyerId", "merchandiserTeamId", "seasonId", "deliveryDates", "openOnly"]}
           filters={filters}
           loaders={loaders}
           picked={picked}

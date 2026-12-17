@@ -1,5 +1,5 @@
 // A document number format (Job No, a leave application number, ...) the organization sets from the screen's
-// Configuration popover. It is the organization's page setting (SUP_PAGE_CONFIGURATION_INFO, user and factory empty,
+// Configuration popover. It is the organization's page setting (SUP_PAGE_CONFIGURATION_INFO, user and company empty,
 // R29) under "<page-name>-document-number-format" ("Job" -> "job-document-number-format"), which the API's
 // DocumentNumberGenerator reads before its default format. Only an organization admin (or a global admin) saves it.
 //

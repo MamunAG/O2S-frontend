@@ -25,7 +25,7 @@ export type CommissionTotal = {
   balanceAmount: number
 }
 
-/** A buyer's margin in one currency: buyer FOB - factory FOB on the order placement lines. */
+/** A buyer's margin in one currency: buyer FOB - company FOB on the order placement lines. */
 export type DashboardBuyerProfit = {
   buyerId: string
   buyerName?: string | null
@@ -33,7 +33,7 @@ export type DashboardBuyerProfit = {
   currencyCode?: string | null
   placedQty: number
   buyerValue: number
-  factoryValue: number
+  companyValue: number
   profit: number
   marginPercent: number
 }
@@ -46,7 +46,7 @@ export type DashboardTnaTask = {
   jobId: string
   jobNo?: string | null
   buyerName?: string | null
-  factoryName?: string | null
+  companyName?: string | null
   styleNos?: string | null
   taskId: string
   taskName?: string | null
@@ -62,7 +62,7 @@ export type DashboardRecentJob = {
   jobId: string
   jobNo?: string | null
   buyerName?: string | null
-  factoryName?: string | null
+  companyName?: string | null
   styleNos?: string | null
   quantity: number
   createdDate?: string | null
@@ -128,11 +128,11 @@ export type DashboardSummary = {
   latestStyles: DashboardRecentStyle[]
 }
 
-export type GroupBy = "BUYER" | "SEASON" | "FACTORY" | "MONTH" | "STYLE"
+export type GroupBy = "BUYER" | "SEASON" | "COMPANY" | "MONTH" | "STYLE"
 export const GROUP_BY_LABELS: Record<GroupBy, string> = {
   BUYER: "Buyer",
   SEASON: "Season",
-  FACTORY: "Factory",
+  COMPANY: "Company",
   MONTH: "Delivery Month",
   STYLE: "Style",
 }
@@ -180,8 +180,8 @@ export const DUE_BUCKET_LABELS: Record<DueBucket, string> = {
 export type ShipmentPendingRow = {
   jobId: string
   jobNo?: string | null
-  factoryId: string
-  factoryName?: string | null
+  companyId: string
+  companyName?: string | null
   buyerId: string
   buyerName?: string | null
   poId: string
@@ -227,8 +227,8 @@ export type TnaDelayRow = {
   jobNo?: string | null
   buyerId: string
   buyerName?: string | null
-  factoryId: string
-  factoryName?: string | null
+  companyId: string
+  companyName?: string | null
   styleNos?: string | null
   shipDate?: string | null
   taskCount: number
@@ -266,8 +266,8 @@ export type SampleOverdue = {
 }
 export type SampleStatus = { samples: SampleStatusRow[]; approvals: SampleStatusRow[]; overdue: SampleOverdue[]; overdueCount: number }
 
-export type FactoryCapacityMonth = { month: string; bookedQty: number; loadPercent?: number | null }
-export type FactoryCapacityRow = {
+export type CompanyCapacityMonth = { month: string; bookedQty: number; loadPercent?: number | null }
+export type CompanyCapacityRow = {
   supplierId: string
   supplierName?: string | null
   hasVendorProfile: boolean
@@ -276,13 +276,13 @@ export type FactoryCapacityRow = {
   totalBookedQty: number
   peakLoadPercent?: number | null
   overbookedMonths: number
-  months: FactoryCapacityMonth[]
+  months: CompanyCapacityMonth[]
 }
-export type FactoryCapacity = { months: string[]; rows: FactoryCapacityRow[]; totalBookedQty: number; totalCapacity: number }
+export type CompanyCapacity = { months: string[]; rows: CompanyCapacityRow[]; totalBookedQty: number; totalCapacity: number }
 
 /** Every filter a report may send (MerchandisingDashboardParams); each report shows the ones it reads. "" = none. */
 export type DashboardFilterValues = {
-  factoryId: string
+  companyId: string
   buyerId: string
   /** M-20: the buyers of this merchandiser team. */
   merchandiserTeamId: string
@@ -308,7 +308,7 @@ export type DashboardFilterValues = {
 }
 
 export const EMPTY_DASHBOARD_FILTERS: DashboardFilterValues = {
-  factoryId: "",
+  companyId: "",
   buyerId: "",
   merchandiserTeamId: "",
   seasonId: "",

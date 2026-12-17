@@ -21,7 +21,7 @@ const COMBOBOX_INPUT_CLASS = "h-7 w-full min-w-0 rounded-md text-xs"
 
 /**
  * The Employee lists' filter row (active and deleted): every filter is an `EmployeeParams` property. Text applies once
- * typing pauses, a select or a picker at once; Reset clears them all. No Factory filter: both lists show the factory
+ * typing pauses, a select or a picker at once; Reset clears them all. No Company filter: both lists show the company
  * selected in the top bar only.
  */
 export function EmployeeFilters({

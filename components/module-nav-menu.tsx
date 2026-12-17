@@ -6,7 +6,7 @@ import { useEffect, useState } from "react"
 
 import { Button } from "@/components/ui/button"
 import { ScrollArea } from "@/components/ui/scroll-area"
-import { FactorySwitcher } from "@/components/factory-switcher"
+import { CompanySwitcher } from "@/components/company-switcher"
 import { ModuleTabsSkeleton } from "@/components/nav-skeletons"
 import {
   NavigationMenu,
@@ -27,7 +27,7 @@ import {
 import { fetchMenuPermissions } from "@/features/iam/menu-permissions/menu-permission.service"
 import { isGlobalAdmin, parseStoredAuthUser } from "@/lib/auth-session"
 import { canOpenIam, withIamAccess } from "@/lib/iam-access"
-import { hasAnyFactory } from "@/lib/my-factories"
+import { hasAnyCompany } from "@/lib/my-companies"
 import { readSelectedOrganizationId, SELECTED_ORGANIZATION_CHANGED_EVENT } from "@/lib/organization-selection"
 import { cn } from "@/lib/utils"
 import {
@@ -85,8 +85,8 @@ export function ModuleNavMenu({ current, variant = "header" }: ModuleNavMenuProp
         return
       }
 
-      // No factory in the selected organization: no module at all (an admin adds one, anyone else asks for one).
-      if (!(await hasAnyFactory(selectedOrganizationId))) {
+      // No company in the selected organization: no module at all (an admin adds one, anyone else asks for one).
+      if (!(await hasAnyCompany(selectedOrganizationId))) {
         if (active) {
           setVisibleModules([])
           setIsLoadingVisibleModules(false)
@@ -217,9 +217,9 @@ export function ModuleNavMenu({ current, variant = "header" }: ModuleNavMenuProp
 
                 <div className="border-b border-slate-200 px-4 py-3 dark:border-white/10">
                   <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-500 dark:text-slate-400">
-                    Organization &amp; factory
+                    Organization &amp; company
                   </p>
-                  <FactorySwitcher className="w-full max-w-none" />
+                  <CompanySwitcher className="w-full max-w-none" />
                 </div>
 
                 <ScrollArea className="flex-1">
@@ -399,9 +399,9 @@ export function ModuleNavMenu({ current, variant = "header" }: ModuleNavMenuProp
 
                 <div className="border-b border-slate-200 px-4 py-3 dark:border-white/10">
                   <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-500 dark:text-slate-400">
-                  Organization &amp; factory
+                  Organization &amp; company
                 </p>
-                <FactorySwitcher className="w-full max-w-none" />
+                <CompanySwitcher className="w-full max-w-none" />
               </div>
 
                 <ScrollArea className="flex-1">

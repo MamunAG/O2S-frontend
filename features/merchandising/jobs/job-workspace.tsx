@@ -24,7 +24,7 @@ import {
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { ScrollArea } from "@/components/ui/scroll-area"
-import { fetchFactories } from "@/features/app-config/factory/factory.service"
+import { fetchCompanies } from "@/features/app-config/company/company.service"
 import { fetchEmployee, fetchEmployees } from "@/features/hr-payroll/employee/employee.service"
 import { fetchCurrentMenuPermission } from "@/features/iam/menu-permissions/menu-permission.service"
 import { fetchBuyers } from "@/features/merchandising/buyers/buyer.service"
@@ -106,7 +106,7 @@ const FULL_ACCESS: JobAccessRules = { canView: true, canCreate: true, canUpdate:
 
 const DEFAULT_FORM_VALUES: JobFormValues = {
   jobNo: "",
-  factoryId: "",
+  companyId: "",
   buyerId: "",
   merchandiserId: "",
   ordertype: "",
@@ -254,7 +254,7 @@ function localDay() {
 
 function normalizeJobFormErrors(values: JobFormValues): JobFormError[] {
   const errors: JobFormError[] = []
-  if (!values.factoryId.trim()) errors.push({ section: "basic-info", message: "Factory is required." })
+  if (!values.companyId.trim()) errors.push({ section: "basic-info", message: "Company is required." })
   if (!values.buyerId.trim()) errors.push({ section: "basic-info", message: "Buyer is required." })
   if (values.jobDetails.length === 0) errors.push({ section: "details", message: "At least one PO detail row is required." })
   const commissionProblem = commissionRateProblem(values)
@@ -411,7 +411,7 @@ export function JobWorkspace({ apiUrl, fromQuotation }: { apiUrl: string; fromQu
   const [editorValues, setEditorValues] = useState<JobFormValues>(DEFAULT_FORM_VALUES)
   const [editorJobNo, setEditorJobNo] = useState("")
   const [editorSuggestedJobNo, setEditorSuggestedJobNo] = useState("")
-  const [selectedFactory, setSelectedFactory] = useState<AppComboboxOption | null>(null)
+  const [selectedCompany, setSelectedCompany] = useState<AppComboboxOption | null>(null)
   const [selectedBuyer, setSelectedBuyer] = useState<AppComboboxOption | null>(null)
   const [selectedMerchandiser, setSelectedMerchandiser] = useState<AppComboboxOption | null>(null)
   const [editingId, setEditingId] = useState<string | null>(null)
@@ -483,7 +483,7 @@ export function JobWorkspace({ apiUrl, fromQuotation }: { apiUrl: string; fromQu
     closePoUpload()
     setEditorOpen(false)
     setEditorValues(DEFAULT_FORM_VALUES)
-    setSelectedFactory(null)
+    setSelectedCompany(null)
     setSelectedBuyer(null)
     setSelectedMerchandiser(null)
     setEditorJobNo("")
@@ -596,15 +596,15 @@ export function JobWorkspace({ apiUrl, fromQuotation }: { apiUrl: string; fromQu
 
   // ---------- lookups ----------
 
-  const loadFactoryOptions = useCallback(
+  const loadCompanyOptions = useCallback(
     async ({ query, page: lookupPage, limit: lookupLimit }: AppComboboxLoadParams) => {
       const token = readToken()
       if (!token) return { items: [], hasNextPage: false }
-      const response = await fetchFactories({
+      const response = await fetchCompanies({
         apiUrl, accessToken: token, page: lookupPage, limit: lookupLimit, filters: { name: query, isActive: "true" }, organizationId,
       })
       return {
-        items: response.items.map((factory) => ({ value: factory.id, label: factory.displayName?.trim() || factory.name })),
+        items: response.items.map((company) => ({ value: company.id, label: company.displayName?.trim() || company.name })),
         hasNextPage: response.meta.hasNextPage,
       }
     },
@@ -768,7 +768,7 @@ export function JobWorkspace({ apiUrl, fromQuotation }: { apiUrl: string; fromQu
     setEditingId(null)
     setEditorRecord(null)
     setEditorValues(DEFAULT_FORM_VALUES)
-    setSelectedFactory(null)
+    setSelectedCompany(null)
     setSelectedBuyer(null)
     setSelectedMerchandiser(null)
     setEditorJobNo("Loading...")
@@ -924,7 +924,7 @@ export function JobWorkspace({ apiUrl, fromQuotation }: { apiUrl: string; fromQu
     setEditorMode("edit")
     setEditingId(id)
     setEditorValues(DEFAULT_FORM_VALUES)
-    setSelectedFactory(null)
+    setSelectedCompany(null)
     setSelectedBuyer(null)
     setSelectedMerchandiser(null)
     setEditorJobNo("")
@@ -957,7 +957,7 @@ export function JobWorkspace({ apiUrl, fromQuotation }: { apiUrl: string; fromQu
 
       setEditorValues({
         jobNo: record.jobNo ?? "",
-        factoryId: record.factoryId ?? "",
+        companyId: record.companyId ?? "",
         buyerId: record.buyerId ?? "",
         merchandiserId: record.merchandiserId == null ? "" : String(record.merchandiserId),
         ordertype: record.ordertype ?? "",
@@ -972,7 +972,7 @@ export function JobWorkspace({ apiUrl, fromQuotation }: { apiUrl: string; fromQu
       })
       setEditorRecord(record)
       setEditorJobNo(record.jobNo ?? "")
-      setSelectedFactory({ value: record.factoryId, label: record.factory?.displayName?.trim() || record.factory?.name?.trim() || record.factoryId })
+      setSelectedCompany({ value: record.companyId, label: record.company?.displayName?.trim() || record.company?.name?.trim() || record.companyId })
       setSelectedBuyer({ value: record.buyerId, label: record.buyer?.displayName?.trim() || record.buyer?.name?.trim() || record.buyerId })
       setSelectedMerchandiser(merchandiser)
     } catch (caught) {
@@ -1615,7 +1615,7 @@ export function JobWorkspace({ apiUrl, fromQuotation }: { apiUrl: string; fromQu
                 limit={limit}
                 filters={activeFilters}
                 access={access ?? NO_ACCESS}
-                loadFactoryOptions={loadFactoryOptions}
+                loadCompanyOptions={loadCompanyOptions}
                 loadBuyerOptions={loadBuyerOptions}
                 loadEmployeeOptions={loadEmployeeOptions}
                 loadSeasonOptions={loadSeasonOptions}
@@ -1639,7 +1639,7 @@ export function JobWorkspace({ apiUrl, fromQuotation }: { apiUrl: string; fromQu
                 limit={deletedLimit}
                 filters={deletedFilters}
                 access={access ?? NO_ACCESS}
-                loadFactoryOptions={loadFactoryOptions}
+                loadCompanyOptions={loadCompanyOptions}
                 loadBuyerOptions={loadBuyerOptions}
                 loadEmployeeOptions={loadEmployeeOptions}
                 loadSeasonOptions={loadSeasonOptions}
@@ -1667,10 +1667,10 @@ export function JobWorkspace({ apiUrl, fromQuotation }: { apiUrl: string; fromQu
         errors={editorErrors}
         jobNo={editorJobNo}
         suggestedJobNo={editorSuggestedJobNo}
-        selectedFactory={selectedFactory}
+        selectedCompany={selectedCompany}
         selectedBuyer={selectedBuyer}
         selectedMerchandiser={selectedMerchandiser}
-        loadFactoryOptions={loadFactoryOptions}
+        loadCompanyOptions={loadCompanyOptions}
         loadBuyerOptions={loadBuyerOptions}
         loadEmployeeOptions={loadEmployeeOptions}
         loadStyleOptions={loadStyleOptions}
@@ -1680,7 +1680,7 @@ export function JobWorkspace({ apiUrl, fromQuotation }: { apiUrl: string; fromQu
         loadSeasonOptions={loadSeasonOptions}
         loadPriceQuotationOptions={loadPriceQuotationOptions}
         onDetailStylesPicked={fillAgreedFob}
-        onFactoryOptionChange={setSelectedFactory}
+        onCompanyOptionChange={setSelectedCompany}
         onBuyerOptionChange={setSelectedBuyer}
         onMerchandiserOptionChange={setSelectedMerchandiser}
         onValuesChange={updateEditorValues}

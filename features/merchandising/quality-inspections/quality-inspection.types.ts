@@ -1,7 +1,7 @@
 // Quality Inspections (backlog M-12): an inline, mid-line (DUPRO) or final inspection of a job's goods with its AQL plan
 // (lot, sample, the acceptance numbers typed in) and the defects found, as the O2S routes under
 // /merchandising/quality-inspection answer and take them (QualityInspectionDto, QualityInspectionDefectDto). A
-// factory-based screen: the list shows the top bar's factory, the job must be of it. Days come as "yyyy-MM-dd".
+// company-based screen: the list shows the top bar's company, the job must be of it. Days come as "yyyy-MM-dd".
 
 import type { AppComboboxOption } from "@/components/app-combobox"
 import { option, parseNumber } from "@/features/merchandising/export-lcs/export-lc.types"
@@ -41,8 +41,8 @@ export type QualityInspectionDefect = {
 
 export type QualityInspectionRecord = {
   id: string
-  factoryId?: string | null
-  factoryName?: string | null
+  companyId?: string | null
+  companyName?: string | null
   inspectionSerial?: number | null
   inspectionNo?: string | null
   inspectionType: string
@@ -154,7 +154,7 @@ export type QualityInspectionFormValues = {
 export type QualityInspectionFormInfo = {
   id: string
   inspectionNo: string
-  factoryName: string
+  companyName: string
   status: string
   result: string
   completedDate: string
@@ -278,7 +278,7 @@ export function recordToFormValues(record: QualityInspectionRecord): QualityInsp
 export const recordToFormInfo = (record: QualityInspectionRecord): QualityInspectionFormInfo => ({
   id: record.id,
   inspectionNo: record.inspectionNo ?? "",
-  factoryName: record.factoryName ?? "",
+  companyName: record.companyName ?? "",
   status: record.status ?? "DRAFT",
   result: record.result ?? "",
   completedDate: dayOf(record.completedDate),

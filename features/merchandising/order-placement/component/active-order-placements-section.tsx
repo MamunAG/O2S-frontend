@@ -60,7 +60,7 @@ export function getJobLabel(record: OrderPlacementRecord) {
 }
 
 export function getSupplierLabel(record: OrderPlacementRecord) {
-  return [record.factory?.code?.trim(), record.factory?.name?.trim()].filter(Boolean).join(" - ") || record.factoryId
+  return [record.company?.code?.trim(), record.company?.name?.trim()].filter(Boolean).join(" - ") || record.companyId
 }
 
 export function getPoLabel(record: OrderPlacementRecord) {
@@ -78,8 +78,8 @@ function sumQuantity(record: OrderPlacementRecord) {
   return (record.orderPlacementDetails ?? []).reduce((total, detail) => total + (Number(detail.quantity) || 0), 0)
 }
 
-function sumFactoryFob(record: OrderPlacementRecord) {
-  return (record.orderPlacementDetails ?? []).reduce((total, detail) => total + (Number(detail.totalFactoryFob) || 0), 0)
+function sumCompanyFob(record: OrderPlacementRecord) {
+  return (record.orderPlacementDetails ?? []).reduce((total, detail) => total + (Number(detail.totalCompanyFob) || 0), 0)
 }
 
 function formatNumber(value: number) {
@@ -197,8 +197,8 @@ export function ActiveOrderPlacementsSection({
       cell: ({ row }) => <span className="text-xs font-medium text-slate-700 dark:text-slate-200">{getBuyerLabel(row.original)}</span>,
     },
     {
-      id: "factory",
-      header: "Factory",
+      id: "company",
+      header: "Company",
       cell: ({ row }) => <span className="text-xs font-medium text-slate-700 dark:text-slate-200">{getSupplierLabel(row.original)}</span>,
     },
     {
@@ -217,9 +217,9 @@ export function ActiveOrderPlacementsSection({
       cell: ({ row }) => <span className="block text-right text-xs">{formatNumber(sumQuantity(row.original))}</span>,
     },
     {
-      id: "factoryFob",
-      header: () => <span className="block text-right">Factory FOB</span>,
-      cell: ({ row }) => <span className="block text-right text-xs">{formatNumber(sumFactoryFob(row.original))}</span>,
+      id: "companyFob",
+      header: () => <span className="block text-right">Company FOB</span>,
+      cell: ({ row }) => <span className="block text-right text-xs">{formatNumber(sumCompanyFob(row.original))}</span>,
     },
     {
       id: "status",
@@ -268,7 +268,7 @@ export function ActiveOrderPlacementsSection({
               ? "Try clearing or relaxing the current filters."
               : access.canCreate
                 ? "Create the first placement to get started."
-                : "No order placement records are available for the selected factory."
+                : "No order placement records are available for the selected company."
           }
           actionLabel="Reset"
           onAction={filtersActive ? clearFilters : undefined}
@@ -279,11 +279,11 @@ export function ActiveOrderPlacementsSection({
         ...APP_AUDIT_COLUMN_CLASS_NAMES,
         job: "h-8 py-1",
         buyer: "h-8 py-1",
-        factory: "h-8 py-1",
+        company: "h-8 py-1",
         currency: "h-8 py-1",
         placementDate: "h-8 py-1",
         quantity: "h-8 py-1",
-        factoryFob: "h-8 py-1",
+        companyFob: "h-8 py-1",
         status: "h-8 py-1",
         actions: PINNED_ACTIONS_CLASS,
       }}
@@ -319,7 +319,7 @@ export function ActiveOrderPlacementsSection({
           <div className="mt-4 space-y-1 text-xs text-slate-500 dark:text-slate-400">
             <p>Placement: {formatDay(record.placementDate)}</p>
             <p>Qty: {formatNumber(sumQuantity(record))}</p>
-            <p>Factory FOB: {formatNumber(sumFactoryFob(record))}</p>
+            <p>Company FOB: {formatNumber(sumCompanyFob(record))}</p>
             <AppAuditLines record={record} />
           </div>
         </article>

@@ -39,7 +39,7 @@ const PO_SUMMARY_COLUMNS: AppGridColumn[] = [
   { id: "delivery", width: 110 },
   { id: "cutting", width: 100 },
   { id: "remarks", width: 180 },
-  { id: "factory", width: 140 },
+  { id: "company", width: 140 },
   { id: "buyer", width: 140 },
   { id: "status", width: 90 },
 ]
@@ -407,8 +407,8 @@ export function JobPoSummaryDialog({
                               <AppGridTh column="remarks" className="px-2 py-2 text-left font-medium">
                                 Remarks
                               </AppGridTh>
-                              <AppGridTh column="factory" className="px-2 py-2 text-left font-medium">
-                                Factory
+                              <AppGridTh column="company" className="px-2 py-2 text-left font-medium">
+                                Company
                               </AppGridTh>
                               <AppGridTh column="buyer" className="px-2 py-2 text-left font-medium">
                                 Buyer
@@ -462,7 +462,7 @@ export function JobPoSummaryDialog({
                                   {row.remarks || "-"}
                                 </td>
                                 <td className="px-2 py-2">
-                                  {row.factoryName}
+                                  {row.companyName}
                                 </td>
                                 <td className="px-2 py-2">{row.buyerName}</td>
                                 <td className="px-2 py-2">

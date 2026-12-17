@@ -64,10 +64,10 @@ export const MODULE_NAVIGATION: ModuleNavigationItem[] = [
           //   ],
           // },
           {
-            label: "Factory Setup",
-            href: "/app-config/core/factory",
-            description: "Create and manage factory records.",
-            permissionMenuName: "Factory Setup",
+            label: "Company Setup",
+            href: "/app-config/core/company",
+            description: "Create and manage company records.",
+            permissionMenuName: "Company Setup",
           },
           {
             label: "Module",
@@ -552,10 +552,10 @@ export const MODULE_NAVIGATION: ModuleNavigationItem[] = [
                 permissionMenuName: "Vendor Profile",
               },
               {
-                label: "Factory Quotations",
-                href: "/merchandising/production/sourcing/factory-quotations",
-                // The page and its API check the O2S menu "Factory Quotation" (FactoryQuotationEndpoints.menuName).
-                permissionMenuName: "Factory Quotation",
+                label: "Company Quotations",
+                href: "/merchandising/production/sourcing/company-quotations",
+                // The page and its API check the O2S menu "Company Quotation" (CompanyQuotationEndpoints.menuName).
+                permissionMenuName: "Company Quotation",
               },
             ],
           },
@@ -678,7 +678,7 @@ export const MODULE_NAVIGATION: ModuleNavigationItem[] = [
           {
             label: "Dashboard",
             href: "/merchandising/dashboard",
-            description: "Order book, shipments pending, TNA delays, samples and factory capacity.",
+            description: "Order book, shipments pending, TNA delays, samples and company capacity.",
             // The page and its API check the O2S menu "Merchandising Dashboard" (MerchandisingDashboardEndpoints.menuName).
             permissionMenuName: "Merchandising Dashboard",
           },
@@ -779,7 +779,7 @@ export const MODULE_NAVIGATION: ModuleNavigationItem[] = [
     key: "quality",
     label: "Quality",
     href: "/quality",
-    description: "Inline, mid-line and final inspections of the factory's goods.",
+    description: "Inline, mid-line and final inspections of the company's goods.",
     groups: [
       {
         label: "Inspections",
@@ -856,10 +856,10 @@ export const MODULE_NAVIGATION: ModuleNavigationItem[] = [
               "Grant view, create, update, and delete menu access to users.",
           },
           {
-            label: "User Factory Permission",
-            href: "/iam/access/user-factory-permissions",
-            permissionMenuName: "User Factory Permission",
-            description: "Choose which factories each user may work with.",
+            label: "User Company Permission",
+            href: "/iam/access/user-company-permissions",
+            permissionMenuName: "User Company Permission",
+            description: "Choose which companies each user may work with.",
           },
           {
             label: "Organization access",

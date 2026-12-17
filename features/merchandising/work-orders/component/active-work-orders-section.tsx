@@ -296,7 +296,7 @@ export function ActiveWorkOrdersSection({
               ? "Try clearing or relaxing the current filters."
               : access.canCreate
                 ? "Create the first work order with the New button."
-                : "No work orders are available for the selected factory."
+                : "No work orders are available for the selected company."
           }
           actionLabel="Reset"
           onAction={filtersActive ? clearFilters : undefined}

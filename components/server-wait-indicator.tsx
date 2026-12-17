@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils"
 const BAR_AFTER_MS = 400
 /** The card for a request that probably wakes the server (nothing answered for a long while). */
 const COLD_CARD_AFTER_MS = 1_000
-/** The card for a slow workspace request (session, organizations, factories, menus) on a running server. */
+/** The card for a slow workspace request (session, organizations, companies, menus) on a running server. */
 const STARTUP_CARD_AFTER_MS = 2_500
 /** The "this is taking long" hint and a Reload button. */
 const STUCK_AFTER_MS = 60_000
@@ -43,7 +43,7 @@ function describe(waiting: PendingRequest[], since?: number): Shown {
 /**
  * Tells the user the app is getting ready instead of leaving an empty top bar and menu: a thin progress bar while
  * any API request is slow, and a "Preparing your workspace" card (with the current step and, after a quiet spell,
- * why it takes long: the server is starting) while the session, organizations, factories or menus load.
+ * why it takes long: the server is starting) while the session, organizations, companies or menus load.
  * Mounted once, in the root layout. Fed by lib/o2s/adapter.ts through lib/server-activity.ts.
  */
 export function ServerWaitIndicator() {
@@ -63,7 +63,7 @@ export function ServerWaitIndicator() {
       const pending = getServerActivity().pending
       const oldest = pending.length > 0 ? Math.min(...pending.map((item) => item.startedAt)) : now
       const waiting = pending.filter((item) => {
-        // Once the card is up, the next workspace steps (factories after organizations, ...) keep it up at once.
+        // Once the card is up, the next workspace steps (companies after organizations, ...) keep it up at once.
         if (lastCard && item.isStartup) return true
         const after = item.coldLikely ? COLD_CARD_AFTER_MS : item.isStartup ? STARTUP_CARD_AFTER_MS : Infinity
         return now - item.startedAt >= after

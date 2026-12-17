@@ -1,6 +1,6 @@
 // O2S calls of the Shipments screen: O2S routes (/api/v1/{organizationId}/merchandising/shipment/...) through GMT
 // costing's `request`, so lib/o2s passes them through and only turns the answer into { success, message, data } (a page
-// into { items, meta }). The adapter adds the top bar's factory (x-factory-id): the list shows that factory's shipments.
+// into { items, meta }). The adapter adds the top bar's company (x-company-id): the list shows that company's shipments.
 // Every status route answers the shipment as it now is.
 
 import {
@@ -114,7 +114,7 @@ async function headerOptions(ctx: ApiContext, path: string, query: Query, withDe
   }
 }
 
-/** The lines picker's Job: the buyer's jobs in the selected factory (with the factory's name). */
+/** The lines picker's Job: the buyer's jobs in the selected company (with the company's name). */
 export const loadJobOptions = (ctx: ApiContext, p: LoadParams, buyerId: string) =>
   headerOptions(ctx, "job-options", { buyerId, jobNo: p.query, pageNumber: p.page, pageSize: p.limit }, true)
 

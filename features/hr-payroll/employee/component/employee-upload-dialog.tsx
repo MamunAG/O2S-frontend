@@ -322,7 +322,7 @@ function EmployeeUploadBody({
         <CheckCircle2 className="size-4 shrink-0" />
         {rowCount === 1 ? "The 1 row is valid." : `All ${rowCount} rows are valid.`}
       </p>
-      <p className={NOTE_CLASS}>The employees are added to the factory selected in the top bar.</p>
+      <p className={NOTE_CLASS}>The employees are added to the company selected in the top bar.</p>
       {refused ? <UploadAccessNotice /> : null}
       <RowsPreview rows={rows} />
     </>

@@ -1,7 +1,7 @@
 // O2S calls of the Merchandising Dashboard and its reports: O2S routes (/api/v1/{organizationId}/merchandising/dashboard/...)
 // through GMT costing's `request`, so lib/o2s passes them through and only turns the answer into { success, message, data }
 // (a page into { items, meta, metaData } plus its other fields, e.g. the TNA delay's tasks). The reports' .xlsx files pass
-// through by their own rule (lib/o2s/rules/merchandising.ts). Organization-wide; the factory is a filter, not x-factory-id.
+// through by their own rule (lib/o2s/rules/merchandising.ts). Organization-wide; the company is a filter, not x-company-id.
 
 import { request, type ApiContext, type Page, type Query } from "@/features/merchandising/gmt-costing/gmt-costing.api"
 import { requireSelectedOrganizationId } from "@/lib/organization-selection"
@@ -9,7 +9,7 @@ import { requireSelectedOrganizationId } from "@/lib/organization-selection"
 import type {
   DashboardFilterValues,
   DashboardSummary,
-  FactoryCapacity,
+  CompanyCapacity,
   OrderBookRow,
   OrderBookTotal,
   SampleStatus,
@@ -23,13 +23,13 @@ import type {
 
 export type { ApiContext } from "@/features/merchandising/gmt-costing/gmt-costing.api"
 export { loadBuyerOptions, loadSupplierOptions, saveBlob } from "@/features/merchandising/gmt-costing/gmt-costing.api"
-export { loadFactoryOptions } from "@/features/merchandising/gmt-budget/gmt-budget.api"
+export { loadCompanyOptions } from "@/features/merchandising/gmt-budget/gmt-budget.api"
 export { loadSeasonOptions } from "@/features/merchandising/buyer-enquiries/buyer-enquiry.api"
 export { loadMerchandiserTeamOptions } from "@/features/merchandising/merchandiser-teams/merchandiser-team.api"
 
 const ROOT = "/merchandising/dashboard"
 
-export type DashboardReport = "summary" | "order-book" | "shipment-pending" | "tna-delay" | "tna-tasks" | "sample-status" | "factory-capacity"
+export type DashboardReport = "summary" | "order-book" | "shipment-pending" | "tna-delay" | "tna-tasks" | "sample-status" | "company-capacity"
 
 const FLAGS = ["openOnly", "unplannedOnly", "delayedOnly", "includeShipped", "placedOnly"] as const
 
@@ -81,10 +81,10 @@ export const fetchTnaTasks = (ctx: ApiContext, p: Paged) =>
 export const fetchSampleStatus = (ctx: ApiContext, filters: Partial<DashboardFilterValues>) =>
   request<SampleStatus>(ctx, `${ROOT}/sample-status`, { query: dashboardQuery(filters), fallback: "Unable to load the sample status." })
 
-export const fetchFactoryCapacity = (ctx: ApiContext, filters: Partial<DashboardFilterValues>) =>
-  request<FactoryCapacity>(ctx, `${ROOT}/factory-capacity`, {
+export const fetchCompanyCapacity = (ctx: ApiContext, filters: Partial<DashboardFilterValues>) =>
+  request<CompanyCapacity>(ctx, `${ROOT}/company-capacity`, {
     query: dashboardQuery(filters),
-    fallback: "Unable to load the factory capacity.",
+    fallback: "Unable to load the company capacity.",
   })
 
 /** A report's filters as an .xlsx (every row, not only the page shown). A JSON answer is the API's refusal. */

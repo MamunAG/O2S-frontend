@@ -29,7 +29,7 @@ const FABRIC_TEMPLATE: BookingFabricRow = {
   clientId: "", id: "", masterId: "", fabricOrMtlId: "", fabricItem: "", gmtColorId: null, gmtColor: "", gmtSizeId: null, gmtSize: "",
   mtlColorId: null, materialColor: "", poQty: 0, bomQty: 0, totalBomReqQty: 0, costingConPerPcs: 0, extraPer: 0, bookingConPerPcs: 0,
   fabricBookingConPerPcs: 0, totalBookingQty: 0, totalFabricBookingQty: 0, uomId: null, uom: "", totalPricePerPcs: 0, useAreaId: null,
-  gmtParts: "", comBomParentMtlConPerPcs: 0, factoryPricePerUnitMtl: 0, totalComBomProcessWastage: 0, factoryGmtWastagePer: 0,
+  gmtParts: "", comBomParentMtlConPerPcs: 0, companyPricePerUnitMtl: 0, totalComBomProcessWastage: 0, companyGmtWastagePer: 0,
   customConsumptionPerPcs: 0, finishDia: "", fabricGsm: "", fabricForm: "", yarnTableAddIds: "", pcsQty: 0, sampleFabricQty: 0,
   fabricReqQtyPerPcsGmtInitial: 0, fabricReqQtyPerDznGmtInitial: 0, remarks: "", knitMcDia: "", totalFabricBookingQtyLength: 0, materialGroup: "",
 }
@@ -38,15 +38,15 @@ const YARN_TEMPLATE: BookingYarnRow = {
   clientId: "", id: "", masterId: "", materialId: "", yarn: "", comBomParentsMtlId: null, fabricItem: "", gmtColorId: null, gmtColor: "",
   gmtSizeId: null, gmtSize: "", mtlColorId: null, materialColor: "", poQty: 0, bomQty: 0, totalBomReqQty: 0, costingConPerPcs: 0, extraPer: 0,
   bookingConPerPcs: 0, fabricBookingConPerPcs: 0, totalBookingQty: 0, totalFabricBookingQty: 0, uomId: null, uom: "", totalPricePerPcs: 0,
-  useAreaId: null, gmtParts: "", comBomParentMtlConPerPcs: 0, factoryPricePerUnitMtl: 0, totalComBomProcessWastage: 0, factoryGmtWastagePer: 0,
+  useAreaId: null, gmtParts: "", comBomParentMtlConPerPcs: 0, companyPricePerUnitMtl: 0, totalComBomProcessWastage: 0, companyGmtWastagePer: 0,
   customConsumptionPerPcs: 0, finishDia: "", fabricGsm: "", fabricForm: "", yarnTableAddId: "", yarnDyeingColorId: null, yarnDyeingColor: "",
-  budgetTotalGreyQtyPerPcsGmt: 0, factoryTotalGreyBookingConPerpcsGmt: 0, factoryTotalGreyBookingQuantity: 0, budgetTotalDyedYarnQtyPerPcsGmt: 0,
-  factoryTotalDyedYarnBookingConPerpcsGmt: 0, factoryTotalDyedYarnBookingQuantity: 0, stripMeasurement: "",
+  budgetTotalGreyQtyPerPcsGmt: 0, companyTotalGreyBookingConPerpcsGmt: 0, companyTotalGreyBookingQuantity: 0, budgetTotalDyedYarnQtyPerPcsGmt: 0,
+  companyTotalDyedYarnBookingConPerpcsGmt: 0, companyTotalDyedYarnBookingQuantity: 0, stripMeasurement: "",
 }
 
 const WASTAGE_TEMPLATE: BookingWastage = {
   clientId: "", id: "", masterId: "", parentsMtlId: null, fabricItem: "", colorGroupId: null, gmtColor: "", useAreaId: null, gmtParts: "",
-  costId: null, costName: "", factoryWastagePercentage: 0, momWastage: 0, finishDia: "", finishGsm: "", gmtSizeId: null, wastageType: "",
+  costId: null, costName: "", companyWastagePercentage: 0, momWastage: 0, finishDia: "", finishGsm: "", gmtSizeId: null, wastageType: "",
   isWastageDouble: false, materialColorId: null, materialColor: "",
 }
 
@@ -126,8 +126,8 @@ export function yarnGridRows(yarns: BookingYarnRow[], fabrics: BookingFabricRow[
       ...y,
       yarnRatio: per(y.customConsumptionPerPcs, f?.customConsumptionPerPcs ?? 0),
       yarnPerKg: per(y.bookingConPerPcs, f?.fabricBookingConPerPcs ?? 0),
-      greyPerKg: per(y.factoryTotalGreyBookingConPerpcsGmt, f?.fabricBookingConPerPcs ?? 0),
-      dyedPerKg: per(y.factoryTotalDyedYarnBookingConPerpcsGmt, f?.fabricBookingConPerPcs ?? 0),
+      greyPerKg: per(y.companyTotalGreyBookingConPerpcsGmt, f?.fabricBookingConPerPcs ?? 0),
+      dyedPerKg: per(y.companyTotalDyedYarnBookingConPerpcsGmt, f?.fabricBookingConPerPcs ?? 0),
     }
   })
 }
@@ -171,7 +171,7 @@ export const fabricSummaryOf = (fabrics: BookingFabricRow[], yarns: BookingYarnR
     (g, r) => {
       addSlice(g, r)
       g.finishQty += n(r.totalFabricBookingQty)
-      g.greyQty += yarns.filter((y) => isYarnOfFabric(y, r)).reduce((sum, y) => sum + n(y.factoryTotalGreyBookingQuantity), 0)
+      g.greyQty += yarns.filter((y) => isYarnOfFabric(y, r)).reduce((sum, y) => sum + n(y.companyTotalGreyBookingQuantity), 0)
     },
   )
 

@@ -15,7 +15,7 @@ import {
   readAuthUserAvatarCookie,
 } from "@/lib/auth-session"
 import { cn } from "@/lib/utils"
-import { FactorySwitcher } from "./factory-switcher"
+import { CompanySwitcher } from "./company-switcher"
 import { WorkspaceGate } from "./workspace-gate"
 
 type EntryTopNavProps = {
@@ -70,7 +70,7 @@ export async function EntryTopNav({ current }: EntryTopNavProps) {
             <ModuleNavMenu current={current} />
           </div>
           <div className="hidden items-center gap-2 lg:flex">
-            <FactorySwitcher />
+            <CompanySwitcher />
           </div>
         </div>
 

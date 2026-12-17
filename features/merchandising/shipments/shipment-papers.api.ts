@@ -1,5 +1,5 @@
 // What the Packing Lists and Commercial Invoices screens share (backlog M-15): the shipment picker of a new paper and the
-// download of one paper's PDF / .xlsx. Both go through the O2S adapter (window.fetch), which adds the top bar's factory.
+// download of one paper's PDF / .xlsx. Both go through the O2S adapter (window.fetch), which adds the top bar's company.
 
 import {
   request,
@@ -11,7 +11,7 @@ import { requireSelectedOrganizationId } from "@/lib/organization-selection"
 
 type PickerOption = { id: string; name: string; description?: string | null }
 
-/** The selected factory's shipments, not cancelled, without the paper yet ("SHP-12 · Buyer · Planned · 18-Dec-2026"). */
+/** The selected company's shipments, not cancelled, without the paper yet ("SHP-12 · Buyer · Planned · 18-Dec-2026"). */
 export async function loadShipmentPaperOptions(ctx: ApiContext, root: string, p: LoadParams) {
   const page = await request<Page<PickerOption>>(ctx, `${root}/shipment-options`, {
     query: { shipmentNo: p.query, pageNumber: p.page, pageSize: p.limit },

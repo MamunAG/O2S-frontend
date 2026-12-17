@@ -10,7 +10,7 @@ import {
   type Page,
   type Query,
 } from "@/features/merchandising/gmt-costing/gmt-costing.api"
-import { readSelectedFactoryId } from "@/lib/factory-selection"
+import { readSelectedCompanyId } from "@/lib/company-selection"
 import { requireSelectedOrganizationId } from "@/lib/organization-selection"
 
 import type {
@@ -29,10 +29,10 @@ export { loadBuyerOptions, loadStyleOptions, saveBlob } from "@/features/merchan
 
 const ROOT = "/merchandising/order-status"
 
-// The factory is not a query parameter: it goes as x-factory-id (ctx.factoryId), which the API scopes the screen by.
+// The company is not a query parameter: it goes as x-company-id (ctx.companyId), which the API scopes the screen by.
 function filterQuery(filters: OrderStatusFilterValues): Query {
   const query: Query = { ...filters }
-  delete query.factoryId
+  delete query.companyId
   return query
 }
 
@@ -59,7 +59,7 @@ export async function downloadOrderStatusExport(ctx: ApiContext, filters: OrderS
     if (value) url.searchParams.set(key, String(value))
   })
   const headers: Record<string, string> = { Authorization: `Bearer ${token}` }
-  if (ctx.factoryId) headers["x-factory-id"] = ctx.factoryId
+  if (ctx.companyId) headers["x-company-id"] = ctx.companyId
   const response = await fetch(url, { headers, cache: "no-store" })
   if (response.status === 401) throw new Error("Your session expired. Please sign in again.")
   const contentType = response.headers.get("Content-Type") ?? ""
@@ -112,12 +112,12 @@ export const setTnaActualDate = (ctx: ApiContext, tnaDetailId: string, actualDat
     fallback: "Unable to save the task's actual date.",
   })
 
-/** The jobs of the filtered factory (else the top bar's; and of the buyer, when one is picked), by job number. */
+/** The jobs of the filtered company (else the top bar's; and of the buyer, when one is picked), by job number. */
 export const loadJobOptions = (ctx: ApiContext, p: LoadParams, buyerId?: string) =>
   selectOptions(ctx, "/merchandising/job", (r) => String(r.jobNo ?? ""), {
     jobNo: p.query,
     buyerId: buyerId || undefined,
-    factoryId: ctx.factoryId || readSelectedFactoryId() || undefined,
+    companyId: ctx.companyId || readSelectedCompanyId() || undefined,
     pageNumber: p.page,
     pageSize: p.limit,
   })

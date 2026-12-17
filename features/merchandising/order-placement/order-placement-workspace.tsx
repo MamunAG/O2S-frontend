@@ -26,7 +26,7 @@ import { fetchBuyers } from "@/features/merchandising/buyers/buyer.service"
 import { fetchJob, fetchJobNumbersByBuyer, fetchJobs } from "@/features/merchandising/jobs/job.service"
 import type { JobDetailRecord } from "@/features/merchandising/jobs/job.types"
 import { endSession, parseStoredAuthUser } from "@/lib/auth-session"
-import { readSelectedFactoryId } from "@/lib/factory-selection"
+import { readSelectedCompanyId } from "@/lib/company-selection"
 import { readSelectedOrganizationId, SELECTED_ORGANIZATION_CHANGED_EVENT } from "@/lib/organization-selection"
 
 import { ActiveOrderPlacementsSection, EmptyState } from "./component/active-order-placements-section"
@@ -72,9 +72,9 @@ function emptyFormValues(): OrderPlacementFormValues {
     currencyId: "",
     placementDate: today(),
     exchangeRateBDT: "1",
-    factoryId: "",
-    factoryQuotationId: "",
-    factoryQuotationLabel: "",
+    companyId: "",
+    companyQuotationId: "",
+    companyQuotationLabel: "",
     isPlaced: false,
     orderPlacementDetails: [],
   }
@@ -118,16 +118,16 @@ function formatTotal(total: number) {
   return Number.isInteger(total) ? String(total) : total.toFixed(2).replace(/\.?0+$/, "")
 }
 
-function calculateFactoryCm(quantity: string | number | null | undefined, factoryCmPerDzn: string | number | null | undefined) {
+function calculateCompanyCm(quantity: string | number | null | undefined, companyCmPerDzn: string | number | null | undefined) {
   const quantityValue = Number(quantity)
-  const cmValue = Number(factoryCmPerDzn)
+  const cmValue = Number(companyCmPerDzn)
   if (!Number.isFinite(quantityValue) || !Number.isFinite(cmValue)) return "0"
   return formatTotal((quantityValue / 12) * cmValue)
 }
 
-function calculateFactoryFob(quantity: string | number | null | undefined, factoryFob: string | number | null | undefined) {
+function calculateCompanyFob(quantity: string | number | null | undefined, companyFob: string | number | null | undefined) {
   const quantityValue = Number(quantity)
-  const fobValue = Number(factoryFob)
+  const fobValue = Number(companyFob)
   if (!Number.isFinite(quantityValue) || !Number.isFinite(fobValue)) return "0"
   return formatTotal(quantityValue * fobValue)
 }
@@ -152,18 +152,18 @@ function jobDetailToFormValue(detail: JobDetailRecord): OrderPlacementDetailForm
     deliveryDate: detail.deliveryDate ? String(detail.deliveryDate).slice(0, 10) : "",
     cuttingLimitPercentage: formatNumberForInput(detail.cuttingLimitPercentage),
     remarks: detail.remarks ?? "",
-    factoryCmPerDzn: "0",
-    factoryFob: "0",
-    factoryShipmentDate: "",
-    totalFactoryCm: calculateFactoryCm(quantity, "0"),
-    totalFactoryFob: calculateFactoryFob(quantity, "0"),
+    companyCmPerDzn: "0",
+    companyFob: "0",
+    companyShipmentDate: "",
+    totalCompanyCm: calculateCompanyCm(quantity, "0"),
+    totalCompanyFob: calculateCompanyFob(quantity, "0"),
   }
 }
 
 function placementDetailToFormValue(detail: OrderPlacementDetailRecord): OrderPlacementDetailFormValues {
   const quantity = formatNumberForInput(detail.quantity)
-  const factoryCmPerDzn = formatNumberForInput(detail.factoryCmPerDzn)
-  const factoryFob = formatNumberForInput(detail.factoryFob)
+  const companyCmPerDzn = formatNumberForInput(detail.companyCmPerDzn)
+  const companyFob = formatNumberForInput(detail.companyFob)
   return {
     id: detail.id || crypto.randomUUID(),
     jobDetailId: detail.jobDetailId ?? "",
@@ -182,11 +182,11 @@ function placementDetailToFormValue(detail: OrderPlacementDetailRecord): OrderPl
     deliveryDate: detail.deliveryDate ? String(detail.deliveryDate).slice(0, 10) : "",
     cuttingLimitPercentage: formatNumberForInput(detail.cuttingLimitPercentage),
     remarks: detail.remarks ?? "",
-    factoryCmPerDzn,
-    factoryFob,
-    factoryShipmentDate: detail.factoryShipmentDate ? String(detail.factoryShipmentDate).slice(0, 10) : "",
-    totalFactoryCm: formatNumberForInput(detail.totalFactoryCm ?? calculateFactoryCm(quantity, factoryCmPerDzn)),
-    totalFactoryFob: formatNumberForInput(detail.totalFactoryFob ?? calculateFactoryFob(quantity, factoryFob)),
+    companyCmPerDzn,
+    companyFob,
+    companyShipmentDate: detail.companyShipmentDate ? String(detail.companyShipmentDate).slice(0, 10) : "",
+    totalCompanyCm: formatNumberForInput(detail.totalCompanyCm ?? calculateCompanyCm(quantity, companyCmPerDzn)),
+    totalCompanyFob: formatNumberForInput(detail.totalCompanyFob ?? calculateCompanyFob(quantity, companyFob)),
   }
 }
 
@@ -195,7 +195,7 @@ function normalizeFormErrors(values: OrderPlacementFormValues): OrderPlacementFo
   if (!values.buyerId.trim()) errors.push({ section: "basic-info", message: "Buyer is required." })
   if (!values.jobId.trim()) errors.push({ section: "basic-info", message: "Job is required." })
   if (!values.currencyId.trim()) errors.push({ section: "basic-info", message: "Currency is required." })
-  if (!values.factoryId.trim()) errors.push({ section: "basic-info", message: "Factory is required." })
+  if (!values.companyId.trim()) errors.push({ section: "basic-info", message: "Company is required." })
   if (!values.placementDate.trim()) errors.push({ section: "basic-info", message: "Placement date is required." })
   if (values.orderPlacementDetails.length === 0) errors.push({ section: "details", message: "At least one placement detail row is required." })
   values.orderPlacementDetails.forEach((detail, index) => {
@@ -513,7 +513,7 @@ export function OrderPlacementWorkspace({ apiUrl }: { apiUrl: string }) {
     [apiUrl, organizationId, readToken],
   )
 
-  // The "Factory" of a placement is the supplier it is placed with.
+  // The "Company" of a placement is the supplier it is placed with.
   const loadSupplierOptions = useCallback(
     async ({ query, page: lookupPage, limit: lookupLimit }: AppComboboxLoadParams) => {
       const token = readToken()
@@ -555,7 +555,7 @@ export function OrderPlacementWorkspace({ apiUrl }: { apiUrl: string }) {
     [apiUrl, organizationId, readToken],
   )
 
-  // The list filters' jobs: the selected factory's (the Job list is limited to it).
+  // The list filters' jobs: the selected company's (the Job list is limited to it).
   const loadFilterJobOptions = useCallback(
     async ({ query, page: lookupPage, limit: lookupLimit }: AppComboboxLoadParams) => {
       const token = readToken()
@@ -573,7 +573,7 @@ export function OrderPlacementWorkspace({ apiUrl }: { apiUrl: string }) {
     [apiUrl, organizationId, readToken],
   )
 
-  // The form's jobs: the picked buyer's, in the factory selected in the top bar (a placement is saved in it).
+  // The form's jobs: the picked buyer's, in the company selected in the top bar (a placement is saved in it).
   const editorBuyerId = editorValues.buyerId
   const loadFormJobOptions = useCallback(
     async ({ query }: AppComboboxLoadParams) => {
@@ -583,7 +583,7 @@ export function OrderPlacementWorkspace({ apiUrl }: { apiUrl: string }) {
         apiUrl,
         accessToken: token,
         buyerId: editorBuyerId,
-        factoryId: readSelectedFactoryId(selectedOrganizationId) || undefined,
+        companyId: readSelectedCompanyId(selectedOrganizationId) || undefined,
         organizationId,
       })
       const normalizedQuery = query.trim().toLowerCase()
@@ -597,9 +597,9 @@ export function OrderPlacementWorkspace({ apiUrl }: { apiUrl: string }) {
     [apiUrl, editorBuyerId, organizationId, readToken, selectedOrganizationId],
   )
 
-  // The job's SELECTED factory quotations (M-09): picking one copies its factory and prices onto the placement.
+  // The job's SELECTED company quotations (M-09): picking one copies its company and prices onto the placement.
   const editorJobId = editorValues.jobId
-  const loadFactoryQuotationOptions = useCallback(
+  const loadCompanyQuotationOptions = useCallback(
     async (params: AppComboboxLoadParams) => {
       if (!editorJobId || !selectedOrganizationId) return { items: [] as PlacementQuotationOption[], hasNextPage: false }
       const ctx: ApiContext = { apiUrl, organizationId: selectedOrganizationId }
@@ -687,9 +687,9 @@ export function OrderPlacementWorkspace({ apiUrl }: { apiUrl: string }) {
         currencyId: String(record.currencyId),
         placementDate: record.placementDate ? String(record.placementDate).slice(0, 10) : "",
         exchangeRateBDT: formatPositiveNumberForInput(record.exchangeRateBDT),
-        factoryId: record.factoryId,
-        factoryQuotationId: record.factoryQuotationId ?? "",
-        factoryQuotationLabel: record.factoryQuotationNo?.trim() || record.factoryQuotationId || "",
+        companyId: record.companyId,
+        companyQuotationId: record.companyQuotationId ?? "",
+        companyQuotationLabel: record.companyQuotationNo?.trim() || record.companyQuotationId || "",
         isPlaced: Boolean(record.isPlaced),
         orderPlacementDetails: (record.orderPlacementDetails ?? []).map(placementDetailToFormValue),
       })
@@ -700,8 +700,8 @@ export function OrderPlacementWorkspace({ apiUrl }: { apiUrl: string }) {
         label: [record.currency?.currencyCode?.trim(), record.currency?.currencyName?.trim()].filter(Boolean).join(" - ") || String(record.currencyId),
       })
       setSelectedSupplier({
-        value: record.factoryId,
-        label: [record.factory?.code?.trim(), record.factory?.name?.trim()].filter(Boolean).join(" - ") || record.factoryId,
+        value: record.companyId,
+        label: [record.company?.code?.trim(), record.company?.name?.trim()].filter(Boolean).join(" - ") || record.companyId,
       })
     } catch (caught) {
       if (!isCurrent()) return
@@ -855,7 +855,7 @@ export function OrderPlacementWorkspace({ apiUrl }: { apiUrl: string }) {
     <ModulePageHeader
       eyebrow="Merchandising orders"
       title="Order Placement"
-      description="জবের PO লাইন সাপ্লায়ার ফ্যাক্টরিতে প্লেস করুন: ফ্যাক্টরির CM, FOB ও শিপমেন্টের তারিখসহ।"
+      description="জবের PO লাইন সাপ্লায়ার কোম্পানিতে প্লেস করুন: কোম্পানির CM, FOB ও শিপমেন্টের তারিখসহ।"
       badges={
         problem
           ? []
@@ -991,7 +991,7 @@ export function OrderPlacementWorkspace({ apiUrl }: { apiUrl: string }) {
         loadJobOptions={loadFormJobOptions}
         loadCurrencyOptions={loadCurrencyOptions}
         loadSupplierOptions={loadSupplierOptions}
-        loadFactoryQuotationOptions={loadFactoryQuotationOptions}
+        loadCompanyQuotationOptions={loadCompanyQuotationOptions}
         onBuyerOptionChange={setSelectedBuyer}
         onJobOptionChange={setSelectedJob}
         onCurrencyOptionChange={setSelectedCurrency}

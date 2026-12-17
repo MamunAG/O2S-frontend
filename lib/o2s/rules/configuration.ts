@@ -192,7 +192,7 @@ export const configurationRules: O2sRule[] = [
     ],
   }),
   ...crudRules("unit", "/configuration/unit", { label: "This unit" }),
-  ...crudRules("factory", "/configuration/factory", { label: "This factory", fromO2s: imageFields }),
+  ...crudRules("company", "/configuration/company", { label: "This company", fromO2s: imageFields }),
   ...crudRules("supplier", "/configuration/supplier", {
     label: "This supplier",
     extra: [
@@ -307,26 +307,26 @@ export const configurationRules: O2sRule[] = [
     },
   },
 
-  // --- a user's per-factory limits on the factory-based menus (IAM screen) ---
+  // --- a user's per-company limits on the company-based menus (IAM screen) ---
   {
     methods: ["GET"],
-    match: /^\/api\/v1\/menu-permission\/factory-limits$/,
+    match: /^\/api\/v1\/menu-permission\/company-limits$/,
     handle: async (_m, ctx) => {
       const organizationId = encodeURIComponent(ctx.query.get("organizationId") || ctx.organizationId)
       const userId = encodeURIComponent(ctx.query.get("userId") ?? "")
-      const [rows, factories] = (await Promise.all([
+      const [rows, companies] = (await Promise.all([
         ctx.call(`/api/v1/${organizationId}/configuration/user-menu-permission/user/${userId}`),
-        ctx.call(`/api/v1/${organizationId}/configuration/user-menu-permission/user/${userId}/factories`),
+        ctx.call(`/api/v1/${organizationId}/configuration/user-menu-permission/user/${userId}/companies`),
       ])) as [Rec[], Rec]
-      const scoped = (rows ?? []).filter((r) => r.isFactoryScoped)
-      const all = (Array.isArray(factories?.factories) ? factories.factories : []) as Rec[]
+      const scoped = (rows ?? []).filter((r) => r.isCompanyScoped)
+      const all = (Array.isArray(companies?.companies) ? companies.companies : []) as Rec[]
       return {
         data: {
           choices: all
-            .filter((f) => factories?.isUnrestricted || f.isAssigned)
-            .map((f) => ({ id: String(f.factoryId), name: f.name, displayName: f.displayName })),
+            .filter((f) => companies?.isUnrestricted || f.isAssigned)
+            .map((f) => ({ id: String(f.companyId), name: f.name, displayName: f.displayName })),
           scopedMenuIds: scoped.map((r) => String(r.menuId)),
-          limits: Object.fromEntries(scoped.map((r) => [String(r.menuId), ((r.factoryIds as unknown[]) ?? []).map(String)])),
+          limits: Object.fromEntries(scoped.map((r) => [String(r.menuId), ((r.companyIds as unknown[]) ?? []).map(String)])),
         },
       }
     },
@@ -343,10 +343,10 @@ export const configurationRules: O2sRule[] = [
       const rows = (Array.isArray(body.permissions) ? body.permissions : []) as Rec[]
       const saved = (await ctx.call(`/api/v1/${organizationId}/configuration/user-menu-permission/user/${encodeURIComponent(userId)}`, {
         method: "PUT",
-        // factoryIds only on factory-based menus; left out (null) = the limit stays as it is.
+        // companyIds only on company-based menus; left out (null) = the limit stays as it is.
         body: rows.map((p) => ({
           menuId: p.menuId, isAccess: !!p.canView, isInsert: !!p.canCreate, isUpdate: !!p.canUpdate, isDelete: !!p.canDelete,
-          ...(Array.isArray(p.factoryIds) ? { factoryIds: (p.factoryIds as unknown[]).map(String) } : {}),
+          ...(Array.isArray(p.companyIds) ? { companyIds: (p.companyIds as unknown[]).map(String) } : {}),
         })),
       })) as Rec[]
       return {
@@ -370,10 +370,10 @@ export const configurationRules: O2sRule[] = [
   },
   { methods: ["POST"], match: /^\/api\/v1\/user-setup$/, to: (_m, ctx) => organizationPath(ctx, "/configuration/user-setup") },
 
-  // --- the factories a user may work with (IAM "User Factory Permission"; O2S is strict: none = no factory) ---
+  // --- the companies a user may work with (IAM "User Company Permission"; O2S is strict: none = no company) ---
   {
     methods: ["GET"],
-    match: /^\/api\/v1\/user-factory-permission$/,
+    match: /^\/api\/v1\/user-company-permission$/,
     handle: async (_m, ctx) => {
       const q = new URLSearchParams()
       ctx.query.forEach((value, key) => {
@@ -382,43 +382,43 @@ export const configurationRules: O2sRule[] = [
         else if (key === "limit") q.set("pageSize", value)
         else q.set(key, value)
       })
-      const data = await ctx.call(organizationPath(ctx, `/configuration/user-factory-permission/summary?${q}`))
+      const data = await ctx.call(organizationPath(ctx, `/configuration/user-company-permission/summary?${q}`))
       return { data: pageOf(data, ctx.query) }
     },
   },
-  // "Request factory permission" (the factory menu): the organization's admins are notified and emailed
+  // "Request company permission" (the company menu): the organization's admins are notified and emailed
   {
     methods: ["POST"],
-    match: /^\/api\/v1\/user-factory-permission\/request$/,
-    to: (_m, ctx) => organizationPath(ctx, "/configuration/user-factory-permission/request"),
+    match: /^\/api\/v1\/user-company-permission\/request$/,
+    to: (_m, ctx) => organizationPath(ctx, "/configuration/user-company-permission/request"),
   },
-  // the caller's own factories (the top bar's factory switcher); before the /{userId} rule below
+  // the caller's own companies (the top bar's company switcher); before the /{userId} rule below
   {
     methods: ["GET"],
-    match: /^\/api\/v1\/user-factory-permission\/mine$/,
-    to: (_m, ctx) => organizationPath(ctx, "/configuration/user-factory-permission/mine"),
+    match: /^\/api\/v1\/user-company-permission\/mine$/,
+    to: (_m, ctx) => organizationPath(ctx, "/configuration/user-company-permission/mine"),
   },
-  // "Set as default factory" (the factory menu): saved on the user, selected on their next login
+  // "Set as default company" (the company menu): saved on the user, selected on their next login
   {
     methods: ["PUT"],
-    match: /^\/api\/v1\/user-factory-permission\/mine\/default$/,
-    to: (_m, ctx) => organizationPath(ctx, "/configuration/user-factory-permission/mine/default"),
+    match: /^\/api\/v1\/user-company-permission\/mine\/default$/,
+    to: (_m, ctx) => organizationPath(ctx, "/configuration/user-company-permission/mine/default"),
   },
   {
     methods: ["GET"],
-    match: /^\/api\/v1\/user-factory-permission\/([^/]+)$/,
-    to: (m, ctx) => organizationPath(ctx, `/configuration/user-factory-permission/user/${m[1]}`),
+    match: /^\/api\/v1\/user-company-permission\/([^/]+)$/,
+    to: (m, ctx) => organizationPath(ctx, `/configuration/user-company-permission/user/${m[1]}`),
   },
   {
     methods: ["PUT"],
-    match: /^\/api\/v1\/user-factory-permission\/([^/]+)$/,
+    match: /^\/api\/v1\/user-company-permission\/([^/]+)$/,
     handle: async (m, ctx) => {
-      const ids = (ctx.body as Rec)?.factoryIds
-      const data = await ctx.call(organizationPath(ctx, `/configuration/user-factory-permission/user/${m[1]}`), {
+      const ids = (ctx.body as Rec)?.companyIds
+      const data = await ctx.call(organizationPath(ctx, `/configuration/user-company-permission/user/${m[1]}`), {
         method: "PUT",
-        body: { factoryIds: Array.isArray(ids) ? ids.map(String) : [] },
+        body: { companyIds: Array.isArray(ids) ? ids.map(String) : [] },
       })
-      return { data, message: "Factory access saved" }
+      return { data, message: "Company access saved" }
     },
   },
 

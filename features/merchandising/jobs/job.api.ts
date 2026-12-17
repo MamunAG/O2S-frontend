@@ -1,5 +1,5 @@
 // M-13 calls of Job Entry on the O2S routes (/api/v1/{organizationId}/merchandising/job/...) through GMT costing's
-// `request`, so lib/o2s passes them through (with the top bar's factory: Job is a factory-based screen) and only turns
+// `request`, so lib/o2s passes them through (with the top bar's company: Job is a company-based screen) and only turns
 // the answer into { success, message, data }. Each answers the job as the API now has it (its JobDto).
 
 import { request, type ApiContext, type LoadParams, type Page } from "@/features/merchandising/gmt-costing/gmt-costing.api"

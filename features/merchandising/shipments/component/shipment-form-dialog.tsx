@@ -52,7 +52,7 @@ export type ShipmentLookups = {
   portOfLoading: ShipmentOptionLoader
   portOfDischarge: ShipmentOptionLoader
   forwarder: ShipmentOptionLoader
-  /** The buyer's jobs in the selected factory. */
+  /** The buyer's jobs in the selected company. */
   job: (params: AppComboboxLoadParams, buyerId: string) => ReturnType<ShipmentOptionLoader>
   po: (params: AppComboboxLoadParams, jobId: string) => ReturnType<ShipmentOptionLoader>
   /** The job's lines; the shipment being edited is left out of the other shipments. */
@@ -80,7 +80,7 @@ export type ShipmentFormDialogProps = {
   loading: boolean
   submitting: boolean
   values: ShipmentFormValues
-  /** The saved record's number, factory and status (edit mode). */
+  /** The saved record's number, company and status (edit mode). */
   info: ShipmentFormInfo | null
   errors: string[]
   lookups: ShipmentLookups
@@ -191,11 +191,11 @@ export function ShipmentFormDialog({
       ? `Shipment ${info?.shipmentNo ?? ""}`
       : `Edit shipment ${info?.shipmentNo ?? ""}`
   const description = !isEdit
-    ? "বায়ার, পরিকল্পিত ex-factory তারিখ ও রুট দিন, তারপর Add PO lines দিয়ে জবের লাইন (PO + Style + Colour + Size) যোগ করুন। শিপমেন্টটি টপ বারের ফ্যাক্টরির হবে; সেভ করার পর এখান থেকেই Book, Ship ও Arrive করা যাবে।"
+    ? "বায়ার, পরিকল্পিত ex-factory তারিখ ও রুট দিন, তারপর Add PO lines দিয়ে জবের লাইন (PO + Style + Colour + Size) যোগ করুন। শিপমেন্টটি টপ বারের কোম্পানির হবে; সেভ করার পর এখান থেকেই Book, Ship ও Arrive করা যাবে।"
     : readOnly
       ? "এই শিপমেন্টটি শুধু দেখা যাবে; এখানে কিছু পরিবর্তন করা যাবে না।"
       : gone
-        ? "শিপমেন্টটি ফ্যাক্টরি ছেড়ে গেছে, তাই Buyer ও লাইন আর বদলানো যাবে না (আগে Back to Booked করুন); বুকিং, কার্গো ও actual তারিখ সংশোধন করা যাবে।"
+        ? "শিপমেন্টটি কোম্পানি ছেড়ে গেছে, তাই Buyer ও লাইন আর বদলানো যাবে না (আগে Back to Booked করুন); বুকিং, কার্গো ও actual তারিখ সংশোধন করা যাবে।"
         : booked
           ? "বুক করা শিপমেন্টে Ship Mode, Forwarder ও ETD খালি করা যাবে না; বাকি সব বদলানো যাবে।"
           : "শিপমেন্টের তথ্য ও লাইন পরিবর্তন করুন। বুক করতে Ship Mode, Forwarder ও ETD সেভ থাকতে হবে।"
@@ -388,8 +388,8 @@ export function ShipmentFormDialog({
                             <p className={READ_ONLY_FIELD_CLASS}>{info?.shipmentNo || "-"}</p>
                           </div>
                           <div className={FIELD_CLASS}>
-                            <FieldLabel>Factory</FieldLabel>
-                            <p className={READ_ONLY_FIELD_CLASS} title={info?.factoryName}>{info?.factoryName || "-"}</p>
+                            <FieldLabel>Company</FieldLabel>
+                            <p className={READ_ONLY_FIELD_CLASS} title={info?.companyName}>{info?.companyName || "-"}</p>
                           </div>
                         </>
                       ) : null}

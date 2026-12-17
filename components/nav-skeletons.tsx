@@ -1,4 +1,4 @@
-import { Factory } from "lucide-react"
+import { Factory as CompanyIcon } from "lucide-react"
 
 import { Skeleton } from "@/components/ui/skeleton"
 import { cn } from "@/lib/utils"
@@ -39,21 +39,21 @@ export function ModuleTabsSkeleton() {
   )
 }
 
-/** The factory switcher while the user's factories load (same size, so the top bar does not jump). */
-export function FactorySwitcherSkeleton({ className }: { className?: string }) {
+/** The company switcher while the user's companies load (same size, so the top bar does not jump). */
+export function CompanySwitcherSkeleton({ className }: { className?: string }) {
   return (
     <div
       role="status"
-      aria-label="Loading factories"
+      aria-label="Loading companies"
       className={cn(
         "flex h-9 w-[15rem] max-w-[min(15rem,calc(100vw-7rem))] items-center gap-2 rounded-full border border-slate-200 bg-white px-3 dark:border-white/10 dark:bg-white/5",
         className,
       )}
     >
-      <Factory className="size-3.5 shrink-0 animate-pulse text-slate-400" />
+      <CompanyIcon className="size-3.5 shrink-0 animate-pulse text-slate-400" />
       <span className="min-w-0 flex-1 space-y-1">
         <Skeleton className="h-2 w-16 bg-slate-100 dark:bg-white/10" />
-        <span className="block truncate text-xs text-slate-500 dark:text-slate-400">Loading factories…</span>
+        <span className="block truncate text-xs text-slate-500 dark:text-slate-400">Loading companies…</span>
       </span>
     </div>
   )

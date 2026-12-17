@@ -1,6 +1,6 @@
 // O2S calls of the Commercial Invoices screen: O2S routes (/api/v1/{organizationId}/merchandising/commercial-invoice/...)
 // through GMT costing's `request`, so lib/o2s passes them through and only turns the answer into { success, message, data }
-// (a page into { items, meta }). The adapter adds the top bar's factory (x-factory-id): the list shows that factory's invoices.
+// (a page into { items, meta }). The adapter adds the top bar's company (x-company-id): the list shows that company's invoices.
 
 import { request, type ApiContext, type LoadParams, type Page } from "@/features/merchandising/gmt-costing/gmt-costing.api"
 import { downloadPaperFile, loadShipmentPaperOptions } from "@/features/merchandising/shipments/shipment-papers.api"
@@ -75,5 +75,5 @@ export const permanentlyDeleteCommercialInvoice = (ctx: ApiContext, id: string) 
 export const downloadCommercialInvoice = (ctx: ApiContext, id: string, kind: "pdf" | "excel") =>
   downloadPaperFile(ctx, ROOT, id, kind, kind === "pdf" ? "The commercial invoice PDF could not be made." : "The commercial invoice could not be exported.")
 
-/** The new invoice's Shipment: the selected factory's shipments without one. */
+/** The new invoice's Shipment: the selected company's shipments without one. */
 export const loadInvoiceShipmentOptions = (ctx: ApiContext, p: LoadParams) => loadShipmentPaperOptions(ctx, ROOT, p)

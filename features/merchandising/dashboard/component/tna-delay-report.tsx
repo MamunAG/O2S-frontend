@@ -14,7 +14,7 @@ import { useDashboardLoad } from "../use-dashboard-load"
 import { DashboardFilters } from "./dashboard-filters"
 import { CELL_CLASS, FigureTile, pageSummaryOf, ReportFrame, TwoLines, useReportExport, useReportQuery, type ReportProps } from "./report-common"
 
-const KEYS: Array<keyof DashboardFilterValues> = ["factoryId", "buyerId", "merchandiserTeamId", "jobNo", "delayedOnly", "includeShipped"]
+const KEYS: Array<keyof DashboardFilterValues> = ["companyId", "buyerId", "merchandiserTeamId", "jobNo", "delayedOnly", "includeShipped"]
 
 const SHORT_DAY = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric" })
 const shortDay = (value?: string | null) => (value ? SHORT_DAY.format(new Date(`${value.slice(0, 10)}T00:00:00`)) : "")
@@ -130,7 +130,7 @@ export function TnaDelayReport({ ctx, header, filters, onFiltersChange, onAuthFa
       filters={
         <DashboardFilters
           idPrefix="tnaDelay"
-          fields={["factoryId", "buyerId", "merchandiserTeamId", "jobNo", "delayedOnly", "includeShipped"]}
+          fields={["companyId", "buyerId", "merchandiserTeamId", "jobNo", "delayedOnly", "includeShipped"]}
           filters={filters}
           loaders={loaders}
           picked={picked}

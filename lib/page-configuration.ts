@@ -1,8 +1,8 @@
 // A page's settings, kept in the database (SUP_PAGE_CONFIGURATION_INFO) as key / value rows, not in the browser.
-// GET /api/v1/{organizationId}/support/page-configuration?keyPrefix=&factoryId= answers one value per key: the
-// caller's most specific row (user in the factory > user > factory > organization). A page reads its keys with
+// GET /api/v1/{organizationId}/support/page-configuration?keyPrefix=&companyId= answers one value per key: the
+// caller's most specific row (user in the company > user > company > organization). A page reads its keys with
 // usePageConfiguration on load and saves with useSavePageConfiguration; "user" rows are the caller's own, any member
-// saves them, while rows for everyone, a factory or another user are the organization admins' (403 otherwise).
+// saves them, while rows for everyone, a company or another user are the organization admins' (403 otherwise).
 // Values are text: a page turns them into its own types (e.g. gmt-costing.settings.ts).
 
 "use client"
@@ -10,16 +10,16 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 
 import { request, type ApiContext } from "@/features/merchandising/gmt-costing/gmt-costing.api"
-import { readSelectedFactoryId } from "@/lib/factory-selection"
+import { readSelectedCompanyId } from "@/lib/company-selection"
 
-export type PageConfigurationScope = "user-factory" | "user" | "factory" | "organization"
+export type PageConfigurationScope = "user-company" | "user" | "company" | "organization"
 
 export type PageConfigurationRow = {
   id: string
   key: string
   value: string | null
   userId: string | null
-  factoryId: string | null
+  companyId: string | null
   scope: PageConfigurationScope | null
   updatedDate: string | null
   updatedByName: string | null
@@ -28,10 +28,10 @@ export type PageConfigurationRow = {
 export type PageConfigurationSave = {
   key: string
   value: string | null
-  /** "user" / "user-factory" without userId = the caller; the factory of "user-factory" / "factory" is factoryId. */
+  /** "user" / "user-company" without userId = the caller; the company of "user-company" / "company" is companyId. */
   scope: PageConfigurationScope
   userId?: string | null
-  factoryId?: string | null
+  companyId?: string | null
 }
 
 const PATH = "/support/page-configuration"
@@ -39,9 +39,9 @@ const PATH = "/support/page-configuration"
 /** How a page's settings are read: the caller's most specific row (default), or the organization's row only. */
 export type PageConfigurationReadOptions = { scope?: "organization" }
 
-export function fetchPageConfiguration(ctx: ApiContext, keyPrefix: string, factoryId: string, options?: PageConfigurationReadOptions) {
+export function fetchPageConfiguration(ctx: ApiContext, keyPrefix: string, companyId: string, options?: PageConfigurationReadOptions) {
   return request<PageConfigurationRow[]>(ctx, PATH, {
-    query: options?.scope ? { keyPrefix, scope: options.scope } : { keyPrefix, factoryId },
+    query: options?.scope ? { keyPrefix, scope: options.scope } : { keyPrefix, companyId },
     fallback: "The page settings could not be loaded.",
   })
 }
@@ -55,11 +55,11 @@ export function savePageConfiguration(ctx: ApiContext, row: PageConfigurationSav
 }
 
 /**
- * The React Query key of a page's settings: they differ per organization and selected factory; the organization's
- * own rows (scope "organization") do not depend on the factory.
+ * The React Query key of a page's settings: they differ per organization and selected company; the organization's
+ * own rows (scope "organization") do not depend on the company.
  */
-export function pageConfigurationQueryKey(organizationId: string, factoryId: string, keyPrefix: string, scope?: "organization") {
-  return ["page-configuration", organizationId, scope ?? factoryId, keyPrefix] as const
+export function pageConfigurationQueryKey(organizationId: string, companyId: string, keyPrefix: string, scope?: "organization") {
+  return ["page-configuration", organizationId, scope ?? companyId, keyPrefix] as const
 }
 
 /**
@@ -67,16 +67,16 @@ export function pageConfigurationQueryKey(organizationId: string, factoryId: str
  * `{ scope: "organization" }` only the rows for everyone count: one value for every member of the organization.
  */
 export function usePageConfiguration(ctx: ApiContext, keyPrefix: string, options?: PageConfigurationReadOptions) {
-  const factoryId = readSelectedFactoryId(ctx.organizationId)
+  const companyId = readSelectedCompanyId(ctx.organizationId)
   const query = useQuery({
-    queryKey: pageConfigurationQueryKey(ctx.organizationId, factoryId, keyPrefix, options?.scope),
+    queryKey: pageConfigurationQueryKey(ctx.organizationId, companyId, keyPrefix, options?.scope),
     queryFn: async () => {
-      const rows = await fetchPageConfiguration(ctx, keyPrefix, factoryId, options)
+      const rows = await fetchPageConfiguration(ctx, keyPrefix, companyId, options)
       return Object.fromEntries((rows ?? []).map((row) => [row.key, row.value])) as Record<string, string | null>
     },
     enabled: Boolean(ctx.apiUrl && ctx.organizationId),
   })
-  return { ...query, factoryId }
+  return { ...query, companyId }
 }
 
 /**
@@ -86,14 +86,14 @@ export function usePageConfiguration(ctx: ApiContext, keyPrefix: string, options
  */
 export function useSavePageConfiguration(ctx: ApiContext, keyPrefix: string, options?: PageConfigurationReadOptions) {
   const client = useQueryClient()
-  const factoryId = readSelectedFactoryId(ctx.organizationId)
-  const queryKey = pageConfigurationQueryKey(ctx.organizationId, factoryId, keyPrefix, options?.scope)
+  const companyId = readSelectedCompanyId(ctx.organizationId)
+  const queryKey = pageConfigurationQueryKey(ctx.organizationId, companyId, keyPrefix, options?.scope)
 
   return useMutation({
     mutationFn: async ({ values, scope = options?.scope ?? "user" }: { values: Record<string, string | null>; scope?: PageConfigurationScope }) => {
-      const factoryOfScope = scope === "user-factory" || scope === "factory" ? factoryId || null : null
+      const companyOfScope = scope === "user-company" || scope === "company" ? companyId || null : null
       for (const [key, value] of Object.entries(values)) {
-        await savePageConfiguration(ctx, { key, value, scope, factoryId: factoryOfScope })
+        await savePageConfiguration(ctx, { key, value, scope, companyId: companyOfScope })
       }
     },
     onMutate: async ({ values }) => {

@@ -234,7 +234,7 @@ export function VendorProfileFormDialog({
 
   const title = !isEdit ? "New vendor profile" : readOnly ? `Vendor profile ${supplierName}` : `Edit vendor profile ${supplierName}`
   const description = !isEdit
-    ? "যে ফ্যাক্টরিতে অর্ডার দেওয়া হয় তার প্রোফাইল: সাপ্লায়ার বাছুন, পণ্যের ধরন, মাসিক ক্যাপাসিটি, লাইন, শ্রমিক, লিড টাইম ও MOQ লিখুন; অনুমোদনের অবস্থা ও রেটিং দিন; অডিট (BSCI, WRAP, Sedex, Accord …) ও সার্টিফিকেট মেয়াদসহ যোগ করুন। মেয়াদ শেষ হলে বা ৬০ দিনের মধ্যে শেষ হলে তালিকায় দেখা যাবে।"
+    ? "যে কোম্পানিতে অর্ডার দেওয়া হয় তার প্রোফাইল: সাপ্লায়ার বাছুন, পণ্যের ধরন, মাসিক ক্যাপাসিটি, লাইন, শ্রমিক, লিড টাইম ও MOQ লিখুন; অনুমোদনের অবস্থা ও রেটিং দিন; অডিট (BSCI, WRAP, Sedex, Accord …) ও সার্টিফিকেট মেয়াদসহ যোগ করুন। মেয়াদ শেষ হলে বা ৬০ দিনের মধ্যে শেষ হলে তালিকায় দেখা যাবে।"
     : readOnly
       ? "এই ভেন্ডর প্রোফাইল শুধু দেখা যাবে; এখানে কিছু পরিবর্তন করা যাবে না।"
       : "প্রোফাইল, রেটিং, অডিট ও সার্টিফিকেট বদলানো যাবে; সাপ্লায়ার বদলানো যাবে না। প্রতিটি অডিটের ধরনের সর্বশেষটি আর প্রতিটি সার্টিফিকেটের সর্বশেষটি চালু ধরা হয়; পুরোনোগুলো Superseded।"
@@ -268,7 +268,7 @@ export function VendorProfileFormDialog({
         <CardContent className="grid max-w-full min-w-0 gap-x-3 gap-y-1.5 px-3 pb-2 sm:grid-cols-2 sm:px-4 xl:grid-cols-4">
           <div className={FIELD_CLASS}>
             <div className="flex items-center gap-1">
-              <FieldLabel required>Supplier (Factory)</FieldLabel>
+              <FieldLabel required>Supplier (Company)</FieldLabel>
               <AppListPageLink href="/app-config/data/suppliers" label="supplier" className={LINK_CLASS} />
             </div>
             {readOnly || isEdit ? (
@@ -321,7 +321,7 @@ export function VendorProfileFormDialog({
           ) : null}
           {readOnly ? null : (
             <p className="text-[11px] text-slate-500 dark:text-slate-400 sm:col-span-2 xl:col-span-4">
-              পণ্যের ধরন কমা দিয়ে আলাদা করুন (Knit, Denim, Woven)। Suspended ভেন্ডরকে Factory Quotation-এ বাছাই করা যাবে না।
+              পণ্যের ধরন কমা দিয়ে আলাদা করুন (Knit, Denim, Woven)। Suspended ভেন্ডরকে Company Quotation-এ বাছাই করা যাবে না।
             </p>
           )}
         </CardContent>
@@ -551,7 +551,7 @@ export function VendorProfileFormDialog({
         <CardContent className="space-y-1 px-3 py-3 sm:px-4">
           {values.certificates.length === 0 ? (
             <div className="rounded-lg border border-dashed border-slate-200 p-6 text-center text-sm text-slate-500 dark:border-white/10 dark:text-slate-400">
-              {readOnly ? "No certificates." : "Use Add certificate for each certificate the factory holds (OEKO-TEX, GOTS, ISO 9001 ...)."}
+              {readOnly ? "No certificates." : "Use Add certificate for each certificate the company holds (OEKO-TEX, GOTS, ISO 9001 ...)."}
             </div>
           ) : (
             <div className="max-w-full min-w-0 overflow-x-auto rounded-lg border border-slate-200/70 dark:border-white/10">

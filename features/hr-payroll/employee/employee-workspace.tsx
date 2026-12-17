@@ -35,11 +35,11 @@ import {
 import { MASTER_DATA_CONFIGS } from "@/features/hr-payroll/master-data/master-data.config"
 import { listMasterData } from "@/features/hr-payroll/master-data/master-data.service"
 import { fetchCurrentMenuPermission } from "@/features/iam/menu-permissions/menu-permission.service"
-import { fetchMyFactories } from "@/features/iam/user-factory-permissions/user-factory-permission.service"
+import { fetchMyCompanies } from "@/features/iam/user-company-permissions/user-company-permission.service"
 import { endSession, parseStoredAuthUser } from "@/lib/auth-session"
-import { readSelectedFactoryId } from "@/lib/factory-selection"
+import { readSelectedCompanyId } from "@/lib/company-selection"
 import { isOrganizationAdmin } from "@/lib/iam-access"
-import { loadMyFactories } from "@/lib/my-factories"
+import { loadMyCompanies } from "@/lib/my-companies"
 import { readSelectedOrganizationId, SELECTED_ORGANIZATION_CHANGED_EVENT } from "@/lib/organization-selection"
 
 import { ActiveEmployeesSection, EmptyState } from "./component/active-employees-section"
@@ -103,8 +103,8 @@ function isAuthFailure(message: string) {
   return lower.includes("session expired") || lower.includes("unauthorized")
 }
 
-function factoryLabel(factory: { displayName?: string | null; name?: string | null }) {
-  return factory.displayName?.trim() || factory.name?.trim() || "Selected factory"
+function companyLabel(company: { displayName?: string | null; name?: string | null }) {
+  return company.displayName?.trim() || company.name?.trim() || "Selected company"
 }
 
 function errorMessage(caught: unknown, fallback: string) {
@@ -122,7 +122,7 @@ function filePreviewUrl(file?: { public_url?: string | null; file_url?: string |
 /** The record as the form's values. */
 function toFormValues(record: EmployeeRecord): EmployeeFormValues {
   return {
-    factoryId: record.factoryId ?? "",
+    companyId: record.companyId ?? "",
     imageId: record.imageId != null ? String(record.imageId) : "",
     employeeCode: record.employeeCode ?? "",
     employeeName: record.employeeName ?? "",
@@ -296,7 +296,7 @@ export function EmployeeWorkspace({ apiUrl }: { apiUrl: string }) {
   const [editorSubmitting, setEditorSubmitting] = useState(false)
   const [editorError, setEditorError] = useState("")
   const [editorValues, setEditorValues] = useState<EmployeeFormValues>(EMPTY_FORM_VALUES)
-  const [editorFactory, setEditorFactory] = useState<AppComboboxOption | null>(null)
+  const [editorCompany, setEditorCompany] = useState<AppComboboxOption | null>(null)
   const [editorDesignation, setEditorDesignation] = useState<AppComboboxOption | null>(null)
   const [editorDepartment, setEditorDepartment] = useState<AppComboboxOption | null>(null)
   const [imagePreviewUrl, setImagePreviewUrl] = useState("")
@@ -356,7 +356,7 @@ export function EmployeeWorkspace({ apiUrl }: { apiUrl: string }) {
     editorSessionRef.current += 1
     setEditorOpen(false)
     setEditorValues(EMPTY_FORM_VALUES)
-    setEditorFactory(null)
+    setEditorCompany(null)
     setEditorDesignation(null)
     setEditorDepartment(null)
     setImagePreviewUrl("")
@@ -515,47 +515,47 @@ export function EmployeeWorkspace({ apiUrl }: { apiUrl: string }) {
     }
   }, [activeFilters, apiUrl, canLoad, canSeeDeleted, deletedFilters, deletedLimit, deletedPage, handleAuthFailure, limit, organizationId, page, readToken, requestKey])
 
-  // A new employee goes into the factory picked in the form: the top bar's factory first, or any other factory the
-  // user has access to (their factory permissions; the API checks them, EmployeeEndpoints.EnsureCreateFactoryAsync).
+  // A new employee goes into the company picked in the form: the top bar's company first, or any other company the
+  // user has access to (their company permissions; the API checks them, EmployeeEndpoints.EnsureCreateCompanyAsync).
   function openCreateDialog() {
-    const factoryId = readSelectedFactoryId(organizationId) ?? ""
+    const companyId = readSelectedCompanyId(organizationId) ?? ""
 
     const session = ++editorSessionRef.current
     setEditorMode("create")
     setEditorError("")
     setEditingId(null)
-    setEditorValues({ ...EMPTY_FORM_VALUES, factoryId })
-    setEditorFactory(factoryId ? { value: factoryId, label: "Selected factory" } : null)
+    setEditorValues({ ...EMPTY_FORM_VALUES, companyId })
+    setEditorCompany(companyId ? { value: companyId, label: "Selected company" } : null)
     setEditorDesignation(null)
     setEditorDepartment(null)
     setImagePreviewUrl("")
     setImageUploading(false)
     setEditorOpen(true)
 
-    if (!factoryId) return
-    void loadMyFactories(organizationId).then((mine) => {
-      const factory = mine?.factories.find((item) => item.id === factoryId)
-      if (!factory || editorSessionRef.current !== session) return
-      // only while the user has not picked another factory meanwhile
-      setEditorFactory((current) => (current?.value === factoryId ? { value: factoryId, label: factoryLabel(factory) } : current))
+    if (!companyId) return
+    void loadMyCompanies(organizationId).then((mine) => {
+      const company = mine?.companies.find((item) => item.id === companyId)
+      if (!company || editorSessionRef.current !== session) return
+      // only while the user has not picked another company meanwhile
+      setEditorCompany((current) => (current?.value === companyId ? { value: companyId, label: companyLabel(company) } : current))
     })
   }
 
-  /** The create form's factory choices: the signed-in user's factories in the organization (not cached, R18). */
-  const loadFactoryOptions = useCallback<ComboboxLoader>(
+  /** The create form's company choices: the signed-in user's companies in the organization (not cached, R18). */
+  const loadCompanyOptions = useCallback<ComboboxLoader>(
     async ({ query }) => {
       const token = readToken()
       if (!token) return { items: [], hasNextPage: false }
 
-      const mine = await fetchMyFactories({ apiUrl, accessToken: token, organizationId })
+      const mine = await fetchMyCompanies({ apiUrl, accessToken: token, organizationId })
       const search = query.trim().toLowerCase()
-      const items = mine.factories
-        .filter((factory) =>
+      const items = mine.companies
+        .filter((company) =>
           !search ||
-          factoryLabel(factory).toLowerCase().includes(search) ||
-          (factory.code ?? "").toLowerCase().includes(search),
+          companyLabel(company).toLowerCase().includes(search) ||
+          (company.code ?? "").toLowerCase().includes(search),
         )
-        .map((factory) => ({ value: factory.id, label: factoryLabel(factory) }))
+        .map((company) => ({ value: company.id, label: companyLabel(company) }))
       return { items, hasNextPage: false }
     },
     [apiUrl, organizationId, readToken],
@@ -568,7 +568,7 @@ export function EmployeeWorkspace({ apiUrl }: { apiUrl: string }) {
     setEditorMode("edit")
     setEditingId(id)
     setEditorValues(EMPTY_FORM_VALUES)
-    setEditorFactory(null)
+    setEditorCompany(null)
     setEditorDesignation(null)
     setEditorDepartment(null)
     setImagePreviewUrl("")
@@ -585,9 +585,9 @@ export function EmployeeWorkspace({ apiUrl }: { apiUrl: string }) {
       if (!isCurrent()) return
 
       setEditorValues(toFormValues(record))
-      setEditorFactory(
-        record.factory
-          ? { value: record.factory.id, label: factoryLabel(record.factory) }
+      setEditorCompany(
+        record.company
+          ? { value: record.company.id, label: companyLabel(record.company) }
           : null,
       )
       setEditorDesignation(
@@ -688,8 +688,8 @@ export function EmployeeWorkspace({ apiUrl }: { apiUrl: string }) {
   }, [apiUrl, handleAuthFailure, organizationId, readToken])
 
   const submitEditor = useCallback(async (values: EmployeeFormValues) => {
-    if (!values.factoryId.trim()) {
-      setEditorError("Select the employee's factory.")
+    if (!values.companyId.trim()) {
+      setEditorError("Select the employee's company.")
       return
     }
     if (!values.employeeCode.trim()) {
@@ -714,11 +714,11 @@ export function EmployeeWorkspace({ apiUrl }: { apiUrl: string }) {
 
       if (editorMode === "create") {
         await createEmployee({ apiUrl, accessToken: token, payload: values, organizationId })
-        // the lists show the top bar's factory only, so say where an employee of another factory went
+        // the lists show the top bar's company only, so say where an employee of another company went
         toast.success(
-          values.factoryId === (readSelectedFactoryId(organizationId) ?? "")
+          values.companyId === (readSelectedCompanyId(organizationId) ?? "")
             ? "Employee created successfully."
-            : `Employee created in ${editorFactory?.label ?? "the chosen factory"}. Switch to it in the top bar to see them.`,
+            : `Employee created in ${editorCompany?.label ?? "the chosen company"}. Switch to it in the top bar to see them.`,
         )
       } else if (editingId != null) {
         await updateEmployee({ apiUrl, accessToken: token, id: editingId, payload: values, organizationId })
@@ -736,7 +736,7 @@ export function EmployeeWorkspace({ apiUrl }: { apiUrl: string }) {
     } finally {
       if (isCurrent()) setEditorSubmitting(false)
     }
-  }, [apiUrl, closeEditor, editingId, editorFactory, editorMode, handleAuthFailure, organizationId, readToken, triggerRefresh])
+  }, [apiUrl, closeEditor, editingId, editorCompany, editorMode, handleAuthFailure, organizationId, readToken, triggerRefresh])
 
   const confirmSoftDelete = useCallback(async () => {
     if (!deleteTarget || deleteWorking) return
@@ -1089,9 +1089,9 @@ export function EmployeeWorkspace({ apiUrl }: { apiUrl: string }) {
         values={editorValues}
         onValuesChange={setEditorValues}
         setupOptions={setupOptions}
-        factory={editorFactory}
-        onFactoryChange={setEditorFactory}
-        loadFactoryOptions={loadFactoryOptions}
+        company={editorCompany}
+        onCompanyChange={setEditorCompany}
+        loadCompanyOptions={loadCompanyOptions}
         designation={editorDesignation}
         onDesignationChange={setEditorDesignation}
         loadDesignationOptions={loadDesignationOptions}

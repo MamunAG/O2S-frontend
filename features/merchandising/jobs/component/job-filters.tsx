@@ -24,7 +24,7 @@ const COMBOBOX_INPUT_CLASS = "h-7 w-full min-w-0 rounded-md text-xs"
 export function JobFilters({
   idPrefix,
   filters,
-  loadFactoryOptions,
+  loadCompanyOptions,
   loadBuyerOptions,
   loadEmployeeOptions,
   loadSeasonOptions,
@@ -34,7 +34,7 @@ export function JobFilters({
 }: {
   idPrefix: string
   filters: JobFilterValues
-  loadFactoryOptions: JobOptionLoader
+  loadCompanyOptions: JobOptionLoader
   loadBuyerOptions: JobOptionLoader
   loadEmployeeOptions: JobOptionLoader
   loadSeasonOptions: JobOptionLoader
@@ -43,9 +43,9 @@ export function JobFilters({
   onReset: () => void
 }) {
   const [picked, setPicked] = useState<
-    Record<"factoryId" | "buyerId" | "merchandiserId" | "merchandiserTeamId" | "seasonId", AppComboboxOption | null>
+    Record<"companyId" | "buyerId" | "merchandiserId" | "merchandiserTeamId" | "seasonId", AppComboboxOption | null>
   >({
-    factoryId: null,
+    companyId: null,
     buyerId: null,
     merchandiserId: null,
     merchandiserTeamId: null,
@@ -92,7 +92,7 @@ export function JobFilters({
           placeholder: "Input PO number",
           onValueChange: (pono) => onFilterChange({ ...filters, pono }),
         },
-        lookup("factoryId", "Factory", "All factories", loadFactoryOptions, "factories"),
+        lookup("companyId", "Company", "All companies", loadCompanyOptions, "companies"),
         lookup("buyerId", "Buyer", "All buyers", loadBuyerOptions, "buyers"),
         lookup("merchandiserId", "Merchandiser", "All merchandisers", loadEmployeeOptions, "merchandisers"),
         lookup("merchandiserTeamId", "Team", "All teams", loadTeamOptions, "teams"),

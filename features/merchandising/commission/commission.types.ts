@@ -10,7 +10,7 @@ import { dayOf, formatMoney, todayValue } from "@/features/merchandising/work-or
 export { dayOf, formatDay, formatMoney, formatQty, todayValue, type PaginationMeta } from "@/features/merchandising/work-orders/work-order.types"
 
 export type CommissionType = "PERCENT" | "PER_PIECE" | "NONE"
-export type CommissionPayer = "BUYER" | "FACTORY"
+export type CommissionPayer = "BUYER" | "COMPANY"
 
 export const COMMISSION_TYPE_LABELS: Record<CommissionType, string> = {
   PERCENT: "Percent of value",
@@ -18,7 +18,7 @@ export const COMMISSION_TYPE_LABELS: Record<CommissionType, string> = {
   NONE: "No commission",
 }
 
-export const PAYER_LABELS: Record<CommissionPayer, string> = { BUYER: "Buyer", FACTORY: "Factory" }
+export const PAYER_LABELS: Record<CommissionPayer, string> = { BUYER: "Buyer", COMPANY: "Company" }
 export const PAYERS = Object.keys(PAYER_LABELS) as CommissionPayer[]
 
 export const payerLabel = (payer?: string | null) => PAYER_LABELS[payer as CommissionPayer] ?? payer ?? "-"
@@ -250,7 +250,7 @@ export function statementRowToLine(row: CommissionStatementRow): CommissionLineV
 export function recordToReceiptValues(record: CommissionReceiptRecord): CommissionReceiptFormValues {
   return {
     receiptDate: dayOf(record.receiptDate),
-    payerType: record.payerType === "FACTORY" ? "FACTORY" : "BUYER",
+    payerType: record.payerType === "COMPANY" ? "COMPANY" : "BUYER",
     buyer: option(record.buyerId, record.buyerName),
     supplier: option(record.supplierId, record.supplierName),
     currency: option(record.currencyId, record.currencyCode || record.currencyName),
@@ -289,7 +289,7 @@ export function receiptErrors(values: CommissionReceiptFormValues) {
   if (!values.receiptDate) errors.push("Receipt date is required.")
   else if (values.receiptDate > todayValue()) errors.push("Receipt date cannot be in the future.")
   if (values.payerType === "BUYER" && !values.buyer) errors.push("Buyer is required.")
-  if (values.payerType === "FACTORY" && !values.supplier) errors.push("The paying factory (supplier) is required.")
+  if (values.payerType === "COMPANY" && !values.supplier) errors.push("The paying company (supplier) is required.")
   if (!values.currency) errors.push("Currency is required.")
   if (values.lines.length === 0) errors.push("Add at least one commission line.")
   values.lines.forEach((line, index) => {
@@ -306,7 +306,7 @@ export function buildReceiptPayload(values: CommissionReceiptFormValues) {
     receiptDate: values.receiptDate,
     payerType: values.payerType,
     buyerId: values.payerType === "BUYER" ? (values.buyer?.value ?? null) : null,
-    supplierId: values.payerType === "FACTORY" ? (values.supplier?.value ?? null) : null,
+    supplierId: values.payerType === "COMPANY" ? (values.supplier?.value ?? null) : null,
     currencyId: values.currency?.value ?? null,
     bankId: values.bank?.value ?? null,
     reference: values.reference.trim() || null,

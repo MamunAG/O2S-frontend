@@ -72,7 +72,7 @@ export type ClaimLookups = {
 export type ClaimActions = {
   onAgree?: () => void
   onReject?: () => void
-  onFactoryShare?: () => void
+  onCompanyShare?: () => void
   onReopen?: () => void
   onDelete?: () => void
   onAddRecovery?: () => void
@@ -241,14 +241,14 @@ export function ClaimFormDialog({
 
   const title = !isEdit ? "New claim" : readOnly ? `Claim ${info?.claimNo ?? ""}` : `Edit claim ${info?.claimNo ?? ""}`
   const description = !isEdit
-    ? "বায়ারের দাবি (Quality, দেরিতে বা কম শিপমেন্ট, Air freight, ডিসকাউন্ট …) লিখুন: তারিখ, বায়ার, মুদ্রা, কী নিয়ে দাবি ও কত টাকা। চাইলে কমার্শিয়াল ইনভয়েস, শিপমেন্ট, ইন্সপেকশন ও দায়ী ফ্যাক্টরি যুক্ত করুন। সেভের পর বায়ারের সাথে মীমাংসা হলে Agree, না হলে Reject করুন।"
+    ? "বায়ারের দাবি (Quality, দেরিতে বা কম শিপমেন্ট, Air freight, ডিসকাউন্ট …) লিখুন: তারিখ, বায়ার, মুদ্রা, কী নিয়ে দাবি ও কত টাকা। চাইলে কমার্শিয়াল ইনভয়েস, শিপমেন্ট, ইন্সপেকশন ও দায়ী কোম্পানি যুক্ত করুন। সেভের পর বায়ারের সাথে মীমাংসা হলে Agree, না হলে Reject করুন।"
     : readOnly
       ? status === "OPEN"
         ? "এই দাবি শুধু দেখা যাবে; এখানে কিছু পরিবর্তন করা যাবে না।"
         : agreed
-          ? "দাবিটি মীমাংসিত (Agreed), তাই এর তথ্য বদলানো যাবে না। বায়ার Buyer Receipt-এ deduction দিয়ে এটি কাটে; ফ্যাক্টরির অংশের আদায় নিচের Recoveries-এ লিখুন। বদলাতে হলে (কিছু কাটা বা আদায় না হয়ে থাকলে) Reopen করুন।"
+          ? "দাবিটি মীমাংসিত (Agreed), তাই এর তথ্য বদলানো যাবে না। বায়ার Buyer Receipt-এ deduction দিয়ে এটি কাটে; কোম্পানির অংশের আদায় নিচের Recoveries-এ লিখুন। বদলাতে হলে (কিছু কাটা বা আদায় না হয়ে থাকলে) Reopen করুন।"
           : "দাবিটি বাতিল (Rejected), তাই বদলানো যাবে না; দরকার হলে Reopen করে আবার Open করুন।"
-      : "Open দাবি বদলানো যাবে। বায়ারের সাথে মীমাংসা হলে Agree (কত টাকায় ও ফ্যাক্টরির অংশ কত), না হলে Reject করুন।"
+      : "Open দাবি বদলানো যাবে। বায়ারের সাথে মীমাংসা হলে Agree (কত টাকায় ও কোম্পানির অংশ কত), না হলে Reject করুন।"
 
   return (
     <PaymentEditorShell
@@ -274,7 +274,7 @@ export function ClaimFormDialog({
             <div className="flex flex-wrap items-center gap-1.5">
               {headerButton("Agree", <CheckCircle2 className="size-3" />, actions.onAgree, "good")}
               {headerButton("Reject", <XCircle className="size-3" />, actions.onReject, "bad")}
-              {headerButton("Factory share", <Scale className="size-3" />, actions.onFactoryShare)}
+              {headerButton("Company share", <Scale className="size-3" />, actions.onCompanyShare)}
               {headerButton("Reopen", <RotateCcw className="size-3" />, actions.onReopen)}
               {headerButton("Delete", <Trash2 className="size-3" />, actions.onDelete, "bad")}
             </div>
@@ -398,18 +398,18 @@ export function ClaimFormDialog({
               placeholder: values.buyer ? "The buyer's inspections (optional)" : "Pick the buyer first",
             })}
             {lookupField({
-              label: "Factory",
+              label: "Company",
               href: "/app-config/data/suppliers",
               noun: "supplier",
               value: values.supplier,
               onChange: (next) => update("supplier", next),
               loadItems: lookups.supplier,
-              placeholder: "The factory responsible (optional)",
+              placeholder: "The company responsible (optional)",
             })}
           </div>
           {readOnly ? null : (
             <p className="text-[11px] text-slate-500 dark:text-slate-400">
-              ইনভয়েস বাছলে তার শিপমেন্টও বসে যায়। ইনভয়েস দাবির মুদ্রায় হতে হবে; Factory হলো যে সাপ্লায়ার/ফ্যাক্টরি দায়ী, যার কাছ থেকে তার অংশ আদায় হবে।
+              ইনভয়েস বাছলে তার শিপমেন্টও বসে যায়। ইনভয়েস দাবির মুদ্রায় হতে হবে; Company হলো যে সাপ্লায়ার/কোম্পানি দায়ী, যার কাছ থেকে তার অংশ আদায় হবে।
             </p>
           )}
         </CardContent>
@@ -431,7 +431,7 @@ export function ClaimFormDialog({
                   value={<span className={info.balanceAmount > 0 ? "text-amber-700 dark:text-amber-300" : undefined}>{moneyIn(currency, info.balanceAmount)}</span>}
                 />
                 <ReadOnlyField label="Buyer Receipts" value={info.receiptNos || "-"} />
-                <ReadOnlyField label="Factory Share" value={info.factoryShareAmount > 0 ? `${moneyIn(currency, info.factoryShareAmount)} · ${info.supplierName || "-"}` : "-"} />
+                <ReadOnlyField label="Company Share" value={info.companyShareAmount > 0 ? `${moneyIn(currency, info.companyShareAmount)} · ${info.supplierName || "-"}` : "-"} />
                 <ReadOnlyField label="Recovered" value={moneyIn(currency, info.recoveredAmount)} />
                 <ReadOnlyField label="Left to Recover" value={moneyIn(currency, info.recoveryBalanceAmount)} />
               </>
@@ -446,13 +446,13 @@ export function ClaimFormDialog({
         </Card>
       ) : null}
 
-      {agreed && info && (info.factoryShareAmount > 0 || recoveries.length > 0) ? (
+      {agreed && info && (info.companyShareAmount > 0 || recoveries.length > 0) ? (
         <Card className={APP_FORM_SECTION_CARD_CLASS}>
           <CardHeader className={APP_FORM_SECTION_HEADER_BORDERED_CLASS}>
             <div className="flex flex-wrap items-center gap-2">
-              <CardTitle className="text-sm">Recoveries from the Factory</CardTitle>
+              <CardTitle className="text-sm">Recoveries from the Company</CardTitle>
               <Badge variant="outline" className="rounded-full px-2.5 py-0.5 text-[11px]">
-                {moneyIn(currency, info.recoveredAmount)} of {moneyIn(currency, info.factoryShareAmount)}
+                {moneyIn(currency, info.recoveredAmount)} of {moneyIn(currency, info.companyShareAmount)}
               </Badge>
             </div>
             {actions.onAddRecovery ? (
@@ -465,7 +465,7 @@ export function ClaimFormDialog({
           <CardContent className="px-3 py-3 sm:px-4">
             {recoveries.length === 0 ? (
               <div className="rounded-lg border border-dashed border-slate-200 p-6 text-center text-sm text-slate-500 dark:border-white/10 dark:text-slate-400">
-                Nothing recovered yet. Use Add recovery for each debit note, deduction or payment from the factory.
+                Nothing recovered yet. Use Add recovery for each debit note, deduction or payment from the company.
               </div>
             ) : (
               <div className="max-w-full min-w-0 overflow-x-auto rounded-lg border border-slate-200/70 dark:border-white/10">

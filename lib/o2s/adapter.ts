@@ -15,7 +15,7 @@
 // A path with no rule is sent unchanged (its envelope is still translated).
 
 import { endSession, markPasswordChangeRequired, SET_PASSWORD_PATH } from "@/lib/auth-session"
-import { currentPageMenuName, readSelectedFactoryId } from "@/lib/factory-selection"
+import { currentPageMenuName, readSelectedCompanyId } from "@/lib/company-selection"
 import { readSelectedOrganizationId } from "@/lib/organization-selection"
 import { trackServerRequest } from "@/lib/server-activity"
 
@@ -173,7 +173,7 @@ export function normalizeRequestBody(value: unknown): unknown {
 // O2S names a record's navigation by the table (plural: buyers, currencies); code-crafter by the relation
 // (singular: buyer, currency). Only object values are renamed, so lists named the same stay as they are.
 const SINGULAR_NAVS: Record<string, string> = {
-  buyers: "buyer", currencies: "currency", factories: "factory", countries: "country", units: "unit",
+  buyers: "buyer", currencies: "currency", companies: "company", countries: "country", units: "unit",
   materialGroups: "materialGroup", sizes: "size", colors: "color", fabrics: "fabric", yarns: "yarn",
   processes: "process", gmtCostScopes: "gmtCostScope", embellishments: "embellishment", tasks: "task",
   jobs: "job", styles: "style", organizations: "organization", designations: "designation", departments: "department",
@@ -320,10 +320,10 @@ async function refreshAccessToken(original: FetchFn): Promise<boolean> {
 async function sendToO2s(original: FetchFn, path: string, init: RequestInit, allowRefresh = true): Promise<Response> {
   const headers = new Headers(init.headers)
   headers.delete("x-organization-id")
-  // The factory chosen in the top bar and the page's menu: the backend scopes the factory-based screens by them. A
-  // page that picks its own factory (Order Status's Factory filter) sends it, and it is kept.
-  const factoryId = readSelectedFactoryId()
-  if (factoryId && !headers.has("x-factory-id")) headers.set("x-factory-id", factoryId)
+  // The company chosen in the top bar and the page's menu: the backend scopes the company-based screens by them. A
+  // page that picks its own company (Order Status's Company filter) sends it, and it is kept.
+  const companyId = readSelectedCompanyId()
+  if (companyId && !headers.has("x-company-id")) headers.set("x-company-id", companyId)
   const menuName = currentPageMenuName()
   if (menuName) headers.set("x-menu-name", menuName)
   const token = window.localStorage.getItem("access_token")

@@ -337,7 +337,7 @@ function BuyerForm({
                   labelClassName="text-sm font-medium"
                 />
                 <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                  বায়ারের কমিশন: ইনভয়েস মূল্যের শতাংশ বা প্রতি পিসে নির্দিষ্ট অঙ্ক; কে দেবে (বায়ার নাকি ফ্যাক্টরি)। কোনো জবে আলাদা রেট দেওয়া যায়।
+                  বায়ারের কমিশন: ইনভয়েস মূল্যের শতাংশ বা প্রতি পিসে নির্দিষ্ট অঙ্ক; কে দেবে (বায়ার নাকি কোম্পানি)। কোনো জবে আলাদা রেট দেওয়া যায়।
                 </p>
                 <FieldErrorMessage message={errorOf("commissionRate")} />
               </div>

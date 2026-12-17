@@ -1,7 +1,7 @@
 import type {
   ApiResponse,
   ManageableUserMappingRecord,
-  MenuFactoryLimits,
+  MenuCompanyLimits,
   MenuOrganizationMapRecord,
   MenuPermissionRecord,
   MenuPermissionValue,
@@ -264,8 +264,8 @@ export async function saveMenuOrganizationMaps({
   return responseData.data
 }
 
-/** The user's factory limits on the factory-based menus of one organization, with the factories they can name. */
-export async function fetchMenuFactoryLimits({
+/** The user's company limits on the company-based menus of one organization, with the companies they can name. */
+export async function fetchMenuCompanyLimits({
   apiUrl,
   accessToken,
   userId,
@@ -275,8 +275,8 @@ export async function fetchMenuFactoryLimits({
   accessToken: string
   userId: string
   organizationId: string
-}): Promise<MenuFactoryLimits> {
-  const url = buildApiUrl(apiUrl, "/api/v1/menu-permission/factory-limits")
+}): Promise<MenuCompanyLimits> {
+  const url = buildApiUrl(apiUrl, "/api/v1/menu-permission/company-limits")
   url.searchParams.set("userId", userId)
   url.searchParams.set("organizationId", organizationId)
 
@@ -289,10 +289,10 @@ export async function fetchMenuFactoryLimits({
     cache: "no-store",
   })
 
-  const responseData = await readJsonResponse<MenuFactoryLimits>(response, "Unable to load the user's factory limits right now.")
+  const responseData = await readJsonResponse<MenuCompanyLimits>(response, "Unable to load the user's company limits right now.")
 
   if (!responseData.data || !Array.isArray(responseData.data.choices)) {
-    throw new Error("The factory limits were returned without data.")
+    throw new Error("The company limits were returned without data.")
   }
 
   return responseData.data

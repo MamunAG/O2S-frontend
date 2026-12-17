@@ -61,11 +61,11 @@ export type OrderPlacementDetailRecord = {
   deliveryDate?: string | null
   cuttingLimitPercentage?: number | null
   remarks?: string | null
-  factoryCmPerDzn?: number | null
-  factoryFob?: number | null
-  factoryShipmentDate?: string | null
-  totalFactoryCm?: number | null
-  totalFactoryFob?: number | null
+  companyCmPerDzn?: number | null
+  companyFob?: number | null
+  companyShipmentDate?: string | null
+  totalCompanyCm?: number | null
+  totalCompanyFob?: number | null
 }
 
 export type OrderPlacementRecord = {
@@ -78,11 +78,11 @@ export type OrderPlacementRecord = {
   currency?: CurrencySummary | null
   placementDate?: string | null
   exchangeRateBDT?: number | null
-  factoryId: string
-  factory?: SupplierSummary | null
-  /** The selected factory quotation the placement was made from (optional; M-09). */
-  factoryQuotationId?: string | null
-  factoryQuotationNo?: string | null
+  companyId: string
+  company?: SupplierSummary | null
+  /** The selected company quotation the placement was made from (optional; M-09). */
+  companyQuotationId?: string | null
+  companyQuotationNo?: string | null
   isPlaced?: boolean
   orderPlacementDetails?: OrderPlacementDetailRecord[]
   created_by_id?: string | null
@@ -101,8 +101,8 @@ export type OrderPlacementFilterValues = {
   buyerId: string
   jobId: string
   currencyId: string
-  /** The supplier the order is placed with (O2S's `factoryId` on a placement is a supplier). */
-  factoryId: string
+  /** The supplier the order is placed with (O2S's `companyId` on a placement is a supplier). */
+  companyId: string
   placementDate: string
   isPlaced: string
   pono: string
@@ -112,7 +112,7 @@ export const EMPTY_FILTERS: OrderPlacementFilterValues = {
   buyerId: "",
   jobId: "",
   currencyId: "",
-  factoryId: "",
+  companyId: "",
   placementDate: "",
   isPlaced: "",
   pono: "",
@@ -143,11 +143,11 @@ export type OrderPlacementDetailFormValues = {
   deliveryDate: string
   cuttingLimitPercentage: string
   remarks: string
-  factoryCmPerDzn: string
-  factoryFob: string
-  factoryShipmentDate: string
-  totalFactoryCm: string
-  totalFactoryFob: string
+  companyCmPerDzn: string
+  companyFob: string
+  companyShipmentDate: string
+  totalCompanyCm: string
+  totalCompanyFob: string
 }
 
 export type OrderPlacementFormValues = {
@@ -156,10 +156,10 @@ export type OrderPlacementFormValues = {
   currencyId: string
   placementDate: string
   exchangeRateBDT: string
-  factoryId: string
-  /** A SELECTED factory quotation of the buyer (of this job or of none) whose factory is this placement's; "" = none. */
-  factoryQuotationId: string
-  factoryQuotationLabel: string
+  companyId: string
+  /** A SELECTED company quotation of the buyer (of this job or of none) whose company is this placement's; "" = none. */
+  companyQuotationId: string
+  companyQuotationLabel: string
   isPlaced: boolean
   orderPlacementDetails: OrderPlacementDetailFormValues[]
 }

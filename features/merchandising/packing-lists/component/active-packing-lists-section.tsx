@@ -256,7 +256,7 @@ export function ActivePackingListsSection({
               ? "Try clearing or relaxing the current filters."
               : access.canCreate
                 ? "Make the first packing list of a shipment with the New button."
-                : "No packing lists are available for the selected factory."
+                : "No packing lists are available for the selected company."
           }
           actionLabel="Reset"
           onAction={filtersActive ? clearFilters : undefined}

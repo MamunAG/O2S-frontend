@@ -137,8 +137,8 @@ export function DeletedOrderPlacementsSection({
       cell: ({ row }) => <span className="text-xs font-medium text-slate-700 dark:text-slate-200">{getBuyerLabel(row.original)}</span>,
     },
     {
-      id: "factory",
-      header: "Factory",
+      id: "company",
+      header: "Company",
       cell: ({ row }) => <span className="text-xs font-medium text-slate-700 dark:text-slate-200">{getSupplierLabel(row.original)}</span>,
     },
     {
@@ -198,7 +198,7 @@ export function DeletedOrderPlacementsSection({
         ...APP_AUDIT_COLUMN_CLASS_NAMES,
         job: "h-8 py-1",
         buyer: "h-8 py-1",
-        factory: "h-8 py-1",
+        company: "h-8 py-1",
         placementDate: "h-8 py-1",
         deleted: "h-8 py-1",
         actions: PINNED_ACTIONS_CLASS,

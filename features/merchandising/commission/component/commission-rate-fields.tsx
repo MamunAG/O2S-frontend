@@ -1,7 +1,7 @@
 "use client"
 
 // The commission rate a buyer carries and a job may override (backlog M-17; CommissionRateRules on the API): the type
-// (percent of the invoiced value or an amount per piece), the rate, and who pays it (the buyer, or the factory). A job's
+// (percent of the invoiced value or an amount per piece), the rate, and who pays it (the buyer, or the company). A job's
 // type "" keeps the buyer's rate and NONE means no commission on that job.
 
 import { AppSelect } from "@/components/app-select"

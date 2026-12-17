@@ -24,7 +24,7 @@ export type ClaimRecoveryTarget = {
   currencyCode: string
   supplierName: string
   decidedDate: string
-  factoryShareAmount: number
+  companyShareAmount: number
   recoveredAmount: number
   recovery: ClaimRecovery | null
 }
@@ -39,7 +39,7 @@ export type ClaimRecoveryValues = {
 
 /** What can still be recovered: the share less the other recoveries. */
 export const recoverableOf = (target: ClaimRecoveryTarget) =>
-  round2(target.factoryShareAmount - target.recoveredAmount + (target.recovery?.amount ?? 0))
+  round2(target.companyShareAmount - target.recoveredAmount + (target.recovery?.amount ?? 0))
 
 export function recoveryValuesFor(target: ClaimRecoveryTarget): ClaimRecoveryValues {
   const recovery = target.recovery
@@ -62,7 +62,7 @@ export function recoveryErrors(target: ClaimRecoveryTarget, values: ClaimRecover
   if (!RECOVERY_METHODS.some((method) => method.value === values.method)) errors.push("Pick how it was recovered.")
   const amount = amountOf(values.amount)
   if (amount == null || Number.isNaN(amount) || amount <= 0) errors.push("The amount must be more than 0.")
-  else if (amount > recoverableOf(target)) errors.push(`Only ${moneyIn(target.currencyCode, recoverableOf(target))} of the factory's share is left to recover.`)
+  else if (amount > recoverableOf(target)) errors.push(`Only ${moneyIn(target.currencyCode, recoverableOf(target))} of the company's share is left to recover.`)
   return errors
 }
 
@@ -74,7 +74,7 @@ export const recoveryBody = (values: ClaimRecoveryValues): ClaimRecoveryBody => 
   remarks: values.remarks.trim() || null,
 })
 
-/** Records (or corrects) money recovered from the factory for its share of an agreed claim. */
+/** Records (or corrects) money recovered from the company for its share of an agreed claim. */
 export function ClaimRecoveryDialog({
   target,
   values,
@@ -111,7 +111,7 @@ export function ClaimRecoveryDialog({
                 {editing ? "Correct recovery" : "Record recovery"} · {target?.claimNo}
               </DialogTitle>
               <DialogDescription>
-                দাবির যে অংশ ফ্যাক্টরি বহন করবে (Factory Share), তার কতটা কীভাবে আদায় হলো লিখুন: Debit note, পেমেন্ট থেকে কেটে রাখা, ব্যাংক ট্রান্সফার বা নগদ। সব আদায় মিলে Factory
+                দাবির যে অংশ কোম্পানি বহন করবে (Company Share), তার কতটা কীভাবে আদায় হলো লিখুন: Debit note, পেমেন্ট থেকে কেটে রাখা, ব্যাংক ট্রান্সফার বা নগদ। সব আদায় মিলে Company
                 Share-এর বেশি হবে না।
               </DialogDescription>
             </DialogHeader>
@@ -125,7 +125,7 @@ export function ClaimRecoveryDialog({
           <div className="grid gap-x-3 gap-y-1.5 px-6 py-3 sm:grid-cols-2">
             {target ? (
               <p className="text-xs text-slate-600 sm:col-span-2 dark:text-slate-300">
-                {target.supplierName || "Factory"} · share {moneyIn(target.currencyCode, target.factoryShareAmount)} · left to recover{" "}
+                {target.supplierName || "Company"} · share {moneyIn(target.currencyCode, target.companyShareAmount)} · left to recover{" "}
                 <span className="font-semibold">{moneyIn(target.currencyCode, recoverableOf(target))}</span>
               </p>
             ) : null}

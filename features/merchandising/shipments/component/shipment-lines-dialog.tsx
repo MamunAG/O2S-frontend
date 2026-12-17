@@ -39,7 +39,7 @@ const COLUMNS: AppGridColumn[] = [
 const NO_ITEMS: ShipmentOptionLoader = () => Promise.resolve({ items: [], hasNextPage: false })
 
 /**
- * "Add PO lines": pick a job of the shipment's buyer (in the selected factory), optionally one of its POs, then tick the
+ * "Add PO lines": pick a job of the shipment's buyer (in the selected company), optionally one of its POs, then tick the
  * job lines (PO + style + colour + size) to ship. Each comes with what is left of its order (order − the other live
  * shipments); the quantity starts at that balance and is changed in the shipment's grid. Lines already in the shipment
  * are not offered again.
@@ -56,7 +56,7 @@ export function ShipmentLinesDialog({
 }: {
   open: boolean
   buyerName: string
-  /** The buyer's jobs in the selected factory. */
+  /** The buyer's jobs in the selected company. */
   loadJobs: ShipmentOptionLoader
   loadPos: (jobId: string) => ShipmentOptionLoader
   fetchLines: (jobId: string, poId?: string) => Promise<ShipmentPoLine[]>

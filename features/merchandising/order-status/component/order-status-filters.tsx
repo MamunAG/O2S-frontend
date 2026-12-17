@@ -21,16 +21,16 @@ const ALL_VALUE = "__all__"
 const CONTROL_CLASS = "h-7 w-full min-w-0 rounded-md text-xs"
 
 /**
- * The Order Status filter row: every filter is an `OrderStatusParams` property, the factory excepted (it is sent as
- * x-factory-id, which the API scopes the screen by). The factory starts on the one selected in the top bar (the
- * logged-in factory) and lists the user's own factories; a new factory clears the job (it is the factory's). The PO
+ * The Order Status filter row: every filter is an `OrderStatusParams` property, the company excepted (it is sent as
+ * x-company-id, which the API scopes the screen by). The company starts on the one selected in the top bar (the
+ * logged-in company) and lists the user's own companies; a new company clears the job (it is the company's). The PO
  * number applies once typing pauses, a picker, a date or the status at once; a new buyer clears the job and the style
  * (they are the buyer's).
  */
 export function OrderStatusFilters({
   filters,
-  factoryOptions,
-  loggedInFactoryId,
+  companyOptions,
+  loggedInCompanyId,
   loadBuyerOptions,
   loadJobOptions,
   loadStyleOptions,
@@ -38,10 +38,10 @@ export function OrderStatusFilters({
   onReset,
 }: {
   filters: OrderStatusFilterValues
-  /** The user's factories in the organization (the top bar's list). */
-  factoryOptions: AppComboboxOption[]
-  /** The factory selected in the top bar: shown while no other factory is picked. */
-  loggedInFactoryId: string
+  /** The user's companies in the organization (the top bar's list). */
+  companyOptions: AppComboboxOption[]
+  /** The company selected in the top bar: shown while no other company is picked. */
+  loggedInCompanyId: string
   loadBuyerOptions: OrderStatusOptionLoader
   loadJobOptions: OrderStatusOptionLoader
   loadStyleOptions: OrderStatusOptionLoader
@@ -88,40 +88,40 @@ export function OrderStatusFilters({
     }
   }
 
-  const factoryId = filters.factoryId || loggedInFactoryId
-  const factoryValue = factoryOptions.find((option) => option.value === factoryId) ?? null
-  const loadFactoryOptions = useCallback(
+  const companyId = filters.companyId || loggedInCompanyId
+  const companyValue = companyOptions.find((option) => option.value === companyId) ?? null
+  const loadCompanyOptions = useCallback(
     async ({ query }: AppComboboxLoadParams) => {
       const needle = query.trim().toLowerCase()
       return {
-        items: needle ? factoryOptions.filter((option) => option.label.toLowerCase().includes(needle)) : factoryOptions,
+        items: needle ? companyOptions.filter((option) => option.label.toLowerCase().includes(needle)) : companyOptions,
         hasNextPage: false,
       }
     },
-    [factoryOptions],
+    [companyOptions],
   )
 
   return (
     <AppDataFilterForm
       fields={[
         {
-          id: "orderStatusFilter-factoryId",
-          label: "Factory",
+          id: "orderStatusFilter-companyId",
+          label: "Company",
           kind: "custom",
           control: (
             <AppCombobox
-              value={factoryValue}
+              value={companyValue}
               onValueChange={(option) => {
-                const next = option?.value && option.value !== loggedInFactoryId ? option.value : ""
-                if (next === filters.factoryId) return
-                onFilterChange({ ...filters, factoryId: next, jobId: "" })
+                const next = option?.value && option.value !== loggedInCompanyId ? option.value : ""
+                if (next === filters.companyId) return
+                onFilterChange({ ...filters, companyId: next, jobId: "" })
               }}
-              loadItems={loadFactoryOptions}
-              inputProps={{ id: "orderStatusFilter-factoryId" }}
-              placeholder="Select factory"
-              loadingMessage="Loading factories..."
-              emptyMessage="No factory matches your search."
-              showClear={Boolean(filters.factoryId)}
+              loadItems={loadCompanyOptions}
+              inputProps={{ id: "orderStatusFilter-companyId" }}
+              placeholder="Select company"
+              loadingMessage="Loading companies..."
+              emptyMessage="No company matches your search."
+              showClear={Boolean(filters.companyId)}
               inputClassName={CONTROL_CLASS}
             />
           ),

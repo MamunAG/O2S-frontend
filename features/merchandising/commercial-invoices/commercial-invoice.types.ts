@@ -41,8 +41,8 @@ export type CommercialInvoiceAdjustment = {
 
 export type CommercialInvoiceRecord = {
   id: string
-  factoryId?: string | null
-  factoryName?: string | null
+  companyId?: string | null
+  companyName?: string | null
   shipmentId: string
   shipmentNo?: string | null
   shipmentStatus?: string | null
@@ -192,7 +192,7 @@ export type CommercialInvoiceFormInfo = {
   invoiceNo: string
   status: CommercialInvoiceStatus
   issuedDate: string
-  factoryName: string
+  companyName: string
   shipmentNo: string
   shipmentStatus: string
   buyerId: string
@@ -344,7 +344,7 @@ export function recordToFormInfo(record: CommercialInvoiceRecord): CommercialInv
     invoiceNo: record.invoiceNo ?? "",
     status: record.status === "ISSUED" ? "ISSUED" : "DRAFT",
     issuedDate: dayOf(record.issuedDate),
-    factoryName: record.factoryName ?? "",
+    companyName: record.companyName ?? "",
     shipmentNo: record.shipmentNo ?? "",
     shipmentStatus: record.shipmentStatus ?? "",
     buyerId: record.buyerId ?? "",

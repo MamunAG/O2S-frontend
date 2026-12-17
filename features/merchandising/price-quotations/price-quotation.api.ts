@@ -1,6 +1,6 @@
 // O2S calls of the Price Quotations screen: O2S routes (/api/v1/{organizationId}/merchandising/price-quotation/...) through
 // GMT costing's `request`, so lib/o2s passes them through and only turns the answer into { success, message, data } (a page
-// into { items, meta }). Organization-wide (not factory-based).
+// into { items, meta }). Organization-wide (not company-based).
 
 import { request, type ApiContext, type LoadParams, type Page, type Query } from "@/features/merchandising/gmt-costing/gmt-costing.api"
 

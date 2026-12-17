@@ -1,6 +1,6 @@
 // O2S calls of the Supplier Payments screen: O2S routes (/api/v1/{organizationId}/merchandising/supplier-payment/...)
 // through GMT costing's `request`, so lib/o2s passes them through and only turns the answer into { success, message, data }
-// (a page into { items, meta }). A payment is organization-wide (not factory-based).
+// (a page into { items, meta }). A payment is organization-wide (not company-based).
 
 import type { AppComboboxLoadParams } from "@/components/app-combobox"
 import { loadSupplierOptions, request, type ApiContext, type Page } from "@/features/merchandising/gmt-costing/gmt-costing.api"

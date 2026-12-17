@@ -61,7 +61,7 @@ export function SwitchOrganizationDialog({ open, onOpenChange }: SwitchOrganizat
     try {
       // The backend checks the choice, remembers it and answers a token for it.
       await switchOrganization(chosenId)
-      // Every menu, screen and the factory list follow the organization.
+      // Every menu, screen and the company list follow the organization.
       window.location.reload()
     } catch (caught) {
       setSwitchError(caught instanceof Error ? caught.message : "Unable to switch organization right now.")
@@ -77,7 +77,7 @@ export function SwitchOrganizationDialog({ open, onOpenChange }: SwitchOrganizat
         <DialogContent className="max-h-[90dvh] sm:max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>Switch organization</DialogTitle>
-            <DialogDescription>Choose the organization to work in. Its factories, modules and menus follow it.</DialogDescription>
+            <DialogDescription>Choose the organization to work in. Its companies, modules and menus follow it.</DialogDescription>
           </DialogHeader>
 
           {error ? (

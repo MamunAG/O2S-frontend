@@ -21,12 +21,12 @@ export function shipmentStatusLabel(status?: string | null) {
   return SHIPMENT_STATUS_LABELS[status as ShipmentStatus] ?? status ?? ""
 }
 
-/** Not left the factory yet: lines and buyer can change, cancel is offered. */
+/** Not left the company yet: lines and buyer can change, cancel is offered. */
 export function isOpenShipment(status?: string | null) {
   return status === "PLANNED" || status === "BOOKED"
 }
 
-/** Left the factory: counted as shipped on Order Status; lines and buyer are fixed until reverted. */
+/** Left the company: counted as shipped on Order Status; lines and buyer are fixed until reverted. */
 export function isGoneShipment(status?: string | null) {
   return status === "SHIPPED" || status === "ARRIVED"
 }
@@ -54,8 +54,8 @@ export type ShipmentDetail = {
 
 export type ShipmentRecord = {
   id: string
-  factoryId?: string | null
-  factoryName?: string | null
+  companyId?: string | null
+  companyName?: string | null
   shipmentSerial?: number | null
   shipmentNo?: string | null
   buyerId: string
@@ -215,11 +215,11 @@ export type ShipmentFormValues = {
   lines: ShipmentLineValues[]
 }
 
-/** What the form shows of the record it edits (read only): number, factory, status and its dates. */
+/** What the form shows of the record it edits (read only): number, company, status and its dates. */
 export type ShipmentFormInfo = {
   id: string
   shipmentNo: string
-  factoryName: string
+  companyName: string
   status: ShipmentStatus
   isOverdue: boolean
   bookedDate: string
@@ -355,7 +355,7 @@ export function recordToFormInfo(record: ShipmentRecord): ShipmentFormInfo {
   return {
     id: record.id,
     shipmentNo: record.shipmentNo ?? "",
-    factoryName: record.factoryName ?? "",
+    companyName: record.companyName ?? "",
     status: record.status,
     isOverdue: Boolean(record.isOverdue),
     bookedDate: dayOf(record.bookedDate),
@@ -406,7 +406,7 @@ export function formErrors(values: ShipmentFormValues) {
   return errors
 }
 
-/** The body of POST / and PUT /{id} (ShipmentDto); the number, factory, status and step dates are the server's. */
+/** The body of POST / and PUT /{id} (ShipmentDto); the number, company, status and step dates are the server's. */
 export function buildShipmentPayload(values: ShipmentFormValues) {
   const optional = (value: string) => (value.trim() ? value.trim() : null)
   const id = (value: Lookup) => value?.value || null

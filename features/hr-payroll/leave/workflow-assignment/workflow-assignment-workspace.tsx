@@ -4,7 +4,7 @@ import { useMemo, useState } from "react"
 
 import type { AppComboboxLoadParams, AppComboboxOption } from "@/components/app-combobox"
 import type { MasterDataRecord } from "../../master-data/master-data.types"
-import { loadDepartmentOptions, loadDesignationOptions, loadEmployeeOptions, loadFactoryOptions } from "../../shared/hr-options"
+import { loadDepartmentOptions, loadDesignationOptions, loadEmployeeOptions, loadCompanyOptions } from "../../shared/hr-options"
 import type { HrDisplayColumn } from "../../shared/hr-records-section"
 import type { HrOption } from "../../shared/hr.types"
 import { useHrLoad } from "../../shared/use-hr-load"
@@ -24,7 +24,7 @@ export function WorkflowAssignmentWorkspace({ apiUrl }: { apiUrl: string }) {
   const loaders = useMemo(() => {
     const ctx = { apiUrl, organizationId }
     return {
-      FACTORY: (p: AppComboboxLoadParams) => loadFactoryOptions(ctx, p),
+      COMPANY: (p: AppComboboxLoadParams) => loadCompanyOptions(ctx, p),
       DEPARTMENT: (p: AppComboboxLoadParams) => loadDepartmentOptions(ctx, p),
       DESIGNATION: (p: AppComboboxLoadParams) => loadDesignationOptions(ctx, p),
       EMPLOYEE: (p: AppComboboxLoadParams) => loadEmployeeOptions(ctx, p),
@@ -36,7 +36,7 @@ export function WorkflowAssignmentWorkspace({ apiUrl }: { apiUrl: string }) {
     async () => {
       const [workflows, ...lists] = await Promise.all([
         loadConfigOptions(context(), "leave-workflows"),
-        loaders.FACTORY(FIRST),
+        loaders.COMPANY(FIRST),
         loaders.DEPARTMENT(FIRST),
         loaders.DESIGNATION(FIRST),
         loaders.EMPLOYEE(FIRST),
@@ -82,7 +82,7 @@ export function WorkflowAssignmentWorkspace({ apiUrl }: { apiUrl: string }) {
       label="workflow assignment"
       plural="workflow assignments"
       title="Workflow Assignments"
-      description="প্রতিষ্ঠান, ফ্যাক্টরি, বিভাগ, সেকশন, পদবি বা কর্মী অনুযায়ী অনুমোদনের ধাপ দিন।"
+      description="প্রতিষ্ঠান, কোম্পানি, বিভাগ, সেকশন, পদবি বা কর্মী অনুযায়ী অনুমোদনের ধাপ দিন।"
       createLabel="New assignment"
       emptyValues={{ code: "", name: "", nameBn: "", isActive: true, settings: { targetType: "ORGANIZATION", targetId: "", workflowId: "", effectiveFrom: today(), effectiveTo: "", priority: TARGET_PRIORITY.ORGANIZATION } }}
       columns={columns}

@@ -1,7 +1,7 @@
 // O2S calls of the Commission screens: O2S routes (/api/v1/{organizationId}/merchandising/commission/...) through GMT
 // costing's `request`, so lib/o2s passes them through and only turns the answer into { success, message, data } (a page into
 // { items, meta, metaData }). The statement's .xlsx passes through by its own rule (lib/o2s/rules/merchandising.ts).
-// Organization-wide (not factory-based).
+// Organization-wide (not company-based).
 
 import { loadBuyerOptions, loadSupplierOptions, request, type ApiContext, type Page } from "@/features/merchandising/gmt-costing/gmt-costing.api"
 import { requireSelectedOrganizationId } from "@/lib/organization-selection"

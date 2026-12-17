@@ -16,8 +16,8 @@ function cellText(field: MasterDataField, record: MasterDataRecord) {
       return value ? "Yes" : "No"
     case "select":
       return field.options?.find((option) => option.value === value)?.label ?? settingText(value)
-    case "factory":
-      return settingText(record.settings.factoryName) || (value ? "Factory set" : "")
+    case "company":
+      return settingText(record.settings.companyName) || (value ? "Company set" : "")
     case "weekday-multi":
       return Array.isArray(value) ? value.map((day) => WEEKDAYS[Number(day)] ?? day).join(", ") : ""
     case "holidays":

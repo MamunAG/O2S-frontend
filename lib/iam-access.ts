@@ -1,4 +1,4 @@
-// The IAM module (users, menu / factory permissions, access requests, audit log) is for the selected
+// The IAM module (users, menu / company permissions, access requests, audit log) is for the selected
 // organization's admins only, plus global admins. Everyone else gets no IAM entry in the module menu or the
 // menu search, and the IAM pages show a notice instead (the backend checks every request on its own).
 

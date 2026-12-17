@@ -127,7 +127,7 @@ function optionalString(value: string) {
 
 function buildEmployeePayload(payload: EmployeeFormValues) {
   return {
-    factoryId: payload.factoryId.trim(),
+    companyId: payload.companyId.trim(),
     imageId: (payload.imageId ? String(payload.imageId) : null),
     employeeCode: payload.employeeCode.trim(),
     employeeName: payload.employeeName.trim(),

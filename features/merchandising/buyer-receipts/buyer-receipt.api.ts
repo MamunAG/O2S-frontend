@@ -1,6 +1,6 @@
 // O2S calls of the Buyer Receipts screen: O2S routes (/api/v1/{organizationId}/merchandising/buyer-receipt/...) through
 // GMT costing's `request`, so lib/o2s passes them through and only turns the answer into { success, message, data } (a page
-// into { items, meta }). A receipt is organization-wide (not factory-based).
+// into { items, meta }). A receipt is organization-wide (not company-based).
 
 import { loadBuyerOptions, request, type ApiContext, type Page } from "@/features/merchandising/gmt-costing/gmt-costing.api"
 

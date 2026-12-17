@@ -65,7 +65,7 @@ export type EmployeeProfileData = {
   familyMembers?: Array<Record<string, unknown>>
 }
 
-export type EmployeeFactorySummary = {
+export type EmployeeCompanySummary = {
   id: string
   name?: string | null
   displayName?: string | null
@@ -85,7 +85,7 @@ export type EmployeeDepartmentSummary = {
 export type EmployeeRecord = {
   id: string
   organizationId?: string | null
-  factoryId: string
+  companyId: string
   imageId?: string | null
   employeeCode: string
   employeeName: string
@@ -115,7 +115,7 @@ export type EmployeeRecord = {
   separationDate?: string | null
   profile?: EmployeeProfileData | null
   isActive?: boolean
-  factory?: EmployeeFactorySummary | null
+  company?: EmployeeCompanySummary | null
   image?: FileSummary | null
   designation?: EmployeeDesignationSummary | null
   department?: EmployeeDepartmentSummary | null
@@ -128,7 +128,7 @@ export type EmployeeRecord = {
   deleted_by_user?: UserSummary | null
 }
 
-// No factory filter: the list shows the factory selected in the top bar only (the API's FactoryScope).
+// No company filter: the list shows the company selected in the top bar only (the API's CompanyScope).
 export type EmployeeFilterValues = {
   employeeCode: string
   employeeName: string
@@ -139,7 +139,7 @@ export type EmployeeFilterValues = {
 }
 
 export type EmployeeFormValues = {
-  factoryId: string
+  companyId: string
   imageId: string
   employeeCode: string
   employeeName: string
@@ -269,7 +269,7 @@ export const EMPTY_FILTERS: EmployeeFilterValues = {
 }
 
 export const EMPTY_FORM_VALUES: EmployeeFormValues = {
-  factoryId: "",
+  companyId: "",
   imageId: "",
   employeeCode: "",
   employeeName: "",

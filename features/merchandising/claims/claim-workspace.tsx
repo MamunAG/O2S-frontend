@@ -36,7 +36,7 @@ import {
   reopenClaim,
   restoreClaim,
   saveBlob,
-  setClaimFactoryShare,
+  setClaimCompanyShare,
   updateClaim,
   updateClaimRecovery,
   uploadFile,
@@ -111,7 +111,7 @@ type ClaimSnapshot = Pick<
   | "currencyCode"
   | "claimedAmount"
   | "agreedAmount"
-  | "factoryShareAmount"
+  | "companyShareAmount"
   | "recoveredAmount"
   | "supplierId"
   | "supplierName"
@@ -128,7 +128,7 @@ const decisionTargetOf = (claim: ClaimSnapshot): ClaimDecisionTarget => ({
   currencyCode: claim.currencyCode ?? "",
   claimedAmount: claim.claimedAmount ?? 0,
   agreedAmount: claim.agreedAmount ?? 0,
-  factoryShareAmount: claim.factoryShareAmount ?? 0,
+  companyShareAmount: claim.companyShareAmount ?? 0,
   recoveredAmount: claim.recoveredAmount ?? 0,
   supplier: claim.supplierId ? { value: claim.supplierId, label: claim.supplierName || "" } : null,
 })
@@ -139,12 +139,12 @@ const recoveryTargetOf = (claim: ClaimSnapshot, recovery: ClaimRecovery | null):
   currencyCode: claim.currencyCode ?? "",
   supplierName: claim.supplierName ?? "",
   decidedDate: dayOf(claim.decidedDate),
-  factoryShareAmount: claim.factoryShareAmount ?? 0,
+  companyShareAmount: claim.companyShareAmount ?? 0,
   recoveredAmount: claim.recoveredAmount ?? 0,
   recovery,
 })
 
-const EMPTY_DECISION: ClaimDecisionValues = { agreedAmount: "", factoryShareAmount: "", supplier: null, date: "", note: "" }
+const EMPTY_DECISION: ClaimDecisionValues = { agreedAmount: "", companyShareAmount: "", supplier: null, date: "", note: "" }
 const EMPTY_RECOVERY: ClaimRecoveryValues = { recoveryDate: "", method: "DEBIT_NOTE", reference: "", amount: "", remarks: "" }
 
 export function ClaimWorkspace({ apiUrl }: { apiUrl: string }) {
@@ -253,7 +253,7 @@ export function ClaimWorkspace({ apiUrl }: { apiUrl: string }) {
     const { id, claimNo } = decisionTarget
     if (decisionMode === "agree") void runStep(id, () => agreeClaim(ctx, id, body), `Claim ${claimNo} agreed.`)
     else if (decisionMode === "reject") void runStep(id, () => rejectClaim(ctx, id, body), `Claim ${claimNo} rejected.`)
-    else void runStep(id, () => setClaimFactoryShare(ctx, id, body), `Factory share of ${claimNo} saved.`)
+    else void runStep(id, () => setClaimCompanyShare(ctx, id, body), `Company share of ${claimNo} saved.`)
   }
 
   function confirmRecovery() {
@@ -277,7 +277,7 @@ export function ClaimWorkspace({ apiUrl }: { apiUrl: string }) {
   const handleRowAction = useCallback(
     (record: ClaimRecord, action: ClaimRowAction) => {
       if (action === "open") openEdit(record.id)
-      else if (action === "agree" || action === "reject" || action === "factoryShare") openDecision(action, record)
+      else if (action === "agree" || action === "reject" || action === "companyShare") openDecision(action, record)
       else if (action === "recovery") openRecovery(record, null)
       else if (action === "reopen") openReopen(record)
       else setTarget(record)
@@ -295,7 +295,7 @@ export function ClaimWorkspace({ apiUrl }: { apiUrl: string }) {
           currencyCode: info.currencyCode,
           claimedAmount: info.claimedAmount,
           agreedAmount: info.agreedAmount,
-          factoryShareAmount: info.factoryShareAmount,
+          companyShareAmount: info.companyShareAmount,
           recoveredAmount: info.recoveredAmount,
           supplierId: info.supplierId,
           supplierName: info.supplierName,
@@ -312,14 +312,14 @@ export function ClaimWorkspace({ apiUrl }: { apiUrl: string }) {
       ? {
           onAgree: steps.agree ? () => openDecision("agree", editorClaim) : undefined,
           onReject: steps.reject ? () => openDecision("reject", editorClaim) : undefined,
-          onFactoryShare: steps.factoryShare ? () => openDecision("factoryShare", editorClaim) : undefined,
+          onCompanyShare: steps.companyShare ? () => openDecision("companyShare", editorClaim) : undefined,
           onReopen: steps.reopen ? () => openReopen(editorClaim) : undefined,
           onDelete: steps.delete
             ? () => removal.setTarget(list.records.find((record) => record.id === editorClaim.id) ?? (editorClaim as ClaimRecord))
             : undefined,
           onAddRecovery: steps.recovery ? () => openRecovery(editorClaim, null) : undefined,
-          onEditRecovery: steps.factoryShare ? (recovery) => openRecovery(editorClaim, recovery) : undefined,
-          onDeleteRecovery: steps.factoryShare ? (recovery) => setRemoveRecovery({ claim: editorClaim, recovery }) : undefined,
+          onEditRecovery: steps.companyShare ? (recovery) => openRecovery(editorClaim, recovery) : undefined,
+          onDeleteRecovery: steps.companyShare ? (recovery) => setRemoveRecovery({ claim: editorClaim, recovery }) : undefined,
         }
       : {}
 
@@ -329,7 +329,7 @@ export function ClaimWorkspace({ apiUrl }: { apiUrl: string }) {
     <ModulePageHeader
       eyebrow="Commercial payments"
       title="Claims"
-      description="বায়ারের দাবি, চার্জব্যাক ও ডিসকাউন্ট (Quality, দেরিতে বা কম শিপমেন্ট, Air freight …): Open দাবি বায়ারের সাথে মীমাংসা হলে Agree, না হলে Reject। মীমাংসিত পরিমাণ বায়ার Buyer Receipt-এর deduction দিয়ে কাটে, আর ফ্যাক্টরির অংশ (Factory Share) তার কাছ থেকে আদায় (Recovery) হিসেবে লেখা হয়।"
+      description="বায়ারের দাবি, চার্জব্যাক ও ডিসকাউন্ট (Quality, দেরিতে বা কম শিপমেন্ট, Air freight …): Open দাবি বায়ারের সাথে মীমাংসা হলে Agree, না হলে Reject। মীমাংসিত পরিমাণ বায়ার Buyer Receipt-এর deduction দিয়ে কাটে, আর কোম্পানির অংশ (Company Share) তার কাছ থেকে আদায় (Recovery) হিসেবে লেখা হয়।"
       badges={
         problem
           ? []
@@ -472,7 +472,7 @@ export function ClaimWorkspace({ apiUrl }: { apiUrl: string }) {
         open={Boolean(reopenTarget)}
         title={`Reopen ${reopenTarget?.claimNo ?? "the claim"}`}
         description={[
-          "দাবিটি আবার Open হবে: মীমাংসা বা বাতিলের তথ্য (Agreed পরিমাণ, Factory Share, নোট) মুছে যাবে, তথ্য বদলানো যাবে। কোনো Buyer Receipt এটি কেটে থাকলে বা ফ্যাক্টরি থেকে আদায় হয়ে থাকলে Reopen করা যাবে না।",
+          "দাবিটি আবার Open হবে: মীমাংসা বা বাতিলের তথ্য (Agreed পরিমাণ, Company Share, নোট) মুছে যাবে, তথ্য বদলানো যাবে। কোনো Buyer Receipt এটি কেটে থাকলে বা কোম্পানি থেকে আদায় হয়ে থাকলে Reopen করা যাবে না।",
           stepError ? `(${stepError})` : "",
         ]
           .filter(Boolean)
@@ -490,7 +490,7 @@ export function ClaimWorkspace({ apiUrl }: { apiUrl: string }) {
         title="Take the recovery back"
         description={[
           removeRecovery
-            ? `${formatDay(removeRecovery.recovery.recoveryDate)}-এর ${moneyIn(removeRecovery.claim.currencyCode, removeRecovery.recovery.amount)} আদায়টি মুছে যাবে, আর ফ্যাক্টরির কাছে বাকি তত বাড়বে।`
+            ? `${formatDay(removeRecovery.recovery.recoveryDate)}-এর ${moneyIn(removeRecovery.claim.currencyCode, removeRecovery.recovery.amount)} আদায়টি মুছে যাবে, আর কোম্পানির কাছে বাকি তত বাড়বে।`
             : "",
           stepError ? `(${stepError})` : "",
         ]
@@ -519,7 +519,7 @@ export function ClaimWorkspace({ apiUrl }: { apiUrl: string }) {
         pendingLabel={removal.pendingTarget ? claimLabel(removal.pendingTarget) : null}
         pendingMode={removal.pendingMode}
         pendingWorking={removal.pendingWorking}
-        restoreNote="ফেরানোর আগে দেখা হবে এর বায়ার, মুদ্রা, ইনভয়েস, শিপমেন্ট, ইন্সপেকশন ও ফ্যাক্টরি এখনো আছে কি না।"
+        restoreNote="ফেরানোর আগে দেখা হবে এর বায়ার, মুদ্রা, ইনভয়েস, শিপমেন্ট, ইন্সপেকশন ও কোম্পানি এখনো আছে কি না।"
         onPendingOpenChange={(open) => {
           if (!open) removal.closePending()
         }}

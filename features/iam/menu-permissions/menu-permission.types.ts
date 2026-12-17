@@ -43,22 +43,22 @@ export type MenuPermissionValue = {
   canCreate: boolean
   canUpdate: boolean
   canDelete: boolean
-  /** Factory-based screens only: the factories the user may use it in; [] = every factory they have. */
-  factoryIds?: string[]
+  /** Company-based screens only: the companies the user may use it in; [] = every company they have. */
+  companyIds?: string[]
 }
 
-export type MenuFactoryChoice = {
+export type MenuCompanyChoice = {
   id: string
   name: string
   displayName: string
 }
 
-/** A user's per-factory menu limits in one organization (O2S SEC_USER_MENU_FACTORY). */
-export type MenuFactoryLimits = {
-  /** The factories a limit can name: the user's own (all of the organization's for an admin). */
-  choices: MenuFactoryChoice[]
-  /** The menus that work per factory (Employee Setup, Payroll Processing, Job, Order Placement, Create Budget, Order Status, Work Order). */
+/** A user's per-company menu limits in one organization (O2S SEC_USER_MENU_COMPANY). */
+export type MenuCompanyLimits = {
+  /** The companies a limit can name: the user's own (all of the organization's for an admin). */
+  choices: MenuCompanyChoice[]
+  /** The menus that work per company (Employee Setup, Payroll Processing, Job, Order Placement, Create Budget, Order Status, Work Order). */
   scopedMenuIds: string[]
-  /** menuId -> factory ids; a missing or empty list = every factory the user has. */
+  /** menuId -> company ids; a missing or empty list = every company the user has. */
   limits: Record<string, string[]>
 }

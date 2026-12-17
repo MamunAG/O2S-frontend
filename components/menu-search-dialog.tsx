@@ -19,7 +19,7 @@ import { fetchMenuPermissions } from "@/features/iam/menu-permissions/menu-permi
 import { isGlobalAdmin, parseStoredAuthUser } from "@/lib/auth-session"
 import { MENU_SEARCH_OPEN_EVENT } from "@/lib/app-hotkeys"
 import { canOpenIam, withIamAccess } from "@/lib/iam-access"
-import { hasAnyFactory } from "@/lib/my-factories"
+import { hasAnyCompany } from "@/lib/my-companies"
 import {
   readSelectedOrganizationId,
   SELECTED_ORGANIZATION_CHANGED_EVENT,
@@ -124,8 +124,8 @@ export function MenuSearchDialog() {
         return
       }
 
-      // No factory in the selected organization: no module at all (an admin adds one, anyone else asks for one).
-      if (!(await hasAnyFactory(selectedOrganizationId))) {
+      // No company in the selected organization: no module at all (an admin adds one, anyone else asks for one).
+      if (!(await hasAnyCompany(selectedOrganizationId))) {
         if (active) {
           setVisibleModules([])
           setIsLoadingVisibleModules(false)

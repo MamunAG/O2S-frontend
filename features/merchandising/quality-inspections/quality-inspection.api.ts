@@ -1,6 +1,6 @@
 // O2S calls of the Quality Inspections screen: O2S routes (/api/v1/{organizationId}/merchandising/quality-inspection/...)
 // through GMT costing's `request`, so lib/o2s passes them through and only turns the answer into { success, message,
-// data } (a page into { items, meta }). A factory-based screen: the adapter sends the top bar's factory with every call.
+// data } (a page into { items, meta }). A company-based screen: the adapter sends the top bar's company with every call.
 
 import {
   request,
@@ -80,7 +80,7 @@ async function pagedOptions(ctx: ApiContext, path: string, query: Query, withDes
   }
 }
 
-/** The selected factory's jobs of the buyer with a line of the style. */
+/** The selected company's jobs of the buyer with a line of the style. */
 export const loadJobOptions = (ctx: ApiContext, p: LoadParams, buyerId: string, styleId: string) =>
   pagedOptions(ctx, "job-options", { buyerId, styleId, jobNo: p.query, pageNumber: p.page, pageSize: p.limit })
 
@@ -88,7 +88,7 @@ export const loadJobOptions = (ctx: ApiContext, p: LoadParams, buyerId: string, 
 export const loadJobPoOptions = (ctx: ApiContext, p: LoadParams, jobId: string, styleId: string) =>
   pagedOptions(ctx, "job-po-options", { jobId, styleId, poNo: p.query, pageNumber: p.page, pageSize: p.limit })
 
-/** The buyer's shipments from the job's factory carrying the job + style (+ PO), not cancelled ("SHP-12 - Ex-factory ..."). */
+/** The buyer's shipments from the job's company carrying the job + style (+ PO), not cancelled ("SHP-12 - Ex-factory ..."). */
 export const loadShipmentOptions = (ctx: ApiContext, p: LoadParams, query: { buyerId: string; jobId: string; styleId: string; poId: string }) =>
   pagedOptions(
     ctx,

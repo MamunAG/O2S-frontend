@@ -291,7 +291,7 @@ export function OrderStatusSection({
       description={
         filtersActive
           ? "Try clearing or relaxing the current filters."
-          : "No job of the selected factory has PO lines yet. Add them in Job Entry."
+          : "No job of the selected company has PO lines yet. Add them in Job Entry."
       }
       actionLabel="Reset"
       onAction={filtersActive ? onResetFilters : undefined}

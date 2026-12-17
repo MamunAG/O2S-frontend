@@ -112,7 +112,7 @@ export function ClaimFilters({
         },
         select("claimType", "Type", "All types", CLAIM_TYPES),
         pick("buyerId", "Buyer", loaders.buyer, "All buyers"),
-        pick("supplierId", "Factory", loaders.supplier, "All factories"),
+        pick("supplierId", "Company", loaders.supplier, "All companies"),
         select("status", "Status", "All statuses", CLAIM_STATUSES),
         select("outstandingOnly", "Balance", "All claims", [{ value: "true", label: "Outstanding only" }]),
         day("fromClaimDate", "Claim Date From"),

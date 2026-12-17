@@ -1,5 +1,5 @@
 // HR Reports (O2S /hr/reports/{type}, /hr/payslips/run/{runId}): the filters are HrReportParams (fromDate, toDate,
-// factoryId, employeeId, language); json answers a page, xlsx / pdf a file.
+// companyId, employeeId, language); json answers a page, xlsx / pdf a file.
 
 export const REPORT_TYPES = [
   "attendance",
@@ -21,7 +21,7 @@ export type ReportFilters = {
   type: string
   fromDate: string
   toDate: string
-  factoryId: string
+  companyId: string
   employeeId: string
   language: string
 }
@@ -30,7 +30,7 @@ export const EMPTY_REPORT_FILTERS: ReportFilters = {
   type: "attendance",
   fromDate: "",
   toDate: "",
-  factoryId: "",
+  companyId: "",
   employeeId: "",
   language: "en",
 }
@@ -45,7 +45,7 @@ export function reportQuery(filters: ReportFilters) {
   return {
     fromDate: filters.fromDate,
     toDate: filters.toDate,
-    factoryId: filters.factoryId,
+    companyId: filters.companyId,
     employeeId: filters.employeeId,
     language: filters.language,
   }

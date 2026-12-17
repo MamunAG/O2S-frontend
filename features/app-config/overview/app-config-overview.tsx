@@ -9,7 +9,7 @@ import {
   Boxes,
   CheckCircle2,
   Coins,
-  Factory,
+  Factory as CompanyIcon,
   Globe2,
   Layers,
   ListTree,
@@ -64,7 +64,7 @@ type AreaConfig = {
 }
 
 const AREAS: AreaConfig[] = [
-  { key: "factory", label: "Factories", href: "/app-config/core/factory", resource: "factory", group: "core", icon: Factory, softDelete: true, essential: true, noun: "factories" },
+  { key: "company", label: "Companies", href: "/app-config/core/company", resource: "company", group: "core", icon: CompanyIcon, softDelete: true, essential: true, noun: "companies" },
   { key: "module", label: "Modules", href: "/app-config/core/module-entry", resource: "module-entry", group: "core", icon: Boxes, softDelete: true, essential: false, noun: "modules" },
   { key: "menu", label: "Menus", href: "/app-config/core/menu", resource: "menu", group: "core", icon: ListTree, softDelete: true, essential: false, noun: "menus" },
   { key: "country", label: "Countries", href: "/app-config/data/countries", resource: "country", group: "data", icon: Globe2, softDelete: true, essential: true, noun: "countries" },
@@ -77,7 +77,7 @@ const AREAS: AreaConfig[] = [
 ]
 
 const GROUP_LABELS: Record<AreaGroup, { title: string; description: string }> = {
-  core: { title: "Core", description: "Factories and the module / menu structure." },
+  core: { title: "Core", description: "Companies and the module / menu structure." },
   data: { title: "Reference data", description: "Shared lists the other modules pick from." },
 }
 
@@ -612,7 +612,7 @@ function HeroCard({
 
           <h1 className="mt-3 text-xl font-semibold tracking-tight sm:text-2xl">Configuration at a glance</h1>
           <p className="mt-1 max-w-xl text-xs leading-5 text-slate-300 sm:text-sm">
-            Factories, menus and the reference data every other module depends on.
+            Companies, menus and the reference data every other module depends on.
           </p>
 
           <div className="mt-4 flex flex-wrap items-end gap-x-6 gap-y-3">

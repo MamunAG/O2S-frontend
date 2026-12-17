@@ -93,11 +93,11 @@ export type StatutoryRuleRecord = HrBaseRecord & {
   lockedAt?: string | null
 }
 
-// O2S's PayrollRunDto: dates as date-times, the factory / pay group by name, totals as numbers.
+// O2S's PayrollRunDto: dates as date-times, the company / pay group by name, totals as numbers.
 
 export type PayrollRunRecord = HrBaseRecord & {
-  factoryId: string
-  factoryName?: string | null
+  companyId: string
+  companyName?: string | null
   payGroupId: string
   payGroupName?: string | null
   processingMode: "INDIVIDUAL" | "BULK"

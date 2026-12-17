@@ -156,7 +156,7 @@ export function CommissionReceiptFormDialog({
 
   const title = !isEdit ? "New commission receipt" : readOnly ? `Commission receipt ${info?.receiptNo ?? ""}` : `Edit commission receipt ${info?.receiptNo ?? ""}`
   const description = !isEdit
-    ? "পাওয়া কমিশন লিখুন: কে দিল (বায়ার নিজে, নাকি ফ্যাক্টরি — সাপ্লায়ার হিসেবে রাখা), কারেন্সি ও তারিখ, তারপর Add commission lines দিয়ে স্টেটমেন্টের বাকি থাকা সারিগুলো যোগ করুন। একটি সারিতে পাওয়া টাকা তার বাকি কমিশন ছাড়াতে পারবে না।"
+    ? "পাওয়া কমিশন লিখুন: কে দিল (বায়ার নিজে, নাকি কোম্পানি — সাপ্লায়ার হিসেবে রাখা), কারেন্সি ও তারিখ, তারপর Add commission lines দিয়ে স্টেটমেন্টের বাকি থাকা সারিগুলো যোগ করুন। একটি সারিতে পাওয়া টাকা তার বাকি কমিশন ছাড়াতে পারবে না।"
     : readOnly
       ? "এই রিসিট শুধু দেখা যাবে; এখানে কিছু পরিবর্তন করা যাবে না।"
       : "রিসিট বদলানো যাবে; লাইনগুলো পুরো তালিকা হিসেবে আবার সেভ হয়। একটি সারিতে পাওয়া টাকা তার বাকি কমিশন ছাড়াতে পারবে না।"
@@ -237,7 +237,7 @@ export function CommissionReceiptFormDialog({
           </div>
           {byBuyer
             ? partyField("buyer", "Buyer", "/merchandising/masters/buyers", loaders.buyer)
-            : partyField("supplier", "Factory (Supplier)", "/app-config/data/suppliers", loaders.supplier)}
+            : partyField("supplier", "Company (Supplier)", "/app-config/data/suppliers", loaders.supplier)}
           {partyField("currency", "Currency", "/app-config/data/currencies", loaders.currency)}
           <BankPickerField label="Bank" value={values.bank} onValueChange={(option) => update("bank", option)} loadItems={bankLoader} readOnly={readOnly} readOnlyClassName={READ_ONLY_FIELD_CLASS} />
           {textField("reference", "Reference", 100)}
@@ -263,7 +263,7 @@ export function CommissionReceiptFormDialog({
               size="sm"
               className={APP_FORM_SECTION_BUTTON_CLASS}
               disabled={!canAdd}
-              title={canAdd ? undefined : byBuyer ? "Pick the buyer and the currency first" : "Pick the factory and the currency first"}
+              title={canAdd ? undefined : byBuyer ? "Pick the buyer and the currency first" : "Pick the company and the currency first"}
               onClick={onAddLines}
             >
               <Plus className="size-3" />
@@ -280,7 +280,7 @@ export function CommissionReceiptFormDialog({
                   ? "Use Add commission lines to pick the statement's rows still due from this payer."
                   : byBuyer
                     ? "Pick the buyer and the currency, then use Add commission lines."
-                    : "Pick the factory and the currency, then use Add commission lines."}
+                    : "Pick the company and the currency, then use Add commission lines."}
             </div>
           ) : (
             <div className="max-w-full min-w-0 overflow-x-auto rounded-lg border border-slate-200/70 dark:border-white/10">

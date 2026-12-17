@@ -62,7 +62,7 @@ async function readJsonResponse<T>(response: Response) {
 }
 
 function appendFilterParams(url: URL, filters: Partial<JobFilterValues>) {
-  if (filters.factoryId?.trim()) url.searchParams.set("factoryId", filters.factoryId.trim())
+  if (filters.companyId?.trim()) url.searchParams.set("companyId", filters.companyId.trim())
   if (filters.buyerId?.trim()) url.searchParams.set("buyerId", filters.buyerId.trim())
   if (filters.merchandiserId?.trim()) url.searchParams.set("merchandiserId", filters.merchandiserId.trim())
   if (filters.seasonId?.trim()) url.searchParams.set("seasonId", filters.seasonId.trim())
@@ -107,7 +107,7 @@ function buildJobPayload(values: JobFormValues, withAmendment = false) {
   return {
     ...amendmentPayload(values, withAmendment),
     jobNo: optionalString(values.jobNo),
-    factoryId: values.factoryId.trim(),
+    companyId: values.companyId.trim(),
     buyerId: values.buyerId.trim(),
     merchandiserId: optionalString(values.merchandiserId),
     ordertype: optionalString(values.ordertype),
@@ -195,19 +195,19 @@ export async function fetchJobNumbersByBuyer({
   apiUrl,
   accessToken,
   buyerId,
-  factoryId,
+  companyId,
   organizationId,
 }: {
   apiUrl: string
   accessToken: string
   buyerId: string
-  /** Only this factory's jobs (Order Placement: the factory selected in the top bar). */
-  factoryId?: string
+  /** Only this company's jobs (Order Placement: the company selected in the top bar). */
+  companyId?: string
   organizationId?: string
 }): Promise<JobNumberSummary[]> {
   const url = buildApiUrl(apiUrl, "/api/v1/job/numbers-by-buyer")
   url.searchParams.set("buyerId", buyerId.trim())
-  if (factoryId?.trim()) url.searchParams.set("factoryId", factoryId.trim())
+  if (companyId?.trim()) url.searchParams.set("companyId", companyId.trim())
 
   const response = await fetch(url, {
     method: "GET",

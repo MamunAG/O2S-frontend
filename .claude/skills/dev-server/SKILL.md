@@ -60,7 +60,7 @@ run (the `O2S-frontend/CLAUDE.md` rule below), so no further confirmation is nee
 ## No backend here: preview with mocked answers
 
 Cloud containers have no .NET SDK or database. To look at a page anyway, `scripts/preview.js` opens it in headless
-Chromium with a fake admin session (organization "Demo Garments Ltd", factory "Gazipur Unit 1") and answers every API
+Chromium with a fake admin session (organization "Demo Garments Ltd", company "Gazipur Unit 1") and answers every API
 call itself: the shell's calls with data, lists with an empty page, anything else with an empty success.
 
 ```bash
