@@ -1,7 +1,7 @@
 "use client"
 
-import { useCallback, useMemo, useState, type FormEvent, type ReactNode } from "react"
-import { Loader2, Search } from "lucide-react"
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type ReactNode } from "react"
+import { Loader2 } from "lucide-react"
 
 import { AppReportToolbar } from "@/components/app-report-toolbar"
 import {
@@ -96,8 +96,6 @@ export function JobPoSummaryDialog({
   const [poComboboxOpen, setPoComboboxOpen] = useState(false)
   const [result, setResult] = useState<JobPoSummaryResult | null>(null)
   const [error, setError] = useState("")
-  const [loading, setLoading] = useState(false)
-  const [searched, setSearched] = useState(false)
 
   const initialPoChoices = useMemo(() => {
     const source = (initialPoNumbers?.length ? initialPoNumbers : initialPoNumber ? [initialPoNumber] : [])
@@ -113,6 +111,11 @@ export function JobPoSummaryDialog({
       ? { label: initialPoChoices[0], value: initialPoChoices[0], jobCount: 0, rowCount: 0 }
       : null,
   )
+  // A single PO handed in loads at once (no Search button), so it starts as loading.
+  const [loading, setLoading] = useState(() => initialPoChoices.length === 1)
+  const [searched, setSearched] = useState(() => initialPoChoices.length === 1)
+  // The latest load wins: picking another PO while one loads drops the older answer.
+  const requestIdRef = useRef(0)
 
   const loadPoOptions = useCallback(
     async ({
@@ -151,13 +154,16 @@ export function JobPoSummaryDialog({
         return
       }
 
+      const requestId = ++requestIdRef.current
       setLoading(true)
       setError("")
       setSearched(true)
 
       try {
-        setResult(await onSearch(normalizedSearchText))
+        const summary = await onSearch(normalizedSearchText)
+        if (requestId === requestIdRef.current) setResult(summary)
       } catch (caughtError) {
+        if (requestId !== requestIdRef.current) return
         setResult(null)
         setError(
           caughtError instanceof Error
@@ -165,25 +171,37 @@ export function JobPoSummaryDialog({
             : "Unable to load PO summary right now."
         )
       } finally {
-        setLoading(false)
+        if (requestId === requestIdRef.current) setLoading(false)
       }
     },
     [onSearch]
   )
 
-  async function handleSearch(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    const nextSearchText = selectedPoOption?.value.trim() ?? ""
-
-    if (!nextSearchText) {
-      setError("Please enter a PO number to view the summary.")
-      setResult(null)
-      setSearched(false)
-      return
+  // Mounted only while open: the single PO handed in loads once; state is set only when the answer arrives (R2).
+  // useEffectEvent: the parent's onSearch is a new function each render, which must not load it again.
+  const [autoLoadPoNumber] = useState(() => (initialPoChoices.length === 1 ? initialPoChoices[0] : ""))
+  const loadInitialPo = useEffectEvent((poNumber: string) => {
+    const requestId = ++requestIdRef.current
+    onSearch(poNumber)
+      .then((summary) => {
+        if (requestId === requestIdRef.current) setResult(summary)
+      })
+      .catch((caughtError: unknown) => {
+        if (requestId !== requestIdRef.current) return
+        setResult(null)
+        setError(caughtError instanceof Error ? caughtError.message : "Unable to load PO summary right now.")
+      })
+      .finally(() => {
+        if (requestId === requestIdRef.current) setLoading(false)
+      })
+  })
+  useEffect(() => {
+    if (!autoLoadPoNumber) return
+    loadInitialPo(autoLoadPoNumber)
+    return () => {
+      requestIdRef.current += 1
     }
-
-    await submitPoSummarySearch(nextSearchText)
-  }
+  }, [autoLoadPoNumber])
 
   function handlePoBadgeClick(poNumber: string) {
     if (loading) {
@@ -211,16 +229,13 @@ export function JobPoSummaryDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <form
-          className="min-w-0 border-b border-slate-200/70 px-4 py-3 dark:border-white/10"
-          onSubmit={handleSearch}
-        >
+        <div className="min-w-0 border-b border-slate-200/70 px-4 py-3 dark:border-white/10">
           <div className="space-y-1.5">
             <Label htmlFor="job-po-summary-search" className="text-xs">
               PO Number
             </Label>
-                        <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
-              <div className="min-w-0">
+            <div className="flex min-w-0 items-center gap-2">
+              <div className="min-w-0 flex-1">
                 <AppCombobox<PoSummaryOption>
                   open={poComboboxOpen}
                   onOpenChange={setPoComboboxOpen}
@@ -229,9 +244,15 @@ export function JobPoSummaryDialog({
                     setSelectedPoOption(option)
                     setError("")
                     if (!option) {
+                      // Cleared: drop any load still running and the shown summary.
+                      requestIdRef.current += 1
+                      setLoading(false)
                       setSearched(false)
                       setResult(null)
+                      return
                     }
+                    // Picking a PO loads its summary at once: no Search button.
+                    void submitPoSummarySearch(option.value)
                   }}
                   loadItems={loadPoOptions}
                   initialLimit={10}
@@ -242,7 +263,6 @@ export function JobPoSummaryDialog({
                   showClear={Boolean(selectedPoOption)}
                   inputClassName="h-7 rounded-md px-2 text-xs"
                   inputProps={{ id: "job-po-summary-search" }}
-                  contentClassName="overflow-hidden rounded-2xl border border-slate-200 bg-white/95 shadow-[0_18px_45px_rgba(15,23,42,0.14)] ring-1 ring-slate-950/5 backdrop-blur dark:border-white/10 dark:bg-slate-950/95"
                   renderItem={(item) => (
                     <div className="flex w-full min-w-0 items-center justify-between gap-3">
                       <span className="min-w-0 truncate">{item.label}</span>
@@ -254,18 +274,9 @@ export function JobPoSummaryDialog({
                   )}
                 />
               </div>
-              <Button
-                type="submit"
-                className="h-7 rounded-md px-3 text-xs sm:self-end"
-                disabled={loading}
-              >
-                {loading ? (
-                  <Loader2 className="size-3.5 animate-spin" />
-                ) : (
-                  <Search className="size-3.5" />
-                )}
-                Search
-              </Button>
+              {loading ? (
+                <Loader2 className="size-3.5 shrink-0 animate-spin text-slate-500" aria-label="Loading PO summary" />
+              ) : null}
             </div>
             {initialPoChoices.length > 1 ? (
               <div className="flex flex-wrap gap-2 pt-2">
@@ -289,7 +300,7 @@ export function JobPoSummaryDialog({
               {error}
             </div>
           ) : null}
-        </form>
+        </div>
 
         {/* R20: the report's toolbar, under the search and above the results (they scroll, it stays). */}
         <AppReportToolbar
@@ -297,7 +308,7 @@ export function JobPoSummaryDialog({
           summary={
             result && result.groups.length > 0
               ? `${result.totalPoCount} PO${result.totalPoCount === 1 ? "" : "s"} · ${result.totalJobCount} job${result.totalJobCount === 1 ? "" : "s"} · ${result.totalRowCount} line${result.totalRowCount === 1 ? "" : "s"}`
-              : "Search a PO number to export or print its summary."
+              : "Pick a PO number to export or print its summary."
           }
           disabled={!result || result.groups.length === 0 || loading}
           exporting={exporting}
@@ -489,7 +500,7 @@ export function JobPoSummaryDialog({
               <EmptySummary search={selectedPoOption?.label ?? ""} />
             ) : (
               <div className="rounded-lg border border-dashed border-slate-200/70 px-4 py-10 text-center text-sm text-slate-500 dark:border-white/10 dark:text-slate-400">
-                Enter a PO number to review saved entry coverage.
+                Pick a PO number to review saved entry coverage.
               </div>
             )}
           </div>

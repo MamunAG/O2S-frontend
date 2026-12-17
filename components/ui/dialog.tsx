@@ -135,19 +135,68 @@ function DialogTitle({
   )
 }
 
+// On mobile (below sm) a dialog's description starts as one line with a "Show more" toggle, so the header stays short
+// (2026-12-17, the user's request; new-page skill R16). From sm up it shows in full and the toggle is hidden. The toggle
+// shows only while the text is cut (measured by a ResizeObserver / MutationObserver set up in the ref callback, whose
+// callbacks set the state: no effect), or while it is open.
 function DialogDescription({
   className,
+  ref,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Description>) {
+  const [expanded, setExpanded] = React.useState(false)
+  const [clamped, setClamped] = React.useState(false)
+
+  const measure = React.useCallback(
+    (node: HTMLParagraphElement | null) => {
+      if (typeof ref === "function") ref(node)
+      else if (ref) ref.current = node
+      if (!node || typeof ResizeObserver === "undefined") return
+
+      // cut by the mobile clamp, or by a page's own `truncate` (one line, ellipsis)
+      const check = () =>
+        setClamped(node.scrollHeight > node.clientHeight + 1 || node.scrollWidth > node.clientWidth + 1)
+      const resizeObserver = new ResizeObserver(check)
+      resizeObserver.observe(node)
+      const mutationObserver = new MutationObserver(check)
+      mutationObserver.observe(node, { childList: true, characterData: true, subtree: true })
+
+      return () => {
+        resizeObserver.disconnect()
+        mutationObserver.disconnect()
+        if (typeof ref === "function") ref(null)
+        else if (ref) ref.current = null
+      }
+    },
+    [ref]
+  )
+
   return (
-    <DialogPrimitive.Description
-      data-slot="dialog-description"
-      className={cn(
-        "text-xs/relaxed text-muted-foreground *:[a]:underline *:[a]:underline-offset-3 *:[a]:hover:text-foreground",
-        className
-      )}
-      {...props}
-    />
+    <>
+      <DialogPrimitive.Description
+        ref={measure}
+        data-slot="dialog-description"
+        className={cn(
+          "text-xs/relaxed text-muted-foreground *:[a]:underline *:[a]:underline-offset-3 *:[a]:hover:text-foreground",
+          !expanded && "max-sm:line-clamp-1",
+          className,
+          // open: the whole text on mobile, a page's `truncate` included
+          expanded && "max-sm:overflow-visible max-sm:whitespace-normal"
+        )}
+        {...props}
+      />
+      {expanded || clamped ? (
+        <button
+          type="button"
+          data-slot="dialog-description-toggle"
+          className="w-fit text-[11px] font-medium text-sky-700 underline-offset-2 hover:underline sm:hidden dark:text-sky-300"
+          aria-expanded={expanded}
+          onClick={() => setExpanded((open) => !open)}
+        >
+          {expanded ? "Show less" : "Show more"}
+        </button>
+      ) : null}
+    </>
   )
 }
 

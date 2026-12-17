@@ -4,22 +4,20 @@ import { useTheme } from "next-themes"
 import { Toaster as Sonner, toast, type ExternalToast, type ToasterProps } from "sonner"
 import { CheckCircleIcon, InfoIcon, WarningIcon, XCircleIcon, SpinnerIcon } from "@phosphor-icons/react"
 
-// Where toasts appear (rule in the new-page skill): errors and warnings at the top middle, where they are seen;
-// everything else (success, info, loading, plain) at the bottom right, out of the way. The Toaster's position is the
-// bottom right; toast.error / toast.warning default to the top middle here, once, for every import of `toast` from
-// "sonner", so screens call them as usual. A toast that passes its own `position` keeps it.
-export const DEFAULT_TOAST_POSITION = "bottom-right" as const
-export const ALERT_TOAST_POSITION = "top-center" as const
+// Where toasts appear (rule R12 in the new-page skill, 2026-12-17): a success at the bottom middle; an error and every
+// other toast (warning, info, loading, plain) at the top middle, where it is seen. The Toaster's position is the top
+// middle; toast.success defaults to the bottom middle here, once, for every import of `toast` from "sonner", so screens
+// call it as usual. A toast that passes its own `position` keeps it.
+export const DEFAULT_TOAST_POSITION = "top-center" as const
+export const SUCCESS_TOAST_POSITION = "bottom-center" as const
 
-type ToastFn = (message: Parameters<typeof toast.error>[0], data?: ExternalToast) => string | number
-const patched = Symbol.for("o2s.toast.alertPosition")
+type ToastFn = (message: Parameters<typeof toast.success>[0], data?: ExternalToast) => string | number
+const patched = Symbol.for("o2s.toast.successPosition")
 const toastRecord = toast as unknown as Record<string | symbol, unknown>
 if (!toastRecord[patched]) {
   toastRecord[patched] = true
-  for (const kind of ["error", "warning"] as const) {
-    const original: ToastFn = toast[kind]
-    toast[kind] = (message, data) => original(message, { position: ALERT_TOAST_POSITION, ...data })
-  }
+  const original: ToastFn = toast.success
+  toast.success = (message, data) => original(message, { position: SUCCESS_TOAST_POSITION, ...data })
 }
 
 const Toaster = ({ ...props }: ToasterProps) => {

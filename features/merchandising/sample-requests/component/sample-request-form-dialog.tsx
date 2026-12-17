@@ -342,11 +342,23 @@ export function SampleRequestFormDialog({
           {/* Header bar: stays put while the body scrolls (R16). */}
           <div className="border-b border-slate-200/70 bg-white/80 py-1 pr-10 pl-6 dark:border-white/10 dark:bg-[#0a0d19]/95">
             <DialogHeader className="gap-0.5">
-              <DialogTitle className="flex flex-wrap items-center gap-2">
-                {title}
-                {info ? <SampleStatusBadge status={info.status} /> : null}
-                {info?.isOverdue ? <OverdueBadge /> : null}
-              </DialogTitle>
+              <div className="flex min-w-0 items-center gap-1.5">
+                <DialogTitle className="min-w-0 flex flex-wrap items-center gap-2">
+                  {title}
+                  {info ? <SampleStatusBadge status={info.status} /> : null}
+                  {info?.isOverdue ? <OverdueBadge /> : null}
+                </DialogTitle>
+                {/* R29: the Configuration popover as an icon beside the title on mobile; the footer holds it from sm up. */}
+                {configurationCtx ? (
+                  <DocumentNumberFormatPopover
+                    placement="header"
+                    ctx={configurationCtx}
+                    pageName="Sample Management"
+                    title="Sample number format (for the whole organization)"
+                    defaultFormat={DEFAULT_FORMAT}
+                  />
+                ) : null}
+              </div>
               <DialogDescription>{description}</DialogDescription>
             </DialogHeader>
             {errors.length > 0 ? (

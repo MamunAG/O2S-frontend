@@ -1,6 +1,6 @@
 "use client"
 
-import { useRef } from "react"
+import { useRef, type ReactNode } from "react"
 import { Download, Loader2, MoreHorizontal, Upload } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
@@ -9,8 +9,21 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
+
+/** One more item of the menu, after the template / upload pair (Job Entry's Export). */
+export type AppBulkUploadMenuAction = {
+  key: string
+  label: string
+  busyLabel?: string
+  icon: ReactNode
+  busy?: boolean
+  disabled?: boolean
+  title?: string
+  onSelect: () => void
+}
 
 type AppBulkUploadMenuProps = {
   /** The records' plural name in the menu ("suppliers"). */
@@ -23,9 +36,13 @@ type AppBulkUploadMenuProps = {
   compact?: boolean
   /** Extra classes for the trigger (e.g. the section buttons' colour). */
   triggerClassName?: string
+  /** The download item's label (default "Download template"; Job Entry: "Download PO details template"). */
+  downloadLabel?: string
+  /** Items after the template / upload pair, under a separator; one that is busy spins the trigger too. */
+  actions?: AppBulkUploadMenuAction[]
 }
 
-/** "Download template" / "Upload <records>" for the page header's `leadingActions` (before Refresh). */
+/** "Download template" / "Upload <records>" (+ `actions`) for the page header's `leadingActions` (before Refresh). */
 export function AppBulkUploadMenu({
   recordsLabel,
   downloading,
@@ -34,8 +51,11 @@ export function AppBulkUploadMenu({
   onUpload,
   compact = false,
   triggerClassName,
+  downloadLabel = "Download template",
+  actions = [],
 }: AppBulkUploadMenuProps) {
   const iconClass = compact ? "size-3" : "size-3.5"
+  const busy = downloading || uploading || actions.some((action) => action.busy)
   const inputRef = useRef<HTMLInputElement | null>(null)
 
   return (
@@ -43,19 +63,31 @@ export function AppBulkUploadMenu({
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button type="button" variant="outline" size="icon-sm" className={cn(compact ? "rounded-lg" : "rounded-xl", triggerClassName)}>
-            {downloading || uploading ? <Loader2 className={cn(iconClass, "animate-spin")} /> : <MoreHorizontal className={iconClass} />}
+            {busy ? <Loader2 className={cn(iconClass, "animate-spin")} /> : <MoreHorizontal className={iconClass} />}
             <span className="sr-only">Open bulk actions for {recordsLabel}</span>
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-56">
           <DropdownMenuItem onSelect={onDownload} disabled={downloading}>
             <Download className="size-3.5" />
-            {downloading ? "Downloading template..." : "Download template"}
+            {downloading ? `${downloadLabel.replace(/^Download/, "Downloading")}...` : downloadLabel}
           </DropdownMenuItem>
           <DropdownMenuItem onSelect={() => inputRef.current?.click()} disabled={uploading}>
             <Upload className="size-3.5" />
             {uploading ? `Uploading ${recordsLabel}...` : `Upload ${recordsLabel}`}
           </DropdownMenuItem>
+          {actions.length > 0 ? <DropdownMenuSeparator /> : null}
+          {actions.map((action) => (
+            <DropdownMenuItem
+              key={action.key}
+              onSelect={action.onSelect}
+              disabled={action.disabled || action.busy}
+              title={action.title}
+            >
+              {action.busy ? <Loader2 className="size-3.5 animate-spin" /> : action.icon}
+              {action.busy && action.busyLabel ? action.busyLabel : action.label}
+            </DropdownMenuItem>
+          ))}
         </DropdownMenuContent>
       </DropdownMenu>
 

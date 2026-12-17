@@ -25,11 +25,12 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { AppGridTable, AppGridTh, type AppGridColumn } from "@/components/app-grid-column-resize"
 
-// R28: every column resizes (checkbox and row actions excepted); default widths in px.
+// R28: every column resizes (checkbox and row actions excepted); default widths in px. Quantity takes what is left, so
+// the table fits the dialog at any width.
 const STYLE_SIZE_COLUMNS: AppGridColumn[] = [
-  { id: "select", width: 40, resizable: false },
-  { id: "size", width: 200 },
-  { id: "qty", width: 140 },
+  { id: "select", width: 36, resizable: false },
+  { id: "size", width: 96 },
+  { id: "qty", width: 96, fill: true },
 ]
 
 type OptionLoader = (params: AppComboboxLoadParams) => Promise<AppComboboxLoadResult<AppComboboxOption>>
@@ -207,7 +208,7 @@ export function JobStyleSizesDialog({
               </div>
             </div>
 
-            <div className="overflow-hidden rounded-md border border-slate-200/70 dark:border-white/10">
+            <div className="w-full min-w-0 overflow-x-auto rounded-md border border-slate-200/70 dark:border-white/10">
               <AppGridTable gridId="job-style-sizes" columns={STYLE_SIZE_COLUMNS} className="border-collapse text-xs">
                 <thead>
                   <tr className="h-8 border-b bg-slate-50/80 dark:bg-white/[0.03]">

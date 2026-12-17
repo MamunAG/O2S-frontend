@@ -5,6 +5,7 @@ import { ChevronDown, Download, FileDown, FileSpreadsheet, FileText, Loader2, Pl
 
 import { AppCombobox, type AppComboboxLoadParams, type AppComboboxLoadResult, type AppComboboxOption } from "@/components/app-combobox"
 import { AppDatePicker } from "@/components/app-date-picker"
+import type { AppConfigurationPlacement } from "@/components/app-configuration-trigger"
 import { DocumentNumberFormatPopover } from "@/components/app-document-number-format"
 import {
   APP_FORM_SECTION_BODY_CLASS,
@@ -458,6 +459,28 @@ export function WorkOrderFormDialog({
     )
   }
 
+  // R29: the same popover in the footer (from sm up) and as an icon beside the title (mobile).
+  const renderConfiguration = (placement: AppConfigurationPlacement) =>
+    configurationCtx ? (
+      <DocumentNumberFormatPopover
+        placement={placement}
+        ctx={configurationCtx}
+        pageName={typeInfo.documentNumberFormat}
+        title={`${typeLabel} work order number format (for the whole organization)`}
+        defaultFormat={typeInfo.defaultDocumentNumberFormat}
+      >
+        {itemGroupNames ? (
+          <SettingText
+            label="Item groups"
+            hint="Item কলামে শুধু এই গ্রুপগুলোর ম্যাটেরিয়াল দেখাবে (কমা দিয়ে আলাদা করুন, নামের যেকোনো অংশ)। খালি রাখলে সব ম্যাটেরিয়াল দেখাবে।"
+            value={itemGroupNames.value}
+            disabled={!itemGroupNames.canEdit}
+            onChange={itemGroupNames.onChange}
+          />
+        ) : null}
+      </DocumentNumberFormatPopover>
+    ) : null
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="h-[95dvh] max-h-[95dvh] w-[calc(100vw-1rem)] max-w-[calc(100vw-1rem)] gap-0 overflow-hidden rounded-xl border-slate-200/70 bg-slate-50 p-0 shadow-2xl sm:h-[calc(100vh-2rem)] sm:max-h-[calc(100vh-2rem)] sm:w-[calc(100vw-2rem)] sm:max-w-[calc(100vw-2rem)] sm:rounded-lg 2xl:w-[min(1400px,calc(100vw-4rem))] 2xl:max-w-[min(1400px,calc(100vw-4rem))] dark:border-white/10 dark:bg-[#080a14]">
@@ -471,10 +494,14 @@ export function WorkOrderFormDialog({
           {/* Header bar: stays put while the body scrolls (R16). */}
           <div className="border-b border-slate-200/70 bg-white/80 py-1 pr-10 pl-6 dark:border-white/10 dark:bg-[#0a0d19]/95">
             <DialogHeader className="gap-0.5">
-              <DialogTitle className="flex flex-wrap items-center gap-2">
-                {title}
-                {info ? <WorkOrderStatusBadge record={{ status: info.status, revisionNo: info.revisionNo }} /> : null}
-              </DialogTitle>
+              <div className="flex min-w-0 items-center gap-1.5">
+                <DialogTitle className="min-w-0 flex flex-wrap items-center gap-2">
+                  {title}
+                  {info ? <WorkOrderStatusBadge record={{ status: info.status, revisionNo: info.revisionNo }} /> : null}
+                </DialogTitle>
+                {/* R29: the Configuration popover as an icon beside the title on mobile; the footer holds it from sm up. */}
+                {renderConfiguration("header")}
+              </div>
               <DialogDescription>{description}</DialogDescription>
             </DialogHeader>
             {errors.length > 0 ? (
@@ -836,24 +863,7 @@ export function WorkOrderFormDialog({
           <div className="border-t border-slate-200/70 bg-white/80 px-6 py-2 dark:border-white/10 dark:bg-[#0a0d19]/95">
             <DialogFooter className="flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-2">
               <div className="flex flex-wrap items-center gap-2">
-                {configurationCtx ? (
-                  <DocumentNumberFormatPopover
-                    ctx={configurationCtx}
-                    pageName={typeInfo.documentNumberFormat}
-                    title={`${typeLabel} work order number format (for the whole organization)`}
-                    defaultFormat={typeInfo.defaultDocumentNumberFormat}
-                  >
-                    {itemGroupNames ? (
-                      <SettingText
-                        label="Item groups"
-                        hint="Item কলামে শুধু এই গ্রুপগুলোর ম্যাটেরিয়াল দেখাবে (কমা দিয়ে আলাদা করুন, নামের যেকোনো অংশ)। খালি রাখলে সব ম্যাটেরিয়াল দেখাবে।"
-                        value={itemGroupNames.value}
-                        disabled={!itemGroupNames.canEdit}
-                        onChange={itemGroupNames.onChange}
-                      />
-                    ) : null}
-                  </DocumentNumberFormatPopover>
-                ) : null}
+                {renderConfiguration("footer")}
                 <Badge variant="outline" className="rounded-full px-2.5 py-0.5 text-[11px]">Qty {formatQty(totalQuantity)}</Badge>
                 <Badge variant="outline" className="rounded-full px-2.5 py-0.5 text-[11px]">
                   Amount {formatMoney(totalAmount)} {values.currency?.label ?? ""}

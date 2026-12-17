@@ -10,9 +10,10 @@
 
 import { type ReactNode, useCallback, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { useQuery } from "@tanstack/react-query"
-import { FileText, Loader2, RotateCcw, Settings2 } from "lucide-react"
+import { FileText, Loader2, RotateCcw } from "lucide-react"
 import { toast } from "sonner"
 
+import { AppConfigurationTrigger, appConfigurationPopoverSide, type AppConfigurationPlacement } from "@/components/app-configuration-trigger"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
@@ -43,7 +44,6 @@ export const DOCUMENT_NUMBER_FORMAT_MAX_LENGTH = 100
 
 const PLACEHOLDER_NAMES = new Set(DOCUMENT_NUMBER_PLACEHOLDERS.map((p) => p.name))
 const PLACEHOLDER = /\{\{[^{}]*\}\}/g
-const CANCEL_LIKE_BUTTON_CLASS = "h-9 min-w-24 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed"
 
 function pad(value: number) {
   return String(value).padStart(2, "0")
@@ -343,6 +343,7 @@ export function DocumentNumberFormatPopover({
   defaultFormat,
   onSaved,
   children,
+  placement = "footer",
 }: {
   ctx: ApiContext
   pageName: string
@@ -351,6 +352,8 @@ export function DocumentNumberFormatPopover({
   onSaved?: () => void
   /** The page's other settings, shown under the number format in the same popover. */
   children?: ReactNode
+  /** `footer` (default, from sm up) or `header`: the mobile icon beside the dialog's title. A dialog renders both. */
+  placement?: AppConfigurationPlacement
 }) {
   const format = useDocumentNumberFormat(ctx, pageName)
   const { save } = format
@@ -376,11 +379,9 @@ export function DocumentNumberFormatPopover({
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button type="button" variant="outline" className={CANCEL_LIKE_BUTTON_CLASS}>
-          <Settings2 className="size-4 sm:size-3.5" /> Configuration
-        </Button>
+        <AppConfigurationTrigger placement={placement} />
       </PopoverTrigger>
-      <PopoverContent side="top" align="start" className="w-96 max-w-[calc(100vw-2rem)] space-y-3 p-3 text-xs">
+      <PopoverContent side={appConfigurationPopoverSide(placement)} align="start" className="w-96 max-w-[calc(100vw-2rem)] space-y-3 p-3 text-xs">
         <p className="font-semibold">{title}</p>
         {!format.ready ? (
           <div className="flex items-center gap-2 text-slate-500">

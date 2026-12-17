@@ -9,6 +9,7 @@ import { commissionRateProblem, commissionRateValues } from "@/features/merchand
 
 import type { AppComboboxLoadParams, AppComboboxOption } from "@/components/app-combobox"
 import { selectOptions } from "@/features/merchandising/gmt-costing/gmt-costing.api"
+import type { AppConfigurationPlacement } from "@/components/app-configuration-trigger"
 import { DocumentNumberFormatPopover } from "@/components/app-document-number-format"
 import { ModulePageHeader } from "@/components/module-page-header"
 import {
@@ -1548,6 +1549,19 @@ export function JobWorkspace({ apiUrl, fromQuotation }: { apiUrl: string; fromQu
     />
   )
 
+  // R29: the job number format popover in the editor's footer (from sm up) and as an icon beside its title (mobile).
+  const renderJobNumberFormat = (placement: AppConfigurationPlacement) =>
+    selectedOrganizationId ? (
+      <DocumentNumberFormatPopover
+        placement={placement}
+        ctx={{ apiUrl, organizationId: selectedOrganizationId }}
+        pageName={JOB_DOCUMENT_NUMBER_FORMAT_PAGE}
+        title="Job number format (for the whole organization)"
+        defaultFormat={JOB_DEFAULT_DOCUMENT_NUMBER_FORMAT}
+        onSaved={refreshNextJobNumber}
+      />
+    ) : null
+
   return (
     <div className="flex h-full min-h-0 flex-col overflow-hidden">
       <ScrollArea className="h-full" viewportClassName="[&>div]:!block [&>div]:!min-w-0 [&>div]:!max-w-full">
@@ -1708,17 +1722,8 @@ export function JobWorkspace({ apiUrl, fromQuotation }: { apiUrl: string; fromQu
         onPoSummaryExport={exportPoSummary}
         onExport={editorMode === "edit" && editingId ? () => void exportJob(editingId, editorValues.jobNo || editorJobNo || "") : undefined}
         exporting={exporting}
-        footerStart={
-          selectedOrganizationId ? (
-            <DocumentNumberFormatPopover
-              ctx={{ apiUrl, organizationId: selectedOrganizationId }}
-              pageName={JOB_DOCUMENT_NUMBER_FORMAT_PAGE}
-              title="Job number format (for the whole organization)"
-              defaultFormat={JOB_DEFAULT_DOCUMENT_NUMBER_FORMAT}
-              onSaved={refreshNextJobNumber}
-            />
-          ) : null
-        }
+        footerStart={renderJobNumberFormat("footer")}
+        titleEnd={renderJobNumberFormat("header")}
         buyerLocked={editorMode === "edit" && Boolean(editorRecord?.isConfirmed)}
         renderConfirmation={
           editorMode === "edit" && editorRecord

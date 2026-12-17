@@ -28,8 +28,12 @@ import {
 
 import { cn } from "@/lib/utils"
 
-/** A grid column: its id and default width (px). `resizable: false` for a checkbox or the row actions (R28). */
-export type AppGridColumn = { id: string; width: number; resizable?: boolean }
+/**
+ * A grid column: its id and default width (px). `resizable: false` for a checkbox or the row actions (R28). `fill`: the
+ * column takes the width the others leave, so the table fits its container (`width` is then its least width, below
+ * which the table scrolls); once the user resizes it, it keeps that width like any other column.
+ */
+export type AppGridColumn = { id: string; width: number; resizable?: boolean; fill?: boolean }
 
 /** Put on every header cell that gets a handle: the handle is absolutely placed and shows on the header's hover. */
 export const APP_GRID_HEADER_CELL_CLASS = "group/column-header relative"
@@ -150,18 +154,24 @@ export function useAppGridColumnWidths(storageKey: string, columns: AppGridColum
   }
 
   const tableWidth = columns.reduce((total, column) => total + widthOf(column), 0)
+  // A fill column the user has not resized: no width of its own, the table as wide as its container.
+  const isFilling = (column: AppGridColumn) => column.fill === true && custom[column.id] == null
+  const filling = columns.some(isFilling)
 
   return {
     /** The `<colgroup>` that sizes the columns: put it first inside the `table-fixed` table. */
     colGroup: (
       <colgroup>
         {columns.map((column) => (
-          <col key={column.id} style={{ width: widthOf(column) }} />
+          <col key={column.id} style={isFilling(column) ? undefined : { width: widthOf(column) }} />
         ))}
       </colgroup>
     ),
-    /** The table is the sum of its columns, and never narrower than its card: it scrolls inside the card (R25). */
-    tableStyle: { width: tableWidth, minWidth: "100%" } as const,
+    /**
+     * The table is the sum of its columns, and never narrower than its card: it scrolls inside the card (R25). With a
+     * fill column it is the card's width, and scrolls only below the columns' least widths.
+     */
+    tableStyle: filling ? { width: "100%", minWidth: tableWidth } : { width: tableWidth, minWidth: "100%" },
     handle,
     /**
      * One column's width (its default for an id not in `columns`): for several tables sharing one set of widths, each

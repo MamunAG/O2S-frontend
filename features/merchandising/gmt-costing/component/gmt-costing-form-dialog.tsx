@@ -94,6 +94,7 @@ import {
 import {
   CANCEL_BUTTON_CLASS,
   ConfigurationPopover,
+  type ConfigurationSetting,
   DIALOG_FOOTER_CLASS,
   DIALOG_HEADER_CLASS,
   FIELD_CLASS,
@@ -503,6 +504,38 @@ export function GmtCostingFormDialog({
     )
   }
 
+  // R29: one list for both popovers, the footer's (from sm up) and the mobile icon beside the title.
+  const configurationSettings: ConfigurationSetting[] = [
+    {
+      key: "details-groups",
+      label: "Details Fabric / Item group names",
+      hint: "Details-এর Fabric / Item তালিকায় শুধু এই গ্রুপগুলোর ম্যাটেরিয়াল দেখাবে: কমা দিয়ে আলাদা, নামের যেকোনো অংশ, ছোট-বড় অক্ষর যেকোনো (fabric, accessories)। খালি রাখলে: সব ম্যাটেরিয়াল।",
+      value: detailsGroupNames,
+      onChange: changeDetailsGroupNames,
+    },
+    {
+      key: "fabric-groups",
+      label: "Fabric material group names",
+      hint: "এই গ্রুপগুলোর আইটেম বাছাই করলে Color Wise হয়। খালি রাখলে: Fabric।",
+      value: organizationSettings.names.fabricMaterialGroupNames,
+      onChange: (v) => changeName("fabricMaterialGroupNames", v),
+    },
+    {
+      key: "knitting",
+      label: "Knitting process names",
+      hint: "এই কস্ট স্কোপগুলো গ্রে সুতার পরিমাণ থেকে বাদ যায়। খালি রাখলে: Knitting।",
+      value: organizationSettings.names.knittingProcessNames,
+      onChange: (v) => changeName("knittingProcessNames", v),
+    },
+    {
+      key: "yarn-dyeing",
+      label: "Yarn dyeing process names",
+      hint: "গ্রে ও ডাইড সুতার পরিমাণ থেকে বাদ যায়। খালি রাখলে: Yarn Dyed।",
+      value: organizationSettings.names.yarnDyeingProcessNames,
+      onChange: (v) => changeName("yarnDyeingProcessNames", v),
+    },
+  ]
+
   return (
     <Dialog open={open} onOpenChange={(next) => (next ? onOpenChange(true) : requestClose())}>
       <DialogContent
@@ -519,7 +552,10 @@ export function GmtCostingFormDialog({
           <div className={cn(DIALOG_HEADER_CLASS, "min-w-0 bg-white/80 dark:bg-[#0a0d19]/95")}>
             <DialogHeader className="gap-1 sm:flex-row sm:items-center sm:justify-between">
               <div className="min-w-0 space-y-0.5">
-                <DialogTitle>{title}</DialogTitle>
+                <div className="flex min-w-0 items-center gap-1.5">
+                  <DialogTitle className="min-w-0">{title}</DialogTitle>
+                  <ConfigurationPopover placement="header" title="GMT costing settings (for the whole organization)" canEdit={organizationSettings.canEdit} settings={configurationSettings} />
+                </div>
                 <DialogDescription className="truncate">
                   {costing.costName ? `${costing.costName} · ` : ""}
                   {costing.buyerName || "Buyer"} · {costing.styleNo || "Style"}
@@ -814,40 +850,7 @@ export function GmtCostingFormDialog({
             <DialogFooter className="sm:items-center">
               <div className="order-last flex min-w-0 flex-wrap items-center gap-2 sm:order-0 sm:mr-auto">
                 <SettingsPopover settings={settings} disabled={readOnly} onChange={changeSettings} />
-                <ConfigurationPopover
-                  title="GMT costing settings (for the whole organization)"
-                  canEdit={organizationSettings.canEdit}
-                  settings={[
-                    {
-                      key: "details-groups",
-                      label: "Details Fabric / Item group names",
-                      hint: "Details-এর Fabric / Item তালিকায় শুধু এই গ্রুপগুলোর ম্যাটেরিয়াল দেখাবে: কমা দিয়ে আলাদা, নামের যেকোনো অংশ, ছোট-বড় অক্ষর যেকোনো (fabric, accessories)। খালি রাখলে: সব ম্যাটেরিয়াল।",
-                      value: detailsGroupNames,
-                      onChange: changeDetailsGroupNames,
-                    },
-                    {
-                      key: "fabric-groups",
-                      label: "Fabric material group names",
-                      hint: "এই গ্রুপগুলোর আইটেম বাছাই করলে Color Wise হয়। খালি রাখলে: Fabric।",
-                      value: organizationSettings.names.fabricMaterialGroupNames,
-                      onChange: (v) => changeName("fabricMaterialGroupNames", v),
-                    },
-                    {
-                      key: "knitting",
-                      label: "Knitting process names",
-                      hint: "এই কস্ট স্কোপগুলো গ্রে সুতার পরিমাণ থেকে বাদ যায়। খালি রাখলে: Knitting।",
-                      value: organizationSettings.names.knittingProcessNames,
-                      onChange: (v) => changeName("knittingProcessNames", v),
-                    },
-                    {
-                      key: "yarn-dyeing",
-                      label: "Yarn dyeing process names",
-                      hint: "গ্রে ও ডাইড সুতার পরিমাণ থেকে বাদ যায়। খালি রাখলে: Yarn Dyed।",
-                      value: organizationSettings.names.yarnDyeingProcessNames,
-                      onChange: (v) => changeName("yarnDyeingProcessNames", v),
-                    },
-                  ]}
-                />
+                <ConfigurationPopover title="GMT costing settings (for the whole organization)" canEdit={organizationSettings.canEdit} settings={configurationSettings} />
                 <p className="hidden text-xs text-slate-500 sm:block">
                   {dirty && !readOnly ? "Unsaved changes" : costing.id ? `Costing #${costing.id}` : ""}
                 </p>

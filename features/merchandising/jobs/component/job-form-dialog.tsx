@@ -73,6 +73,12 @@ import {
 } from "./job-ai-assist.store"
 import { JobPoSummaryDialog } from "./job-po-summary-dialog"
 import {
+  fillDownJobDetails,
+  JobFillDownMenu,
+  jobFillDownModeLabel,
+  type JobFillDownColumn,
+} from "./job-fill-down"
+import {
   JobStyleSizesDialog,
   type JobStyleSizesSelection,
   type JobStyleSizesSource,
@@ -171,6 +177,8 @@ type JobFormDialogProps = {
   onUseSuggestedJobNo?: (jobNo: string) => void
   /** The footer's left side (R29): the Configuration popover with the job number format. */
   footerStart?: ReactNode
+  /** Beside the title on mobile: the footer's Configuration popover as an icon (R29, `placement="header"`). */
+  titleEnd?: ReactNode
   /**
    * Edit mode (M-13): the "Confirmation & Amendments" section, given the ref the nav scrolls to and the class that
    * outlines it while selected (R33).
@@ -473,6 +481,7 @@ export function JobFormDialog({
   exporting = false,
   onUseSuggestedJobNo,
   footerStart,
+  titleEnd,
   renderConfirmation,
   buyerLocked = false,
   onOpenChange,
@@ -786,6 +795,19 @@ export function JobFormDialog({
     update("jobDetails", nextDetails)
   }
 
+  /** Fill down (the cell's menu): the row's value of `column` onto the rows below that match it by the mode's keys. */
+  function fillDownDetail(index: number, column: JobFillDownColumn, modeId: string) {
+    const result = fillDownJobDetails(values.jobDetails, index, column, modeId)
+    if (result.filledIds.length === 0) return
+    update("jobDetails", result.details)
+    const styleId = values.jobDetails[index]?.styleId
+    // A style filled down takes its agreed price, as a style picked by hand does.
+    if (column === "style" && styleId) onDetailStylesPicked(result.filledIds, styleId)
+    toast.success(
+      `${jobFillDownModeLabel(modeId)}: ${result.filledIds.length} ${result.filledIds.length === 1 ? "row" : "rows"} filled from row ${index + 1}.`
+    )
+  }
+
   // Selection: only ids still in the grid count (a removed row drops out by itself).
   const detailIdSet = new Set(values.jobDetails.map((detail) => detail.id))
   const selectedIds = selectedDetailIds.filter((id) => detailIdSet.has(id))
@@ -1033,7 +1055,10 @@ export function JobFormDialog({
           {/* Header bar: stays put while the body scrolls (R16). */}
           <div className="border-b border-slate-200/70 bg-white/80 py-1 pr-10 pl-6 dark:border-white/10 dark:bg-[#0a0d19]/95">
             <DialogHeader className="gap-0.5">
-              <DialogTitle>{mode === "create" ? "Create job entry" : "Edit job entry"}</DialogTitle>
+              <div className="flex min-w-0 items-center gap-1.5">
+                <DialogTitle className="min-w-0">{mode === "create" ? "Create job entry" : "Edit job entry"}</DialogTitle>
+                {titleEnd}
+              </div>
               <DialogDescription>
                 অর্ডারের মূল তথ্য আর PO-র লাইনগুলো এখানে লিখুন। PO নম্বর সার্ভার নিজেই মিলিয়ে নেয়।
               </DialogDescription>
@@ -1095,22 +1120,24 @@ export function JobFormDialog({
                         <CardHeader className={APP_FORM_SECTION_HEADER_CLASS}>
                           <CardTitle className="text-sm">Basic Info</CardTitle>
                           <div className="flex flex-wrap items-center justify-end gap-1.5">
-                            {mode === "edit" && onExport ? (
-                              <Button
-                                type="button"
-                                variant="outline"
-                                size="sm"
-                                className={JOB_HEADER_BUTTON_CLASS}
-                                disabled={exporting}
-                                title="This job's lines as saved, as an Excel file"
-                                onClick={onExport}
-                              >
-                                {exporting ? <Loader2 className="size-3 animate-spin" /> : <Download className="size-3" />}
-                                Export
-                              </Button>
-                            ) : null}
                             <AppBulkUploadMenu
                               recordsLabel="PO details"
+                              downloadLabel="Download PO details template"
+                              actions={
+                                mode === "edit" && onExport
+                                  ? [
+                                      {
+                                        key: "export",
+                                        label: "Export",
+                                        busyLabel: "Exporting...",
+                                        icon: <Download className="size-3.5" />,
+                                        busy: exporting,
+                                        title: "This job's lines as saved, as an Excel file",
+                                        onSelect: onExport,
+                                      },
+                                    ]
+                                  : []
+                              }
                               downloading={poTemplateDownloading}
                               uploading={poUploadChecking}
                               onDownload={onPoTemplateDownload}
@@ -1482,7 +1509,7 @@ export function JobFormDialog({
                                       </div>
                                     </div>
                                     <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-                                      <div className={JOB_DIALOG_FIELD_CLASS}>
+                                      <div className={cn(JOB_DIALOG_FIELD_CLASS, "group/cell relative")}>
                                         <FieldLabel required>
                                           PO Number
                                         </FieldLabel>
@@ -1497,8 +1524,16 @@ export function JobFormDialog({
                                           placeholder="Input PO number"
                                           {...appGridCell(JOB_DETAILS_GRID, index, 0)}
                                         />
+                                        <JobFillDownMenu
+                                          details={values.jobDetails}
+                                          index={index}
+                                          column="pono"
+                                          columnLabel="PO Number"
+                                          onFill={(mode) => fillDownDetail(index, "pono", mode)}
+                                          className="-right-1.5 -bottom-1.5"
+                                        />
                                       </div>
-                                      <div className={JOB_DIALOG_FIELD_CLASS}>
+                                      <div className={cn(JOB_DIALOG_FIELD_CLASS, "group/cell relative")}>
                                         <div className="flex items-center gap-1">
                                           <FieldLabel required>Style</FieldLabel>
                                           <AppListPageLink href="/merchandising/masters/styles" label="style" className="size-3.5 [&>svg]:size-3" />
@@ -1539,8 +1574,16 @@ export function JobFormDialog({
                                             JOB_DIALOG_INPUT_CLASS
                                           }
                                         />
+                                        <JobFillDownMenu
+                                          details={values.jobDetails}
+                                          index={index}
+                                          column="style"
+                                          columnLabel="Style"
+                                          onFill={(mode) => fillDownDetail(index, "style", mode)}
+                                          className="-right-1.5 -bottom-1.5"
+                                        />
                                       </div>
-                                      <div className={JOB_DIALOG_FIELD_CLASS}>
+                                      <div className={cn(JOB_DIALOG_FIELD_CLASS, "group/cell relative")}>
                                         <div className="flex items-center gap-1">
                                           <FieldLabel required>Size</FieldLabel>
                                           <AppListPageLink href="/merchandising/masters/sizes" label="size" className="size-3.5 [&>svg]:size-3" />
@@ -1578,8 +1621,16 @@ export function JobFormDialog({
                                             JOB_DIALOG_INPUT_CLASS
                                           }
                                         />
+                                        <JobFillDownMenu
+                                          details={values.jobDetails}
+                                          index={index}
+                                          column="size"
+                                          columnLabel="Size"
+                                          onFill={(mode) => fillDownDetail(index, "size", mode)}
+                                          className="-right-1.5 -bottom-1.5"
+                                        />
                                       </div>
-                                      <div className={JOB_DIALOG_FIELD_CLASS}>
+                                      <div className={cn(JOB_DIALOG_FIELD_CLASS, "group/cell relative")}>
                                         <div className="flex items-center gap-1">
                                           <FieldLabel required>Color</FieldLabel>
                                           <AppListPageLink href="/merchandising/masters/colors" label="color" className="size-3.5 [&>svg]:size-3" />
@@ -1617,8 +1668,16 @@ export function JobFormDialog({
                                             JOB_DIALOG_INPUT_CLASS
                                           }
                                         />
+                                        <JobFillDownMenu
+                                          details={values.jobDetails}
+                                          index={index}
+                                          column="color"
+                                          columnLabel="Color"
+                                          onFill={(mode) => fillDownDetail(index, "color", mode)}
+                                          className="-right-1.5 -bottom-1.5"
+                                        />
                                       </div>
-                                      <div className={JOB_DIALOG_FIELD_CLASS}>
+                                      <div className={cn(JOB_DIALOG_FIELD_CLASS, "group/cell relative")}>
                                         <div className="flex items-center gap-1">
                                           <FieldLabel>Season</FieldLabel>
                                           <AppListPageLink href="/merchandising/masters/seasons" label="season" className="size-3.5 [&>svg]:size-3" />
@@ -1656,91 +1715,154 @@ export function JobFormDialog({
                                             JOB_DIALOG_INPUT_CLASS
                                           }
                                         />
+                                        <JobFillDownMenu
+                                          details={values.jobDetails}
+                                          index={index}
+                                          column="season"
+                                          columnLabel="Season"
+                                          onFill={(mode) => fillDownDetail(index, "season", mode)}
+                                          className="-right-1.5 -bottom-1.5"
+                                        />
                                       </div>
-                                      <Input
-                                        className={JOB_DIALOG_INPUT_CLASS}
-                                        value={hideZeroValue(detail.quantity)}
-                                        onChange={(event) =>
-                                          updateDetail(detail.id, {
-                                            quantity: event.target.value,
-                                          })
-                                        }
-                                        {...appGridCell(JOB_DETAILS_GRID, index, 5)}
-                                        inputMode="decimal"
-                                        placeholder="Quantity"
-                                      />
-                                      <Input
-                                        className={JOB_DIALOG_INPUT_CLASS}
-                                        value={hideZeroValue(detail.fob)}
-                                        onChange={(event) =>
-                                          updateDetailFromRow(index, {
-                                            fob: event.target.value,
-                                          })
-                                        }
-                                        {...appGridCell(JOB_DETAILS_GRID, index, 6)}
-                                        inputMode="decimal"
-                                        placeholder="FOB"
-                                      />
-                                      <Input
-                                        className={JOB_DIALOG_INPUT_CLASS}
-                                        value={hideZeroValue(
-                                          calculateTotalFob(
-                                            detail.quantity,
-                                            detail.fob
-                                          )
-                                        )}
-                                        readOnly
-                                        placeholder="Total FOB"
-                                      />
-                                      <Input
-                                        className={JOB_DIALOG_INPUT_CLASS}
-                                        value={hideZeroValue(detail.cm)}
-                                        onChange={(event) =>
-                                          updateDetailFromRow(index, {
-                                            cm: event.target.value,
-                                          })
-                                        }
-                                        {...appGridCell(JOB_DETAILS_GRID, index, 7)}
-                                        inputMode="decimal"
-                                        placeholder="CM/Dzn"
-                                      />
-                                      <AppDatePicker
-                                        className={JOB_DIALOG_INPUT_CLASS}
-                                        value={detail.deliveryDate}
-                                        onValueChange={(value) =>
-                                          updateDetailFromRow(index, {
-                                            deliveryDate: value,
-                                          })
-                                        }
-                                        {...appGridCell(JOB_DETAILS_GRID, index, 8)}
-                                      />
-                                      <Input
-                                        className={JOB_DIALOG_INPUT_CLASS}
-                                        value={hideZeroValue(
-                                          detail.cuttingLimitPercentage
-                                        )}
-                                        onChange={(event) =>
-                                          updateDetailFromRow(index, {
-                                            cuttingLimitPercentage:
-                                              event.target.value,
-                                          })
-                                        }
-                                        {...appGridCell(JOB_DETAILS_GRID, index, 9)}
-                                        inputMode="decimal"
-                                        placeholder="Cutting Limit %"
-                                      />
-                                      <Textarea
-                                        className="w-full min-w-0 rounded-md text-sm md:col-span-2 xl:col-span-4"
-                                        value={detail.remarks}
-                                        onChange={(event) =>
-                                          updateDetail(detail.id, {
-                                            remarks: event.target.value,
-                                          })
-                                        }
-                                        {...appGridCell(JOB_DETAILS_GRID, index, 10)}
-                                        placeholder="Remarks"
-                                        rows={2}
-                                      />
+                                      <div className="group/cell relative min-w-0">
+                                        <Input
+                                          className={JOB_DIALOG_INPUT_CLASS}
+                                          value={hideZeroValue(detail.quantity)}
+                                          onChange={(event) =>
+                                            updateDetail(detail.id, {
+                                              quantity: event.target.value,
+                                            })
+                                          }
+                                          {...appGridCell(JOB_DETAILS_GRID, index, 5)}
+                                          inputMode="decimal"
+                                          placeholder="Quantity"
+                                        />
+                                        <JobFillDownMenu
+                                          details={values.jobDetails}
+                                          index={index}
+                                          column="quantity"
+                                          columnLabel="Quantity"
+                                          onFill={(mode) => fillDownDetail(index, "quantity", mode)}
+                                          className="-right-1.5 -bottom-1.5"
+                                        />
+                                      </div>
+                                      <div className="group/cell relative min-w-0">
+                                        <Input
+                                          className={JOB_DIALOG_INPUT_CLASS}
+                                          value={hideZeroValue(detail.fob)}
+                                          onChange={(event) =>
+                                            updateDetailFromRow(index, {
+                                              fob: event.target.value,
+                                            })
+                                          }
+                                          {...appGridCell(JOB_DETAILS_GRID, index, 6)}
+                                          inputMode="decimal"
+                                          placeholder="FOB"
+                                        />
+                                        <JobFillDownMenu
+                                          details={values.jobDetails}
+                                          index={index}
+                                          column="fob"
+                                          columnLabel="FOB"
+                                          onFill={(mode) => fillDownDetail(index, "fob", mode)}
+                                          className="-right-1.5 -bottom-1.5"
+                                        />
+                                      </div>
+                                      <div className="flex h-7 min-w-0 items-center justify-between gap-2 rounded-md border border-dashed border-slate-200 px-2 text-xs dark:border-white/10">
+                                        <span className="text-xs text-slate-500 dark:text-slate-400">Total FOB</span>
+                                        <span className="truncate tabular-nums">
+                                          {hideZeroValue(calculateTotalFob(detail.quantity, detail.fob)) || "-"}
+                                        </span>
+                                      </div>
+                                      <div className="group/cell relative min-w-0">
+                                        <Input
+                                          className={JOB_DIALOG_INPUT_CLASS}
+                                          value={hideZeroValue(detail.cm)}
+                                          onChange={(event) =>
+                                            updateDetailFromRow(index, {
+                                              cm: event.target.value,
+                                            })
+                                          }
+                                          {...appGridCell(JOB_DETAILS_GRID, index, 7)}
+                                          inputMode="decimal"
+                                          placeholder="CM/Dzn"
+                                        />
+                                        <JobFillDownMenu
+                                          details={values.jobDetails}
+                                          index={index}
+                                          column="cm"
+                                          columnLabel="CM/Dzn"
+                                          onFill={(mode) => fillDownDetail(index, "cm", mode)}
+                                          className="-right-1.5 -bottom-1.5"
+                                        />
+                                      </div>
+                                      <div className="group/cell relative min-w-0">
+                                        <AppDatePicker
+                                          className={JOB_DIALOG_INPUT_CLASS}
+                                          value={detail.deliveryDate}
+                                          onValueChange={(value) =>
+                                            updateDetailFromRow(index, {
+                                              deliveryDate: value,
+                                            })
+                                          }
+                                          {...appGridCell(JOB_DETAILS_GRID, index, 8)}
+                                        />
+                                        <JobFillDownMenu
+                                          details={values.jobDetails}
+                                          index={index}
+                                          column="deliveryDate"
+                                          columnLabel="Delivery Date"
+                                          onFill={(mode) => fillDownDetail(index, "deliveryDate", mode)}
+                                          className="-right-1.5 -bottom-1.5"
+                                        />
+                                      </div>
+                                      <div className="group/cell relative min-w-0">
+                                        <Input
+                                          className={JOB_DIALOG_INPUT_CLASS}
+                                          value={hideZeroValue(
+                                            detail.cuttingLimitPercentage
+                                          )}
+                                          onChange={(event) =>
+                                            updateDetailFromRow(index, {
+                                              cuttingLimitPercentage:
+                                                event.target.value,
+                                            })
+                                          }
+                                          {...appGridCell(JOB_DETAILS_GRID, index, 9)}
+                                          inputMode="decimal"
+                                          placeholder="Cutting Limit %"
+                                        />
+                                        <JobFillDownMenu
+                                          details={values.jobDetails}
+                                          index={index}
+                                          column="cuttingLimitPercentage"
+                                          columnLabel="Cutting Limit %"
+                                          onFill={(mode) => fillDownDetail(index, "cuttingLimitPercentage", mode)}
+                                          className="-right-1.5 -bottom-1.5"
+                                        />
+                                      </div>
+                                      <div className="group/cell relative min-w-0 md:col-span-2 xl:col-span-4">
+                                        <Textarea
+                                          className="w-full min-w-0 rounded-md text-sm"
+                                          value={detail.remarks}
+                                          onChange={(event) =>
+                                            updateDetail(detail.id, {
+                                              remarks: event.target.value,
+                                            })
+                                          }
+                                          {...appGridCell(JOB_DETAILS_GRID, index, 10)}
+                                          placeholder="Remarks"
+                                          rows={2}
+                                        />
+                                        <JobFillDownMenu
+                                          details={values.jobDetails}
+                                          index={index}
+                                          column="remarks"
+                                          columnLabel="Remarks"
+                                          onFill={(mode) => fillDownDetail(index, "remarks", mode)}
+                                          className="-right-1.5 -bottom-1.5"
+                                        />
+                                      </div>
                                     </div>
                                   </div>
                                 ))}
@@ -1867,7 +1989,7 @@ export function JobFormDialog({
                                             <span>{index + 1}</span>
                                           </div>
                                         </td>
-                                        <td className="px-1.5 py-2 align-top">
+                                        <td className="group/cell relative px-1.5 py-2 align-top">
                                           <Input
                                             value={detail.pono}
                                             onChange={(event) =>
@@ -1881,8 +2003,15 @@ export function JobFormDialog({
                                               JOB_DIALOG_TABLE_INPUT_CLASS
                                             }
                                           />
+                                          <JobFillDownMenu
+                                            details={values.jobDetails}
+                                            index={index}
+                                            column="pono"
+                                            columnLabel="PO Number"
+                                            onFill={(mode) => fillDownDetail(index, "pono", mode)}
+                                          />
                                         </td>
-                                        <td className="px-1.5 py-2 align-top">
+                                        <td className="group/cell relative px-1.5 py-2 align-top">
                                           <AppCombobox
                                             open={
                                               openRowControl ===
@@ -1919,8 +2048,15 @@ export function JobFormDialog({
                                               JOB_DIALOG_TABLE_INPUT_CLASS
                                             }
                                           />
+                                          <JobFillDownMenu
+                                            details={values.jobDetails}
+                                            index={index}
+                                            column="style"
+                                            columnLabel="Style"
+                                            onFill={(mode) => fillDownDetail(index, "style", mode)}
+                                          />
                                         </td>
-                                        <td className="px-1.5 py-2 align-top">
+                                        <td className="group/cell relative px-1.5 py-2 align-top">
                                           <AppCombobox
                                             open={
                                               openRowControl ===
@@ -1954,8 +2090,15 @@ export function JobFormDialog({
                                               JOB_DIALOG_TABLE_INPUT_CLASS
                                             }
                                           />
+                                          <JobFillDownMenu
+                                            details={values.jobDetails}
+                                            index={index}
+                                            column="size"
+                                            columnLabel="Size"
+                                            onFill={(mode) => fillDownDetail(index, "size", mode)}
+                                          />
                                         </td>
-                                        <td className="px-1.5 py-2 align-top">
+                                        <td className="group/cell relative px-1.5 py-2 align-top">
                                           <AppCombobox
                                             open={
                                               openRowControl ===
@@ -1989,8 +2132,15 @@ export function JobFormDialog({
                                               JOB_DIALOG_TABLE_INPUT_CLASS
                                             }
                                           />
+                                          <JobFillDownMenu
+                                            details={values.jobDetails}
+                                            index={index}
+                                            column="color"
+                                            columnLabel="Color"
+                                            onFill={(mode) => fillDownDetail(index, "color", mode)}
+                                          />
                                         </td>
-                                        <td className="px-1.5 py-2 align-top">
+                                        <td className="group/cell relative px-1.5 py-2 align-top">
                                           <AppCombobox
                                             open={
                                               openRowControl ===
@@ -2024,8 +2174,15 @@ export function JobFormDialog({
                                               JOB_DIALOG_TABLE_INPUT_CLASS
                                             }
                                           />
+                                          <JobFillDownMenu
+                                            details={values.jobDetails}
+                                            index={index}
+                                            column="season"
+                                            columnLabel="Season"
+                                            onFill={(mode) => fillDownDetail(index, "season", mode)}
+                                          />
                                         </td>
-                                        <td className="w-16 min-w-16 px-1.5 py-2 align-top">
+                                        <td className="group/cell relative w-16 min-w-16 px-1.5 py-2 align-top">
                                           <Input
                                             value={hideZeroValue(
                                               detail.quantity
@@ -2043,8 +2200,15 @@ export function JobFormDialog({
                                               "min-w-16"
                                             )}
                                           />
+                                          <JobFillDownMenu
+                                            details={values.jobDetails}
+                                            index={index}
+                                            column="quantity"
+                                            columnLabel="Quantity"
+                                            onFill={(mode) => fillDownDetail(index, "quantity", mode)}
+                                          />
                                         </td>
-                                        <td className="w-16 min-w-16 px-1.5 py-2 align-top">
+                                        <td className="group/cell relative w-16 min-w-16 px-1.5 py-2 align-top">
                                           <Input
                                             value={hideZeroValue(detail.fob)}
                                             onChange={(event) =>
@@ -2060,23 +2224,20 @@ export function JobFormDialog({
                                               "min-w-16"
                                             )}
                                           />
-                                        </td>
-                                        <td className="px-1.5 py-2 align-top">
-                                          <Input
-                                            value={hideZeroValue(
-                                              calculateTotalFob(
-                                                detail.quantity,
-                                                detail.fob
-                                              )
-                                            )}
-                                            readOnly
-                                            placeholder="Total FOB"
-                                            className={
-                                              JOB_DIALOG_TABLE_INPUT_CLASS
-                                            }
+                                          <JobFillDownMenu
+                                            details={values.jobDetails}
+                                            index={index}
+                                            column="fob"
+                                            columnLabel="FOB"
+                                            onFill={(mode) => fillDownDetail(index, "fob", mode)}
                                           />
                                         </td>
-                                        <td className="px-1.5 py-2 align-top">
+                                        <td className="px-1.5 py-2 align-top text-xs">
+                                          <div className="flex h-7 items-center justify-end px-1.5 tabular-nums">
+                                            {hideZeroValue(calculateTotalFob(detail.quantity, detail.fob)) || "-"}
+                                          </div>
+                                        </td>
+                                        <td className="group/cell relative px-1.5 py-2 align-top">
                                           <Input
                                             value={hideZeroValue(detail.cm)}
                                             onChange={(event) =>
@@ -2091,8 +2252,15 @@ export function JobFormDialog({
                                               JOB_DIALOG_TABLE_INPUT_CLASS
                                             }
                                           />
+                                          <JobFillDownMenu
+                                            details={values.jobDetails}
+                                            index={index}
+                                            column="cm"
+                                            columnLabel="CM/Dzn"
+                                            onFill={(mode) => fillDownDetail(index, "cm", mode)}
+                                          />
                                         </td>
-                                        <td className="px-1.5 py-2 align-top">
+                                        <td className="group/cell relative px-1.5 py-2 align-top">
                                           <AppDatePicker
                                             value={detail.deliveryDate}
                                             onValueChange={(value) =>
@@ -2106,8 +2274,15 @@ export function JobFormDialog({
                                               JOB_DIALOG_TABLE_INPUT_CLASS
                                             }
                                           />
+                                          <JobFillDownMenu
+                                            details={values.jobDetails}
+                                            index={index}
+                                            column="deliveryDate"
+                                            columnLabel="Delivery Date"
+                                            onFill={(mode) => fillDownDetail(index, "deliveryDate", mode)}
+                                          />
                                         </td>
-                                        <td className="px-1.5 py-2 align-top">
+                                        <td className="group/cell relative px-1.5 py-2 align-top">
                                           <Input
                                             value={
                                               hideZeroValue(
@@ -2127,8 +2302,15 @@ export function JobFormDialog({
                                               JOB_DIALOG_TABLE_INPUT_CLASS
                                             }
                                           />
+                                          <JobFillDownMenu
+                                            details={values.jobDetails}
+                                            index={index}
+                                            column="cuttingLimitPercentage"
+                                            columnLabel="Cutting Limit %"
+                                            onFill={(mode) => fillDownDetail(index, "cuttingLimitPercentage", mode)}
+                                          />
                                         </td>
-                                        <td className="px-1.5 py-2 align-top">
+                                        <td className="group/cell relative px-1.5 py-2 align-top">
                                           <Input
                                             type="text"
                                             value={detail.remarks}
@@ -2142,6 +2324,13 @@ export function JobFormDialog({
                                             className={
                                               JOB_DIALOG_TABLE_INPUT_CLASS
                                             }
+                                          />
+                                          <JobFillDownMenu
+                                            details={values.jobDetails}
+                                            index={index}
+                                            column="remarks"
+                                            columnLabel="Remarks"
+                                            onFill={(mode) => fillDownDetail(index, "remarks", mode)}
                                           />
                                         </td>
                                         <td className="px-1.5 py-2 text-right align-top">
