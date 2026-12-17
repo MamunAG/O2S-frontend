@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation"
 import { FileText, Loader2, Trash2, Undo2 } from "lucide-react"
 import { toast } from "sonner"
 
+import { AppActionButton } from "@/components/app-action-button"
 import type { AppComboboxLoadParams, AppComboboxLoadResult, AppComboboxOption } from "@/components/app-combobox"
 import { ModulePageHeader } from "@/components/module-page-header"
 import {
@@ -717,10 +718,9 @@ export function TnaWorkspace({ apiUrl }: { apiUrl: string }) {
       onRefresh={triggerRefresh}
       actions={
         !problem && access?.canView ? (
-          <Button type="button" variant="outline" size="sm" className="rounded-xl" onClick={() => router.push(REPORT_HREF)}>
-            <FileText className="size-3.5" />
+          <AppActionButton icon={<FileText />} onClick={() => router.push(REPORT_HREF)}>
             Report
-          </Button>
+          </AppActionButton>
         ) : null
       }
       onCreate={!problem && access?.canCreate ? openCreateDialog : undefined}

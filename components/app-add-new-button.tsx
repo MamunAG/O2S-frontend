@@ -1,27 +1,17 @@
-import React, { ComponentProps } from "react"
-import { Button } from "./ui/button"
 import { Plus } from "lucide-react"
 
-type AppAddNewButtonProps = ComponentProps<typeof Button> & {
+import { AppActionButton, type AppActionButtonProps } from "./app-action-button"
+
+type AppAddNewButtonProps = Omit<AppActionButtonProps, "icon" | "children"> & {
   title: string
   openCreateDialog: () => void
 }
 
-export default function AppAddNewButton({
-  title,
-  openCreateDialog,
-  className,
-  ...props
-}: AppAddNewButtonProps) {
+/** The page header's New: the shared AppActionButton (R35), filled. */
+export default function AppAddNewButton({ title, openCreateDialog, variant = "default", ...props }: AppAddNewButtonProps) {
   return (
-    <Button
-      type="button"
-      onClick={openCreateDialog}
-      className={`h-7 rounded-xl ${className ?? ""}`}
-      {...props}
-    >
-      <Plus className="size-3.5" />
+    <AppActionButton icon={<Plus />} variant={variant} onClick={openCreateDialog} {...props}>
       {title}
-    </Button>
+    </AppActionButton>
   )
 }

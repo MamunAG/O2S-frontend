@@ -3,6 +3,7 @@
 import { useRef, type ReactNode } from "react"
 import { Download, Loader2, MoreHorizontal, Upload } from "lucide-react"
 
+import { AppActionButton } from "@/components/app-action-button"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import {
@@ -62,10 +63,22 @@ export function AppBulkUploadMenu({
     <>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button type="button" variant="outline" size="icon-sm" className={cn(compact ? "rounded-lg" : "rounded-xl", triggerClassName)}>
-            {busy ? <Loader2 className={cn(iconClass, "animate-spin")} /> : <MoreHorizontal className={iconClass} />}
-            <span className="sr-only">Open bulk actions for {recordsLabel}</span>
-          </Button>
+          {compact ? (
+            // R22: a big editor's section header keeps its h-6 buttons.
+            <Button type="button" variant="outline" size="icon-sm" className={cn("rounded-lg", triggerClassName)}>
+              {busy ? <Loader2 className={cn(iconClass, "animate-spin")} /> : <MoreHorizontal className={iconClass} />}
+              <span className="sr-only">Open bulk actions for {recordsLabel}</span>
+            </Button>
+          ) : (
+            // R35: in a page header, the shared header button (h-7, as Refresh / New).
+            <AppActionButton
+              iconOnly
+              icon={<MoreHorizontal />}
+              loading={busy}
+              className={triggerClassName}
+              aria-label={`Open bulk actions for ${recordsLabel}`}
+            />
+          )}
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-56">
           <DropdownMenuItem onSelect={onDownload} disabled={downloading}>

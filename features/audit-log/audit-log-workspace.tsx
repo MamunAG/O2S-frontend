@@ -4,12 +4,12 @@ import { useCallback, useEffect, useMemo, useState } from "react"
 import { MoreHorizontal, RefreshCw, Trash2 } from "lucide-react"
 import type { ColumnDef } from "@tanstack/react-table"
 import { toast } from "sonner"
+import { AppActionButton } from "@/components/app-action-button"
 import { AppDataSection } from "@/components/app-data-section"
 import { AppConfirmDialog } from "@/components/app-confirm-dialog"
 import { ModulePageHeader } from "@/components/module-page-header"
 import { ModuleWorkspaceLayout } from "@/components/module-workspace-layout"
 import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import {
   DropdownMenu,
@@ -686,14 +686,9 @@ export function AuditLogWorkspace({ apiUrl, config }: AuditLogWorkspaceProps) {
           },
         ]}
         actions={
-          <Button
-            variant="outline"
-            className="rounded-xl"
-            onClick={() => void load()}
-            disabled={loading}
-          >
-            <RefreshCw className={loading ? "animate-spin" : ""} /> Refresh
-          </Button>
+          <AppActionButton icon={<RefreshCw className={loading ? "animate-spin" : ""} />} onClick={() => void load()} disabled={loading}>
+            Refresh
+          </AppActionButton>
         }
       />
       <AppDataSection
@@ -703,15 +698,9 @@ export function AuditLogWorkspace({ apiUrl, config }: AuditLogWorkspaceProps) {
           canDelete ? (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  className="rounded-xl"
-                  disabled={deleting}
-                >
-                  <MoreHorizontal /> Delete options
-                </Button>
+                <AppActionButton icon={<MoreHorizontal />} disabled={deleting}>
+                  Delete options
+                </AppActionButton>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-56">
                 <DropdownMenuItem

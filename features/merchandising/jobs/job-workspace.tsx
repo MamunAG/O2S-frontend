@@ -7,6 +7,7 @@ import { toast } from "sonner"
 
 import { commissionRateProblem, commissionRateValues } from "@/features/merchandising/commission/component/commission-rate-fields"
 
+import { AppActionButton } from "@/components/app-action-button"
 import type { AppComboboxLoadParams, AppComboboxOption } from "@/components/app-combobox"
 import { selectOptions } from "@/features/merchandising/gmt-costing/gmt-costing.api"
 import type { AppConfigurationPlacement } from "@/components/app-configuration-trigger"
@@ -1537,10 +1538,9 @@ export function JobWorkspace({ apiUrl, fromQuotation }: { apiUrl: string; fromQu
       actions={
         problem ? null : (
           <>
-            <Button type="button" variant="outline" size="sm" className="rounded-xl" onClick={() => openPoSummaryDialog()}>
-              <Search className="size-3.5" />
+            <AppActionButton icon={<Search />} onClick={() => openPoSummaryDialog()}>
               PO Summary
-            </Button>
+            </AppActionButton>
           </>
         )
       }

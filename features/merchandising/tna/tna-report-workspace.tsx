@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation"
 
 import { ArrowLeft, ChevronDown, FileText, Loader2, Mail, RefreshCcw, Search } from "lucide-react"
 
+import { AppActionButton } from "@/components/app-action-button"
 import { AppReportToolbar } from "@/components/app-report-toolbar"
 import { AppCombobox, type AppComboboxLoadParams, type AppComboboxLoadResult, type AppComboboxOption } from "@/components/app-combobox"
 import { Button } from "@/components/ui/button"
@@ -708,10 +709,10 @@ export function TnaReportWorkspace({ apiUrl }: { apiUrl: string }) {
         >
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button type="button" variant="outline" size="sm" disabled={loading || records.length === 0} className="rounded-xl">
+              <AppActionButton disabled={loading || records.length === 0}>
                 More
-                <ChevronDown className="size-3.5" />
-              </Button>
+                <ChevronDown />
+              </AppActionButton>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-44">
               <DropdownMenuItem onSelect={() => void handleExportPdf()} disabled={exportingPdf}>

@@ -72,7 +72,6 @@ export function ModulePageHeader({
               <AppRefreshButton
                 triggerRefresh={onRefresh}
                 title="Refresh"
-                size="sm"
               />
             ) : null}
             {actions}
@@ -80,7 +79,6 @@ export function ModulePageHeader({
               <AppAddNewButton
                 openCreateDialog={onCreate}
                 title={createLabel ?? "New record"}
-                size="sm"
               />
             ) : null}
           </div>

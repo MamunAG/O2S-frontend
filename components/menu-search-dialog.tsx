@@ -97,6 +97,7 @@ export function MenuSearchDialog() {
   const router = useRouter()
   const [open, setOpen] = React.useState(false)
   const [query, setQuery] = React.useState("")
+  const searchInputRef = React.useRef<HTMLInputElement | null>(null)
   const [visibleModules, setVisibleModules] = React.useState<
     ModuleNavigationItem[]
   >([])
@@ -277,9 +278,15 @@ export function MenuSearchDialog() {
             setQuery("")
           }
         }}
-        className="w-[min(94vw,52rem)] overflow-hidden rounded-3xl border border-slate-200 bg-white p-0 shadow-[0_30px_80px_rgba(15,23,42,0.28)] dark:border-white/10 dark:bg-slate-950"
+        // a little wider than the shared dialog's sm:max-w-sm on desktop (2026-12-17, the user's request)
+        className="w-[min(94vw,52rem)] overflow-hidden rounded-3xl sm:max-w-lg border border-slate-200 bg-white p-0 shadow-[0_30px_80px_rgba(15,23,42,0.28)] dark:border-white/10 dark:bg-slate-950"
         title="Search menus"
         description="Search menu names and navigate directly to a page."
+        // the search box gets the focus on open, not the first button (Close)
+        onOpenAutoFocus={(event) => {
+          event.preventDefault()
+          searchInputRef.current?.focus()
+        }}
       >
         <Command className="flex size-full flex-col overflow-hidden rounded-none border-0 bg-transparent p-0">
           <div className="border-b border-slate-200 bg-slate-50/70 px-4 py-3 dark:border-white/10 dark:bg-white/5">
@@ -348,9 +355,9 @@ export function MenuSearchDialog() {
                   ? "Loading menus..."
                   : "Search by menu name, module, or page..."
               }
+              ref={searchInputRef}
               value={query}
               onValueChange={setQuery}
-              disabled={isLoadingVisibleModules}
               className="h-9 text-sm"
             />
           </div>

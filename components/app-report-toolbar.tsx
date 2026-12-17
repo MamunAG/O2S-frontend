@@ -1,9 +1,9 @@
 "use client"
 
 import type { ReactNode } from "react"
-import { FileSpreadsheet, Loader2, Printer } from "lucide-react"
+import { FileSpreadsheet, Printer } from "lucide-react"
 
-import { Button } from "@/components/ui/button"
+import { AppActionButton } from "@/components/app-action-button"
 import { cn } from "@/lib/utils"
 
 type AppReportToolbarProps = {
@@ -46,28 +46,12 @@ export function AppReportToolbar({
     >
       <div className="min-w-0 flex-1 truncate text-xs text-slate-600 dark:text-slate-300">{summary}</div>
       <div className="flex flex-wrap items-center gap-2">
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          className="rounded-xl"
-          disabled={disabled || exporting}
-          onClick={onExportExcel}
-        >
-          {exporting ? <Loader2 className="size-3.5 animate-spin" /> : <FileSpreadsheet className="size-3.5" />}
+        <AppActionButton icon={<FileSpreadsheet />} loading={exporting} disabled={disabled || exporting} onClick={onExportExcel}>
           Export Excel
-        </Button>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          className="rounded-xl"
-          disabled={disabled}
-          onClick={onPrint ?? (() => window.print())}
-        >
-          <Printer className="size-3.5" />
+        </AppActionButton>
+        <AppActionButton icon={<Printer />} disabled={disabled} onClick={onPrint ?? (() => window.print())}>
           Print
-        </Button>
+        </AppActionButton>
         {children}
       </div>
     </div>
