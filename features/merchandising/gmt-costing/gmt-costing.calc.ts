@@ -731,6 +731,7 @@ export function costingFromDto(raw: unknown): GmtCosting {
     helper: num(r.helper),
     ironMan: num(r.ironMan),
     isActive: r.isActive !== false,
+    approvalStatus: typeof r.approvalStatus === "string" ? r.approvalStatus : "DRAFT",
     lstGMTCostPerPcs: list<Raw>(r.lstGMTCostPerPcs).map((c) => ({
       clientId: newClientId(), id: text(c.id), masterId: text(c.masterId), colorGroupName: text(c.colorGroupName),
       sizeGroupName: text(c.sizeGroupName), costingPricePerPcs: num(c.costingPricePerPcs), confirmPricePerPcs: num(c.confirmPricePerPcs),

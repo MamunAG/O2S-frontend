@@ -6,7 +6,7 @@ import { useCallback, useMemo } from "react"
 import type { ColumnDef } from "@tanstack/react-table"
 
 import { APP_AUDIT_COLUMN_CLASS_NAMES, AppAuditLines, appAuditColumns } from "@/components/app-audit-columns"
-import { Copy, Eye, FileSpreadsheet, MoreHorizontal, Pencil, Plus, Trash2 } from "lucide-react"
+import { ClipboardCheck, Copy, Eye, FileSpreadsheet, MoreHorizontal, Pencil, Plus, Trash2 } from "lucide-react"
 
 import type { AppComboboxLoadParams } from "@/components/app-combobox"
 import { AppDataFilterForm, FILTER_DEBOUNCE_MS } from "@/components/app-data-filter-form"
@@ -21,6 +21,9 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
+
+import { documentStatusClassName, documentStatusLabel, isApprovalLocked } from "@/features/approvals/approvals.utils"
+import { cn } from "@/lib/utils"
 
 import { loadBuyerOptions, loadStyleOptions, type ApiContext } from "../gmt-costing.api"
 import { EMPTY_FILTERS, type AccessRules, type GmtCostingFilters, type GmtCostingListItem, type PageMeta } from "../gmt-costing.types"
@@ -45,18 +48,16 @@ const COLUMN_CLASS_NAMES: Record<string, string> = {
   fob: "h-8 w-24 py-1",
   qty: "h-8 w-28 py-1",
   status: "h-8 w-24 py-1",
-  createdBy: "h-8 w-32 py-1",
-  createdDate: "h-8 w-28 py-1",
-  updatedBy: "h-8 w-32 py-1",
-  updatedDate: "h-8 w-28 py-1",
+  approval: "h-8 w-28 py-1",
   // pinned to the right at every width, so the row menu is always in reach
-  actions: "sticky right-0 z-10 h-8 w-20 border-l border-slate-200/70 bg-white py-1 dark:border-white/10 dark:bg-slate-950",
+  actions: "sticky right-0 z-10 h-8 w-10 border-l border-slate-200/70 bg-white py-1 dark:border-white/10 dark:bg-slate-950",
 }
 
 type RowHandlers = {
   access: AccessRules
   onOpen: (mode: GmtCostingDialogMode, id: string) => void
   onSheet: (item: GmtCostingListItem) => void
+  onApproval: (item: GmtCostingListItem) => void
   onDelete: (item: GmtCostingListItem) => void
 }
 
@@ -81,7 +82,33 @@ function StatusBadge({ item, className }: { item: GmtCostingListItem; className:
   )
 }
 
-function RowActions({ item, access, onOpen, onSheet, onDelete }: RowHandlers & { item: GmtCostingListItem }) {
+const APPROVAL_FILTER_OPTIONS = [
+  { value: ALL_STATUS_VALUE, label: "All approvals" },
+  { value: "DRAFT", label: "Draft" },
+  { value: "SUBMITTED", label: "Submitted" },
+  { value: "APPROVED", label: "Approved" },
+  { value: "RETURNED", label: "Returned" },
+  { value: "REJECTED", label: "Rejected" },
+]
+
+function ApprovalBadge({ item, className, onClick }: { item: GmtCostingListItem; className: string; onClick?: () => void }) {
+  const badge = (
+    <Badge variant="outline" className={cn(className, documentStatusClassName(item.approvalStatus))}>
+      {documentStatusLabel(item.approvalStatus)}
+    </Badge>
+  )
+  if (!onClick) return badge
+  return (
+    <button type="button" onClick={onClick} title="Open the approval" className="rounded-full">
+      {badge}
+    </button>
+  )
+}
+
+function RowActions({ item, access, onOpen, onSheet, onApproval, onDelete }: RowHandlers & { item: GmtCostingListItem }) {
+  // Locked while it waits for a decision, once approved or rejected (the API refuses the update: 409).
+  const locked = isApprovalLocked(item.approvalStatus)
+  const deletable = item.approvalStatus !== "SUBMITTED" && item.approvalStatus !== "APPROVED"
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -97,7 +124,10 @@ function RowActions({ item, access, onOpen, onSheet, onDelete }: RowHandlers & {
         <DropdownMenuItem onSelect={() => onSheet(item)}>
           <FileSpreadsheet className="size-3.5" /> Costing sheet
         </DropdownMenuItem>
-        {access.canUpdate ? (
+        <DropdownMenuItem onSelect={() => onApproval(item)}>
+          <ClipboardCheck className="size-3.5" /> Approval
+        </DropdownMenuItem>
+        {access.canUpdate && !locked ? (
           <DropdownMenuItem onSelect={() => onOpen("edit", item.id)}>
             <Pencil className="size-3.5" /> Edit
           </DropdownMenuItem>
@@ -107,7 +137,7 @@ function RowActions({ item, access, onOpen, onSheet, onDelete }: RowHandlers & {
             <Copy className="size-3.5" /> Copy as new
           </DropdownMenuItem>
         ) : null}
-        {access.canDelete ? (
+        {access.canDelete && deletable ? (
           <>
             <DropdownMenuSeparator />
             <DropdownMenuItem variant="destructive" onSelect={() => onDelete(item)}>
@@ -161,6 +191,7 @@ export function ActiveGmtCostingSection({
   onLimitChange,
   onOpen,
   onSheet,
+  onApproval,
   onDelete,
 }: ActiveGmtCostingSectionProps) {
   const pageSummary = useMemo(() => {
@@ -198,7 +229,7 @@ export function ActiveGmtCostingSection({
             type="button"
             title={row.original.costName}
             className="block w-full truncate text-left text-xs font-semibold text-slate-950 hover:underline dark:text-slate-50"
-            onClick={() => onOpen(access.canUpdate ? "edit" : "view", row.original.id)}
+            onClick={() => onOpen(access.canUpdate && !isApprovalLocked(row.original.approvalStatus) ? "edit" : "view", row.original.id)}
           >
             {row.original.costName}
           </button>
@@ -227,22 +258,25 @@ export function ActiveGmtCostingSection({
         header: "Status",
         cell: ({ row }) => <StatusBadge item={row.original} className="rounded-full px-2 py-0" />,
       },
-      text("createdBy", "Created By", (item) => item.createdByName || "-"),
-      text("createdDate", "Created Date", (item) => formatDate(item.createdDate)),
-      text("updatedBy", "Updated By", (item) => item.updatedByName || "-"),
-      text("updatedDate", "Updated Date", (item) => formatDate(item.updatedDate)),
+      {
+        id: "approval",
+        header: "Approval",
+        cell: ({ row }) => (
+          <ApprovalBadge item={row.original} className="rounded-full px-2 py-0 text-[11px]" onClick={() => onApproval(row.original)} />
+        ),
+      },
       ...appAuditColumns<GmtCostingListItem>(),
       {
         id: "actions",
-        header: () => <span className="pr-4">Actions</span>,
+        header: () => <span className="sr-only">Actions</span>,
         cell: ({ row }) => (
-          <div className="pr-4 text-right">
-            <RowActions item={row.original} access={access} onOpen={onOpen} onSheet={onSheet} onDelete={onDelete} />
+          <div className="pr-1 text-right">
+            <RowActions item={row.original} access={access} onOpen={onOpen} onSheet={onSheet} onApproval={onApproval} onDelete={onDelete} />
           </div>
         ),
       },
     ]
-  }, [access, limit, onDelete, onOpen, onSheet, page])
+  }, [access, limit, onApproval, onDelete, onOpen, onSheet, page])
 
   const buyerId = filters.buyer?.value
   const loadBuyers = useCallback((p: AppComboboxLoadParams) => loadBuyerOptions(ctx, p), [ctx])
@@ -363,6 +397,15 @@ export function ActiveGmtCostingSection({
               onValueChange: (value) =>
                 onFilterChange({ ...filters, isActive: value === "true" || value === "false" ? value : "" }),
             },
+            {
+              id: "gmtFilterApproval",
+              label: "Approval",
+              kind: "select",
+              value: filters.approvalStatus || ALL_STATUS_VALUE,
+              placeholder: "All approvals",
+              options: APPROVAL_FILTER_OPTIONS,
+              onValueChange: (value) => onFilterChange({ ...filters, approvalStatus: value === ALL_STATUS_VALUE ? "" : value }),
+            },
           ]}
           debounceMs={FILTER_DEBOUNCE_MS}
           onReset={clearFilters}
@@ -377,11 +420,12 @@ export function ActiveGmtCostingSection({
                 {item.buyerName || "-"} · {item.styleNo || "-"}
               </p>
             </div>
-            <RowActions item={item} access={access} onOpen={onOpen} onSheet={onSheet} onDelete={onDelete} />
+            <RowActions item={item} access={access} onOpen={onOpen} onSheet={onSheet} onApproval={onApproval} onDelete={onDelete} />
           </div>
 
           <div className="mt-3 flex flex-wrap gap-2">
             <StatusBadge item={item} className="rounded-full px-3 py-1" />
+            <ApprovalBadge item={item} className="rounded-full px-3 py-1" onClick={() => onApproval(item)} />
             <Badge variant="outline" className="rounded-full px-3 py-1">Cost {formatDate(item.costDate)}</Badge>
             <Badge variant="outline" className="rounded-full px-3 py-1">FOB {formatNumber(Number(item.gmtTotalCostFob) || 0)}</Badge>
           </div>

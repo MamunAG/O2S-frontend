@@ -118,6 +118,7 @@ export async function fetchGmtCostings(
     buyerId?: string
     styleId?: string
     isActive?: string
+    approvalStatus?: string
     fromCostDate?: string
     toCostDate?: string
   },

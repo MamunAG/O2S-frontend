@@ -9,6 +9,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import {
   BadgeDollarSign,
   Calculator,
+  ClipboardCheck,
   Factory as CompanyIcon,
   FileText,
   Info,
@@ -36,6 +37,8 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Skeleton } from "@/components/ui/skeleton"
 import { cn } from "@/lib/utils"
+import { DocumentApprovalDialog } from "@/features/approvals/component/document-approval-dialog"
+import { documentStatusClassName, documentStatusLabel, isApprovalLocked } from "@/features/approvals/approvals.utils"
 
 import {
   createGmtCosting,
@@ -78,7 +81,7 @@ import {
   type GroupKind,
 } from "../gmt-costing.calc"
 import { useGmtCostingOrganizationSettings, useGmtCostingSettings, type OrganizationNameSetting } from "../gmt-costing.settings"
-import type { AccessRules, CostScope, GmtCosting, GmtCostingDetail, StyleInfo } from "../gmt-costing.types"
+import { GMT_COSTING_DOCUMENT_TYPE, type AccessRules, type CostScope, type GmtCosting, type GmtCostingDetail, type StyleInfo } from "../gmt-costing.types"
 import { GmtDetailsGrid } from "./gmt-details-grid"
 import { GmtFabricCostDialog } from "./gmt-fabric-cost-dialog"
 import { GmtGroupDialog } from "./gmt-group-dialog"
@@ -136,6 +139,7 @@ function asCopy(source: GmtCosting): GmtCosting {
     ...source,
     id: "",
     costName: `${source.costName} (copy)`,
+    approvalStatus: "DRAFT",
     lstDetails: source.lstDetails.map((row) => copyDetail(row)),
     lstGMTCostPerPcs: source.lstGMTCostPerPcs.map((r) => ({ ...r, clientId: newClientId(), id: "", masterId: "" })),
     lstGMTOtherCost: source.lstGMTOtherCost.map((r) => ({
@@ -187,6 +191,7 @@ export function GmtCostingFormDialog({
   onAuthFailure,
   onOpenChange,
   onSaved,
+  onApprovalChanged,
 }: {
   open: boolean
   mode: GmtCostingDialogMode
@@ -197,10 +202,15 @@ export function GmtCostingFormDialog({
   onOpenChange: (open: boolean) => void
   /** Called after a save; the caller closes the dialog. */
   onSaved: () => void
+  /** Submitted / withdrawn from the editor's Approval dialog: the list reloads its rows. */
+  onApprovalChanged?: () => void
 }) {
   const [mode, setMode] = useState<GmtCostingDialogMode>(initialMode)
-  const readOnly = mode === "view"
   const [costing, setCosting] = useState<GmtCosting>(emptyCosting)
+  // A saved costing waiting for a decision, approved or rejected is locked (the API refuses the update: 409).
+  const locked = Boolean(costing.id) && mode !== "copy" && isApprovalLocked(costing.approvalStatus)
+  const readOnly = mode === "view" || locked
+  const [approvalOpen, setApprovalOpen] = useState(false)
   const [loadingCosting, setLoading] = useState(initialMode !== "create")
   const [saving, setSaving] = useState(false)
   const [dirty, setDirty] = useState(false)
@@ -569,13 +579,38 @@ export function GmtCostingFormDialog({
                     {prices.length > 1 ? ` – ${formatNumber(Math.max(...prices.map((p) => p.price)))}` : ""} $/pcs
                   </Badge>
                 ) : null}
-                {readOnly && access.canUpdate ? (
+                {costing.id && mode !== "copy" ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="rounded-lg"
+                    onClick={() => setApprovalOpen(true)}
+                    title="Approval: status, submit for approval, history"
+                  >
+                    <ClipboardCheck className="size-3.5" />
+                    <span className={cn("rounded-full border px-1.5 text-[11px]", documentStatusClassName(costing.approvalStatus))}>
+                      {documentStatusLabel(costing.approvalStatus)}
+                    </span>
+                  </Button>
+                ) : null}
+                {readOnly && !locked && access.canUpdate ? (
                   <Button type="button" size="sm" variant="outline" className="rounded-lg" onClick={() => setMode("edit")}>
                     Edit
                   </Button>
                 ) : null}
               </div>
             </DialogHeader>
+
+            {locked ? (
+              <p className="mt-1.5 rounded-lg border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-100">
+                {costing.approvalStatus === "SUBMITTED"
+                  ? "এই কস্টিং অনুমোদনের অপেক্ষায়, তাই বদলানো যাবে না। বদলাতে হলে Approval থেকে জমা ফিরিয়ে নিন।"
+                  : costing.approvalStatus === "APPROVED"
+                    ? "এই কস্টিং অনুমোদিত, তাই বদলানো যাবে না। নতুন দাম লাগলে Copy as new দিয়ে নতুন কস্টিং করুন।"
+                    : "এই কস্টিং বাতিল (Rejected), তাই বদলানো যাবে না। Copy as new দিয়ে নতুন কস্টিং করুন।"}
+              </p>
+            ) : null}
 
             {!loading && errors.length ? (
               <div className="mt-2 max-h-28 overflow-y-auto rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs leading-5 text-red-800 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-200">
@@ -912,6 +947,25 @@ export function GmtCostingFormDialog({
             onOpenChange(false)
           }}
         />
+
+        {approvalOpen && costing.id ? (
+          <DocumentApprovalDialog
+            ctx={ctx}
+            documentType={GMT_COSTING_DOCUMENT_TYPE}
+            documentId={costing.id}
+            documentLabel={`GMT Costing · ${costing.costName}`}
+            approvalStatus={costing.approvalStatus}
+            // the saved costing is what is submitted: save the changes first
+            canSubmit={access.canUpdate && !dirty}
+            onOpenChange={setApprovalOpen}
+            onChanged={() => {
+              onApprovalChanged?.()
+              fetchGmtCosting(ctx, costing.id)
+                .then((dto) => setCosting((current) => ({ ...current, approvalStatus: costingFromDto(dto).approvalStatus })))
+                .catch((caught) => fail(caught, "Unable to reload the GMT costing."))
+            }}
+          />
+        ) : null}
       </DialogContent>
     </Dialog>
   )
