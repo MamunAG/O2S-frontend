@@ -28,7 +28,7 @@ import type { EmployeeFormValues, EmployeeSetupOptions } from "../employee.types
 import { EmployeeExtendedProfileSections } from "./employee-extended-profile-sections"
 import { AppDatePicker } from "@/components/app-date-picker"
 
-type FactoryOption = AppComboboxOption
+type CompanyOption = AppComboboxOption
 type DesignationOption = AppComboboxOption
 type DepartmentOption = AppComboboxOption
 type GenderOption = AppComboboxOption
@@ -43,11 +43,11 @@ type EmployeeFormDialogProps = {
   values: EmployeeFormValues
   onValuesChange: (values: EmployeeFormValues) => void
   setupOptions: EmployeeSetupOptions
-  /** The employee's factory: picked when creating (the top bar's factory first), shown read-only when editing. */
-  factory: FactoryOption | null
-  onFactoryChange: (factory: FactoryOption | null) => void
-  /** The signed-in user's factories in the organization (their factory permissions). */
-  loadFactoryOptions: (params: AppComboboxLoadParams) => Promise<AppComboboxLoadResult<FactoryOption>>
+  /** The employee's company: picked when creating (the top bar's company first), shown read-only when editing. */
+  company: CompanyOption | null
+  onCompanyChange: (company: CompanyOption | null) => void
+  /** The signed-in user's companies in the organization (their company permissions). */
+  loadCompanyOptions: (params: AppComboboxLoadParams) => Promise<AppComboboxLoadResult<CompanyOption>>
   designation: DesignationOption | null
   onDesignationChange: (designation: DesignationOption | null) => void
   loadDesignationOptions: (params: AppComboboxLoadParams) => Promise<AppComboboxLoadResult<DesignationOption>>
@@ -91,9 +91,9 @@ export function EmployeeFormDialog({
   values: draft,
   onValuesChange,
   setupOptions,
-  factory: selectedFactory,
-  onFactoryChange,
-  loadFactoryOptions,
+  company: selectedCompany,
+  onCompanyChange,
+  loadCompanyOptions,
   designation: selectedDesignation,
   onDesignationChange,
   loadDesignationOptions,
@@ -106,7 +106,7 @@ export function EmployeeFormDialog({
   onImageUpload,
   onSubmit,
 }: EmployeeFormDialogProps) {
-  const [factoryComboboxOpen, setFactoryComboboxOpen] = useState(false)
+  const [companyComboboxOpen, setCompanyComboboxOpen] = useState(false)
   const [designationComboboxOpen, setDesignationComboboxOpen] = useState(false)
   const [departmentComboboxOpen, setDepartmentComboboxOpen] = useState(false)
   const [genderComboboxOpen, setGenderComboboxOpen] = useState(false)
@@ -209,47 +209,47 @@ export function EmployeeFormDialog({
               <div className="grid gap-4 md:grid-cols-2">
                 <div className="min-w-0 space-y-0.5">
                   <div className="flex items-center gap-1">
-                    <label htmlFor="employee-factory" className="text-sm font-medium">
-                      Factory <span className="text-destructive">*</span>
+                    <label htmlFor="employee-company" className="text-sm font-medium">
+                      Company <span className="text-destructive">*</span>
                     </label>
-                    <AppListPageLink href="/app-config/core/factory" label="factory" />
+                    <AppListPageLink href="/app-config/core/company" label="company" />
                   </div>
                   {mode === "create" ? (
                     <AppCombobox
-                      open={factoryComboboxOpen}
-                      onOpenChange={setFactoryComboboxOpen}
-                      value={selectedFactory}
-                      onValueChange={(factory) => {
-                        onFactoryChange(factory)
-                        update("factoryId", factory?.value ?? "")
-                        setFactoryComboboxOpen(false)
+                      open={companyComboboxOpen}
+                      onOpenChange={setCompanyComboboxOpen}
+                      value={selectedCompany}
+                      onValueChange={(company) => {
+                        onCompanyChange(company)
+                        update("companyId", company?.value ?? "")
+                        setCompanyComboboxOpen(false)
                       }}
-                      loadItems={loadFactoryOptions}
+                      loadItems={loadCompanyOptions}
                       initialLimit={50}
                       searchLimit={50}
-                      inputProps={{ id: "employee-factory" }}
-                      placeholder="Search factory"
-                      loadingMessage="Loading your factories..."
-                      emptyMessage="No factory of yours matches your search."
-                      showClear={Boolean(draft.factoryId)}
+                      inputProps={{ id: "employee-company" }}
+                      placeholder="Search company"
+                      loadingMessage="Loading your companies..."
+                      emptyMessage="No company of yours matches your search."
+                      showClear={Boolean(draft.companyId)}
                       disabled={loading || submitting}
                     />
                   ) : (
                     <Input
-                      id="employee-factory"
-                      value={selectedFactory?.label ?? ""}
+                      id="employee-company"
+                      value={selectedCompany?.label ?? ""}
                       readOnly
-                      placeholder="No factory"
+                      placeholder="No company"
                       className="bg-slate-100 dark:bg-white/[0.04]"
                     />
                   )}
                   {mode === "edit" ? (
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400">An employee stays in their factory.</p>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400">An employee stays in their company.</p>
                   ) : null}
                 </div>
 
                 <div className="min-w-0 space-y-0.5">
-                  {/* a block row as Factory's, so the two inputs line up */}
+                  {/* a block row as Company's, so the two inputs line up */}
                   <div className="flex items-center gap-1">
                     <FieldLabel required>Employee code</FieldLabel>
                   </div>

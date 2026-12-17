@@ -12,9 +12,9 @@ const LAST_ANSWER_KEY = "o2s_last_server_answer_at"
 export type PendingRequest = {
   id: number
   path: string
-  /** What the user is waiting for, in their words ("Loading your factories"). */
+  /** What the user is waiting for, in their words ("Loading your companies"). */
   label: string
-  /** True for the requests that build the workspace (session, organizations, factories, menus). */
+  /** True for the requests that build the workspace (session, organizations, companies, menus). */
   isStartup: boolean
   startedAt: number
   /** The server had not answered for a long time (or never in this browser) when this request started. */
@@ -29,7 +29,7 @@ const STEPS: { match: RegExp; label: string; isStartup: boolean }[] = [
   { match: /\/account\/login/, label: "Signing you in", isStartup: true },
   { match: /\/account\/organizations(\?|$)/, label: "Loading your organizations", isStartup: true },
   { match: /\/account\/switch-organization/, label: "Opening your organization", isStartup: true },
-  { match: /\/user-factory-permission\/mine/, label: "Loading your factories", isStartup: true },
+  { match: /\/user-company-permission\/mine/, label: "Loading your companies", isStartup: true },
   { match: /\/user-menu-permission\/current/, label: "Loading your modules and menus", isStartup: true },
   { match: /\/notifications/, label: "Loading notifications", isStartup: false },
 ]

@@ -36,9 +36,9 @@ export function WorkflowAssignmentEntryForm({
     <HrMasterDataDialog
       form={form}
       label="workflow assignment"
-      description="কর্মীর জন্য দেওয়া অ্যাসাইনমেন্ট সবার আগে খাটে, তারপর পদবি, সেকশন, বিভাগ, ফ্যাক্টরি, শেষে পুরো প্রতিষ্ঠান।"
+      description="কর্মীর জন্য দেওয়া অ্যাসাইনমেন্ট সবার আগে খাটে, তারপর পদবি, সেকশন, বিভাগ, কোম্পানি, শেষে পুরো প্রতিষ্ঠান।"
       codePlaceholder="WF-ASG-001"
-      namePlaceholder="Factory workflow"
+      namePlaceholder="Company workflow"
     >
       <ConfigField label="Target type *">
         <AppSelect

@@ -608,7 +608,7 @@ export function ShipmentWorkspace({ apiUrl }: { apiUrl: string }) {
       ? {
           title: loadedAccess.error ? "Unable to load access" : "Access denied",
           description:
-            loadedAccess.error || "You do not have permission to view the Shipment menu for the selected organization and factory.",
+            loadedAccess.error || "You do not have permission to view the Shipment menu for the selected organization and company.",
           actionLabel: "Retry",
         }
       : error
@@ -624,7 +624,7 @@ export function ShipmentWorkspace({ apiUrl }: { apiUrl: string }) {
     <ModulePageHeader
       eyebrow="Merchandising orders"
       title="Shipments"
-      description="টপ বারের ফ্যাক্টরি থেকে বায়ারের মাল পাঠানোর পরিকল্পনা ও বুকিং: কোন PO-র কোন কালার / সাইজ কত পিস, কোন ফরওয়ার্ডার, কোন ভেসেল, ETD / ETA, আর কবে ফ্যাক্টরি ছেড়েছে ও পৌঁছেছে। Shipped / Arrived শিপমেন্ট Order Status-এ Shipped হিসেবে গোনা হয়।"
+      description="টপ বারের কোম্পানি থেকে বায়ারের মাল পাঠানোর পরিকল্পনা ও বুকিং: কোন PO-র কোন কালার / সাইজ কত পিস, কোন ফরওয়ার্ডার, কোন ভেসেল, ETD / ETA, আর কবে কোম্পানি ছেড়েছে ও পৌঁছেছে। Shipped / Arrived শিপমেন্ট Order Status-এ Shipped হিসেবে গোনা হয়।"
       badges={
         problem
           ? []

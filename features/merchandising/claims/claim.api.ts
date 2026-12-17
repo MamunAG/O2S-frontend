@@ -1,6 +1,6 @@
 // O2S calls of the Claims screen: O2S routes (/api/v1/{organizationId}/merchandising/claim/...) through GMT costing's
 // `request`, so lib/o2s passes them through and only turns the answer into { success, message, data } (a page into
-// { items, meta }). Organization-wide (not factory-based).
+// { items, meta }). Organization-wide (not company-based).
 
 import { request, type ApiContext, type LoadParams, type Page, type Query } from "@/features/merchandising/gmt-costing/gmt-costing.api"
 
@@ -52,13 +52,13 @@ export const agreeClaim = (ctx: ApiContext, id: string, body: ClaimDecisionBody)
 export const rejectClaim = (ctx: ApiContext, id: string, body: ClaimDecisionBody) =>
   request<ClaimRecord>(ctx, at(id, "/reject"), { method: "PUT", body, fallback: "Unable to reject the claim." })
 
-export const setClaimFactoryShare = (ctx: ApiContext, id: string, body: ClaimDecisionBody) =>
-  request<ClaimRecord>(ctx, at(id, "/factory-share"), { method: "PUT", body, fallback: "Unable to change the factory's share." })
+export const setClaimCompanyShare = (ctx: ApiContext, id: string, body: ClaimDecisionBody) =>
+  request<ClaimRecord>(ctx, at(id, "/company-share"), { method: "PUT", body, fallback: "Unable to change the company's share." })
 
 export const reopenClaim = (ctx: ApiContext, id: string) =>
   request<ClaimRecord>(ctx, at(id, "/reopen"), { method: "PUT", fallback: "Unable to reopen the claim." })
 
-/** The recoveries from the factory; each answers the claim as it now is. */
+/** The recoveries from the company; each answers the claim as it now is. */
 export const addClaimRecovery = (ctx: ApiContext, id: string, body: ClaimRecoveryBody) =>
   request<ClaimRecord>(ctx, at(id, "/recoveries"), { method: "POST", body, fallback: "Unable to save the recovery." })
 

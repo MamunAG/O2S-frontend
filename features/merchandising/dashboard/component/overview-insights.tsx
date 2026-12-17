@@ -324,14 +324,14 @@ const PROFIT_COLUMNS: AppGridColumn[] = [
   { id: "buyer", width: 104 },
   { id: "qty", width: 72 },
   { id: "buyerValue", width: 92 },
-  { id: "factoryValue", width: 92 },
+  { id: "companyValue", width: 92 },
   { id: "profit", width: 88 },
   { id: "margin", width: 60 },
 ]
 
 /**
- * Buyer profit (buyer FOB - factory FOB on the order placement lines): a currency at a time (values are never
- * converted), a bar per buyer and the same rows as a table, with the currency's totals and what has no factory price.
+ * Buyer profit (buyer FOB - company FOB on the order placement lines): a currency at a time (values are never
+ * converted), a bar per buyer and the same rows as a table, with the currency's totals and what has no company price.
  */
 export function BuyerProfitCard({
   state,
@@ -357,7 +357,7 @@ export function BuyerProfitCard({
   return (
     <ChartCard
       title="Buyer profit"
-      note="অর্ডার প্লেসমেন্ট অনুযায়ী (বায়ার FOB − ফ্যাক্টরি FOB) × প্লেস করা পিস; সবচেয়ে বেশি প্রফিট আগে।"
+      note="অর্ডার প্লেসমেন্ট অনুযায়ী (বায়ার FOB − কোম্পানি FOB) × প্লেস করা পিস; সবচেয়ে বেশি প্রফিট আগে।"
       action={
         totals.length > 1 ? (
           <div
@@ -388,7 +388,7 @@ export function BuyerProfitCard({
       <SectionBody state={state} onRetry={onRetry} skeleton="h-80">
         {() =>
           !total ? (
-            <EmptyChart text="No order placement with a factory FOB in these filters, so no profit can be worked out yet." />
+            <EmptyChart text="No order placement with a company FOB in these filters, so no profit can be worked out yet." />
           ) : (
             <>
               <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -398,8 +398,8 @@ export function BuyerProfitCard({
                     value: formatMoney(total.buyerValue),
                   },
                   {
-                    label: "Factory value",
-                    value: formatMoney(total.factoryValue),
+                    label: "Company value",
+                    value: formatMoney(total.companyValue),
                   },
                   {
                     label: "Profit",
@@ -437,7 +437,7 @@ export function BuyerProfitCard({
               {total.unpricedQty > 0 ? (
                 <p className="flex items-center gap-1 text-[11px] text-amber-800 dark:text-amber-200">
                   <AlertTriangle className="size-3.5 shrink-0" aria-hidden />
-                  {formatQty(total.unpricedQty)} placed pcs have no factory FOB
+                  {formatQty(total.unpricedQty)} placed pcs have no company FOB
                   yet and are left out.
                 </p>
               ) : null}
@@ -526,10 +526,10 @@ export function BuyerProfitCard({
                         Buyer value
                       </AppGridTh>
                       <AppGridTh
-                        column="factoryValue"
+                        column="companyValue"
                         className={cn(TH_CLASS, "text-right")}
                       >
-                        Factory value
+                        Company value
                       </AppGridTh>
                       <AppGridTh
                         column="profit"
@@ -566,7 +566,7 @@ export function BuyerProfitCard({
                           {formatMoney(r.buyerValue)}
                         </td>
                         <td className={cn(TD_CLASS, "text-right")}>
-                          {formatMoney(r.factoryValue)}
+                          {formatMoney(r.companyValue)}
                         </td>
                         <td
                           className={cn(
@@ -810,7 +810,7 @@ export function LatestRecords({
                   <RecentLine
                     key={job.jobId}
                     title={`${job.jobNo || "-"} · ${formatQty(job.quantity)} pcs`}
-                    sub={[job.buyerName, job.styleNos, job.factoryName]
+                    sub={[job.buyerName, job.styleNos, job.companyName]
                       .filter(Boolean)
                       .join(" · ")}
                     day={job.createdDate}

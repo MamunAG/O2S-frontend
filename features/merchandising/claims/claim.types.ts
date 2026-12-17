@@ -1,6 +1,6 @@
 // Claims & discounts (backlog M-18): a buyer's claim, chargeback or discount, as the O2S routes under /merchandising/claim
 // answer and take them (ClaimDto, ClaimRecoveryDto, ClaimDecisionDto). OPEN -> agreed (an amount accepted, part of it on the
-// factory) or rejected; the buyer settles an agreed claim by a deduction on a Buyer Receipt line, the factory's share is
+// company) or rejected; the buyer settles an agreed claim by a deduction on a Buyer Receipt line, the company's share is
 // recovered from the supplier. Days come as "yyyy-MM-dd".
 
 import type { AppComboboxOption } from "@/components/app-combobox"
@@ -78,7 +78,7 @@ export type ClaimRecord = {
   fileName?: string | null
   status?: string | null
   agreedAmount: number
-  factoryShareAmount: number
+  companyShareAmount: number
   decidedDate?: string | null
   decidedByName?: string | null
   decisionNote?: string | null
@@ -145,7 +145,7 @@ export type ClaimFormInfo = {
   currencyCode: string
   claimedAmount: number
   agreedAmount: number
-  factoryShareAmount: number
+  companyShareAmount: number
   supplierId: string
   supplierName: string
   decidedDate: string
@@ -204,7 +204,7 @@ export const recordToFormInfo = (record: ClaimRecord): ClaimFormInfo => ({
   currencyCode: record.currencyCode ?? "",
   claimedAmount: record.claimedAmount ?? 0,
   agreedAmount: record.agreedAmount ?? 0,
-  factoryShareAmount: record.factoryShareAmount ?? 0,
+  companyShareAmount: record.companyShareAmount ?? 0,
   supplierId: record.supplierId ?? "",
   supplierName: record.supplierName ?? "",
   decidedDate: dayOf(record.decidedDate),
@@ -263,10 +263,10 @@ export const claimLabel = (record?: Pick<ClaimRecord, "claimNo" | "buyerName"> |
 /** A link picker row: an invoice also names its shipment (filled in with it). */
 export type ClaimLinkOption = { id: string; name: string; description?: string | null; shipmentId?: string | null; shipmentNo?: string | null }
 
-/** The agree / reject / factory-share step's body. */
+/** The agree / reject / company-share step's body. */
 export type ClaimDecisionBody = {
   agreedAmount?: number | null
-  factoryShareAmount?: number | null
+  companyShareAmount?: number | null
   supplierId?: string | null
   date?: string | null
   note?: string | null

@@ -21,9 +21,9 @@ export function ReportPreviewSection({
   totalPages,
   limit,
   filters,
-  factoryFilter,
+  companyFilter,
   employeeFilter,
-  loadFactories,
+  loadCompanies,
   loadEmployees,
   onFilterChange,
   onPageChange,
@@ -35,12 +35,12 @@ export function ReportPreviewSection({
   totalPages: number
   limit: number
   filters: ReportFilters
-  factoryFilter: AppComboboxOption | null
+  companyFilter: AppComboboxOption | null
   employeeFilter: AppComboboxOption | null
-  loadFactories: Loader
+  loadCompanies: Loader
   loadEmployees: Loader
-  /** A changed filter; `factory` / `employee` only when that combobox changed. */
-  onFilterChange: (next: ReportFilters, picked?: { factory?: AppComboboxOption | null; employee?: AppComboboxOption | null }) => void
+  /** A changed filter; `company` / `employee` only when that combobox changed. */
+  onFilterChange: (next: ReportFilters, picked?: { company?: AppComboboxOption | null; employee?: AppComboboxOption | null }) => void
   onPageChange: (page: number) => void
   onLimitChange: (size: number) => void
 }) {
@@ -91,15 +91,15 @@ export function ReportPreviewSection({
       ),
     },
     {
-      id: "report-factory",
-      label: "Factory",
+      id: "report-company",
+      label: "Company",
       kind: "custom",
       control: (
         <AppCombobox
-          value={factoryFilter}
-          onValueChange={(factory) => onFilterChange({ ...filters, factoryId: factory?.value ?? "" }, { factory })}
-          loadItems={loadFactories}
-          placeholder="All factories"
+          value={companyFilter}
+          onValueChange={(company) => onFilterChange({ ...filters, companyId: company?.value ?? "" }, { company })}
+          loadItems={loadCompanies}
+          placeholder="All companies"
           showClear
           inputClassName="h-7 text-xs"
         />
@@ -138,7 +138,7 @@ export function ReportPreviewSection({
       columns={columns}
       getRowId={(row) => row.__rowId}
       filterFields={filterFields}
-      onReset={() => onFilterChange(EMPTY_REPORT_FILTERS, { factory: null, employee: null })}
+      onReset={() => onFilterChange(EMPTY_REPORT_FILTERS, { company: null, employee: null })}
       page={page}
       totalPages={totalPages}
       pageSize={limit}

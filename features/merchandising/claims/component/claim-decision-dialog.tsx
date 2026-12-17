@@ -19,7 +19,7 @@ import type { ClaimOptionLoader } from "./claim-filters"
 const CANCEL_BUTTON_CLASS = "h-9 min-w-24 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed sm:w-24"
 const MAIN_BUTTON_CLASS = "h-9 min-w-28 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed sm:w-24"
 
-export type ClaimDecisionMode = "agree" | "reject" | "factoryShare"
+export type ClaimDecisionMode = "agree" | "reject" | "companyShare"
 
 /** The claim a decision is taken on, as stored. */
 export type ClaimDecisionTarget = {
@@ -29,14 +29,14 @@ export type ClaimDecisionTarget = {
   currencyCode: string
   claimedAmount: number
   agreedAmount: number
-  factoryShareAmount: number
+  companyShareAmount: number
   recoveredAmount: number
   supplier: AppComboboxOption | null
 }
 
 export type ClaimDecisionValues = {
   agreedAmount: string
-  factoryShareAmount: string
+  companyShareAmount: string
   supplier: AppComboboxOption | null
   date: string
   note: string
@@ -45,7 +45,7 @@ export type ClaimDecisionValues = {
 export function decisionValuesFor(mode: ClaimDecisionMode, target: ClaimDecisionTarget): ClaimDecisionValues {
   return {
     agreedAmount: String(mode === "agree" ? target.claimedAmount : target.agreedAmount || ""),
-    factoryShareAmount: target.factoryShareAmount ? String(target.factoryShareAmount) : "",
+    companyShareAmount: target.companyShareAmount ? String(target.companyShareAmount) : "",
     supplier: target.supplier,
     date: todayValue(),
     note: "",
@@ -55,7 +55,7 @@ export function decisionValuesFor(mode: ClaimDecisionMode, target: ClaimDecision
 /** The checks the API makes that the dialog can make first. */
 export function decisionErrors(mode: ClaimDecisionMode, target: ClaimDecisionTarget, values: ClaimDecisionValues) {
   const errors: string[] = []
-  if (mode !== "factoryShare") {
+  if (mode !== "companyShare") {
     if (!values.date) errors.push("The date is required.")
     else if (values.date > todayValue()) errors.push("The date cannot be in the future.")
     else if (values.date < target.claimDate) errors.push("The date cannot be before the claim date.")
@@ -69,22 +69,22 @@ export function decisionErrors(mode: ClaimDecisionMode, target: ClaimDecisionTar
     if (agreed == null || Number.isNaN(agreed) || agreed <= 0) errors.push("The agreed amount must be more than 0.")
     else if (agreed > target.claimedAmount) errors.push("The agreed amount cannot be more than the claimed amount.")
   }
-  const share = amountOf(values.factoryShareAmount) ?? 0
-  if (Number.isNaN(share) || share < 0) errors.push("The factory's share cannot be below 0.")
+  const share = amountOf(values.companyShareAmount) ?? 0
+  if (Number.isNaN(share) || share < 0) errors.push("The company's share cannot be below 0.")
   else {
-    if (agreed != null && !Number.isNaN(agreed) && share > agreed) errors.push("The factory's share cannot be more than the agreed amount.")
-    if (share > 0 && !values.supplier) errors.push("Pick the factory that pays the share.")
-    if (mode === "factoryShare" && share < target.recoveredAmount) errors.push("The factory's share cannot be below what was already recovered.")
+    if (agreed != null && !Number.isNaN(agreed) && share > agreed) errors.push("The company's share cannot be more than the agreed amount.")
+    if (share > 0 && !values.supplier) errors.push("Pick the company that pays the share.")
+    if (mode === "companyShare" && share < target.recoveredAmount) errors.push("The company's share cannot be below what was already recovered.")
   }
   return errors
 }
 
 export function decisionBody(mode: ClaimDecisionMode, values: ClaimDecisionValues): ClaimDecisionBody {
   if (mode === "reject") return { date: values.date || null, note: values.note.trim() || null }
-  const share = amountOf(values.factoryShareAmount) ?? 0
+  const share = amountOf(values.companyShareAmount) ?? 0
   return {
     agreedAmount: mode === "agree" ? amountOf(values.agreedAmount) : undefined,
-    factoryShareAmount: share,
+    companyShareAmount: share,
     supplierId: values.supplier?.value ?? null,
     date: mode === "agree" ? values.date || null : undefined,
     note: mode === "agree" ? values.note.trim() || null : undefined,
@@ -94,17 +94,17 @@ export function decisionBody(mode: ClaimDecisionMode, values: ClaimDecisionValue
 const TITLES: Record<ClaimDecisionMode, string> = {
   agree: "Agree",
   reject: "Reject",
-  factoryShare: "Factory share of",
+  companyShare: "Company share of",
 }
 
 const DESCRIPTIONS: Record<ClaimDecisionMode, string> = {
   agree:
-    "বায়ারের সাথে যে পরিমাণে মীমাংসা হয়েছে তা লিখুন (দাবির বেশি নয়)। এর কতটা ফ্যাক্টরি বহন করবে তা Factory Share-এ দিন; পরে ফ্যাক্টরি থেকে আদায় (Recovery) লেখা যাবে। বায়ার এটি Buyer Receipt-এর deduction দিয়ে কেটে নেবে।",
+    "বায়ারের সাথে যে পরিমাণে মীমাংসা হয়েছে তা লিখুন (দাবির বেশি নয়)। এর কতটা কোম্পানি বহন করবে তা Company Share-এ দিন; পরে কোম্পানি থেকে আদায় (Recovery) লেখা যাবে। বায়ার এটি Buyer Receipt-এর deduction দিয়ে কেটে নেবে।",
   reject: "দাবিটি বাতিল (Rejected) হবে; কারণ লিখুন। পরে দরকার হলে Reopen করে আবার Open করা যাবে।",
-  factoryShare: "মীমাংসিত পরিমাণের কতটা ফ্যাক্টরি বহন করবে তা বদলান; যতটা আদায় হয়েছে তার কম করা যাবে না, আর কিছু আদায় হলে ফ্যাক্টরি বদলানো যাবে না।",
+  companyShare: "মীমাংসিত পরিমাণের কতটা কোম্পানি বহন করবে তা বদলান; যতটা আদায় হয়েছে তার কম করা যাবে না, আর কিছু আদায় হলে কোম্পানি বদলানো যাবে না।",
 }
 
-/** Agrees or rejects an open claim, or changes the factory's share of an agreed one. */
+/** Agrees or rejects an open claim, or changes the company's share of an agreed one. */
 export function ClaimDecisionDialog({
   mode,
   target,
@@ -128,7 +128,7 @@ export function ClaimDecisionDialog({
 }) {
   const open = mode != null && target != null
   const update = <K extends keyof ClaimDecisionValues>(key: K, value: ClaimDecisionValues[K]) => onValuesChange({ ...values, [key]: value })
-  const supplierFixed = mode === "factoryShare" && (target?.recoveredAmount ?? 0) > 0
+  const supplierFixed = mode === "companyShare" && (target?.recoveredAmount ?? 0) > 0
   const currency = target?.currencyCode ?? ""
 
   return (
@@ -159,7 +159,7 @@ export function ClaimDecisionDialog({
             {target ? (
               <p className="text-xs text-slate-600 sm:col-span-2 dark:text-slate-300">
                 Claimed {moneyIn(currency, target.claimedAmount)}
-                {mode === "factoryShare" ? ` · Agreed ${moneyIn(currency, target.agreedAmount)} · Recovered ${moneyIn(currency, target.recoveredAmount)}` : ""}
+                {mode === "companyShare" ? ` · Agreed ${moneyIn(currency, target.agreedAmount)} · Recovered ${moneyIn(currency, target.recoveredAmount)}` : ""}
               </p>
             ) : null}
             {mode === "agree" ? (
@@ -173,7 +173,7 @@ export function ClaimDecisionDialog({
                 />
               </div>
             ) : null}
-            {mode !== "factoryShare" ? (
+            {mode !== "companyShare" ? (
               <div className={FIELD_CLASS}>
                 <FieldLabel required>{mode === "agree" ? "Agreed On" : "Rejected On"}</FieldLabel>
                 <AppDatePicker value={values.date} required max={todayValue()} min={target?.claimDate} onValueChange={(value) => update("date", value)} className={FIELD_INPUT_CLASS} />
@@ -183,7 +183,7 @@ export function ClaimDecisionDialog({
               <>
                 <div className={FIELD_CLASS}>
                   <div className="flex items-center gap-1">
-                    <FieldLabel>Factory</FieldLabel>
+                    <FieldLabel>Company</FieldLabel>
                     <AppListPageLink href="/app-config/data/suppliers" label="supplier" className={LINK_CLASS} />
                   </div>
                   {supplierFixed ? (
@@ -195,25 +195,25 @@ export function ClaimDecisionDialog({
                       loadItems={supplierLoader}
                       initialLimit={20}
                       searchLimit={20}
-                      placeholder="The factory responsible"
+                      placeholder="The company responsible"
                       showClear={Boolean(values.supplier)}
                       inputClassName={FIELD_INPUT_CLASS}
                     />
                   )}
                 </div>
                 <div className={FIELD_CLASS}>
-                  <FieldLabel>Factory Share</FieldLabel>
+                  <FieldLabel>Company Share</FieldLabel>
                   <Input
-                    value={values.factoryShareAmount}
+                    value={values.companyShareAmount}
                     inputMode="decimal"
                     placeholder="0"
-                    onChange={(event) => update("factoryShareAmount", event.target.value)}
+                    onChange={(event) => update("companyShareAmount", event.target.value)}
                     className={cn(FIELD_INPUT_CLASS, "text-right")}
                   />
                 </div>
               </>
             ) : null}
-            {mode !== "factoryShare" ? (
+            {mode !== "companyShare" ? (
               <div className={cn(FIELD_CLASS, "sm:col-span-2")}>
                 <FieldLabel required={mode === "reject"}>{mode === "reject" ? "Reason" : "Note"}</FieldLabel>
                 <Textarea value={values.note} rows={3} maxLength={500} onChange={(event) => update("note", event.target.value)} className="min-h-16 text-xs" />

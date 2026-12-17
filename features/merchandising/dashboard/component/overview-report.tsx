@@ -21,7 +21,7 @@ function periodOf(from?: string | null, to?: string | null) {
 }
 
 /**
- * The dashboard's first tab: tiles, charts and lists (filters factory, buyer, team, season and the delivery period).
+ * The dashboard's first tab: tiles, charts and lists (filters company, buyer, team, season and the delivery period).
  * Every card loads from its own call (GET /summary/{section}), so each shows as soon as it is ready.
  */
 export function OverviewReport({
@@ -40,7 +40,7 @@ export function OverviewReport({
 }) {
   const query = useMemo(
     () => ({
-      factoryId: filters.factoryId,
+      companyId: filters.companyId,
       buyerId: filters.buyerId,
       merchandiserTeamId: filters.merchandiserTeamId,
       seasonId: filters.seasonId,
@@ -49,7 +49,7 @@ export function OverviewReport({
     }),
     [
       filters.buyerId,
-      filters.factoryId,
+      filters.companyId,
       filters.fromDeliveryDate,
       filters.merchandiserTeamId,
       filters.seasonId,
@@ -89,7 +89,7 @@ export function OverviewReport({
           fields={[
             "period",
             "deliveryDates",
-            "factoryId",
+            "companyId",
             "buyerId",
             "merchandiserTeamId",
             "seasonId",

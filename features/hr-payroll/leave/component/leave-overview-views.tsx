@@ -218,7 +218,7 @@ export function LeaveConfigurationView() {
   return (
     <div className="space-y-3">
       <p className="rounded-xl border bg-slate-50/70 px-3 py-2 text-xs text-slate-600 dark:bg-white/[0.03] dark:text-slate-300">
-        ওয়ার্কফ্লো খোঁজার ক্রম: কর্মী &gt; পদবি &gt; সেকশন &gt; বিভাগ &gt; ফ্যাক্টরি &gt; প্রতিষ্ঠান।
+        ওয়ার্কফ্লো খোঁজার ক্রম: কর্মী &gt; পদবি &gt; সেকশন &gt; বিভাগ &gt; কোম্পানি &gt; প্রতিষ্ঠান।
       </p>
       <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
         {CONFIGURATION_LINKS.map((item) => (

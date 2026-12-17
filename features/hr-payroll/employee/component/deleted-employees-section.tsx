@@ -23,7 +23,7 @@ import {
   type EmployeeRecord,
   type PaginationMeta,
 } from "../employee.types"
-import { employeeDepartmentLabel, employeeDesignationLabel, employeeFactoryLabel } from "./active-employees-section"
+import { employeeDepartmentLabel, employeeDesignationLabel, employeeCompanyLabel } from "./active-employees-section"
 import { EmployeeFilters, type EmployeeOptionLoader } from "./employee-filters"
 
 export type DeletedEmployeeActionMode = "restore" | "permanent"
@@ -131,7 +131,7 @@ export function DeletedEmployeesSection({
       header: "Assignment",
       cell: ({ row }) => (
         <div>
-          <p className="truncate text-xs font-medium text-slate-700 dark:text-slate-200">{employeeFactoryLabel(row.original)}</p>
+          <p className="truncate text-xs font-medium text-slate-700 dark:text-slate-200">{employeeCompanyLabel(row.original)}</p>
           <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">{employeeDesignationLabel(row.original)}</p>
         </div>
       ),

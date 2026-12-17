@@ -326,7 +326,7 @@ export function QualityInspectionFormDialog({
       ? `${typeLabel} inspection ${info?.inspectionNo ?? ""}`
       : `Edit ${typeLabel.toLowerCase()} inspection ${info?.inspectionNo ?? ""}`
   const description = !isEdit
-    ? "ইন্সপেকশনের তথ্য লিখুন: টাইপ (Inline / Mid-line / Final), তারিখ, বায়ার, স্টাইল ও জব (টপ বারে বাছা ফ্যাক্টরির), ইন্সপেক্টর, লট ও স্যাম্পল সাইজ, AQL-এর accept সংখ্যা এবং পাওয়া ডিফেক্টগুলো। Final ইন্সপেকশনে শিপমেন্ট বাছলে শিপমেন্টে ফলাফল দেখা যাবে। সেভ করার পর Complete করুন।"
+    ? "ইন্সপেকশনের তথ্য লিখুন: টাইপ (Inline / Mid-line / Final), তারিখ, বায়ার, স্টাইল ও জব (টপ বারে বাছা কোম্পানির), ইন্সপেক্টর, লট ও স্যাম্পল সাইজ, AQL-এর accept সংখ্যা এবং পাওয়া ডিফেক্টগুলো। Final ইন্সপেকশনে শিপমেন্ট বাছলে শিপমেন্টে ফলাফল দেখা যাবে। সেভ করার পর Complete করুন।"
     : readOnly
       ? info?.status === "COMPLETED"
         ? "ইন্সপেকশনটি সম্পন্ন (Completed), তাই বদলানো যাবে না; বদলাতে হলে আগে Reopen করে Draft করুন।"
@@ -432,7 +432,7 @@ export function QualityInspectionFormDialog({
         </CardHeader>
         <CardContent className="grid max-w-full min-w-0 gap-x-3 gap-y-1.5 px-3 pb-2 sm:grid-cols-2 sm:px-4 xl:grid-cols-4">
           {isEdit ? <ReadOnlyField label="Inspection No" value={info?.inspectionNo ?? ""} /> : null}
-          {isEdit ? <ReadOnlyField label="Factory" value={info?.factoryName || "-"} /> : null}
+          {isEdit ? <ReadOnlyField label="Company" value={info?.companyName || "-"} /> : null}
           <div className={FIELD_CLASS}>
             <FieldLabel required>Type</FieldLabel>
             {readOnly ? (
@@ -484,7 +484,7 @@ export function QualityInspectionFormDialog({
             value: values.job,
             onChange: setJob,
             loadItems: jobLoader,
-            placeholder: values.style ? "This factory's jobs of the style" : "Pick the style first",
+            placeholder: values.style ? "This company's jobs of the style" : "Pick the style first",
             required: true,
           })}
           {lookupField({

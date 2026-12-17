@@ -25,7 +25,7 @@ import { DashboardFilters } from "./dashboard-filters"
 import { CELL_CLASS, FigureTile, pageSummaryOf, ReportFrame, rightHeader, TwoLines, useReportExport, useReportQuery, type ReportProps } from "./report-common"
 
 const KEYS: Array<keyof DashboardFilterValues> = [
-  "factoryId",
+  "companyId",
   "buyerId",
   "merchandiserTeamId",
   "seasonId",
@@ -66,8 +66,8 @@ const COLUMNS: ColumnDef<ShipmentPendingRow>[] = [
   },
   {
     id: "buyer",
-    header: "Buyer / Factory",
-    cell: ({ row }) => <TwoLines top={row.original.buyerName || "-"} bottom={[row.original.factoryName, row.original.seasonNames].filter(Boolean).join(" · ") || "-"} />,
+    header: "Buyer / Company",
+    cell: ({ row }) => <TwoLines top={row.original.buyerName || "-"} bottom={[row.original.companyName, row.original.seasonNames].filter(Boolean).join(" · ") || "-"} />,
   },
   {
     id: "delivery",
@@ -142,7 +142,7 @@ export function ShipmentPendingReport({ ctx, header, filters, onFiltersChange, o
       filters={
         <DashboardFilters
           idPrefix="shipmentPending"
-          fields={["factoryId", "buyerId", "merchandiserTeamId", "seasonId", "jobNo", "deliveryDates", "dueBucket", "unplannedOnly"]}
+          fields={["companyId", "buyerId", "merchandiserTeamId", "seasonId", "jobNo", "deliveryDates", "dueBucket", "unplannedOnly"]}
           filters={filters}
           loaders={loaders}
           picked={picked}

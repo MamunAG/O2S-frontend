@@ -480,7 +480,7 @@ export function PackingListWorkspace({ apiUrl }: { apiUrl: string }) {
       ? {
           title: loadedAccess.error ? "Unable to load access" : "Access denied",
           description:
-            loadedAccess.error || "You do not have permission to view the Packing List menu for the selected organization and factory.",
+            loadedAccess.error || "You do not have permission to view the Packing List menu for the selected organization and company.",
           actionLabel: "Retry",
         }
       : error
@@ -494,7 +494,7 @@ export function PackingListWorkspace({ apiUrl }: { apiUrl: string }) {
     <ModulePageHeader
       eyebrow="Merchandising orders"
       title="Packing Lists"
-      description="টপ বারের ফ্যাক্টরির শিপমেন্টের প্যাকিং লিস্ট: কোন কার্টনে কোন PO / স্টাইল / কালারের কোন সাইজ কত পিস (Solid বা Assorted), কার্টনের মাপ ও ওজন। মোট কার্টন, Net / Gross ওজন ও CBM শিপমেন্টের Cargo হয়ে যায়।"
+      description="টপ বারের কোম্পানির শিপমেন্টের প্যাকিং লিস্ট: কোন কার্টনে কোন PO / স্টাইল / কালারের কোন সাইজ কত পিস (Solid বা Assorted), কার্টনের মাপ ও ওজন। মোট কার্টন, Net / Gross ওজন ও CBM শিপমেন্টের Cargo হয়ে যায়।"
       badges={
         problem
           ? []

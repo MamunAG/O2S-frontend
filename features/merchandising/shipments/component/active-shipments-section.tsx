@@ -368,7 +368,7 @@ export function ActiveShipmentsSection({
               ? "Try clearing or relaxing the current filters."
               : access.canCreate
                 ? "Plan the first shipment with the New button."
-                : "No shipments are available for the selected factory."
+                : "No shipments are available for the selected company."
           }
           actionLabel="Reset"
           onAction={filtersActive ? clearFilters : undefined}

@@ -466,7 +466,7 @@ export function CommercialInvoiceFormDialog({
                       {textField("hsCode", "HS Code", 50)}
                       {info ? (
                         <>
-                          <ReadOnlyField label="Factory" value={info.factoryName} />
+                          <ReadOnlyField label="Company" value={info.companyName} />
                           <ReadOnlyField label="Buyer" value={info.buyerName} />
                           <div className={FIELD_CLASS}>
                             <FieldLabel>Shipment Status</FieldLabel>

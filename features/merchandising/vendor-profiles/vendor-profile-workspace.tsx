@@ -52,7 +52,7 @@ import { VendorProfileFormDialog, type VendorProfileLookups } from "./component/
 // Inline-size containment: one-line text and the table never widen the page on a phone.
 const PAGE_CLASS = "min-w-0 space-y-4 p-2 [contain:inline-size] sm:p-3 lg:p-4"
 
-/** Vendor Profiles' page (Factory Quotations links each offer's factory to it). */
+/** Vendor Profiles' page (Company Quotations links each offer's company to it). */
 export const VENDOR_PROFILES_ROUTE = "/merchandising/production/sourcing/vendors"
 
 const CONFIG: PaymentDocumentConfig<VendorProfileRecord, VendorProfileFilterValues, VendorProfileFormValues, VendorProfileFormInfo> = {
@@ -120,7 +120,7 @@ export function VendorProfileWorkspace({ apiUrl }: { apiUrl: string }) {
     <ModulePageHeader
       eyebrow="Merchandising sourcing"
       title="Vendor Profiles"
-      description="যেসব ফ্যাক্টরিতে অর্ডার দেওয়া হয় তাদের ক্যাপাসিটি, পণ্যের ধরন, অনুমোদন, রেটিং, আর অডিট (BSCI, WRAP, Sedex, Accord) ও সার্টিফিকেটের মেয়াদ; মেয়াদ শেষ বা ৬০ দিনের মধ্যে শেষ হলে Compliance-এ দেখা যায়।"
+      description="যেসব কোম্পানিতে অর্ডার দেওয়া হয় তাদের ক্যাপাসিটি, পণ্যের ধরন, অনুমোদন, রেটিং, আর অডিট (BSCI, WRAP, Sedex, Accord) ও সার্টিফিকেটের মেয়াদ; মেয়াদ শেষ বা ৬০ দিনের মধ্যে শেষ হলে Compliance-এ দেখা যায়।"
       badges={
         problem
           ? []

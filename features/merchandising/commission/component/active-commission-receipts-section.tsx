@@ -60,11 +60,11 @@ function RowActions({ record, access, onAction }: RowActionHandlers & { record: 
   )
 }
 
-/** Who paid: the buyer, or the factory with its supplier name. */
+/** Who paid: the buyer, or the company with its supplier name. */
 export function PayerCell({ record }: { record: CommissionReceiptRecord }) {
   return (
     <div className="max-w-52">
-      <Badge variant={record.payerType === "FACTORY" ? "secondary" : "outline"} className="rounded-full px-2 py-0 text-[11px]">
+      <Badge variant={record.payerType === "COMPANY" ? "secondary" : "outline"} className="rounded-full px-2 py-0 text-[11px]">
         {payerLabel(record.payerType)}
       </Badge>
       <p className="mt-0.5 truncate text-[11px] text-slate-500 dark:text-slate-400" title={record.payerName ?? undefined}>
@@ -193,7 +193,7 @@ export function ActiveCommissionReceiptsSection({
             filtersActive
               ? "Try clearing or relaxing the current filters."
               : access.canCreate
-                ? "Record commission received from a buyer or a factory against the statement's rows with the New button."
+                ? "Record commission received from a buyer or a company against the statement's rows with the New button."
                 : "No commission receipts are available."
           }
           actionLabel="Reset"

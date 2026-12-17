@@ -1,6 +1,6 @@
 // O2S calls of the Back to Back LCs screen: O2S routes (/api/v1/{organizationId}/merchandising/back-to-back-lc/...)
 // through GMT costing's `request`, so lib/o2s passes them through and only turns the answer into { success, message, data }
-// (a page into { items, meta }). A back-to-back L/C is organization-wide (not factory-based).
+// (a page into { items, meta }). A back-to-back L/C is organization-wide (not company-based).
 
 import { pickerOptions, type LcStep } from "@/features/merchandising/export-lcs/export-lc.api"
 import type { ExportLcRecord } from "@/features/merchandising/export-lcs/export-lc.types"

@@ -2,10 +2,10 @@
 // setting under the key gmtCosting.<setting>: "true" / "false" for the flags, the text for the name lists. A key with
 // no row takes DEFAULT_SETTINGS. GMT budget and booking read the same keys.
 // - The two forward-calculation flags are the caller's (Calculation popover): the row the caller gets is the most
-//   specific one (their own in the selected factory, their own, the factory's, then the organization's).
+//   specific one (their own in the selected company, their own, the company's, then the organization's).
 // - The name lists (fabric material groups, knitting / yarn dyeing process names) and the pickers' material groups are
 //   the organization's (Configuration popovers, useGmtCostingOrganizationSettings): one row for everyone, read from the
-//   organization's own row only; a user's or factory's row of the same key does not count.
+//   organization's own row only; a user's or company's row of the same key does not count.
 
 "use client"
 
@@ -114,7 +114,7 @@ export const DEFAULT_DETAILS_MATERIAL_GROUP_NAMES = "Fabric, Accessories"
 
 /**
  * The GMT costing settings the whole organization shares, read from the organization's own rows only (a user's or a
- * factory's row of the same key does not count), all under the gmtCosting. prefix in one read. Only an organization
+ * company's row of the same key does not count), all under the gmtCosting. prefix in one read. Only an organization
  * admin (or a global admin) changes them: `canEdit` says so (the API answers 403 to anyone else).
  *
  * Both lists are comma-separated group names, any part of the name, any case; empty = every material. The API filters

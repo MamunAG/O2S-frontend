@@ -57,7 +57,7 @@ function textColumn(id: TextKey, label: string, width: number, maxLength: number
 
 const ACCESSORIES: WorkOrderTypeConfig = {
   type: "ACCESSORIES",
-  createDescription: "সাপ্লায়ারকে এক্সেসরিজের অর্ডার দিন: প্রতিটি লাইনে বায়ার, জব, PO, স্টাইল, আইটেম, আইটেমের রঙ, সাইজ / স্পেক, GMT Color, পরিমাণ ও রেট লিখুন। এক ওয়ার্ক অর্ডারে একই ফ্যাক্টরির একাধিক জব থাকতে পারে।",
+  createDescription: "সাপ্লায়ারকে এক্সেসরিজের অর্ডার দিন: প্রতিটি লাইনে বায়ার, জব, PO, স্টাইল, আইটেম, আইটেমের রঙ, সাইজ / স্পেক, GMT Color, পরিমাণ ও রেট লিখুন। এক ওয়ার্ক অর্ডারে একই কোম্পানির একাধিক জব থাকতে পারে।",
   columns: [
     materialColumn("Item", "material"),
     colorColumn("color", "Item Color"),
@@ -69,7 +69,7 @@ const ACCESSORIES: WorkOrderTypeConfig = {
 
 const FABRIC_PURCHASE: WorkOrderTypeConfig = {
   type: "FABRIC_PURCHASE",
-  createDescription: "সাপ্লায়ারের কাছ থেকে ফেব্রিক কেনার (ফেব্রিক পারচেজ) অর্ডার দিন: প্রতিটি লাইনে বায়ার, জব, PO, স্টাইল, ফেব্রিক, রঙ, GSM, Dia, Fabric Form, পরিমাণ ও রেট লিখুন। এক ওয়ার্ক অর্ডারে একই ফ্যাক্টরির একাধিক জব থাকতে পারে।",
+  createDescription: "সাপ্লায়ারের কাছ থেকে ফেব্রিক কেনার (ফেব্রিক পারচেজ) অর্ডার দিন: প্রতিটি লাইনে বায়ার, জব, PO, স্টাইল, ফেব্রিক, রঙ, GSM, Dia, Fabric Form, পরিমাণ ও রেট লিখুন। এক ওয়ার্ক অর্ডারে একই কোম্পানির একাধিক জব থাকতে পারে।",
   columns: [
     materialColumn("Fabric", "material"),
     colorColumn("color", "Fabric Color"),
@@ -82,7 +82,7 @@ const FABRIC_PURCHASE: WorkOrderTypeConfig = {
 
 const YARN: WorkOrderTypeConfig = {
   type: "YARN",
-  createDescription: "সাপ্লায়ারকে ইয়ার্নের অর্ডার দিন: প্রতিটি লাইনে বায়ার, জব, PO, স্টাইল, ইয়ার্ন, Count / Composition, রঙ, Lot, পরিমাণ ও রেট লিখুন। এক ওয়ার্ক অর্ডারে একই ফ্যাক্টরির একাধিক জব থাকতে পারে।",
+  createDescription: "সাপ্লায়ারকে ইয়ার্নের অর্ডার দিন: প্রতিটি লাইনে বায়ার, জব, PO, স্টাইল, ইয়ার্ন, Count / Composition, রঙ, Lot, পরিমাণ ও রেট লিখুন। এক ওয়ার্ক অর্ডারে একই কোম্পানির একাধিক জব থাকতে পারে।",
   columns: [
     materialColumn("Yarn", "material"),
     textColumn("countComposition", "Count / Composition", 180, 200, "30/1 100% Cotton"),
@@ -94,7 +94,7 @@ const YARN: WorkOrderTypeConfig = {
 
 const EMBELLISHMENT: WorkOrderTypeConfig = {
   type: "EMBELLISHMENT",
-  createDescription: "সাপ্লায়ারকে এমবেলিশমেন্টের কাজ দিন: প্রতিটি লাইনে বায়ার, জব, PO, স্টাইল, এমবেলিশমেন্ট, GMT Part, GMT Color, পিস হিসেবে পরিমাণ ও রেট লিখুন। এক ওয়ার্ক অর্ডারে একই ফ্যাক্টরির একাধিক জব থাকতে পারে।",
+  createDescription: "সাপ্লায়ারকে এমবেলিশমেন্টের কাজ দিন: প্রতিটি লাইনে বায়ার, জব, PO, স্টাইল, এমবেলিশমেন্ট, GMT Part, GMT Color, পিস হিসেবে পরিমাণ ও রেট লিখুন। এক ওয়ার্ক অর্ডারে একই কোম্পানির একাধিক জব থাকতে পারে।",
   columns: [
     {
       id: "embellishment",

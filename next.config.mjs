@@ -20,6 +20,18 @@ const nextConfig = {
     NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID: firebase("o2s_fb_measurementId", "NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID"),
     NEXT_PUBLIC_FIREBASE_VAPID_KEY: firebase("o2s_fb_webpushcertificates_keypair", "NEXT_PUBLIC_FIREBASE_VAPID_KEY"),
   },
+  // "Factory" became "Company" (2026-12-17): bookmarks and older links to the factory pages still land.
+  async redirects() {
+    return [
+      { source: "/app-config/core/factory", destination: "/app-config/core/company", permanent: false },
+      { source: "/iam/access/user-factory-permissions", destination: "/iam/access/user-company-permissions", permanent: false },
+      {
+        source: "/merchandising/production/sourcing/factory-quotations",
+        destination: "/merchandising/production/sourcing/company-quotations",
+        permanent: false,
+      },
+    ]
+  },
   async rewrites() {
     return apiUrl ? [{ source: "/o2s-api/:path*", destination: `${apiUrl}/:path*` }] : []
   },

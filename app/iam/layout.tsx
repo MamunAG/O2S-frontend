@@ -1,6 +1,6 @@
 import { type ReactNode } from "react"
 
-import { FactoryRequiredGuard } from "@/components/factory-required-guard"
+import { CompanyRequiredGuard } from "@/components/company-required-guard"
 import { IamAccessGuard } from "@/components/iam-access-guard"
 import { ModuleShell } from "@/components/module-shell"
 
@@ -16,7 +16,7 @@ export default function IamLayout({
     >
       <div className="mx-auto flex h-full w-full max-w-[1800px] flex-col px-3 sm:px-4">
         <IamAccessGuard>
-          <FactoryRequiredGuard>{children}</FactoryRequiredGuard>
+          <CompanyRequiredGuard>{children}</CompanyRequiredGuard>
         </IamAccessGuard>
       </div>
     </ModuleShell>

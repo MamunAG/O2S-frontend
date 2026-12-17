@@ -97,7 +97,7 @@ export function CommissionStatementFilters({
           kind: "select",
           value: filters.paidBy || ALL_VALUE,
           placeholder: "All",
-          options: [{ value: ALL_VALUE, label: "Buyer or factory" }, ...PAYERS.map((payer) => ({ value: payer, label: PAYER_LABELS[payer] }))],
+          options: [{ value: ALL_VALUE, label: "Buyer or company" }, ...PAYERS.map((payer) => ({ value: payer, label: PAYER_LABELS[payer] }))],
           onValueChange: (value) => onFilterChange({ ...filters, paidBy: value === ALL_VALUE ? "" : value }),
         },
         {

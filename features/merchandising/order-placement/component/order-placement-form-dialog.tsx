@@ -39,15 +39,15 @@ const PLACEMENT_LINE_COLUMNS: AppGridColumn[] = [
   { id: "fob", width: 80 },
   { id: "cm", width: 80 },
   { id: "delivery", width: 110 },
-  { id: "factoryCm", width: 110 },
-  { id: "factoryFob", width: 110 },
+  { id: "companyCm", width: 110 },
+  { id: "companyFob", width: 110 },
   { id: "shipment", width: 140 },
   { id: "totalCm", width: 100 },
   { id: "totalFob", width: 100 },
 ]
 
 type SelectOption = AppComboboxOption
-type FactoryEditableField = "factoryCmPerDzn" | "factoryFob" | "factoryShipmentDate"
+type CompanyEditableField = "companyCmPerDzn" | "companyFob" | "companyShipmentDate"
 
 type OrderPlacementFormDialogProps = {
   open: boolean
@@ -65,7 +65,7 @@ type OrderPlacementFormDialogProps = {
   loadJobOptions: (params: AppComboboxLoadParams) => Promise<AppComboboxLoadResult<SelectOption>>
   loadCurrencyOptions: (params: AppComboboxLoadParams) => Promise<AppComboboxLoadResult<SelectOption>>
   loadSupplierOptions: (params: AppComboboxLoadParams) => Promise<AppComboboxLoadResult<SelectOption>>
-  loadFactoryQuotationOptions: (params: AppComboboxLoadParams) => Promise<AppComboboxLoadResult<PlacementQuotationOption>>
+  loadCompanyQuotationOptions: (params: AppComboboxLoadParams) => Promise<AppComboboxLoadResult<PlacementQuotationOption>>
   onBuyerOptionChange: (option: SelectOption | null) => void
   onJobOptionChange: (option: SelectOption | null) => void
   onCurrencyOptionChange: (option: SelectOption | null) => void
@@ -78,14 +78,14 @@ type OrderPlacementFormDialogProps = {
 }
 
 const INPUT_CLASS = "h-7 rounded-sm px-1.5 text-xs"
-const NO_QUOTATION = { factoryQuotationId: "", factoryQuotationLabel: "" }
+const NO_QUOTATION = { companyQuotationId: "", companyQuotationLabel: "" }
 // Basic Info: label right on its input, every input h-7 (R22).
 const FIELD_INPUT_CLASS = "h-7 w-full min-w-0 rounded-md text-xs"
 const TABLE_CELL_CLASS = "px-2 py-2 align-top text-xs text-slate-700 dark:text-slate-200"
 const FIELD_CLASS = "min-w-0 space-y-0.5"
-// The factory columns are a keyboard grid (R24): Enter / Shift+Enter move down / up, Tab / Shift+Tab across.
+// The company columns are a keyboard grid (R24): Enter / Shift+Enter move down / up, Tab / Shift+Tab across.
 const GRID_ID = "order-placement-details"
-const GRID_COLUMNS: Record<FactoryEditableField, number> = { factoryCmPerDzn: 0, factoryFob: 1, factoryShipmentDate: 2 }
+const GRID_COLUMNS: Record<CompanyEditableField, number> = { companyCmPerDzn: 0, companyFob: 1, companyShipmentDate: 2 }
 const SECTIONS: Array<{ id: OrderPlacementDialogSectionId; label: string; icon: typeof Info }> = [
   { id: "basic-info", label: "Basic Info", icon: Info },
   { id: "details", label: "Placement Details", icon: PackageCheck },
@@ -137,17 +137,17 @@ function hideZeroValue(value: string | number | null | undefined) {
   return /^0(?:\.0+)?$/.test(stringValue.trim()) ? "" : stringValue
 }
 
-function calculateFactoryCm(quantity: string | number | null | undefined, factoryCmPerDzn: string | number | null | undefined) {
+function calculateCompanyCm(quantity: string | number | null | undefined, companyCmPerDzn: string | number | null | undefined) {
   const quantityValue = Number(quantity)
-  const cmValue = Number(factoryCmPerDzn)
+  const cmValue = Number(companyCmPerDzn)
   if (!Number.isFinite(quantityValue) || !Number.isFinite(cmValue)) return "0"
   const total = (quantityValue / 12) * cmValue
   return formatNumber(total)
 }
 
-function calculateFactoryFob(quantity: string | number | null | undefined, factoryFob: string | number | null | undefined) {
+function calculateCompanyFob(quantity: string | number | null | undefined, companyFob: string | number | null | undefined) {
   const quantityValue = Number(quantity)
-  const fobValue = Number(factoryFob)
+  const fobValue = Number(companyFob)
   if (!Number.isFinite(quantityValue) || !Number.isFinite(fobValue)) return "0"
   return formatNumber(quantityValue * fobValue)
 }
@@ -166,7 +166,7 @@ function normalizeExchangeRateOnBlur(value: string) {
   return Number.isFinite(numericValue) && numericValue > 0 ? value : "1"
 }
 
-function sumDetails(details: OrderPlacementDetailFormValues[], key: "quantity" | "totalFactoryCm" | "totalFactoryFob") {
+function sumDetails(details: OrderPlacementDetailFormValues[], key: "quantity" | "totalCompanyCm" | "totalCompanyFob") {
   return details.reduce((total, detail) => {
     const value = Number(detail[key])
     return Number.isFinite(value) ? total + value : total
@@ -177,12 +177,12 @@ function sumProfitValue(details: OrderPlacementDetailFormValues[]) {
   return details.reduce((total, detail) => {
     const quantityValue = Number(detail.quantity)
     const jobFobValue = Number(detail.fob)
-    const factoryFobValue = Number(detail.factoryFob)
+    const companyFobValue = Number(detail.companyFob)
     if (!Number.isFinite(quantityValue) || !Number.isFinite(jobFobValue)) return total
 
     const jobValue = quantityValue * jobFobValue
-    const factoryValue = Number.isFinite(factoryFobValue) ? quantityValue * factoryFobValue : 0
-    return total + jobValue - factoryValue
+    const companyValue = Number.isFinite(companyFobValue) ? quantityValue * companyFobValue : 0
+    return total + jobValue - companyValue
   }, 0)
 }
 
@@ -206,7 +206,7 @@ export function OrderPlacementFormDialog({
   loadJobOptions,
   loadCurrencyOptions,
   loadSupplierOptions,
-  loadFactoryQuotationOptions,
+  loadCompanyQuotationOptions,
   onBuyerOptionChange,
   onJobOptionChange,
   onCurrencyOptionChange,
@@ -219,17 +219,17 @@ export function OrderPlacementFormDialog({
 }: OrderPlacementFormDialogProps) {
   const [activeSection, setActiveSection] = useState<OrderPlacementDialogSectionId>("basic-info")
   const [activeFillDownRowIndex, setActiveFillDownRowIndex] = useState<number | null>(null)
-  const [activeFillDownField, setActiveFillDownField] = useState<FactoryEditableField | null>(null)
+  const [activeFillDownField, setActiveFillDownField] = useState<CompanyEditableField | null>(null)
   const [jobDetailsError, setJobDetailsError] = useState("")
   const sectionRefs = useRef<Record<OrderPlacementDialogSectionId, HTMLDivElement | null>>({ "basic-info": null, details: null, status: null })
   const isEditMode = mode === "edit"
   // The linked quotation as the combobox shows it; only its id and label are kept in the form.
-  const selectedQuotation: PlacementQuotationOption | null = values.factoryQuotationId
-    ? { value: values.factoryQuotationId, label: values.factoryQuotationLabel || values.factoryQuotationId, styleId: "", styleNo: "", supplierId: "", supplierName: "", fobPrice: null, cmPerDzn: null }
+  const selectedQuotation: PlacementQuotationOption | null = values.companyQuotationId
+    ? { value: values.companyQuotationId, label: values.companyQuotationLabel || values.companyQuotationId, styleId: "", styleNo: "", supplierId: "", supplierName: "", fobPrice: null, cmPerDzn: null }
     : null
   const totalQuantity = formatNumber(sumDetails(values.orderPlacementDetails, "quantity"))
-  const totalFactoryCm = formatNumber(sumDetails(values.orderPlacementDetails, "totalFactoryCm"))
-  const totalFactoryFob = formatNumber(sumDetails(values.orderPlacementDetails, "totalFactoryFob"))
+  const totalCompanyCm = formatNumber(sumDetails(values.orderPlacementDetails, "totalCompanyCm"))
+  const totalCompanyFob = formatNumber(sumDetails(values.orderPlacementDetails, "totalCompanyFob"))
   const totalProfit = formatNumber(sumProfitValue(values.orderPlacementDetails))
 
   const spyPause = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -289,19 +289,19 @@ export function OrderPlacementFormDialog({
       orderPlacementDetails: values.orderPlacementDetails.map((detail) => {
         if (detail.id !== detailId) return detail
         const nextDetail = { ...detail, ...patch }
-        nextDetail.totalFactoryCm = calculateFactoryCm(nextDetail.quantity, nextDetail.factoryCmPerDzn)
-        nextDetail.totalFactoryFob = calculateFactoryFob(nextDetail.quantity, nextDetail.factoryFob)
+        nextDetail.totalCompanyCm = calculateCompanyCm(nextDetail.quantity, nextDetail.companyCmPerDzn)
+        nextDetail.totalCompanyFob = calculateCompanyFob(nextDetail.quantity, nextDetail.companyFob)
         return nextDetail
       }),
     })
   }
 
-  function handleFactoryInputFocus(rowIndex: number, field: FactoryEditableField) {
+  function handleCompanyInputFocus(rowIndex: number, field: CompanyEditableField) {
     setActiveFillDownRowIndex(rowIndex)
     setActiveFillDownField(field)
   }
 
-  function fillDownFromRow(rowIndex: number, field: FactoryEditableField | null) {
+  function fillDownFromRow(rowIndex: number, field: CompanyEditableField | null) {
     if (rowIndex < 0 || rowIndex >= values.orderPlacementDetails.length - 1) return
     if (!field) return
 
@@ -313,20 +313,20 @@ export function OrderPlacementFormDialog({
         ...detail,
         [field]: source[field],
       }
-      if (field === "factoryCmPerDzn") nextDetail.totalFactoryCm = calculateFactoryCm(nextDetail.quantity, nextDetail.factoryCmPerDzn)
-      if (field === "factoryFob") nextDetail.totalFactoryFob = calculateFactoryFob(nextDetail.quantity, nextDetail.factoryFob)
+      if (field === "companyCmPerDzn") nextDetail.totalCompanyCm = calculateCompanyCm(nextDetail.quantity, nextDetail.companyCmPerDzn)
+      if (field === "companyFob") nextDetail.totalCompanyFob = calculateCompanyFob(nextDetail.quantity, nextDetail.companyFob)
       return nextDetail
     })
 
     onValuesChange({ ...values, orderPlacementDetails: nextOrderPlacementDetails })
   }
 
-  // A factory cell: the keyboard grid's attributes, Ctrl / Cmd+D fills its value down, and its focus marks the
+  // A company cell: the keyboard grid's attributes, Ctrl / Cmd+D fills its value down, and its focus marks the
   // row and column Fill Down copies from.
-  function factoryCell(rowIndex: number, field: FactoryEditableField) {
+  function companyCell(rowIndex: number, field: CompanyEditableField) {
     return {
       ...appGridCell(GRID_ID, rowIndex, GRID_COLUMNS[field]),
-      onFocus: () => handleFactoryInputFocus(rowIndex, field),
+      onFocus: () => handleCompanyInputFocus(rowIndex, field),
       onKeyDown: (event: KeyboardEvent<HTMLElement>) => {
         if (isFillDownShortcut(event)) {
           event.preventDefault()
@@ -358,7 +358,7 @@ export function OrderPlacementFormDialog({
     }
   }
 
-  // A SELECTED factory quotation (M-09): its factory becomes the placement's, and its FOB / CM per dozen go onto the
+  // A SELECTED company quotation (M-09): its company becomes the placement's, and its FOB / CM per dozen go onto the
   // lines of its style (totals worked out again). Clearing it only unlinks; the prices stay as they are.
   function handleQuotationChange(option: PlacementQuotationOption | null) {
     if (!option) {
@@ -370,20 +370,20 @@ export function OrderPlacementFormDialog({
       if (!option.styleId || detail.styleId !== option.styleId) return detail
       const next = { ...detail }
       if (option.fobPrice != null && option.fobPrice > 0) {
-        next.factoryFob = String(option.fobPrice)
-        next.totalFactoryFob = calculateFactoryFob(next.quantity, next.factoryFob)
+        next.companyFob = String(option.fobPrice)
+        next.totalCompanyFob = calculateCompanyFob(next.quantity, next.companyFob)
       }
       if (option.cmPerDzn != null && option.cmPerDzn > 0) {
-        next.factoryCmPerDzn = String(option.cmPerDzn)
-        next.totalFactoryCm = calculateFactoryCm(next.quantity, next.factoryCmPerDzn)
+        next.companyCmPerDzn = String(option.cmPerDzn)
+        next.totalCompanyCm = calculateCompanyCm(next.quantity, next.companyCmPerDzn)
       }
       return next
     })
     onValuesChange({
       ...values,
-      factoryQuotationId: option.value,
-      factoryQuotationLabel: option.label,
-      factoryId: option.supplierId || values.factoryId,
+      companyQuotationId: option.value,
+      companyQuotationLabel: option.label,
+      companyId: option.supplierId || values.companyId,
       orderPlacementDetails,
     })
   }
@@ -416,7 +416,7 @@ export function OrderPlacementFormDialog({
           <div className="border-b border-slate-200/70 bg-white/80 py-1 pr-10 pl-6 dark:border-white/10 dark:bg-[#0a0d19]/95">
             <DialogHeader className="gap-0.5">
               <DialogTitle>{mode === "create" ? "New order placement" : "Edit order placement"}</DialogTitle>
-              <DialogDescription>জবের PO লাইনে সাপ্লায়ার ফ্যাক্টরির দাম ও শিপমেন্টের তারিখ দিন।</DialogDescription>
+              <DialogDescription>জবের PO লাইনে সাপ্লায়ার কোম্পানির দাম ও শিপমেন্টের তারিখ দিন।</DialogDescription>
             </DialogHeader>
             {errors.length > 0 ? (
               <div className="mt-2 mb-1 max-h-28 overflow-y-auto rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs leading-5 text-red-800 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-200">
@@ -470,26 +470,26 @@ export function OrderPlacementFormDialog({
                               <FieldLabel required>Job</FieldLabel>
                               <AppListPageLink href="/merchandising/production/orders/purchase-order" label="job" className="size-3.5 [&>svg]:size-3" />
                             </div>
-                            <AppCombobox value={selectedJob} onValueChange={(option) => void handleJobChange(option)} loadItems={loadJobOptions} placeholder={values.buyerId ? "Search job" : "Select buyer first"} disabled={isEditMode || !values.buyerId || loadingJobDetails} loading={loadingJobDetails} showClear={Boolean(values.jobId) && !isEditMode} emptyMessage="No job of this buyer in the selected factory." inputClassName={FIELD_INPUT_CLASS} />
+                            <AppCombobox value={selectedJob} onValueChange={(option) => void handleJobChange(option)} loadItems={loadJobOptions} placeholder={values.buyerId ? "Search job" : "Select buyer first"} disabled={isEditMode || !values.buyerId || loadingJobDetails} loading={loadingJobDetails} showClear={Boolean(values.jobId) && !isEditMode} emptyMessage="No job of this buyer in the selected company." inputClassName={FIELD_INPUT_CLASS} />
                           </div>
                           <div className={FIELD_CLASS}>
                             <div className="flex items-center gap-1">
-                              <FieldLabel>Factory Quotation</FieldLabel>
-                              <AppListPageLink href="/merchandising/production/sourcing/factory-quotations" label="factory quotation" className="size-3.5 [&>svg]:size-3" />
+                              <FieldLabel>Company Quotation</FieldLabel>
+                              <AppListPageLink href="/merchandising/production/sourcing/company-quotations" label="company quotation" className="size-3.5 [&>svg]:size-3" />
                             </div>
                             <AppCombobox<PlacementQuotationOption>
                               key={values.jobId || "no-job"}
                               value={selectedQuotation}
                               onValueChange={handleQuotationChange}
-                              loadItems={loadFactoryQuotationOptions}
+                              loadItems={loadCompanyQuotationOptions}
                               placeholder={values.jobId ? "Search quotation no." : "Select job first"}
                               disabled={!values.jobId}
-                              showClear={Boolean(values.factoryQuotationId)}
-                              emptyMessage="No selected factory quotation for this job."
+                              showClear={Boolean(values.companyQuotationId)}
+                              emptyMessage="No selected company quotation for this job."
                               inputClassName={FIELD_INPUT_CLASS}
                             />
-                            <p className="truncate text-[11px] text-slate-500 dark:text-slate-400" title="বাছাই করা ফ্যাক্টরি কোটেশন দিলে তার ফ্যাক্টরি ও স্টাইলের লাইনে FOB / CM বসে যায়।">
-                              বাছাই করা ফ্যাক্টরি কোটেশন দিলে তার ফ্যাক্টরি ও স্টাইলের লাইনে FOB / CM বসে যায়।
+                            <p className="truncate text-[11px] text-slate-500 dark:text-slate-400" title="বাছাই করা কোম্পানি কোটেশন দিলে তার কোম্পানি ও স্টাইলের লাইনে FOB / CM বসে যায়।">
+                              বাছাই করা কোম্পানি কোটেশন দিলে তার কোম্পানি ও স্টাইলের লাইনে FOB / CM বসে যায়।
                             </p>
                           </div>
                           <div className={FIELD_CLASS}>
@@ -501,10 +501,10 @@ export function OrderPlacementFormDialog({
                           </div>
                           <div className={FIELD_CLASS}>
                             <div className="flex items-center gap-1">
-                              <FieldLabel required>Factory</FieldLabel>
+                              <FieldLabel required>Company</FieldLabel>
                               <AppListPageLink href="/app-config/data/suppliers" label="supplier" className="size-3.5 [&>svg]:size-3" />
                             </div>
-                            <AppCombobox value={selectedSupplier} onValueChange={(option) => { onSupplierOptionChange(option); update("factoryId", option?.value ?? "") }} loadItems={loadSupplierOptions} placeholder="Search supplier factory" showClear={Boolean(values.factoryId)} inputClassName={FIELD_INPUT_CLASS} />
+                            <AppCombobox value={selectedSupplier} onValueChange={(option) => { onSupplierOptionChange(option); update("companyId", option?.value ?? "") }} loadItems={loadSupplierOptions} placeholder="Search supplier company" showClear={Boolean(values.companyId)} inputClassName={FIELD_INPUT_CLASS} />
                           </div>
                           <div className={FIELD_CLASS}>
                             <FieldLabel required>Placement Date</FieldLabel>
@@ -571,8 +571,8 @@ export function OrderPlacementFormDialog({
                                       <AppGridTh column="fob" className="px-2 py-2">FOB</AppGridTh>
                                       <AppGridTh column="cm" className="px-2 py-2">CM/Dzn</AppGridTh>
                                       <AppGridTh column="delivery" className="px-2 py-2">Delivery</AppGridTh>
-                                      <AppGridTh column="factoryCm" className="px-2 py-2">Factory CM/Dzn</AppGridTh>
-                                      <AppGridTh column="factoryFob" className="px-2 py-2">Factory FOB</AppGridTh>
+                                      <AppGridTh column="companyCm" className="px-2 py-2">Company CM/Dzn</AppGridTh>
+                                      <AppGridTh column="companyFob" className="px-2 py-2">Company FOB</AppGridTh>
                                       <AppGridTh column="shipment" className="px-2 py-2">Shipment</AppGridTh>
                                       <AppGridTh column="totalCm" className="px-2 py-2">Total CM</AppGridTh>
                                       <AppGridTh column="totalFob" className="px-2 py-2">Total FOB</AppGridTh>
@@ -589,11 +589,11 @@ export function OrderPlacementFormDialog({
                                         <td className={TABLE_CELL_CLASS}><span className="block min-w-0 truncate">{hideZeroValue(detail.fob)}</span></td>
                                         <td className={TABLE_CELL_CLASS}><span className="block min-w-0 truncate">{hideZeroValue(detail.cm)}</span></td>
                                         <td className={TABLE_CELL_CLASS}><span className="block min-w-0 truncate">{detail.deliveryDate}</span></td>
-                                        <td className="px-1.5 py-2 align-top"><Input value={hideZeroValue(detail.factoryCmPerDzn)} {...factoryCell(index, "factoryCmPerDzn")} onChange={(event) => updateDetail(detail.id, { factoryCmPerDzn: event.target.value })} inputMode="decimal" className={INPUT_CLASS} /></td>
-                                        <td className="px-1.5 py-2 align-top"><Input value={hideZeroValue(detail.factoryFob)} {...factoryCell(index, "factoryFob")} onChange={(event) => updateDetail(detail.id, { factoryFob: event.target.value })} inputMode="decimal" className={INPUT_CLASS} /></td>
-                                        <td className="px-1.5 py-2 align-top"><AppDatePicker value={detail.factoryShipmentDate} {...factoryCell(index, "factoryShipmentDate")} onValueChange={(value) => updateDetail(detail.id, { factoryShipmentDate: value })} className={INPUT_CLASS} /></td>
-                                        <td className={TABLE_CELL_CLASS}><span className="block min-w-0 truncate">{hideZeroValue(detail.totalFactoryCm)}</span></td>
-                                        <td className={TABLE_CELL_CLASS}><span className="block min-w-0 truncate">{hideZeroValue(detail.totalFactoryFob)}</span></td>
+                                        <td className="px-1.5 py-2 align-top"><Input value={hideZeroValue(detail.companyCmPerDzn)} {...companyCell(index, "companyCmPerDzn")} onChange={(event) => updateDetail(detail.id, { companyCmPerDzn: event.target.value })} inputMode="decimal" className={INPUT_CLASS} /></td>
+                                        <td className="px-1.5 py-2 align-top"><Input value={hideZeroValue(detail.companyFob)} {...companyCell(index, "companyFob")} onChange={(event) => updateDetail(detail.id, { companyFob: event.target.value })} inputMode="decimal" className={INPUT_CLASS} /></td>
+                                        <td className="px-1.5 py-2 align-top"><AppDatePicker value={detail.companyShipmentDate} {...companyCell(index, "companyShipmentDate")} onValueChange={(value) => updateDetail(detail.id, { companyShipmentDate: value })} className={INPUT_CLASS} /></td>
+                                        <td className={TABLE_CELL_CLASS}><span className="block min-w-0 truncate">{hideZeroValue(detail.totalCompanyCm)}</span></td>
+                                        <td className={TABLE_CELL_CLASS}><span className="block min-w-0 truncate">{hideZeroValue(detail.totalCompanyFob)}</span></td>
                                       </tr>
                                     ))}
                                   </tbody>
@@ -602,10 +602,10 @@ export function OrderPlacementFormDialog({
                               <div className="flex flex-wrap items-center gap-3 rounded-md border border-slate-200/70 bg-slate-50/80 px-3 py-2 text-xs text-slate-700 dark:border-white/10 dark:bg-white/[0.03] dark:text-slate-200">
                                 <Label className="text-xs font-semibold text-slate-500 dark:text-slate-400">Total Quantity:</Label>
                                 <span className="font-medium text-slate-900 dark:text-white">{totalQuantity}</span>
-                                <Label className="text-xs font-semibold text-slate-500 dark:text-slate-400">Total Factory CM:</Label>
-                                <span className="font-medium text-slate-900 dark:text-white">{totalFactoryCm}</span>
-                                <Label className="text-xs font-semibold text-slate-500 dark:text-slate-400">Total Factory FOB:</Label>
-                                <span className="font-medium text-slate-900 dark:text-white">{totalFactoryFob}</span>
+                                <Label className="text-xs font-semibold text-slate-500 dark:text-slate-400">Total Company CM:</Label>
+                                <span className="font-medium text-slate-900 dark:text-white">{totalCompanyCm}</span>
+                                <Label className="text-xs font-semibold text-slate-500 dark:text-slate-400">Total Company FOB:</Label>
+                                <span className="font-medium text-slate-900 dark:text-white">{totalCompanyFob}</span>
                                 <Label className="text-xs font-semibold text-slate-500 dark:text-slate-400">Profit:</Label>
                                 <span className="font-medium text-slate-900 dark:text-white">{totalProfit}</span>
                               </div>
@@ -623,7 +623,7 @@ export function OrderPlacementFormDialog({
                             <div className="flex items-center justify-between gap-4">
                               <div>
                                 <p className="text-sm font-medium">Placed</p>
-                                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Placed দিলে প্লেসমেন্টটি ফ্যাক্টরির সাথে নিশ্চিত বলে ধরা হয়।</p>
+                                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Placed দিলে প্লেসমেন্টটি কোম্পানির সাথে নিশ্চিত বলে ধরা হয়।</p>
                               </div>
                               <Switch checked={values.isPlaced} onCheckedChange={(checked) => update("isPlaced", checked)} />
                             </div>

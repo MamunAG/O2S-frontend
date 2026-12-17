@@ -433,7 +433,7 @@ function OrderStatusDetailBody({ ctx, orderKey, access, refreshVersion, onClose,
                     emptyState={<p className="p-6 text-center text-xs text-slate-500">No shipment carries this PO and style yet.</p>}
                   />
                   <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                    Shipped ও Arrived শিপমেন্টের পরিমাণই এখানে Shipped হিসেবে গোনা হয়; Planned / Booked শিপমেন্ট এখনো ফ্যাক্টরিতে। শিপমেন্ট তৈরি ও বুক করুন Shipments page থেকে।
+                    Shipped ও Arrived শিপমেন্টের পরিমাণই এখানে Shipped হিসেবে গোনা হয়; Planned / Booked শিপমেন্ট এখনো কোম্পানিতে। শিপমেন্ট তৈরি ও বুক করুন Shipments page থেকে।
                   </p>
                 </div>
               )}

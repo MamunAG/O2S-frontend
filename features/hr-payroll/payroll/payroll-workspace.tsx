@@ -4,7 +4,7 @@ import { useCallback, useMemo, useState } from "react"
 import { toast } from "sonner"
 
 import type { AppComboboxLoadParams } from "@/components/app-combobox"
-import { readSelectedFactoryId } from "@/lib/factory-selection"
+import { readSelectedCompanyId } from "@/lib/company-selection"
 
 import { PayrollActionDialog, type PayrollActionValues } from "./component/payroll-action-dialog"
 import { PayrollDetailsDialog } from "./component/payroll-details-dialog"
@@ -21,7 +21,7 @@ import {
 } from "./payroll.types"
 import type { PayrollEmployeeRecord, PayrollRunRecord, PayrollScopeOptions, StatutoryRuleRecord } from "../operations/operations.types"
 import { hrRequest } from "../shared/hr-api"
-import { loadFactoryOptions } from "../shared/hr-options"
+import { loadCompanyOptions } from "../shared/hr-options"
 import { HrPageHeader } from "../shared/hr-page-header"
 import type { HrOption, HrPaginatedResponse } from "../shared/hr.types"
 import { HrWorkspaceLayout } from "../shared/hr-workspace-layout"
@@ -37,7 +37,7 @@ const REVERSED_PAGE_SIZE = 5
 export function PayrollWorkspace({ apiUrl }: { apiUrl: string }) {
   const { organizationId, context, handleError, refreshVersion, triggerRefresh } = useHrWorkspace(apiUrl)
 
-  // --- the runs of the factory selected in the top bar (the API reads it from x-factory-id) ---
+  // --- the runs of the company selected in the top bar (the API reads it from x-company-id) ---
   const [filters, setFilters] = useState<PayrollFilters>(EMPTY_PAYROLL_FILTERS)
   const [page, setPage] = useState(1)
   const [limit, setLimit] = useState(10)
@@ -79,8 +79,8 @@ export function PayrollWorkspace({ apiUrl }: { apiUrl: string }) {
     EMPTY_LOOKUPS,
     (caught) => handleError(caught, "Unable to load pay groups and rule packs."),
   )
-  const loadFactories = useCallback(
-    (params: AppComboboxLoadParams) => loadFactoryOptions({ apiUrl, organizationId }, params),
+  const loadCompanies = useCallback(
+    (params: AppComboboxLoadParams) => loadCompanyOptions({ apiUrl, organizationId }, params),
     [apiUrl, organizationId],
   )
 
@@ -88,46 +88,46 @@ export function PayrollWorkspace({ apiUrl }: { apiUrl: string }) {
   const [dialogOpen, setDialogOpen] = useState(false)
   const [values, setValues] = useState<PayrollFormValues>(EMPTY_PAYROLL_VALUES)
   const [created, setCreated] = useState<PayrollRunRecord | null>(null)
-  const [factoryLocked, setFactoryLocked] = useState(false)
+  const [companyLocked, setCompanyLocked] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState("")
 
   async function openCreate() {
-    const factoryId = readSelectedFactoryId(organizationId) ?? ""
-    setValues({ ...EMPTY_PAYROLL_VALUES, factory: factoryId ? { value: factoryId, label: "Selected factory" } : null })
-    setFactoryLocked(Boolean(factoryId))
+    const companyId = readSelectedCompanyId(organizationId) ?? ""
+    setValues({ ...EMPTY_PAYROLL_VALUES, company: companyId ? { value: companyId, label: "Selected company" } : null })
+    setCompanyLocked(Boolean(companyId))
     setCreated(null)
     setError("")
     setDialogOpen(true)
-    if (!factoryId) return
-    // the top bar's factory by name
+    if (!companyId) return
+    // the top bar's company by name
     try {
-      const result = await loadFactories({ query: "", page: 1, limit: 100 })
+      const result = await loadCompanies({ query: "", page: 1, limit: 100 })
       const items = Array.isArray(result) ? result : result.items
-      const factory = items.find((item) => item.value === factoryId)
-      if (factory) setValues((current) => (current.factory?.value === factoryId ? { ...current, factory } : current))
+      const company = items.find((item) => item.value === companyId)
+      if (company) setValues((current) => (current.company?.value === companyId ? { ...current, company } : current))
     } catch {
       // the id stays; the label is only a label
     }
   }
 
   const scopeKey =
-    dialogOpen && !created && values.factory && values.payGroupId ? JSON.stringify(["scope", values.factory.value, values.payGroupId]) : null
+    dialogOpen && !created && values.company && values.payGroupId ? JSON.stringify(["scope", values.company.value, values.payGroupId]) : null
   const { data: scopeOptions, loading: scopeLoading } = useHrLoad<PayrollScopeOptions | null>(
     scopeKey,
     () =>
       hrRequest<PayrollScopeOptions>(context(), "/api/v1/hr/payroll-runs/scope-options", {
-        query: { factoryId: values.factory?.value ?? "", payGroupId: values.payGroupId },
+        query: { companyId: values.company?.value ?? "", payGroupId: values.payGroupId },
       }),
     null,
-    (caught) => handleError(caught, "Unable to load the employees of this factory and pay group."),
+    (caught) => handleError(caught, "Unable to load the employees of this company and pay group."),
   )
 
   function changeValue<K extends keyof PayrollFormValues>(name: K, value: PayrollFormValues[K]) {
     setValues((current) => {
       const next = { ...current, [name]: value }
-      // a different factory, pay group or mode: the scope picked from the old one no longer applies
-      if (name === "factory" || name === "payGroupId" || name === "processingMode")
+      // a different company, pay group or mode: the scope picked from the old one no longer applies
+      if (name === "company" || name === "payGroupId" || name === "processingMode")
         Object.assign(next, { employeeId: "", departmentId: "", designationId: "", sectionName: "" })
       if (name === "processingMode") next.includeAllEligible = value === "BULK"
       if (name === "includeAllEligible" && value === true) Object.assign(next, { departmentId: "", designationId: "", sectionName: "" })
@@ -233,7 +233,7 @@ export function PayrollWorkspace({ apiUrl }: { apiUrl: string }) {
     <HrWorkspaceLayout>
       <HrPageHeader
         title="Salary Processing"
-        description="বেতনের রান তৈরি, হিসাব, পর্যালোচনা, অনুমোদন, লক আর পরিশোধ — নির্বাচিত ফ্যাক্টরির।"
+        description="বেতনের রান তৈরি, হিসাব, পর্যালোচনা, অনুমোদন, লক আর পরিশোধ — নির্বাচিত কোম্পানির।"
         badges={[
           { label: `${runs.meta.total} run${runs.meta.total === 1 ? "" : "s"}`, variant: "secondary" },
           { label: `${lockedOnPage} locked` },
@@ -275,14 +275,14 @@ export function PayrollWorkspace({ apiUrl }: { apiUrl: string }) {
         open={dialogOpen}
         values={values}
         created={created}
-        factoryLocked={factoryLocked}
+        companyLocked={companyLocked}
         payGroups={lookups.payGroups}
         rulePacks={lookups.rulePacks}
         scopeOptions={scopeKey ? scopeOptions : null}
         scopeLoading={Boolean(scopeKey) && scopeLoading}
         submitting={submitting}
         error={error}
-        loadFactories={loadFactories}
+        loadCompanies={loadCompanies}
         onOpenChange={setDialogOpen}
         onChange={changeValue}
         onSubmit={() => void submit()}

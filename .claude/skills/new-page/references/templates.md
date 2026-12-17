@@ -1,18 +1,18 @@
 # Templates
 
-Generalized from `features/app-config/factory/` (image upload and Excel upload removed — see `add-ons.md`).
+Generalized from `features/app-config/company/` (image upload and Excel upload removed — see `add-ons.md`).
 
 ## Tokens
 
-| Token | Meaning | Factory example |
+| Token | Meaning | Company example |
 |---|---|---|
-| `__Thing__` / `__Things__` | PascalCase singular / plural | `Factory` / `Factories` |
-| `__thing__` / `__things__` | camelCase singular / plural | `factory` / `factories` |
-| `__file__` | kebab-case singular, for file names and ids | `factory` |
-| `__resource__` | code-crafter API segment (`/api/v1/__resource__`) | `factory` |
-| `__label__` / `__labels__` | lowercase human singular / plural | `factory` / `factories` |
-| `__Label__` / `__Labels__` | Sentence-case human singular / plural | `Factory` / `Factories` |
-| `__TITLE__` | page title and sidebar label | `Factory Setup` |
+| `__Thing__` / `__Things__` | PascalCase singular / plural | `Company` / `Companies` |
+| `__thing__` / `__things__` | camelCase singular / plural | `company` / `companies` |
+| `__file__` | kebab-case singular, for file names and ids | `company` |
+| `__resource__` | code-crafter API segment (`/api/v1/__resource__`) | `company` |
+| `__label__` / `__labels__` | lowercase human singular / plural | `company` / `companies` |
+| `__Label__` / `__Labels__` | Sentence-case human singular / plural | `Company` / `Companies` |
+| `__TITLE__` | page title and sidebar label | `Company Setup` |
 | `__EYEBROW__` | small caps line above the title (the module) | `App configuration` |
 | `__module__` | features / app folder of the module | `app-config` |
 
@@ -916,7 +916,7 @@ export function Deleted__Thing__Section({
 
 ## 5. `features/__module__/__file__/component/__file__-form-dialog.tsx`
 
-Group fields as Factory does: required identity fields full-width first, short optional fields two per row
+Group fields as Company does: required identity fields full-width first, short optional fields two per row
 (`grid gap-4 md:grid-cols-2`), long text full-width, the Active switch last in a bordered row.
 
 The dialog is **controlled**: the workspace owns the values (`values` / `onValuesChange`). Never copy

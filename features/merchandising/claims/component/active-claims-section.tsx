@@ -31,12 +31,12 @@ import {
 } from "../claim.types"
 import { ClaimFilters, type ClaimFilterLoaders } from "./claim-filters"
 
-export type ClaimRowAction = "open" | "agree" | "reject" | "factoryShare" | "recovery" | "reopen" | "delete"
+export type ClaimRowAction = "open" | "agree" | "reject" | "companyShare" | "recovery" | "reopen" | "delete"
 
-type ClaimState = Pick<ClaimRecord, "status" | "settledAmount" | "recoveredAmount" | "factoryShareAmount" | "recoveryBalanceAmount">
+type ClaimState = Pick<ClaimRecord, "status" | "settledAmount" | "recoveredAmount" | "companyShareAmount" | "recoveryBalanceAmount">
 
 /**
- * What may be done with a claim now: an open one is edited, agreed, rejected or deleted; an agreed one gets the factory's
+ * What may be done with a claim now: an open one is edited, agreed, rejected or deleted; an agreed one gets the company's
  * share and its recoveries, and is reopened only while nothing settled or recovered it (the API's 409); a rejected one is
  * reopened or deleted.
  */
@@ -49,7 +49,7 @@ export function claimSteps(claim: ClaimState | null | undefined, access: Payment
     edit: open && access.canUpdate,
     agree: open && access.canUpdate,
     reject: open && access.canUpdate,
-    factoryShare: agreed && access.canUpdate,
+    companyShare: agreed && access.canUpdate,
     recovery: agreed && access.canUpdate && (claim?.recoveryBalanceAmount ?? 0) > 0,
     reopen: !open && access.canUpdate && untouched,
     delete: !agreed && access.canDelete,
@@ -93,7 +93,7 @@ function RowActions({ record, access, onAction }: RowActionHandlers & { record: 
         <DropdownMenuItem onSelect={() => onAction(record, "open")}>{steps.edit ? "Edit claim" : "View claim"}</DropdownMenuItem>
         {steps.agree ? <DropdownMenuItem onSelect={() => onAction(record, "agree")}>Agree claim</DropdownMenuItem> : null}
         {steps.reject ? <DropdownMenuItem onSelect={() => onAction(record, "reject")}>Reject claim</DropdownMenuItem> : null}
-        {steps.factoryShare ? <DropdownMenuItem onSelect={() => onAction(record, "factoryShare")}>Change factory share</DropdownMenuItem> : null}
+        {steps.companyShare ? <DropdownMenuItem onSelect={() => onAction(record, "companyShare")}>Change company share</DropdownMenuItem> : null}
         {steps.recovery ? <DropdownMenuItem onSelect={() => onAction(record, "recovery")}>Record recovery</DropdownMenuItem> : null}
         {steps.reopen ? <DropdownMenuItem onSelect={() => onAction(record, "reopen")}>Reopen claim</DropdownMenuItem> : null}
         {steps.delete ? (
@@ -212,14 +212,14 @@ export function ActiveClaimsSection({
         ),
     },
     {
-      id: "factory",
-      header: "Factory Share / Recovered",
+      id: "company",
+      header: "Company Share / Recovered",
       cell: ({ row }) => (
         <div className="max-w-52">
           <p className="truncate text-xs text-slate-700 dark:text-slate-200" title={row.original.supplierName ?? undefined}>{row.original.supplierName || "-"}</p>
           <p className="truncate text-[11px] tabular-nums text-slate-500 dark:text-slate-400">
-            {row.original.status === "AGREED" && row.original.factoryShareAmount > 0
-              ? `${moneyIn(row.original.currencyCode, row.original.factoryShareAmount)} · recovered ${moneyIn(row.original.currencyCode, row.original.recoveredAmount)}`
+            {row.original.status === "AGREED" && row.original.companyShareAmount > 0
+              ? `${moneyIn(row.original.currencyCode, row.original.companyShareAmount)} · recovered ${moneyIn(row.original.currencyCode, row.original.recoveredAmount)}`
               : "-"}
           </p>
         </div>
@@ -287,7 +287,7 @@ export function ActiveClaimsSection({
         description: "h-8 py-1",
         amount: "h-8 py-1",
         settled: "h-8 py-1",
-        factory: "h-8 py-1",
+        company: "h-8 py-1",
         status: "h-8 py-1",
         actions: PINNED_ACTIONS_CLASS,
       }}
@@ -316,8 +316,8 @@ export function ActiveClaimsSection({
             {record.status === "AGREED" ? <p>{buyerSideText(record)}</p> : null}
             {record.supplierName ? (
               <p>
-                Factory: {record.supplierName}
-                {record.factoryShareAmount > 0 ? ` · ${moneyIn(record.currencyCode, record.recoveredAmount)} of ${moneyIn(record.currencyCode, record.factoryShareAmount)} recovered` : ""}
+                Company: {record.supplierName}
+                {record.companyShareAmount > 0 ? ` · ${moneyIn(record.currencyCode, record.recoveredAmount)} of ${moneyIn(record.currencyCode, record.companyShareAmount)} recovered` : ""}
               </p>
             ) : null}
             <AppAuditLines record={record} />

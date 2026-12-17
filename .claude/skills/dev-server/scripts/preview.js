@@ -27,7 +27,7 @@ for (let i = 2; i < process.argv.length; i += 1) {
 const FRONTEND = process.env.O2S_FRONTEND_URL ?? "http://localhost:3000"
 const API = (process.env.O2S_API_URL ?? "http://localhost:5299").replace(/\/+$/, "")
 const ORG = "0193a000-0000-7000-8000-000000000001"
-const FACTORY = "0193a000-0000-7000-8000-0000000000f1"
+const COMPANY = "0193a000-0000-7000-8000-0000000000f1"
 
 const b64 = (value) => Buffer.from(JSON.stringify(value)).toString("base64url")
 const token = `${b64({ alg: "HS256", typ: "JWT" })}.${b64({ sub: "u1", organization_id: ORG, exp: 4102444800 })}.preview`
@@ -37,10 +37,10 @@ const answers = {
   "/account/organizations": [
     { organizationId: ORG, organizationName: "Demo Garments Ltd", isOrganizationActive: true, isDefault: true, role: "admin" },
   ],
-  "/user-factory-permission/mine": {
+  "/user-company-permission/mine": {
     isUnrestricted: true,
-    defaultFactoryId: FACTORY,
-    factories: [{ id: FACTORY, name: "Gazipur Unit 1", displayName: "Gazipur Unit 1", code: "GZ1" }],
+    defaultCompanyId: COMPANY,
+    companies: [{ id: COMPANY, name: "Gazipur Unit 1", displayName: "Gazipur Unit 1", code: "GZ1" }],
   },
   "/notifications": { data: [], unreadCount: 0, pageNumber: 1, pageSize: 10, totalItems: 0, totalPages: 0 },
   "/paginated-list": emptyPage,

@@ -1,6 +1,6 @@
 // O2S calls of the Packing Lists screen: O2S routes (/api/v1/{organizationId}/merchandising/packing-list/...) through GMT
 // costing's `request`, so lib/o2s passes them through and only turns the answer into { success, message, data } (a page
-// into { items, meta }). The adapter adds the top bar's factory (x-factory-id): the list shows that factory's lists.
+// into { items, meta }). The adapter adds the top bar's company (x-company-id): the list shows that company's lists.
 
 import { request, type ApiContext, type LoadParams, type Page } from "@/features/merchandising/gmt-costing/gmt-costing.api"
 import { downloadPaperFile, loadShipmentPaperOptions } from "@/features/merchandising/shipments/shipment-papers.api"
@@ -65,5 +65,5 @@ export const permanentlyDeletePackingList = (ctx: ApiContext, id: string) =>
 export const downloadPackingList = (ctx: ApiContext, id: string, kind: "pdf" | "excel") =>
   downloadPaperFile(ctx, ROOT, id, kind, kind === "pdf" ? "The packing list PDF could not be made." : "The packing list could not be exported.")
 
-/** The new packing list's Shipment: the selected factory's shipments without one. */
+/** The new packing list's Shipment: the selected company's shipments without one. */
 export const loadPackingShipmentOptions = (ctx: ApiContext, p: LoadParams) => loadShipmentPaperOptions(ctx, ROOT, p)

@@ -22,7 +22,7 @@ export const metadata: Metadata = {
     template: "%s · O2S",
   },
   description:
-    "Garment manufacturing from costing and buyer orders to factory production and shipment.",
+    "Garment manufacturing from costing and buyer orders to company production and shipment.",
   applicationName: "O2S",
 }
 

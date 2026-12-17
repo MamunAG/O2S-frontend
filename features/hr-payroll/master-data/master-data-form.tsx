@@ -16,7 +16,7 @@ import { Input } from "@/components/ui/input"
 import { HR_FIELD_LABEL_CLASS } from "../shared/hr-form-dialog"
 import { ConfigField, ConfigToggle, HrMasterDataDialog } from "../shared/hr-master-data-dialog"
 import type { HrMasterDataFormProps } from "../shared/hr-master-data-page"
-import { FACTORY_LIST_PAGE, loadFactoryOptions } from "../shared/hr-options"
+import { COMPANY_LIST_PAGE, loadCompanyOptions } from "../shared/hr-options"
 import type { HolidayRow, MasterDataConfig, MasterDataField } from "./master-data.types"
 
 export const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
@@ -37,7 +37,7 @@ export function MasterDataForm({ form, config, apiUrl, organizationId }: { form:
   const busy = submitting || loading
   const settings = values.settings
   const set = (patch: Record<string, unknown>) => onValuesChange({ ...values, settings: { ...settings, ...patch } })
-  const loadFactories = useCallback((params: AppComboboxLoadParams) => loadFactoryOptions({ apiUrl, organizationId }, params), [apiUrl, organizationId])
+  const loadCompanies = useCallback((params: AppComboboxLoadParams) => loadCompanyOptions({ apiUrl, organizationId }, params), [apiUrl, organizationId])
 
   const field = (item: MasterDataField) => {
     const value = settings[item.key]
@@ -70,18 +70,18 @@ export function MasterDataForm({ form, config, apiUrl, organizationId }: { form:
             {hint}
           </ConfigField>
         )
-      case "factory":
+      case "company":
         return (
           <div key={item.key} className="min-w-0 space-y-0.5">
             <div className="flex items-center gap-1">
               <span className={HR_FIELD_LABEL_CLASS}>{label}</span>
-              <AppListPageLink href={FACTORY_LIST_PAGE.href} label={FACTORY_LIST_PAGE.label} />
+              <AppListPageLink href={COMPANY_LIST_PAGE.href} label={COMPANY_LIST_PAGE.label} />
             </div>
             <AppCombobox
-              value={value ? { value: String(value), label: String(settings.factoryName ?? value) } : null}
-              onValueChange={(next) => set({ factoryId: next?.value ?? null, factoryName: next?.label ?? null })}
-              loadItems={loadFactories}
-              placeholder="No factory"
+              value={value ? { value: String(value), label: String(settings.companyName ?? value) } : null}
+              onValueChange={(next) => set({ companyId: next?.value ?? null, companyName: next?.label ?? null })}
+              loadItems={loadCompanies}
+              placeholder="No company"
               showClear
               disabled={busy}
               inputClassName="h-9 text-sm"

@@ -47,7 +47,7 @@ export type WorkOrderLoader = (params: AppComboboxLoadParams) => Promise<AppComb
 /** The pickers of the dialogs. A line's job, PO and style pickers depend on the line's buyer / job / PO. */
 export type WorkOrderLookups = {
   buyer: WorkOrderLoader
-  /** The selected factory's jobs, of the buyer when one is given. */
+  /** The selected company's jobs, of the buyer when one is given. */
   job: (params: AppComboboxLoadParams, buyerId?: string) => ReturnType<WorkOrderLoader>
   /** The POs of the job's lines. */
   po: (params: AppComboboxLoadParams, jobId: string) => ReturnType<WorkOrderLoader>
@@ -546,7 +546,7 @@ export function WorkOrderFormDialog({
                           <AppDatePicker value={values.woDate} onValueChange={(woDate) => update("woDate", woDate)} required className={FIELD_INPUT_CLASS} />
                         )}
                       </div>
-                      {isEdit ? <ReadOnlyField label="Factory" value={info?.factoryName ?? ""} /> : null}
+                      {isEdit ? <ReadOnlyField label="Company" value={info?.companyName ?? ""} /> : null}
                       {lookupField({
                         label: "Supplier",
                         href: "/app-config/data/suppliers",

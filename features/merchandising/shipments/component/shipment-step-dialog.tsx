@@ -32,7 +32,7 @@ function stepText(step: ShipmentInputStep | null, shipmentNo: string) {
     case "ship":
       return {
         title: `Mark ${shipmentNo} shipped`,
-        description: "যেদিন মাল ফ্যাক্টরি থেকে বের হয়েছে (actual ex-factory) সেই তারিখ দিন; আজকের পরের তারিখ দেওয়া যাবে না। এরপর এর লাইনগুলো Order Status-এ Shipped হিসেবে গোনা হবে।",
+        description: "যেদিন মাল কোম্পানি থেকে বের হয়েছে (actual ex-factory) সেই তারিখ দিন; আজকের পরের তারিখ দেওয়া যাবে না। এরপর এর লাইনগুলো Order Status-এ Shipped হিসেবে গোনা হবে।",
         button: "Mark shipped",
       }
     case "arrive":

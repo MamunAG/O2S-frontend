@@ -14,11 +14,11 @@ import { endSession, parseStoredAuthUser } from "@/lib/auth-session"
 import { readSelectedOrganizationId, SELECTED_ORGANIZATION_CHANGED_EVENT } from "@/lib/organization-selection"
 import { cn } from "@/lib/utils"
 
-import { loadBuyerOptions, loadFactoryOptions, loadMerchandiserTeamOptions, loadSeasonOptions, loadSupplierOptions, type ApiContext } from "./dashboard.api"
+import { loadBuyerOptions, loadCompanyOptions, loadMerchandiserTeamOptions, loadSeasonOptions, loadSupplierOptions, type ApiContext } from "./dashboard.api"
 import { EMPTY_DASHBOARD_FILTERS, type DashboardFilterValues } from "./dashboard.types"
 import type { DashboardLoaders, DashboardLookupKey, DashboardPicked } from "./component/dashboard-filters"
 import type { DashboardTab } from "./component/dashboard-overview"
-import { FactoryCapacityReport } from "./component/factory-capacity-report"
+import { CompanyCapacityReport } from "./component/company-capacity-report"
 import { OrderBookReport } from "./component/order-book-report"
 import { OverviewReport } from "./component/overview-report"
 import { PAGE_CLASS, type ReportProps } from "./component/report-common"
@@ -39,7 +39,7 @@ const TABS: Array<{ id: DashboardTab; label: string; description: string }> = [
   {
     id: "order-book",
     label: "Order Book",
-    description: "জব লাইনের অর্ডার, শিপ হওয়া আর বাকি পিস ও মূল্য: বায়ার, সিজন, ফ্যাক্টরি, ডেলিভারি মাস বা স্টাইল অনুযায়ী, প্রতিটি কারেন্সি আলাদা।",
+    description: "জব লাইনের অর্ডার, শিপ হওয়া আর বাকি পিস ও মূল্য: বায়ার, সিজন, কোম্পানি, ডেলিভারি মাস বা স্টাইল অনুযায়ী, প্রতিটি কারেন্সি আলাদা।",
   },
   {
     id: "shipment-pending",
@@ -54,7 +54,7 @@ const TABS: Array<{ id: DashboardTab; label: string; description: string }> = [
   {
     id: "tna-tasks",
     label: "TNA Tasks",
-    description: "যে TNA টাস্ক এখনো শেষ হয়নি: কোনটা মিস হয়েছে, কোনটা আজ, কোনটা সামনের কয়েক দিনে; টাস্ক, জব, বায়ার বা ফ্যাক্টরি দিয়ে খুঁজুন।",
+    description: "যে TNA টাস্ক এখনো শেষ হয়নি: কোনটা মিস হয়েছে, কোনটা আজ, কোনটা সামনের কয়েক দিনে; টাস্ক, জব, বায়ার বা কোম্পানি দিয়ে খুঁজুন।",
   },
   {
     id: "sample-status",
@@ -62,9 +62,9 @@ const TABS: Array<{ id: DashboardTab; label: string; description: string }> = [
     description: "স্যাম্পল রিকোয়েস্ট আর অ্যাপ্রুভাল টাইপ ও স্ট্যাটাস অনুযায়ী, আর যেগুলোর প্রয়োজনীয় তারিখ পার হয়ে গেছে কিন্তু বায়ার এখনো সিদ্ধান্ত দেয়নি।",
   },
   {
-    id: "factory-capacity",
-    label: "Factory Capacity",
-    description: "অর্ডার প্লেসমেন্ট অনুযায়ী প্রতিটি ফ্যাক্টরিতে প্রতি মাসে কত পিস বুক করা, ভেন্ডর প্রোফাইলের মাসিক ক্যাপাসিটির তুলনায় কত শতাংশ; ১০০%-এর বেশি মানে ওভারবুকড।",
+    id: "company-capacity",
+    label: "Company Capacity",
+    description: "অর্ডার প্লেসমেন্ট অনুযায়ী প্রতিটি কোম্পানিতে প্রতি মাসে কত পিস বুক করা, ভেন্ডর প্রোফাইলের মাসিক ক্যাপাসিটির তুলনায় কত শতাংশ; ১০০%-এর বেশি মানে ওভারবুকড।",
   },
 ]
 
@@ -75,7 +75,7 @@ const EMPTY_FILTERS: Record<DashboardTab, DashboardFilterValues> = {
   "tna-delay": EMPTY_DASHBOARD_FILTERS,
   "tna-tasks": EMPTY_DASHBOARD_FILTERS,
   "sample-status": EMPTY_DASHBOARD_FILTERS,
-  "factory-capacity": EMPTY_DASHBOARD_FILTERS,
+  "company-capacity": EMPTY_DASHBOARD_FILTERS,
 }
 
 function isAuthFailure(message: string) {
@@ -85,8 +85,8 @@ function isAuthFailure(message: string) {
 
 /**
  * M-22 Merchandising Dashboard: the overview (tiles, charts and lists) and six reports, each a tab with its own filters,
- * Export Excel and Print (R20). Organization-wide; orders, shipments, TNA and placements only of the caller's factories
- * (the API narrows them), the factory a filter. One menu, "Merchandising Dashboard", for every tab.
+ * Export Excel and Print (R20). Organization-wide; orders, shipments, TNA and placements only of the caller's companies
+ * (the API narrows them), the company a filter. One menu, "Merchandising Dashboard", for every tab.
  * `deniedFallback`: what a user without the menu sees instead of "Access denied" (the module's home page shows its pages).
  */
 export function MerchandisingDashboardWorkspace({ apiUrl, deniedFallback }: { apiUrl: string; deniedFallback?: ReactNode }) {
@@ -151,7 +151,7 @@ export function MerchandisingDashboardWorkspace({ apiUrl, deniedFallback }: { ap
 
   const loaders = useMemo<DashboardLoaders>(
     () => ({
-      factory: (p) => loadFactoryOptions(ctx, p),
+      company: (p) => loadCompanyOptions(ctx, p),
       buyer: (p) => loadBuyerOptions(ctx, p),
       team: (p) => loadMerchandiserTeamOptions(ctx, p),
       season: (p) => loadSeasonOptions(ctx, p),
@@ -164,7 +164,7 @@ export function MerchandisingDashboardWorkspace({ apiUrl, deniedFallback }: { ap
 
   const changeFilters = useCallback((next: DashboardFilterValues) => setFiltersByTab((current) => ({ ...current, [tab]: next })), [tab])
 
-  // A tile or chart link opens a report tab, with its filters (the overview's factory / buyer / season carried over).
+  // A tile or chart link opens a report tab, with its filters (the overview's company / buyer / season carried over).
   const openTab = useCallback(
     (next: DashboardTab, patch?: Partial<DashboardFilterValues>) => {
       setFiltersByTab((current) => {
@@ -173,9 +173,9 @@ export function MerchandisingDashboardWorkspace({ apiUrl, deniedFallback }: { ap
           next === "sample-status"
             ? { buyerId: overview.buyerId, merchandiserTeamId: overview.merchandiserTeamId }
             : next === "tna-delay" || next === "tna-tasks"
-              ? { factoryId: overview.factoryId, buyerId: overview.buyerId, merchandiserTeamId: overview.merchandiserTeamId }
+              ? { companyId: overview.companyId, buyerId: overview.buyerId, merchandiserTeamId: overview.merchandiserTeamId }
               : {
-                  factoryId: overview.factoryId,
+                  companyId: overview.companyId,
                   buyerId: overview.buyerId,
                   merchandiserTeamId: overview.merchandiserTeamId,
                   seasonId: overview.seasonId,
@@ -270,7 +270,7 @@ export function MerchandisingDashboardWorkspace({ apiUrl, deniedFallback }: { ap
         ) : tab === "sample-status" ? (
           <SampleStatusReport key={`sample-status-${organizationId}`} {...props} />
         ) : (
-          <FactoryCapacityReport key={`factory-capacity-${organizationId}`} {...props} />
+          <CompanyCapacityReport key={`company-capacity-${organizationId}`} {...props} />
         )}
       </ScrollArea>
     </div>

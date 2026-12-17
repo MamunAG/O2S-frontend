@@ -24,7 +24,7 @@ export const hrRules: O2sRule[] = [
     label: "This employee",
     extra: [
       // The bulk upload (add-on C): the API generates the .xlsx template; verify checks the file, save adds every row
-      // to the factory selected in the top bar (organization admins only).
+      // to the company selected in the top bar (organization admins only).
       {
         methods: ["GET"],
         match: /^\/api\/v1\/hr\/employee\/template\/upload$/,

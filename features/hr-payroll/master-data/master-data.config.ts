@@ -4,7 +4,7 @@ const options = (values: string[]): FieldOption[] =>
   values.map((value) => ({ value, label: value.replaceAll("_", " ").toLowerCase().replace(/^./, (first) => first.toUpperCase()) }))
 
 // The HR core masters (O2S `HR_MASTER_DATA` kinds). Settings keys and limits follow the API's
-// HrMasterDataSettingsRules; keys it does not know (description, color, sortOrder, factoryName) are kept as sent.
+// HrMasterDataSettingsRules; keys it does not know (description, color, sortOrder, companyName) are kept as sent.
 export const MASTER_DATA_CONFIGS = {
   employmentType: {
     slug: "employment-type",
@@ -69,10 +69,10 @@ export const MASTER_DATA_CONFIGS = {
     description: "কারখানা, অফিস, গুদামসহ কর্মীদের কাজের জায়গা আর তাদের টাইমজোন ঠিক করুন।",
     deletedNote: "কোনো কর্মী এটি ব্যবহার করলে মোছা যাবে না।",
     permissionMenuName: "Work Location Setup",
-    columns: ["locationType", "factoryId", "district", "timezone"],
+    columns: ["locationType", "companyId", "district", "timezone"],
     fields: [
-      { key: "locationType", label: "Location type", kind: "select", required: true, defaultValue: "FACTORY", options: options(["FACTORY", "OFFICE", "WAREHOUSE", "REMOTE", "OTHER"]) },
-      { key: "factoryId", label: "Factory", kind: "factory" },
+      { key: "locationType", label: "Location type", kind: "select", required: true, defaultValue: "COMPANY", options: options(["COMPANY", "OFFICE", "WAREHOUSE", "REMOTE", "OTHER"]) },
+      { key: "companyId", label: "Company", kind: "company" },
       { key: "address", label: "Address", kind: "text" },
       { key: "district", label: "District", kind: "text" },
       { key: "timezone", label: "Timezone", kind: "text", defaultValue: "Asia/Dhaka", placeholder: "Asia/Dhaka", hint: "IANA নাম, যেমন Asia/Dhaka।" },

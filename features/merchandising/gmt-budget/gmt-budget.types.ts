@@ -211,8 +211,8 @@ export type GmtBudget = {
   techSheet: string
   fabricSourceId: string | null
   fabricSource: string
-  commercialFactoryId: string | null
-  commercialFactory: string
+  commercialCompanyId: string | null
+  commercialCompany: string
   details: BudgetDetail[]
   specialTreatments: BudgetSpecialTreatment[]
   revises: BudgetRevise[]

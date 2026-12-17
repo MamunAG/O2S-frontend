@@ -111,10 +111,10 @@ type JobFormDialogProps = {
   errors: JobFormError[]
   jobNo?: string
   suggestedJobNo?: string
-  selectedFactory: SelectOption | null
+  selectedCompany: SelectOption | null
   selectedBuyer: SelectOption | null
   selectedMerchandiser: SelectOption | null
-  loadFactoryOptions: (
+  loadCompanyOptions: (
     params: AppComboboxLoadParams
   ) => Promise<{ items: SelectOption[]; hasNextPage: boolean }>
   loadBuyerOptions: (
@@ -144,7 +144,7 @@ type JobFormDialogProps = {
   ) => Promise<{ items: SelectOption[]; hasNextPage: boolean }>
   /** M-04: lines whose style was just picked; the workspace fills a blank FOB with the agreed price. */
   onDetailStylesPicked: (detailIds: string[], styleId: string) => void
-  onFactoryOptionChange: (option: SelectOption | null) => void
+  onCompanyOptionChange: (option: SelectOption | null) => void
   onBuyerOptionChange: (option: SelectOption | null) => void
   onMerchandiserOptionChange: (option: SelectOption | null) => void
   onValuesChange: (values: JobFormValues) => void
@@ -442,10 +442,10 @@ export function JobFormDialog({
   errors,
   jobNo,
   suggestedJobNo,
-  selectedFactory,
+  selectedCompany,
   selectedBuyer,
   selectedMerchandiser,
-  loadFactoryOptions,
+  loadCompanyOptions,
   loadBuyerOptions,
   loadEmployeeOptions,
   loadStyleOptions,
@@ -455,7 +455,7 @@ export function JobFormDialog({
   loadStyleSizes,
   loadPriceQuotationOptions,
   onDetailStylesPicked,
-  onFactoryOptionChange,
+  onCompanyOptionChange,
   onBuyerOptionChange,
   onMerchandiserOptionChange,
   onValuesChange,
@@ -478,7 +478,7 @@ export function JobFormDialog({
   onOpenChange,
   onSubmit,
 }: JobFormDialogProps) {
-  const [factoryOpen, setFactoryOpen] = useState(false)
+  const [companyOpen, setCompanyOpen] = useState(false)
   const [buyerOpen, setBuyerOpen] = useState(false)
   const [employeeOpen, setEmployeeOpen] = useState(false)
   const [activeSection, setActiveSection] =
@@ -1178,23 +1178,23 @@ export function JobFormDialog({
                           </div>
                           <div className={JOB_BASIC_FIELD_CLASS}>
                             <div className="flex items-center gap-1">
-                              <FieldLabel required>Factory</FieldLabel>
-                              <AppListPageLink href="/app-config/core/factory" label="factory" className="size-3.5 [&>svg]:size-3" />
+                              <FieldLabel required>Company</FieldLabel>
+                              <AppListPageLink href="/app-config/core/company" label="company" className="size-3.5 [&>svg]:size-3" />
                             </div>
                             <AppCombobox
-                              open={factoryOpen}
-                              onOpenChange={setFactoryOpen}
-                              value={selectedFactory}
+                              open={companyOpen}
+                              onOpenChange={setCompanyOpen}
+                              value={selectedCompany}
                               onValueChange={(option) => {
-                                onFactoryOptionChange(option)
-                                update("factoryId", option?.value ?? "")
-                                setFactoryOpen(false)
+                                onCompanyOptionChange(option)
+                                update("companyId", option?.value ?? "")
+                                setCompanyOpen(false)
                               }}
-                              loadItems={loadFactoryOptions}
+                              loadItems={loadCompanyOptions}
                               initialLimit={10}
                               searchLimit={10}
-                              placeholder="Search factory"
-                              showClear={Boolean(values.factoryId)}
+                              placeholder="Search company"
+                              showClear={Boolean(values.companyId)}
                               inputClassName={JOB_DIALOG_INPUT_CLASS}
                             />
                           </div>

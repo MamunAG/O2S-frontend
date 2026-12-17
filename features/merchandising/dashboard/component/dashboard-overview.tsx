@@ -49,7 +49,7 @@ export type DashboardTab =
   | "tna-delay"
   | "tna-tasks"
   | "sample-status"
-  | "factory-capacity"
+  | "company-capacity"
 
 // Two series (categorical slots 1 and 2 of the dataviz palette, validated light and dark). Orange sits below 3:1 on the
 // light surface, so the charts keep their legend and each has a table view (the month table, the order book).
@@ -328,13 +328,13 @@ export function DashboardOverview({
                 detail={
                   main
                     ? `${main.marginPercent}% margin on ${formatQty(main.placedQty)} placed pcs${others.length ? ` · ${others.map((p) => `${p.currencyCode ?? ""} ${formatMoney(p.profit)}`).join(" · ")}` : ""}`
-                    : "No placement with a factory FOB"
+                    : "No placement with a company FOB"
                 }
                 alert={Boolean(main && main.profit < 0)}
                 foot={
                   main && main.unpricedQty > 0
-                    ? `${formatQty(main.unpricedQty)} placed pcs without a factory FOB`
-                    : "Buyer FOB − factory FOB"
+                    ? `${formatQty(main.unpricedQty)} placed pcs without a company FOB`
+                    : "Buyer FOB − company FOB"
                 }
               />
             )

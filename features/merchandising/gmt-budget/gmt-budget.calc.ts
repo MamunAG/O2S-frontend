@@ -548,7 +548,7 @@ export function emptyBudget(): GmtBudget {
   return {
     id: "", budgetName: "", budgetDate: today(), buyerId: "", buyer: "", styleId: "", style: "", styleName: "", poId: "", po: "",
     costId: "", costingNo: "", totalFob: 0, buyingCommission: 0, balanceValue: 0, techSheetId: null, techSheet: "",
-    fabricSourceId: null, fabricSource: "", commercialFactoryId: null, commercialFactory: "",
+    fabricSourceId: null, fabricSource: "", commercialCompanyId: null, commercialCompany: "",
     details: [], specialTreatments: [], revises: [], otherCosts: [], mstFiles: [], costPerPcs: [], commissions: [],
     bookingComments: [], budgetComments: [],
   }
@@ -619,7 +619,7 @@ export function budgetFromDto(raw: unknown): GmtBudget {
     poId: s(r.poId), po: s(r.po), costId: s(r.costId), costingNo: s(r.costingNo),
     totalFob: n(r.totalFob), buyingCommission: n(r.buyingCommission), balanceValue: n(r.balanceValue),
     techSheetId: optionalId(r.techSheetId), techSheet: s(r.techSheet), fabricSourceId: optionalId(r.fabricSourceId), fabricSource: s(r.fabricSource),
-    commercialFactoryId: optionalId(r.commercialFactoryId), commercialFactory: s(r.commercialFactory),
+    commercialCompanyId: optionalId(r.commercialCompanyId), commercialCompany: s(r.commercialCompany),
     details: list<Raw>(r.details).map(detailFromDto),
     specialTreatments: list<Raw>(r.specialTreatments).map((t) => ({ clientId: newClientId(), id: s(t.id), masterId: s(t.masterId), specialTreatmentId: s(t.specialTreatmentId), treatment: s(t.treatment) })),
     revises: list<Raw>(r.revises).map((v) => ({ clientId: newClientId(), id: s(v.id), masterId: s(v.masterId), reviceNo: n(v.reviceNo), reviceDate: day(v.reviceDate), reviceReason: s(v.reviceReason), revisedByName: s(v.revisedByName || v.revisedBy) })),
@@ -657,7 +657,7 @@ export function budgetToDto(budget: GmtBudget) {
     budgetName: budget.budgetName.trim() || `${budget.po} Budget`,
     techSheetId: budget.techSheetId || null,
     fabricSourceId: budget.fabricSourceId || null,
-    commercialFactoryId: budget.commercialFactoryId || null,
+    commercialCompanyId: budget.commercialCompanyId || null,
     details: budget.details.map(({ fabricCost, ...row }) => ({
       ...row,
       colorGroupName: row.colors.length ? row.colorGroupName : null,

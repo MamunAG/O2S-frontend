@@ -32,7 +32,7 @@ export type EmployeeSummary = {
   employeeCode?: string | null
 }
 
-export type FactorySummary = {
+export type CompanySummary = {
   id?: string | null
   name?: string | null
   displayName?: string | null
@@ -141,8 +141,8 @@ export type JobRecord = {
   id: string
   jobNo?: string | null
   jobSerial?: number | null
-  factoryId: string
-  factory?: FactorySummary | null
+  companyId: string
+  company?: CompanySummary | null
   buyerId: string
   buyer?: BuyerSummary | null
   merchandiserId?: string | null
@@ -188,7 +188,7 @@ export type JobNumberSummary = {
 }
 
 export type JobFilterValues = {
-  factoryId: string
+  companyId: string
   buyerId: string
   merchandiserId: string
   /** M-19: jobs with a line of this season. */
@@ -225,7 +225,7 @@ export type JobDetailFormValues = {
 
 export type JobFormValues = {
   jobNo: string
-  factoryId: string
+  companyId: string
   buyerId: string
   merchandiserId: string
   ordertype: string
@@ -308,7 +308,7 @@ export type JobPoSummaryRow = {
   deliveryDate: string | null
   cuttingLimitPercentage: number
   remarks: string | null
-  factoryName: string
+  companyName: string
   buyerName: string
   isActive: boolean
 }
@@ -417,7 +417,7 @@ export type JobAccessRules = {
 }
 
 export const EMPTY_FILTERS: JobFilterValues = {
-  factoryId: "",
+  companyId: "",
   buyerId: "",
   merchandiserId: "",
   seasonId: "",
@@ -434,8 +434,8 @@ export type JobTrackedChanges = {
   changed: number
   added: number
   removed: number
-  factoryChanged: boolean
-  /** One line in words: "2 line(s) changed (quantity, FOB) · 1 added · factory changed". */
+  companyChanged: boolean
+  /** One line in words: "2 line(s) changed (quantity, FOB) · 1 added · company changed". */
   summary: string
 }
 
@@ -445,7 +445,7 @@ const sameDay = (a: string | null | undefined, b: string | null | undefined) => 
 
 /**
  * The stored job against the form: lines paired by PO + style + colour + size (as the API pairs them), their quantity,
- * FOB, CM and delivery date compared, lines added / removed, and the factory. Null when nothing tracked changed.
+ * FOB, CM and delivery date compared, lines added / removed, and the company. Null when nothing tracked changed.
  */
 export function jobTrackedChanges(record: JobRecord | null, values: JobFormValues): JobTrackedChanges | null {
   if (!record) return null
@@ -474,13 +474,13 @@ export function jobTrackedChanges(record: JobRecord | null, values: JobFormValue
     }
   }
   const removed = [...free.values()].reduce((total, rest) => total + rest.length, 0)
-  const factoryChanged = Boolean(record.factoryId) && record.factoryId !== values.factoryId
-  if (!changed && !added && !removed && !factoryChanged) return null
+  const companyChanged = Boolean(record.companyId) && record.companyId !== values.companyId
+  if (!changed && !added && !removed && !companyChanged) return null
   const parts = [
     changed ? `${changed} line(s) changed (${[...fields].join(", ")})` : "",
     added ? `${added} added` : "",
     removed ? `${removed} removed` : "",
-    factoryChanged ? "factory changed" : "",
+    companyChanged ? "company changed" : "",
   ].filter(Boolean)
-  return { changed, added, removed, factoryChanged, summary: parts.join(" · ") }
+  return { changed, added, removed, companyChanged, summary: parts.join(" · ") }
 }

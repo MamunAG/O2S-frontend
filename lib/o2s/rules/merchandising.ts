@@ -73,7 +73,7 @@ const jobToO2s = (b: Rec, _ctx: O2sContext, stored?: Rec): Rec => {
     const lines = (out.details as Rec[]).map((d) => rename(d, { pono: "poNo", cm: "cmPerDzn" }))
     out.details = keepLineIds(lines, list(stored?.details), jobLineKey)
   }
-  for (const key of ["factory", "buyer", "merchandiser"]) delete out[key]
+  for (const key of ["company", "buyer", "merchandiser"]) delete out[key]
   return out
 }
 
@@ -104,7 +104,7 @@ const placementLineFromO2s = (d: Rec): Rec => ({
   purchaseOrder: { id: d.poId, pono: d.poNo },
   style: { id: d.styleId, styleNo: d.styleNo },
   deliveryDate: day(d.deliveryDate),
-  factoryShipmentDate: day(d.factoryShipmentDate),
+  companyShipmentDate: day(d.companyShipmentDate),
 })
 
 const placementFromO2s = (r: Rec): Rec => ({
@@ -120,7 +120,7 @@ const placementToO2s = (b: Rec, _ctx: O2sContext, stored?: Rec): Rec => {
     const lines = (out.details as Rec[]).map((d) => rename(d, { cm: "cmPerDzn" }))
     out.details = keepLineIds(lines, list(stored?.details), (d) => String(d.jobDetailId ?? ""))
   }
-  for (const key of ["buyer", "job", "currency", "factory"]) delete out[key]
+  for (const key of ["buyer", "job", "currency", "company"]) delete out[key]
   return out
 }
 
@@ -374,7 +374,7 @@ export const merchandisingRules: O2sRule[] = [
   // report's .xlsx passes through as a file.
   {
     methods: ["GET"],
-    match: /^\/api\/v1\/[^/]+\/merchandising\/dashboard\/(?:summary|order-book|shipment-pending|tna-delay|tna-tasks|sample-status|factory-capacity)\/export$/,
+    match: /^\/api\/v1\/[^/]+\/merchandising\/dashboard\/(?:summary|order-book|shipment-pending|tna-delay|tna-tasks|sample-status|company-capacity)\/export$/,
     file: true,
   },
   // Work Order calls its O2S routes directly too (features/merchandising/work-orders/work-order.api.ts); its files (one

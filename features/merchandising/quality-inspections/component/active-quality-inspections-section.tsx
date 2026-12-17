@@ -263,7 +263,7 @@ export function ActiveQualityInspectionsSection({
             filtersActive
               ? "Try clearing or relaxing the current filters."
               : access.canCreate
-                ? "Record an inline, mid-line or final inspection of the selected factory's goods with the New button."
+                ? "Record an inline, mid-line or final inspection of the selected company's goods with the New button."
                 : "No quality inspections are available."
           }
           actionLabel="Reset"

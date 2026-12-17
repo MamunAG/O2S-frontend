@@ -17,7 +17,7 @@ export const WORK_ORDER_STATUS_LABELS: Record<WorkOrderStatus, string> = {
 export type WorkOrderDetail = {
   id: string
   workOrderId?: string | null
-  /** The job the line is for (required, of the work order's factory); the buyer is the job's (read only). */
+  /** The job the line is for (required, of the work order's company); the buyer is the job's (read only). */
   jobId?: string | null
   jobNo?: string | null
   buyerId?: string | null
@@ -68,9 +68,9 @@ export type WorkOrderRecord = {
   woSerial?: number | null
   woNo?: string | null
   woDate: string
-  /** The factory the work order belongs to (read only: the top bar's when it was made). */
-  factoryId?: string | null
-  factoryName?: string | null
+  /** The company the work order belongs to (read only: the top bar's when it was made). */
+  companyId?: string | null
+  companyName?: string | null
   /** Read only, for the list: the lines' job numbers, buyers, POs and styles, comma-separated. */
   jobNos?: string | null
   buyerNames?: string | null
@@ -185,7 +185,7 @@ export type WorkOrderFormValues = {
 /** What the form shows of the record it edits (read only). */
 export type WorkOrderFormInfo = {
   woNo: string
-  factoryName: string
+  companyName: string
   status: WorkOrderStatus
   revisionNo: number
   issuedDate: string
@@ -341,7 +341,7 @@ export function recordToFormValues(record: WorkOrderRecord): WorkOrderFormValues
 export function recordToFormInfo(record: WorkOrderRecord): WorkOrderFormInfo {
   return {
     woNo: record.woNo ?? "",
-    factoryName: record.factoryName ?? "",
+    companyName: record.companyName ?? "",
     status: record.status,
     revisionNo: record.revisionNo ?? 0,
     issuedDate: record.issuedDate ? `${formatDay(record.issuedDate)}${record.issuedByName ? ` · ${record.issuedByName}` : ""}` : "",

@@ -145,14 +145,14 @@ Reset must clear `filterUnit` as well as the filters.
 
 ## B. Image upload (`imageId`)
 
-The Factory page is the live reference (`factory-workspace.tsx` `uploadFactoryImage`,
-`factory-form-dialog.tsx` "Factory image" block, `factory.service.ts` `uploadFactoryImageFile`).
+The Company page is the live reference (`company-workspace.tsx` `uploadCompanyImage`,
+`company-form-dialog.tsx` "Company image" block, `company.service.ts` `uploadCompanyImageFile`).
 
 - **Rule:** `crudRules(..., { label, fromO2s: imageFields })` — `imageFields` is already defined in
   `configuration.ts`; copy it into other rule files if needed. Combine with a lookup mapping as
   `fromO2s: (r) => imageFields({ ...r, unit: lookup(r.units) })` and strip `image` in `toO2s`.
 - **Types:** `imageId?: string | null` and `image?: FileSummary | null` on the record (copy `FileSummary`
-  from `factory.types.ts`); `imageId: string` (default `""`) on the form values.
+  from `company.types.ts`); `imageId: string` (default `""`) on the form values.
 - **Payload:** `imageId: values.imageId || null`.
 - **Service:** `upload__Thing__ImageFile({ apiUrl, accessToken, file })` posts `FormData` with field `file` to
   `/api/v1/files/upload` (the account rule sends it to O2S `/support/file`) and returns `{ file_id, public_url, … }`.

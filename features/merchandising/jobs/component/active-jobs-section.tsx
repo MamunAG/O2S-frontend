@@ -42,7 +42,7 @@ type ActiveJobsSectionProps = RowActionHandlers & {
   limit: number
   loading: boolean
   filters: JobFilterValues
-  loadFactoryOptions: JobOptionLoader
+  loadCompanyOptions: JobOptionLoader
   loadBuyerOptions: JobOptionLoader
   loadEmployeeOptions: JobOptionLoader
   loadSeasonOptions: JobOptionLoader
@@ -52,8 +52,8 @@ type ActiveJobsSectionProps = RowActionHandlers & {
   onLimitChange: (nextPageSize: number) => void
 }
 
-export function getFactoryLabel(job: JobRecord) {
-  return job.factory?.displayName?.trim() || job.factory?.name?.trim() || "No factory"
+export function getCompanyLabel(job: JobRecord) {
+  return job.company?.displayName?.trim() || job.company?.name?.trim() || "No company"
 }
 
 export function getBuyerLabel(job: JobRecord) {
@@ -157,7 +157,7 @@ export function ActiveJobsSection({
   loading,
   filters,
   access,
-  loadFactoryOptions,
+  loadCompanyOptions,
   loadBuyerOptions,
   loadEmployeeOptions,
   loadSeasonOptions,
@@ -194,9 +194,9 @@ export function ActiveJobsSection({
       cell: ({ row }) => <p className="max-w-56 truncate text-xs font-semibold">{getPoLabel(row.original)}</p>,
     },
     {
-      id: "factory",
-      header: "Factory",
-      cell: ({ row }) => <span className="text-xs font-medium text-slate-700 dark:text-slate-200">{getFactoryLabel(row.original)}</span>,
+      id: "company",
+      header: "Company",
+      cell: ({ row }) => <span className="text-xs font-medium text-slate-700 dark:text-slate-200">{getCompanyLabel(row.original)}</span>,
     },
     {
       id: "buyer",
@@ -301,7 +301,7 @@ export function ActiveJobsSection({
       columnClassNames={{
         jobNo: "h-8 py-1",
         po: "h-8 py-1",
-        factory: "h-8 py-1",
+        company: "h-8 py-1",
         buyer: "h-8 py-1",
         orderType: "h-8 py-1",
         quantity: "h-8 py-1",
@@ -316,7 +316,7 @@ export function ActiveJobsSection({
         <JobFilters
           idPrefix="filterJob-"
           filters={filters}
-          loadFactoryOptions={loadFactoryOptions}
+          loadCompanyOptions={loadCompanyOptions}
           loadBuyerOptions={loadBuyerOptions}
           loadEmployeeOptions={loadEmployeeOptions}
           loadSeasonOptions={loadSeasonOptions}
@@ -331,7 +331,7 @@ export function ActiveJobsSection({
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-semibold text-slate-950 dark:text-slate-50">{job.jobNo || "No job no"}</p>
               <p className="mt-1 truncate text-xs font-medium text-slate-600 dark:text-slate-300">PO: {getPoLabel(job)}</p>
-              <p className="mt-1 truncate text-xs text-slate-500 dark:text-slate-400">{getFactoryLabel(job)}</p>
+              <p className="mt-1 truncate text-xs text-slate-500 dark:text-slate-400">{getCompanyLabel(job)}</p>
             </div>
             <RowActions job={job} access={access} onEdit={onEdit} onDelete={onDelete} onOpenPoSummary={onOpenPoSummary} />
           </div>

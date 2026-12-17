@@ -24,7 +24,7 @@ import {
   type JobRecord,
   type PaginationMeta,
 } from "../job.types"
-import { BuyerCell, getBuyerLabel, getFactoryLabel, getPoLabel } from "./active-jobs-section"
+import { BuyerCell, getBuyerLabel, getCompanyLabel, getPoLabel } from "./active-jobs-section"
 import { JobFilters, type JobOptionLoader } from "./job-filters"
 
 export type DeletedJobActionMode = "restore" | "permanent"
@@ -37,7 +37,7 @@ type DeletedJobsSectionProps = {
   loading: boolean
   filters: JobFilterValues
   access: JobAccessRules
-  loadFactoryOptions: JobOptionLoader
+  loadCompanyOptions: JobOptionLoader
   loadBuyerOptions: JobOptionLoader
   loadEmployeeOptions: JobOptionLoader
   loadSeasonOptions: JobOptionLoader
@@ -104,7 +104,7 @@ export function DeletedJobsSection({
   loading,
   filters,
   access,
-  loadFactoryOptions,
+  loadCompanyOptions,
   loadBuyerOptions,
   loadEmployeeOptions,
   loadSeasonOptions,
@@ -136,9 +136,9 @@ export function DeletedJobsSection({
       ),
     },
     {
-      id: "factory",
-      header: "Factory",
-      cell: ({ row }) => <span className="text-xs font-medium text-slate-700 dark:text-slate-200">{getFactoryLabel(row.original)}</span>,
+      id: "company",
+      header: "Company",
+      cell: ({ row }) => <span className="text-xs font-medium text-slate-700 dark:text-slate-200">{getCompanyLabel(row.original)}</span>,
     },
     {
       id: "buyer",
@@ -210,7 +210,7 @@ export function DeletedJobsSection({
       leadingColumnIds={["job"]}
       columnClassNames={{
         job: "h-8 py-1",
-        factory: "h-8 py-1",
+        company: "h-8 py-1",
         buyer: "h-8 py-1",
         details: "h-8 py-1",
         deleted: "h-8 py-1",
@@ -229,7 +229,7 @@ export function DeletedJobsSection({
         <JobFilters
           idPrefix="deletedJob-"
           filters={filters}
-          loadFactoryOptions={loadFactoryOptions}
+          loadCompanyOptions={loadCompanyOptions}
           loadBuyerOptions={loadBuyerOptions}
           loadEmployeeOptions={loadEmployeeOptions}
           loadSeasonOptions={loadSeasonOptions}
@@ -247,7 +247,7 @@ export function DeletedJobsSection({
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-semibold text-slate-950 dark:text-slate-50">{job.jobNo || "No job no"}</p>
               <p className="mt-1 truncate text-xs font-medium text-slate-600 dark:text-slate-300">PO: {getPoLabel(job)}</p>
-              <p className="mt-1 truncate text-xs text-slate-500 dark:text-slate-400">{getFactoryLabel(job)}</p>
+              <p className="mt-1 truncate text-xs text-slate-500 dark:text-slate-400">{getCompanyLabel(job)}</p>
             </div>
             {hasActions ? <RowActions job={job} access={access} onOpenAction={onOpenAction} /> : null}
           </div>

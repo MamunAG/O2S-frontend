@@ -17,7 +17,7 @@ import { Switch } from "@/components/ui/switch"
 
 import type { PayrollRunRecord, PayrollScopeOptions } from "../../operations/operations.types"
 import { HR_FIELD_LABEL_CLASS, HrFormDialog } from "../../shared/hr-form-dialog"
-import { FACTORY_LIST_PAGE } from "../../shared/hr-options"
+import { COMPANY_LIST_PAGE } from "../../shared/hr-options"
 import type { HrOption } from "../../shared/hr.types"
 import {
   FREQUENCIES,
@@ -61,14 +61,14 @@ export function PayrollEntryForm({
   open,
   values,
   created,
-  factoryLocked,
+  companyLocked,
   payGroups,
   rulePacks,
   scopeOptions,
   scopeLoading,
   submitting,
   error,
-  loadFactories,
+  loadCompanies,
   onOpenChange,
   onChange,
   onSubmit,
@@ -77,15 +77,15 @@ export function PayrollEntryForm({
   values: PayrollFormValues
   /** The run just created (R32: the dialog shows it instead of closing). */
   created: PayrollRunRecord | null
-  /** The top bar has a factory: a run is made in it (the API refuses another). */
-  factoryLocked: boolean
+  /** The top bar has a company: a run is made in it (the API refuses another). */
+  companyLocked: boolean
   payGroups: HrOption[]
   rulePacks: HrOption[]
   scopeOptions: PayrollScopeOptions | null
   scopeLoading: boolean
   submitting: boolean
   error: string
-  loadFactories: Loader
+  loadCompanies: Loader
   onOpenChange: (open: boolean) => void
   onChange: <K extends keyof PayrollFormValues>(name: K, value: PayrollFormValues[K]) => void
   onSubmit: () => void
@@ -93,7 +93,7 @@ export function PayrollEntryForm({
   const readOnly = Boolean(created)
   const disabled = readOnly || submitting
   const employees = scopeOptions?.employees ?? []
-  const scopeReady = Boolean(values.factory && values.payGroupId)
+  const scopeReady = Boolean(values.company && values.payGroupId)
   const bulk = values.processingMode === "BULK"
   const filtered = bulk && !values.includeAllEligible
   const matches = employees.filter((employee) => {
@@ -134,7 +134,7 @@ export function PayrollEntryForm({
           <div>
             <p className="text-[11px] text-slate-500">Scope</p>
             <p className="font-medium">
-              {created.factoryName} · {created.payGroupName}
+              {created.companyName} · {created.payGroupName}
             </p>
             <p className="text-slate-500">{scopeLabel(created)}</p>
           </div>
@@ -169,13 +169,13 @@ export function PayrollEntryForm({
           triggerClassName="h-7 w-full"
         />
       </Field>
-      <Field label="Factory *" link={<AppListPageLink href={FACTORY_LIST_PAGE.href} label={FACTORY_LIST_PAGE.label} />}>
+      <Field label="Company *" link={<AppListPageLink href={COMPANY_LIST_PAGE.href} label={COMPANY_LIST_PAGE.label} />}>
         <AppCombobox
-          value={values.factory}
-          onValueChange={(factory) => onChange("factory", factory)}
-          loadItems={loadFactories}
-          placeholder="Select factory"
-          disabled={disabled || factoryLocked}
+          value={values.company}
+          onValueChange={(company) => onChange("company", company)}
+          loadItems={loadCompanies}
+          placeholder="Select company"
+          disabled={disabled || companyLocked}
           inputClassName="h-7 text-xs"
         />
       </Field>
@@ -195,7 +195,7 @@ export function PayrollEntryForm({
           <div className="flex min-w-0 items-center justify-between gap-4 rounded-xl border bg-slate-50/70 px-3 py-2 sm:col-span-2 dark:bg-white/[0.03]">
             <div className="min-w-0">
               <p className="text-sm font-medium">Every eligible employee</p>
-              <p className="text-xs text-slate-500 dark:text-slate-400">এই ফ্যাক্টরি আর পে গ্রুপের সবাই; বন্ধ করলে নিচের বিভাগ, সেকশন বা পদবি দিয়ে বাছুন।</p>
+              <p className="text-xs text-slate-500 dark:text-slate-400">এই কোম্পানি আর পে গ্রুপের সবাই; বন্ধ করলে নিচের বিভাগ, সেকশন বা পদবি দিয়ে বাছুন।</p>
             </div>
             <Switch checked={values.includeAllEligible} disabled={disabled} onCheckedChange={(checked) => onChange("includeAllEligible", checked)} />
           </div>
@@ -233,7 +233,7 @@ export function PayrollEntryForm({
             value={values.employeeId}
             onValueChange={(value) => onChange("employeeId", value)}
             options={employees.map((employee) => ({ value: employee.id, label: `${employee.employeeCode} · ${employee.employeeName}` }))}
-            placeholder={scopeLoading ? "Loading employees…" : scopeReady ? "Select employee" : "Select a factory and pay group first"}
+            placeholder={scopeLoading ? "Loading employees…" : scopeReady ? "Select employee" : "Select a company and pay group first"}
             disabled={scopeDisabled}
             triggerClassName="h-7 w-full"
           />
@@ -330,7 +330,7 @@ export function PayrollEntryForm({
             </div>
             <p className="mt-1 text-2xl font-semibold tabular-nums">{scopeReady ? matches.length : "-"}</p>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              {scopeReady ? `${employees.length} eligible employee(s) in this factory and pay group.` : "Select a factory and pay group to see the employees."}
+              {scopeReady ? `${employees.length} eligible employee(s) in this company and pay group.` : "Select a company and pay group to see the employees."}
             </p>
           </div>
           <div className="rounded-xl border bg-slate-50/70 p-3 dark:bg-white/[0.03]">

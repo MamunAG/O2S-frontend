@@ -9,7 +9,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import {
   BadgeDollarSign,
   Calculator,
-  Factory,
+  Factory as CompanyIcon,
   FileText,
   Info,
   Layers,
@@ -120,7 +120,7 @@ const SECTIONS: Array<{ id: SectionId; label: string; icon: typeof Info }> = [
   { id: "other-cost", label: "Other Cost", icon: BadgeDollarSign },
   { id: "commission", label: "Commission", icon: Users },
   { id: "price", label: "Price", icon: Calculator },
-  { id: "ie", label: "IE Info", icon: Factory },
+  { id: "ie", label: "IE Info", icon: CompanyIcon },
   { id: "suppliers", label: "Item Suppliers", icon: Truck },
   { id: "files", label: "Files", icon: Paperclip },
 ]

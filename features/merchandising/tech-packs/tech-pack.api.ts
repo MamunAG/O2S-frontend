@@ -1,6 +1,6 @@
 // O2S calls of the Tech Packs screen: O2S routes (/api/v1/{organizationId}/merchandising/tech-pack/...) through GMT
 // costing's `request`, so lib/o2s passes them through and only turns the answer into { success, message, data } (a page into
-// { items, meta }). Organization-wide (not factory-based). The PDF / .xlsx come through `downloadPaperFile` (the adapter's
+// { items, meta }). Organization-wide (not company-based). The PDF / .xlsx come through `downloadPaperFile` (the adapter's
 // file rule for tech-pack/{id}/pdf|excel).
 
 import { request, type ApiContext, type LoadParams, type Page } from "@/features/merchandising/gmt-costing/gmt-costing.api"

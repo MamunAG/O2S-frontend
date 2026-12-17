@@ -15,7 +15,7 @@ import type { OrderPlacementFilterValues } from "../order-placement.types"
 
 export type OrderPlacementOptionLoader = (params: AppComboboxLoadParams) => Promise<AppComboboxLoadResult<AppComboboxOption>>
 
-type LookupKey = "buyerId" | "jobId" | "currencyId" | "factoryId"
+type LookupKey = "buyerId" | "jobId" | "currencyId" | "companyId"
 
 const ALL_VALUE = "__all__"
 const CONTROL_CLASS = "h-7 w-full min-w-0 rounded-md text-xs"
@@ -47,7 +47,7 @@ export function OrderPlacementFilters({
     buyerId: null,
     jobId: null,
     currencyId: null,
-    factoryId: null,
+    companyId: null,
   })
 
   // A picked option shows only while it is the one filtered by, so Reset and an organization switch clear it too.
@@ -94,7 +94,7 @@ export function OrderPlacementFilters({
         lookup("buyerId", "Buyer", "All buyers", loadBuyerOptions, "buyers"),
         lookup("jobId", "Job", "All jobs", loadJobOptions, "jobs"),
         lookup("currencyId", "Currency", "All currencies", loadCurrencyOptions, "currencies"),
-        lookup("factoryId", "Factory", "All factories", loadSupplierOptions, "factories"),
+        lookup("companyId", "Company", "All companies", loadSupplierOptions, "companies"),
         {
           id: `${idPrefix}placementDate`,
           label: "Placement Date",

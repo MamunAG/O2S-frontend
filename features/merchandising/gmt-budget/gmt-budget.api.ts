@@ -93,8 +93,8 @@ export async function loadCostingOptions(ctx: ApiContext, p: LoadParams, styleId
 export const loadFabricSourceOptions = (ctx: ApiContext, p: LoadParams) =>
   selectOptions(ctx, `${MERCH}/fabric-source`, (r) => String(r.name ?? ""), { name: p.query, pageNumber: p.page, pageSize: p.limit })
 
-export const loadFactoryOptions = (ctx: ApiContext, p: LoadParams) =>
-  selectOptions(ctx, "/configuration/factory", (r) => String(r.displayName ?? ""), { displayName: p.query, pageNumber: p.page, pageSize: p.limit })
+export const loadCompanyOptions = (ctx: ApiContext, p: LoadParams) =>
+  selectOptions(ctx, "/configuration/company", (r) => String(r.displayName ?? ""), { displayName: p.query, pageNumber: p.page, pageSize: p.limit })
 
 export const loadSpecialTreatmentOptions = (ctx: ApiContext, p: LoadParams) =>
   selectOptions(ctx, `${MERCH}/special-treatment`, (r) => String(r.treatment ?? ""), { treatment: p.query, pageNumber: p.page, pageSize: p.limit })

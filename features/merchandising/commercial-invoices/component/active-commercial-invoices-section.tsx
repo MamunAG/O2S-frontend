@@ -285,7 +285,7 @@ export function ActiveCommercialInvoicesSection({
               ? "Try clearing or relaxing the current filters."
               : access.canCreate
                 ? "Make the first commercial invoice of a shipment with the New button."
-                : "No commercial invoices are available for the selected factory."
+                : "No commercial invoices are available for the selected company."
           }
           actionLabel="Reset"
           onAction={filtersActive ? clearFilters : undefined}

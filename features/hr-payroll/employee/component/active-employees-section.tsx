@@ -52,8 +52,8 @@ export function formatEmployeeDate(value?: string | null) {
   return new Intl.DateTimeFormat("en-US", { dateStyle: "medium" }).format(parsed)
 }
 
-export function employeeFactoryLabel(employee: EmployeeRecord) {
-  return employee.factory?.displayName?.trim() || employee.factory?.name?.trim() || "No factory"
+export function employeeCompanyLabel(employee: EmployeeRecord) {
+  return employee.company?.displayName?.trim() || employee.company?.name?.trim() || "No company"
 }
 
 export function employeeDesignationLabel(employee: EmployeeRecord) {
@@ -174,7 +174,7 @@ export function ActiveEmployeesSection({
       header: "Assignment",
       cell: ({ row }) => (
         <div>
-          <p className="truncate text-xs font-medium text-slate-700 dark:text-slate-200">{employeeFactoryLabel(row.original)}</p>
+          <p className="truncate text-xs font-medium text-slate-700 dark:text-slate-200">{employeeCompanyLabel(row.original)}</p>
           <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">{employeeDesignationLabel(row.original)}</p>
         </div>
       ),
@@ -311,7 +311,7 @@ export function ActiveEmployeesSection({
           </div>
 
           <div className="mt-4 space-y-1 text-xs text-slate-500 dark:text-slate-400">
-            <p>Factory: {employeeFactoryLabel(employee)}</p>
+            <p>Company: {employeeCompanyLabel(employee)}</p>
             <p>Designation: {employeeDesignationLabel(employee)}</p>
             <p>Contact: {employee.phoneNo || employee.email || "-"}</p>
             <p>Joining: {formatEmployeeDate(employee.joiningDate)}</p>

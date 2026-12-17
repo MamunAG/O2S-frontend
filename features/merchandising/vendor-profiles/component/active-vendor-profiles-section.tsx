@@ -1,7 +1,7 @@
 "use client"
 
 import { useMemo } from "react"
-import { Factory, MoreHorizontal, Star } from "lucide-react"
+import { Factory as CompanyIcon, MoreHorizontal, Star } from "lucide-react"
 import type { ColumnDef } from "@tanstack/react-table"
 
 import { APP_AUDIT_COLUMN_CLASS_NAMES, appAuditColumns, AppAuditLines } from "@/components/app-audit-columns"
@@ -50,7 +50,7 @@ const COMPLIANCE_BADGE_CLASS: Record<string, string> = {
   NONE: "border-slate-300 bg-slate-50 text-slate-600 dark:border-white/15 dark:bg-white/5 dark:text-slate-300",
 }
 
-/** Approved / Conditional / Pending / Suspended (Factory Quotations shows it on every offer too). */
+/** Approved / Conditional / Pending / Suspended (Company Quotations shows it on every offer too). */
 export function VendorApprovalBadge({ status, className }: { status?: string | null; className?: string }) {
   return (
     <Badge variant="outline" className={cn(BADGE_CLASS, APPROVAL_BADGE_CLASS[status ?? "PENDING"], className)}>
@@ -270,13 +270,13 @@ export function ActiveVendorProfilesSection({
       getRowId={(record) => record.id}
       emptyState={
         <LcEmptyState
-          icon={<Factory className="size-5" />}
+          icon={<CompanyIcon className="size-5" />}
           title="No vendor profiles found"
           description={
             filtersActive
               ? "Try clearing or relaxing the current filters."
               : access.canCreate
-                ? "Record a factory's capacity, audits and certificates with the New button."
+                ? "Record a company's capacity, audits and certificates with the New button."
                 : "No vendor profiles are available."
           }
           actionLabel="Reset"

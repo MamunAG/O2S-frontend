@@ -23,7 +23,7 @@ import { downloadPayslips, downloadReport, getReport } from "../operations/opera
 import type { PayrollRunRecord, ReportResult } from "../operations/operations.types"
 import { day } from "../payroll/payroll.types"
 import { hrRequest, saveBlob } from "../shared/hr-api"
-import { loadEmployeeOptions, loadFactoryOptions } from "../shared/hr-options"
+import { loadEmployeeOptions, loadCompanyOptions } from "../shared/hr-options"
 import { HrPageHeader } from "../shared/hr-page-header"
 import type { HrPaginatedResponse } from "../shared/hr.types"
 import { HrWorkspaceLayout } from "../shared/hr-workspace-layout"
@@ -42,8 +42,8 @@ export function ReportsWorkspace({ apiUrl }: { apiUrl: string }) {
     (params: AppComboboxLoadParams) => loadEmployeeOptions({ apiUrl, organizationId }, params),
     [apiUrl, organizationId],
   )
-  const loadFactories = useCallback(
-    (params: AppComboboxLoadParams) => loadFactoryOptions({ apiUrl, organizationId }, params),
+  const loadCompanies = useCallback(
+    (params: AppComboboxLoadParams) => loadCompanyOptions({ apiUrl, organizationId }, params),
     [apiUrl, organizationId],
   )
   // Payslips are made from locked runs only.
@@ -55,7 +55,7 @@ export function ReportsWorkspace({ apiUrl }: { apiUrl: string }) {
       return {
         items: (result.items ?? []).map((run) => ({
           value: run.id,
-          label: [`${day(run.periodStart)} – ${day(run.periodEnd)}`, run.factoryName, run.payGroupName, run.runType].filter(Boolean).join(" · "),
+          label: [`${day(run.periodStart)} – ${day(run.periodEnd)}`, run.companyName, run.payGroupName, run.runType].filter(Boolean).join(" · "),
         })),
         hasNextPage: Boolean(result.meta?.hasNextPage),
       }
@@ -65,7 +65,7 @@ export function ReportsWorkspace({ apiUrl }: { apiUrl: string }) {
 
   // --- the report: filters apply at once (R1a), the preview is a page; Export Excel / PDF take every row ---
   const [filters, setFilters] = useState<ReportFilters>(EMPTY_REPORT_FILTERS)
-  const [factoryFilter, setFactoryFilter] = useState<AppComboboxOption | null>(null)
+  const [companyFilter, setCompanyFilter] = useState<AppComboboxOption | null>(null)
   const [employeeFilter, setEmployeeFilter] = useState<AppComboboxOption | null>(null)
   const [page, setPage] = useState(1)
   const [limit, setLimit] = useState(25)
@@ -83,9 +83,9 @@ export function ReportsWorkspace({ apiUrl }: { apiUrl: string }) {
   const totalPages = Math.max(1, result.meta?.totalPages ?? 1)
   const total = result.meta?.total ?? rows.length
 
-  const onFilterChange = (next: ReportFilters, picked?: { factory?: AppComboboxOption | null; employee?: AppComboboxOption | null }) => {
+  const onFilterChange = (next: ReportFilters, picked?: { company?: AppComboboxOption | null; employee?: AppComboboxOption | null }) => {
     setFilters(next)
-    if (picked && "factory" in picked) setFactoryFilter(picked.factory ?? null)
+    if (picked && "company" in picked) setCompanyFilter(picked.company ?? null)
     if (picked && "employee" in picked) setEmployeeFilter(picked.employee ?? null)
     setPage(1)
   }
@@ -184,9 +184,9 @@ export function ReportsWorkspace({ apiUrl }: { apiUrl: string }) {
           totalPages={totalPages}
           limit={limit}
           filters={filters}
-          factoryFilter={factoryFilter}
+          companyFilter={companyFilter}
           employeeFilter={employeeFilter}
-          loadFactories={loadFactories}
+          loadCompanies={loadCompanies}
           loadEmployees={loadEmployees}
           onFilterChange={onFilterChange}
           onPageChange={setPage}

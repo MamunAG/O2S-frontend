@@ -10,7 +10,7 @@ export const FREQUENCIES = ["WEEKLY", "BIWEEKLY", "SEMIMONTHLY", "MONTHLY"]
 export const RUN_TYPES = ["REGULAR", "BONUS", "ARREARS", "ADJUSTMENT", "FINAL_SETTLEMENT"]
 export const FORMULA_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/
 
-/** PayrollParams' run filters (R3): search (factory, pay group, run type, frequency, currency) and status. */
+/** PayrollParams' run filters (R3): search (company, pay group, run type, frequency, currency) and status. */
 export type PayrollFilters = { search: string; status: string }
 export const EMPTY_PAYROLL_FILTERS: PayrollFilters = { search: "", status: "" }
 
@@ -46,7 +46,7 @@ export const ACTION_LABELS: Record<PayrollAction, string> = {
 export type FormulaInputRow = { key: string; name: string; value: string }
 
 export type PayrollFormValues = {
-  factory: AppComboboxOption | null
+  company: AppComboboxOption | null
   payGroupId: string
   processingMode: "INDIVIDUAL" | "BULK"
   employeeId: string
@@ -68,7 +68,7 @@ export type PayrollFormValues = {
 export const NO_RULE_PACK = "__default__"
 
 export const EMPTY_PAYROLL_VALUES: PayrollFormValues = {
-  factory: null,
+  company: null,
   payGroupId: "",
   processingMode: "BULK",
   employeeId: "",
@@ -89,8 +89,8 @@ export const EMPTY_PAYROLL_VALUES: PayrollFormValues = {
 
 /** The create body, or the first problem as a sentence. */
 export function payrollPayload(values: PayrollFormValues) {
-  if (!values.factory || !values.payGroupId || !values.periodStart || !values.periodEnd || !values.paymentDate)
-    return "Factory, pay group, period and payment date are required."
+  if (!values.company || !values.payGroupId || !values.periodStart || !values.periodEnd || !values.paymentDate)
+    return "Company, pay group, period and payment date are required."
   if (values.periodEnd < values.periodStart) return "The period cannot end before it starts."
   if (values.processingMode === "INDIVIDUAL" && !values.employeeId) return "Select the employee to process."
   const bulk = values.processingMode === "BULK"
@@ -112,7 +112,7 @@ export function payrollPayload(values: PayrollFormValues) {
   }
   const filtered = bulk && !values.includeAllEligible
   return {
-    factoryId: values.factory.value,
+    companyId: values.company.value,
     payGroupId: values.payGroupId,
     processingMode: values.processingMode,
     employeeId: bulk ? null : values.employeeId,

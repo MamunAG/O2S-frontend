@@ -10,8 +10,8 @@ import { Card, CardContent } from "@/components/ui/card"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { fetchCurrentMenuPermission } from "@/features/iam/menu-permissions/menu-permission.service"
 import { endSession, parseStoredAuthUser } from "@/lib/auth-session"
-import { readSelectedFactoryId } from "@/lib/factory-selection"
-import { loadMyFactories } from "@/lib/my-factories"
+import { readSelectedCompanyId } from "@/lib/company-selection"
+import { loadMyCompanies } from "@/lib/my-companies"
 import { readSelectedOrganizationId, SELECTED_ORGANIZATION_CHANGED_EVENT } from "@/lib/organization-selection"
 import { cn } from "@/lib/utils"
 
@@ -162,7 +162,7 @@ function SummaryTiles({
 }
 
 /**
- * Order Status (backlog M-11): a row per job + PO + style of the selected factory with its production progress
+ * Order Status (backlog M-11): a row per job + PO + style of the selected company with its production progress
  * (entered by hand per colour and day), its TNA and a worked-out status. Report-like: no create / delete of rows, the
  * progress and the TNA actual dates are entered in the dialogs.
  */
@@ -180,19 +180,19 @@ export function OrderStatusWorkspace({ apiUrl }: { apiUrl: string }) {
   const [progressTarget, setProgressTarget] = useState<OrderProgressTarget | null>(null)
 
   const organizationId = selectedOrganizationId || undefined
-  // The Factory filter's choice goes as x-factory-id on every call of the page (list, export, job picker, dialogs);
-  // none = the top bar's factory. Stable while both stay, so the dialogs' effects do not reload on every render.
-  const filterFactoryId = filters.factoryId
+  // The Company filter's choice goes as x-company-id on every call of the page (list, export, job picker, dialogs);
+  // none = the top bar's company. Stable while both stay, so the dialogs' effects do not reload on every render.
+  const filterCompanyId = filters.companyId
   const ctx = useMemo<ApiContext>(
-    () => ({ apiUrl, organizationId: selectedOrganizationId, factoryId: filterFactoryId || undefined }),
-    [apiUrl, filterFactoryId, selectedOrganizationId],
+    () => ({ apiUrl, organizationId: selectedOrganizationId, companyId: filterCompanyId || undefined }),
+    [apiUrl, filterCompanyId, selectedOrganizationId],
   )
-  // The factory selected in the top bar (the logged-in factory) and the user's factories for the Factory filter.
-  const loggedInFactoryId = typeof window === "undefined" ? "" : readSelectedFactoryId(selectedOrganizationId)
-  const [factoryList, setFactoryList] = useState<{ organizationId: string; options: AppComboboxOption[] } | null>(null)
-  const factoryOptions = useMemo(
-    () => (factoryList?.organizationId === selectedOrganizationId ? factoryList.options : []),
-    [factoryList, selectedOrganizationId],
+  // The company selected in the top bar (the logged-in company) and the user's companies for the Company filter.
+  const loggedInCompanyId = typeof window === "undefined" ? "" : readSelectedCompanyId(selectedOrganizationId)
+  const [companyList, setCompanyList] = useState<{ organizationId: string; options: AppComboboxOption[] } | null>(null)
+  const companyOptions = useMemo(
+    () => (companyList?.organizationId === selectedOrganizationId ? companyList.options : []),
+    [companyList, selectedOrganizationId],
   )
 
   const accessKey = JSON.stringify([organizationId, refreshVersion])
@@ -264,17 +264,17 @@ export function OrderStatusWorkspace({ apiUrl }: { apiUrl: string }) {
 
   const canLoad = loadedAccess?.key === accessKey && loadedAccess.rules.canView
 
-  // The user's factories (the top bar's list, cached for a minute) for the Factory filter.
+  // The user's companies (the top bar's list, cached for a minute) for the Company filter.
   useEffect(() => {
     if (!selectedOrganizationId) return
     let cancelled = false
-    void loadMyFactories(selectedOrganizationId).then((mine) => {
+    void loadMyCompanies(selectedOrganizationId).then((mine) => {
       if (cancelled) return
-      setFactoryList({
+      setCompanyList({
         organizationId: selectedOrganizationId,
-        options: (mine?.factories ?? []).map((factory) => ({
-          value: factory.id,
-          label: factory.displayName?.trim() || factory.name,
+        options: (mine?.companies ?? []).map((company) => ({
+          value: company.id,
+          label: company.displayName?.trim() || company.name,
         })),
       })
     })
@@ -375,7 +375,7 @@ export function OrderStatusWorkspace({ apiUrl }: { apiUrl: string }) {
     <ModulePageHeader
       eyebrow="Merchandising"
       title="Order Status"
-      description="নির্বাচিত ফ্যাক্টরির প্রতিটি জব, PO ও স্টাইলের উৎপাদন অগ্রগতি, TNA ও শিপমেন্টের অবস্থা দেখুন; দৈনিক অগ্রগতি রঙ অনুযায়ী লিখুন।"
+      description="নির্বাচিত কোম্পানির প্রতিটি জব, PO ও স্টাইলের উৎপাদন অগ্রগতি, TNA ও শিপমেন্টের অবস্থা দেখুন; দৈনিক অগ্রগতি রঙ অনুযায়ী লিখুন।"
       badges={problem || !meta ? [] : [{ label: `Total ${meta.total}`, variant: "secondary" }]}
       onRefresh={triggerRefresh}
     />
@@ -432,8 +432,8 @@ export function OrderStatusWorkspace({ apiUrl }: { apiUrl: string }) {
                   filters={
                     <OrderStatusFilters
                       filters={filters}
-                      factoryOptions={factoryOptions}
-                      loggedInFactoryId={loggedInFactoryId}
+                      companyOptions={companyOptions}
+                      loggedInCompanyId={loggedInCompanyId}
                       loadBuyerOptions={buyerOptions}
                       loadJobOptions={jobOptions}
                       loadStyleOptions={styleOptions}

@@ -1,4 +1,4 @@
-const WORKFLOW_STEPS = ["Costing", "Orders", "Factory", "Production", "Shipment"]
+const WORKFLOW_STEPS = ["Costing", "Orders", "Company", "Production", "Shipment"]
 
 export function LoginHero() {
   return (
@@ -13,7 +13,7 @@ export function LoginHero() {
           Garment manufacturing, end to end.
         </h1>
         <p className="hidden max-w-xl text-base leading-7 text-slate-600 dark:text-slate-300 lg:block">
-          Cost your styles, receive buyer orders, place them with your factories, track production and
+          Cost your styles, receive buyer orders, place them with your companies, track production and
           ship on time, all in one workspace built for garment manufacturers.
         </p>
       </div>

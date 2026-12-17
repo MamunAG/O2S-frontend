@@ -56,8 +56,8 @@ export type PackingListLine = {
 
 export type PackingListRecord = {
   id: string
-  factoryId?: string | null
-  factoryName?: string | null
+  companyId?: string | null
+  companyName?: string | null
   shipmentId: string
   shipmentNo?: string | null
   shipmentStatus?: string | null
@@ -156,7 +156,7 @@ export type PackingListFormValues = {
 export type PackingListFormInfo = {
   id: string | null
   packingListNo: string
-  factoryName: string
+  companyName: string
   shipmentNo: string
   shipmentStatus: string
   buyerName: string
@@ -338,7 +338,7 @@ export function recordToFormInfo(record: PackingListRecord): PackingListFormInfo
   return {
     id: record.id || null,
     packingListNo: record.packingListNo ?? "",
-    factoryName: record.factoryName ?? "",
+    companyName: record.companyName ?? "",
     shipmentNo: record.shipmentNo ?? "",
     shipmentStatus: record.shipmentStatus ?? "",
     buyerName: record.buyerName ?? "",

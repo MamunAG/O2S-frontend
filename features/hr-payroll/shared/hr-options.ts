@@ -27,7 +27,7 @@ export const loadShiftOptions = (ctx: ApiContext, p: LoadParams) =>
 
 export const DEPARTMENT_LIST_PAGE = { href: "/hr-payroll/core/department", label: "department" }
 export const DESIGNATION_LIST_PAGE = { href: "/hr-payroll/core/designation", label: "designation" }
-export const FACTORY_LIST_PAGE = { href: "/app-config/core/factory", label: "factory" }
+export const COMPANY_LIST_PAGE = { href: "/app-config/core/company", label: "company" }
 
 export const loadDepartmentOptions = (ctx: ApiContext, p: LoadParams) =>
   selectOptions(ctx, "/hr/department", (row) => String(row.departmentName ?? ""), {
@@ -45,8 +45,8 @@ export const loadDesignationOptions = (ctx: ApiContext, p: LoadParams) =>
     pageSize: p.limit,
   })
 
-export const loadFactoryOptions = (ctx: ApiContext, p: LoadParams) =>
-  selectOptions(ctx, "/configuration/factory", (row) => String(row.displayName ?? row.name ?? ""), {
+export const loadCompanyOptions = (ctx: ApiContext, p: LoadParams) =>
+  selectOptions(ctx, "/configuration/company", (row) => String(row.displayName ?? row.name ?? ""), {
     displayName: p.query,
     pageNumber: p.page,
     pageSize: p.limit,

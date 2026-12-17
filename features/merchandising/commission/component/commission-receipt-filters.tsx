@@ -101,11 +101,11 @@ export function CommissionReceiptFilters({
           kind: "select",
           value: filters.payerType || ALL_VALUE,
           placeholder: "All",
-          options: [{ value: ALL_VALUE, label: "Buyer or factory" }, ...PAYERS.map((payer) => ({ value: payer, label: PAYER_LABELS[payer] }))],
+          options: [{ value: ALL_VALUE, label: "Buyer or company" }, ...PAYERS.map((payer) => ({ value: payer, label: PAYER_LABELS[payer] }))],
           onValueChange: (value) => onFilterChange({ ...filters, payerType: value === ALL_VALUE ? "" : value }),
         },
         pick("buyerId", "Buyer", loaders.buyer, "All buyers"),
-        pick("supplierId", "Factory (Supplier)", loaders.supplier, "All suppliers"),
+        pick("supplierId", "Company (Supplier)", loaders.supplier, "All suppliers"),
         pick("currencyId", "Currency", loaders.currency, "All currencies"),
         {
           id: `${idPrefix}poNo`,

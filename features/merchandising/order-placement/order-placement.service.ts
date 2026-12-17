@@ -50,7 +50,7 @@ function appendFilterParams(url: URL, filters: Partial<OrderPlacementFilterValue
   if (filters.buyerId?.trim()) url.searchParams.set("buyerId", filters.buyerId.trim())
   if (filters.jobId?.trim()) url.searchParams.set("jobId", filters.jobId.trim())
   if (filters.currencyId?.trim()) url.searchParams.set("currencyId", filters.currencyId.trim())
-  if (filters.factoryId?.trim()) url.searchParams.set("factoryId", filters.factoryId.trim())
+  if (filters.companyId?.trim()) url.searchParams.set("companyId", filters.companyId.trim())
   if (filters.placementDate?.trim()) url.searchParams.set("placementDate", filters.placementDate.trim())
   if (filters.isPlaced?.trim()) url.searchParams.set("isPlaced", filters.isPlaced.trim())
   if (filters.pono?.trim()) url.searchParams.set("pono", filters.pono.trim())
@@ -79,9 +79,9 @@ function buildOrderPlacementPayload(values: OrderPlacementFormValues) {
     currencyId: String(values.currencyId),
     placementDate: values.placementDate,
     exchangeRateBDT: normalizePositiveNumber(values.exchangeRateBDT),
-    factoryId: values.factoryId.trim(),
+    companyId: values.companyId.trim(),
     // Sent on every save: the API clears a quotation link left out.
-    factoryQuotationId: values.factoryQuotationId || null,
+    companyQuotationId: values.companyQuotationId || null,
     isPlaced: values.isPlaced,
     orderPlacementDetails: values.orderPlacementDetails.map((detail) => ({
       id: detail.id.length === 36 ? detail.id : null,
@@ -97,11 +97,11 @@ function buildOrderPlacementPayload(values: OrderPlacementFormValues) {
       deliveryDate: optionalString(detail.deliveryDate),
       cuttingLimitPercentage: normalizeNumber(detail.cuttingLimitPercentage),
       remarks: optionalString(detail.remarks),
-      factoryCmPerDzn: normalizeNumber(detail.factoryCmPerDzn),
-      factoryFob: normalizeNumber(detail.factoryFob),
-      factoryShipmentDate: optionalString(detail.factoryShipmentDate),
-      totalFactoryCm: normalizeNumber(detail.totalFactoryCm),
-      totalFactoryFob: normalizeNumber(detail.totalFactoryFob),
+      companyCmPerDzn: normalizeNumber(detail.companyCmPerDzn),
+      companyFob: normalizeNumber(detail.companyFob),
+      companyShipmentDate: optionalString(detail.companyShipmentDate),
+      totalCompanyCm: normalizeNumber(detail.totalCompanyCm),
+      totalCompanyFob: normalizeNumber(detail.totalCompanyFob),
     })),
   }
 }
