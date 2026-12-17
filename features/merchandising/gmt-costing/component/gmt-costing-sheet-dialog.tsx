@@ -74,84 +74,7 @@ export function GmtCostingSheetDialog({
             ) : !sheet ? (
               <p className="text-sm text-slate-500">The costing sheet could not be loaded.</p>
             ) : (
-              <>
-                <div className="grid gap-x-6 gap-y-1 sm:grid-cols-2 lg:grid-cols-4">
-                  <Info label="Costing" value={sheet.costName} />
-                  <Info label="Date" value={formatDate(sheet.costDate)} />
-                  <Info label="Buyer" value={sheet.buyer} />
-                  <Info label="Style" value={[sheet.styleNo, sheet.styleName].filter(Boolean).join(" · ")} />
-                  <Info label="Technical sheet" value={sheet.technicalSheetNo} />
-                  <Info label="GSM" value={sheet.gsm} />
-                </div>
-                {sheet.colorGroups.length === 0 ? <p className="text-sm text-slate-500">This costing has no rows.</p> : null}
-                {sheet.colorGroups.map((group) => (
-                  <section key={group.colorGroupName} className="space-y-3">
-                    <h3 className="text-sm font-semibold text-slate-900 dark:text-white">{group.colorGroupName}</h3>
-                    <div className="overflow-x-auto">
-                      <AppGridTable
-                        gridId="gmt-costing-sheet-sizes"
-                        columns={[{ id: "item", width: 220 }, ...sheet.sizes.map((s) => ({ id: `size:${s.sizeId}`, width: 96 }))]}
-                        className="border-collapse"
-                      >
-                        <thead>
-                          <tr className="bg-slate-50 dark:bg-white/5">
-                            <AppGridTh column="item" className={`${cell} text-left`}>Item</AppGridTh>
-                            {sheet.sizes.map((s) => (
-                              <AppGridTh key={s.sizeId} column={`size:${s.sizeId}`} className={`${cell} text-right`}>{s.sizeName}</AppGridTh>
-                            ))}
-                          </tr>
-                        </thead>
-                        <tbody>
-                          <SheetBlock title="Consumption / pcs" rows={group.consumptionPerPcs} span={sheet.sizes.length + 1} />
-                          <SheetBlock title="Price / pcs ($)" rows={group.pricePerPcs} span={sheet.sizes.length + 1} />
-                          <tr className="font-semibold">
-                            <td className={cell}>Total price / pcs</td>
-                            {group.totalPricePerPcs.map((v, i) => (
-                              <td key={i} className={`${cell} text-right tabular-nums`}>{value(v)}</td>
-                            ))}
-                          </tr>
-                          <SheetBlock title="Price / dzn ($)" rows={group.pricePerDzn} span={sheet.sizes.length + 1} />
-                          <tr className="font-semibold">
-                            <td className={cell}>Total price / dzn</td>
-                            {group.totalPricePerDzn.map((v, i) => (
-                              <td key={i} className={`${cell} text-right tabular-nums`}>{value(v)}</td>
-                            ))}
-                          </tr>
-                        </tbody>
-                      </AppGridTable>
-                    </div>
-                    {group.breakdowns.length ? (
-                      <div className="grid gap-3 xl:grid-cols-2">
-                        {group.breakdowns.map((b, i) => (
-                          <div key={`${b.title}-${i}`} className="overflow-x-auto rounded-lg border border-slate-200/70 dark:border-white/10">
-                            <p className="bg-slate-50 px-2 py-1.5 font-semibold dark:bg-white/5">
-                              {b.title} · GMT wastage {formatNumber(b.gmtWastagePercentage, 2)}% · total {formatNumber(b.total)}
-                            </p>
-                            <AppGridTable gridId="gmt-costing-sheet-lines" columns={SHEET_LINE_COLUMNS} className="border-collapse">
-                              <thead>
-                                <tr>
-                                  {SHEET_LINE_COLUMNS.map((column) => (
-                                    <AppGridTh key={column.id} column={column.id} className={`${cell} text-left`}>{column.label}</AppGridTh>
-                                  ))}
-                                </tr>
-                              </thead>
-                              <tbody>
-                                <Lines lines={b.materialLines} />
-                                {b.processLines.length ? (
-                                  <tr>
-                                    <td colSpan={7} className={`${cell} bg-slate-50 font-medium dark:bg-white/5`}>Processes</td>
-                                  </tr>
-                                ) : null}
-                                <Lines lines={b.processLines} />
-                              </tbody>
-                            </AppGridTable>
-                          </div>
-                        ))}
-                      </div>
-                    ) : null}
-                  </section>
-                ))}
-              </>
+              <GmtCostingSheetView sheet={sheet} />
             )}
           </div>
         </ScrollArea>
@@ -165,6 +88,90 @@ export function GmtCostingSheetDialog({
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  )
+}
+
+/** The costing sheet itself (no dialog): the Approvals page shows it as a GMT costing's document. */
+export function GmtCostingSheetView({ sheet }: { sheet: GmtCostingSheet }) {
+  return (
+    <>
+      <div className="grid gap-x-6 gap-y-1 sm:grid-cols-2 lg:grid-cols-4">
+        <Info label="Costing" value={sheet.costName} />
+        <Info label="Date" value={formatDate(sheet.costDate)} />
+        <Info label="Buyer" value={sheet.buyer} />
+        <Info label="Style" value={[sheet.styleNo, sheet.styleName].filter(Boolean).join(" · ")} />
+        <Info label="Technical sheet" value={sheet.technicalSheetNo} />
+        <Info label="GSM" value={sheet.gsm} />
+      </div>
+      {sheet.colorGroups.length === 0 ? <p className="text-sm text-slate-500">This costing has no rows.</p> : null}
+      {sheet.colorGroups.map((group) => (
+        <section key={group.colorGroupName} className="space-y-3">
+          <h3 className="text-sm font-semibold text-slate-900 dark:text-white">{group.colorGroupName}</h3>
+          <div className="overflow-x-auto">
+            <AppGridTable
+              gridId="gmt-costing-sheet-sizes"
+              columns={[{ id: "item", width: 220 }, ...sheet.sizes.map((s) => ({ id: `size:${s.sizeId}`, width: 96 }))]}
+              className="border-collapse"
+            >
+              <thead>
+                <tr className="bg-slate-50 dark:bg-white/5">
+                  <AppGridTh column="item" className={`${cell} text-left`}>Item</AppGridTh>
+                  {sheet.sizes.map((s) => (
+                    <AppGridTh key={s.sizeId} column={`size:${s.sizeId}`} className={`${cell} text-right`}>{s.sizeName}</AppGridTh>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                <SheetBlock title="Consumption / pcs" rows={group.consumptionPerPcs} span={sheet.sizes.length + 1} />
+                <SheetBlock title="Price / pcs ($)" rows={group.pricePerPcs} span={sheet.sizes.length + 1} />
+                <tr className="font-semibold">
+                  <td className={cell}>Total price / pcs</td>
+                  {group.totalPricePerPcs.map((v, i) => (
+                    <td key={i} className={`${cell} text-right tabular-nums`}>{value(v)}</td>
+                  ))}
+                </tr>
+                <SheetBlock title="Price / dzn ($)" rows={group.pricePerDzn} span={sheet.sizes.length + 1} />
+                <tr className="font-semibold">
+                  <td className={cell}>Total price / dzn</td>
+                  {group.totalPricePerDzn.map((v, i) => (
+                    <td key={i} className={`${cell} text-right tabular-nums`}>{value(v)}</td>
+                  ))}
+                </tr>
+              </tbody>
+            </AppGridTable>
+          </div>
+          {group.breakdowns.length ? (
+            <div className="grid gap-3 xl:grid-cols-2">
+              {group.breakdowns.map((b, i) => (
+                <div key={`${b.title}-${i}`} className="overflow-x-auto rounded-lg border border-slate-200/70 dark:border-white/10">
+                  <p className="bg-slate-50 px-2 py-1.5 font-semibold dark:bg-white/5">
+                    {b.title} · GMT wastage {formatNumber(b.gmtWastagePercentage, 2)}% · total {formatNumber(b.total)}
+                  </p>
+                  <AppGridTable gridId="gmt-costing-sheet-lines" columns={SHEET_LINE_COLUMNS} className="border-collapse">
+                    <thead>
+                      <tr>
+                        {SHEET_LINE_COLUMNS.map((column) => (
+                          <AppGridTh key={column.id} column={column.id} className={`${cell} text-left`}>{column.label}</AppGridTh>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <Lines lines={b.materialLines} />
+                      {b.processLines.length ? (
+                        <tr>
+                          <td colSpan={7} className={`${cell} bg-slate-50 font-medium dark:bg-white/5`}>Processes</td>
+                        </tr>
+                      ) : null}
+                      <Lines lines={b.processLines} />
+                    </tbody>
+                  </AppGridTable>
+                </div>
+              ))}
+            </div>
+          ) : null}
+        </section>
+      ))}
+    </>
   )
 }
 

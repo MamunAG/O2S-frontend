@@ -18,8 +18,9 @@ import { readSelectedOrganizationId, SELECTED_ORGANIZATION_CHANGED_EVENT } from 
 import { ActiveGmtCostingSection, EmptyState } from "./component/active-gmt-costing-section"
 import { GmtCostingFormDialog, type GmtCostingDialogMode } from "./component/gmt-costing-form-dialog"
 import { GmtCostingSheetDialog } from "./component/gmt-costing-sheet-dialog"
+import { DocumentApprovalDialog } from "@/features/approvals/component/document-approval-dialog"
 import { deleteGmtCosting, fetchGmtCostings, type ApiContext } from "./gmt-costing.api"
-import { EMPTY_FILTERS, type AccessRules, type GmtCostingFilters, type GmtCostingListItem, type PageMeta } from "./gmt-costing.types"
+import { EMPTY_FILTERS, GMT_COSTING_DOCUMENT_TYPE, type AccessRules, type GmtCostingFilters, type GmtCostingListItem, type PageMeta } from "./gmt-costing.types"
 
 /** The API's menu name (GmtCostingEndpoints.menuName). */
 export const GMT_COSTING_MENU_NAME = "Gmt Costing"
@@ -87,6 +88,7 @@ export function GmtCostingWorkspace({ apiUrl }: { apiUrl: string }) {
 
   const [editor, setEditor] = useState<EditorState>(CLOSED_EDITOR)
   const [sheetFor, setSheetFor] = useState<GmtCostingListItem | null>(null)
+  const [approvalFor, setApprovalFor] = useState<GmtCostingListItem | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<GmtCostingListItem | null>(null)
   const [deleteWorking, setDeleteWorking] = useState(false)
 
@@ -131,6 +133,7 @@ export function GmtCostingWorkspace({ apiUrl }: { apiUrl: string }) {
       setFilters(EMPTY_FILTERS)
       setEditor(CLOSED_EDITOR)
       setSheetFor(null)
+      setApprovalFor(null)
       setDeleteTarget(null)
     }
 
@@ -188,6 +191,7 @@ export function GmtCostingWorkspace({ apiUrl }: { apiUrl: string }) {
       buyerId: filters.buyer?.value,
       styleId: filters.style?.value,
       isActive: filters.isActive,
+      approvalStatus: filters.approvalStatus,
       fromCostDate: filters.fromCostDate,
       toCostDate: filters.toCostDate,
     })
@@ -300,6 +304,7 @@ export function GmtCostingWorkspace({ apiUrl }: { apiUrl: string }) {
                 onLimitChange={setLimit}
                 onOpen={openEditor}
                 onSheet={setSheetFor}
+                onApproval={setApprovalFor}
                 onDelete={setDeleteTarget}
               />
             </>
@@ -321,6 +326,7 @@ export function GmtCostingWorkspace({ apiUrl }: { apiUrl: string }) {
             triggerRefresh()
             setEditor(CLOSED_EDITOR)
           }}
+          onApprovalChanged={triggerRefresh}
         />
       ) : null}
 
@@ -331,6 +337,21 @@ export function GmtCostingWorkspace({ apiUrl }: { apiUrl: string }) {
           onOpenChange={(open) => {
             if (!open) setSheetFor(null)
           }}
+        />
+      ) : null}
+
+      {approvalFor ? (
+        <DocumentApprovalDialog
+          ctx={ctx}
+          documentType={GMT_COSTING_DOCUMENT_TYPE}
+          documentId={approvalFor.id}
+          documentLabel={`GMT Costing · ${approvalFor.costName}`}
+          approvalStatus={approvalFor.approvalStatus}
+          canSubmit={Boolean(access?.canUpdate)}
+          onOpenChange={(open) => {
+            if (!open) setApprovalFor(null)
+          }}
+          onChanged={triggerRefresh}
         />
       ) : null}
 

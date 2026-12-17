@@ -213,6 +213,8 @@ export type GmtCosting = {
   helper: number
   ironMan: number
   isActive: boolean
+  /** DRAFT / SUBMITTED / APPROVED / RETURNED / REJECTED (Approvals page; read only, locked while SUBMITTED / APPROVED / REJECTED). */
+  approvalStatus?: string | null
   lstGMTCostPerPcs: GmtCostPerPcs[]
   lstDetails: GmtCostingDetail[]
   lstGMTOtherCost: GmtOtherCost[]
@@ -243,6 +245,7 @@ export type GmtCostingListItem = Pick<
   | "gmtTotalCostFob"
   | "expectedOrderQty"
   | "isActive"
+  | "approvalStatus"
   | "technicalSheetNo"
   | "createdByName"
   | "createdDate"
@@ -250,16 +253,28 @@ export type GmtCostingListItem = Pick<
   | "updatedDate"
 >
 
+/** The API's IApprovalDocument.DocumentType of a GMT costing (backend GmtCosting.Approval.cs). */
+export const GMT_COSTING_DOCUMENT_TYPE = "gmt-costing"
+
 export type GmtCostingFilters = {
   costName: string
   buyer: Option | null
   style: Option | null
   isActive: "" | "true" | "false"
+  approvalStatus: string
   fromCostDate: string
   toCostDate: string
 }
 
-export const EMPTY_FILTERS: GmtCostingFilters = { costName: "", buyer: null, style: null, isActive: "", fromCostDate: "", toCostDate: "" }
+export const EMPTY_FILTERS: GmtCostingFilters = {
+  costName: "",
+  buyer: null,
+  style: null,
+  isActive: "",
+  approvalStatus: "",
+  fromCostDate: "",
+  toCostDate: "",
+}
 
 export type PageMeta = {
   total: number

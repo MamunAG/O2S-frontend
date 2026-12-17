@@ -862,6 +862,12 @@ export const MODULE_NAVIGATION: ModuleNavigationItem[] = [
             description: "Choose which companies each user may work with.",
           },
           {
+            label: "Approval Setup",
+            href: "/iam/access/approval-setup",
+            permissionMenuName: "Approval Setup",
+            description: "Choose who approves each kind of document, level by level.",
+          },
+          {
             label: "Organization access",
             href: "/iam/access/organization-requests",
             description:
