@@ -68,7 +68,6 @@ export function EmployeeFilters({
           emptyMessage={`No ${noun} match your search.`}
           showClear={Boolean(filters[key])}
           inputClassName={COMBOBOX_INPUT_CLASS}
-          contentClassName="rounded-lg"
         />
       ),
     }
@@ -121,6 +120,19 @@ export function EmployeeFilters({
             { value: "false", label: "Inactive" },
           ],
           onValueChange: (value) => onFilterChange({ ...filters, isActive: value === ALL_VALUE ? "" : value }),
+        },
+        {
+          id: `${idPrefix}hasUser`,
+          label: "Login user",
+          kind: "select",
+          value: filters.hasUser || ALL_VALUE,
+          placeholder: "All employees",
+          options: [
+            { value: ALL_VALUE, label: "All employees" },
+            { value: "true", label: "Linked to a login" },
+            { value: "false", label: "Not linked" },
+          ],
+          onValueChange: (value) => onFilterChange({ ...filters, hasUser: value === ALL_VALUE ? "" : value }),
         },
       ]}
       debounceMs={FILTER_DEBOUNCE_MS}

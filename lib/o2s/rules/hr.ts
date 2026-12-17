@@ -23,6 +23,12 @@ export const hrRules: O2sRule[] = [
   ...crudRules("hr/employee", "/hr/employee", {
     label: "This employee",
     extra: [
+      // The form's login user picker (a page of { id, name, description }); before the crud `/{id}` rule.
+      {
+        methods: ["GET"],
+        match: /^\/api\/v1\/hr\/employee\/user-options$/,
+        to: (_m, ctx) => organizationPath(ctx, "/hr/employee/user-options"),
+      },
       // The bulk upload (add-on C): the API generates the .xlsx template; verify checks the file, save adds every row
       // to the company selected in the top bar (organization admins only).
       {

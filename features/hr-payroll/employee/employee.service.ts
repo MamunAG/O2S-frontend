@@ -118,6 +118,7 @@ function appendFilterParams(url: URL, filters: Partial<EmployeeFilterValues>) {
   if (filters.departmentId?.trim()) url.searchParams.set("departmentId", filters.departmentId.trim())
   if (filters.gender?.trim()) url.searchParams.set("gender", filters.gender.trim())
   if (filters.isActive?.trim()) url.searchParams.set("isActive", filters.isActive.trim())
+  if (filters.hasUser?.trim()) url.searchParams.set("hasUser", filters.hasUser.trim())
 }
 
 function optionalString(value: string) {
@@ -145,6 +146,8 @@ function buildEmployeePayload(payload: EmployeeFormValues) {
     payGroupId: optionalString(payload.payGroupId),
     workLocationId: optionalString(payload.workLocationId),
     supervisorId: optionalString(payload.supervisorId),
+    // null (not undefined) so clearing the picker unlinks the login (R7)
+    userId: payload.userId.trim() || null,
     dateOfBirth: optionalString(payload.dateOfBirth),
     maritalStatus: optionalString(payload.maritalStatus),
     taxStatus: optionalString(payload.taxStatus),
@@ -196,6 +199,56 @@ export async function fetchEmployees({
   }
 
   return payload.data
+}
+
+type UserPickerPage = {
+  items?: { id: string; name: string; description?: string | null }[]
+  meta?: { page: number; totalPages: number }
+}
+
+/**
+ * The form's login user picker: the organization's active users not linked to another employee (`employeeId` = the
+ * employee being edited, whose own login is offered again). Label = the full name (else the login), with
+ * "login · email" after it.
+ */
+export async function fetchEmployeeUserOptions({
+  apiUrl,
+  accessToken,
+  organizationId,
+  query,
+  page,
+  limit,
+  employeeId,
+}: {
+  apiUrl: string
+  accessToken: string
+  organizationId: string
+  query: string
+  page: number
+  limit: number
+  employeeId?: string | null
+}) {
+  const url = buildApiUrl(apiUrl, "/api/v1/hr/employee/user-options")
+  if (query.trim()) url.searchParams.set("name", query.trim())
+  if (employeeId) url.searchParams.set("employeeId", employeeId)
+  url.searchParams.set("pageNumber", String(page))
+  url.searchParams.set("pageSize", String(limit))
+
+  const response = await fetch(url, {
+    method: "GET",
+    headers: buildHrRequestHeaders({ accessToken, organizationId }),
+    cache: "no-store",
+  })
+
+  const payload = await readJsonResponse<UserPickerPage>(response)
+  const data = payload.data
+  return {
+    items: (data?.items ?? []).map((row) => ({
+      value: String(row.id),
+      label: row.description?.trim() ? `${row.name} - ${row.description.trim()}` : String(row.name ?? ""),
+    })),
+    hasNextPage: Boolean(data?.meta ? data.meta.page < data.meta.totalPages : false),
+  }
 }
 
 export async function uploadEmployeeImageFile({

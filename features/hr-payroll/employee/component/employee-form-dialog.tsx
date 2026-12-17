@@ -32,6 +32,7 @@ type CompanyOption = AppComboboxOption
 type DesignationOption = AppComboboxOption
 type DepartmentOption = AppComboboxOption
 type GenderOption = AppComboboxOption
+type UserOption = AppComboboxOption
 
 type EmployeeFormDialogProps = {
   open: boolean
@@ -54,6 +55,10 @@ type EmployeeFormDialogProps = {
   department: DepartmentOption | null
   onDepartmentChange: (department: DepartmentOption | null) => void
   loadDepartmentOptions: (params: AppComboboxLoadParams) => Promise<AppComboboxLoadResult<DepartmentOption>>
+  /** The login (ASP.NET user) this employee is: an active user of the organization linked to no other employee. */
+  user: UserOption | null
+  onUserChange: (user: UserOption | null) => void
+  loadUserOptions: (params: AppComboboxLoadParams) => Promise<AppComboboxLoadResult<UserOption>>
   imagePreviewUrl: string
   imageUploading: boolean
   onOpenChange: (open: boolean) => void
@@ -100,6 +105,9 @@ export function EmployeeFormDialog({
   department: selectedDepartment,
   onDepartmentChange,
   loadDepartmentOptions,
+  user: selectedUser,
+  onUserChange,
+  loadUserOptions,
   imagePreviewUrl,
   imageUploading,
   onOpenChange,
@@ -110,6 +118,7 @@ export function EmployeeFormDialog({
   const [designationComboboxOpen, setDesignationComboboxOpen] = useState(false)
   const [departmentComboboxOpen, setDepartmentComboboxOpen] = useState(false)
   const [genderComboboxOpen, setGenderComboboxOpen] = useState(false)
+  const [userComboboxOpen, setUserComboboxOpen] = useState(false)
   const selectedGender = GENDER_OPTIONS.find((option) => option.value === draft.gender) ?? null
   const imageInputRef = useRef<HTMLInputElement | null>(null)
   const title = mode === "create" ? "Create employee" : "Edit employee"
@@ -405,6 +414,39 @@ export function EmployeeFormDialog({
                     placeholder="1234567890"
                     disabled={loading || submitting}
                   />
+                </div>
+
+                <div className="min-w-0 space-y-0.5">
+                  <div className="flex items-center gap-1">
+                    <label htmlFor="employee-user-combobox" className="text-sm font-medium">
+                      Login user
+                    </label>
+                    <AppListPageLink href="/iam/identity/user-setup" label="user" />
+                  </div>
+                  <AppCombobox
+                    open={userComboboxOpen}
+                    onOpenChange={setUserComboboxOpen}
+                    value={selectedUser}
+                    onValueChange={(user) => {
+                      onUserChange(user)
+                      update("userId", user?.value ?? "")
+                      setUserComboboxOpen(false)
+                    }}
+                    loadItems={loadUserOptions}
+                    initialLimit={10}
+                    searchLimit={10}
+                    inputProps={{
+                      id: "employee-user-combobox",
+                    }}
+                    placeholder="Search user by name, login or email"
+                    loadingMessage="Loading users..."
+                    emptyMessage="No free user matches your search."
+                    showClear={Boolean(draft.userId)}
+                    disabled={loading || submitting}
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    এই কর্মী কোন লগইন ইউজার, তা বেছে নিন। একজন ইউজার একজন কর্মীর সাথেই যুক্ত হতে পারে; ছুটির আবেদনে নিজের কর্মী এখান থেকেই চেনা হয়।
+                  </p>
                 </div>
               </div>
 
