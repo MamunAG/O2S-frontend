@@ -37,6 +37,12 @@ function formatNotificationTime(value: string) {
   }).format(date)
 }
 
+/** A reminder's or a follow's notice carries the token of its unsubscribe link. */
+function unsubscribeTokenOf(notification: NotificationRecord) {
+  const token = notification.metadata?.unsubscribeToken
+  return typeof token === "string" ? token.trim() : ""
+}
+
 function resolveNavigationPath(link?: string | null) {
   if (!link) {
     return "/"
@@ -316,36 +322,47 @@ export function NotificationBell() {
             ) : notifications.length > 0 ? (
               <>
                 {notifications.map((notification) => (
-                  <button
-                    key={notification.id}
-                    type="button"
-                    className={cn(
-                      "w-full cursor-pointer rounded-2xl px-3 py-3 text-left transition hover:bg-slate-100 disabled:cursor-wait dark:hover:bg-white/10",
-                      notification.isRead ? "opacity-75" : "bg-slate-50 dark:bg-white/5",
-                    )}
-                    disabled={workingId === notification.id}
-                    onClick={() => void handleNotificationClick(notification)}
-                  >
-                    <div className="flex items-start gap-3">
-                      <span
-                        className={cn(
-                          "mt-1 h-2 w-2 shrink-0 rounded-full",
-                          notification.isRead ? "bg-slate-300 dark:bg-slate-700" : "bg-red-500",
-                        )}
-                      />
-                      <span className="min-w-0">
-                        <span className="block text-sm font-bold text-slate-950 dark:text-white">
-                          {notification.title}
+                  <div key={notification.id} className="relative">
+                    <button
+                      type="button"
+                      className={cn(
+                        "w-full cursor-pointer rounded-2xl px-3 py-3 text-left transition hover:bg-slate-100 disabled:cursor-wait dark:hover:bg-white/10",
+                        notification.isRead ? "opacity-75" : "bg-slate-50 dark:bg-white/5",
+                      )}
+                      disabled={workingId === notification.id}
+                      onClick={() => void handleNotificationClick(notification)}
+                    >
+                      <div className="flex items-start gap-3">
+                        <span
+                          className={cn(
+                            "mt-1 h-2 w-2 shrink-0 rounded-full",
+                            notification.isRead ? "bg-slate-300 dark:bg-slate-700" : "bg-red-500",
+                          )}
+                        />
+                        <span className="min-w-0">
+                          <span className="block text-sm font-bold text-slate-950 dark:text-white">
+                            {notification.title}
+                          </span>
+                          <span className="mt-1 block text-xs leading-5 text-slate-600 dark:text-slate-300">
+                            {notification.body}
+                          </span>
+                          <span className="mt-2 block text-[0.68rem] font-semibold uppercase tracking-[0.16em] text-slate-400">
+                            {formatNotificationTime(notification.created_at)}
+                          </span>
                         </span>
-                        <span className="mt-1 block text-xs leading-5 text-slate-600 dark:text-slate-300">
-                          {notification.body}
-                        </span>
-                        <span className="mt-2 block text-[0.68rem] font-semibold uppercase tracking-[0.16em] text-slate-400">
-                          {formatNotificationTime(notification.created_at)}
-                        </span>
-                      </span>
-                    </div>
-                  </button>
+                      </div>
+                    </button>
+                    {unsubscribeTokenOf(notification) ? (
+                      // A reminder's or a follow's notice: its unsubscribe page (outside the item's button).
+                      <Link
+                        href={`/unsubscribe?token=${encodeURIComponent(unsubscribeTokenOf(notification))}`}
+                        onClick={() => setOpen(false)}
+                        className="absolute bottom-3 right-3 text-[0.68rem] font-semibold text-slate-500 hover:text-slate-900 hover:underline dark:text-slate-400 dark:hover:text-white"
+                      >
+                        Unsubscribe
+                      </Link>
+                    ) : null}
+                  </div>
                 ))}
                 {hasNextPage ? (
                   <button
@@ -365,7 +382,7 @@ export function NotificationBell() {
                   No notifications yet
                 </p>
                 <p className="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-400">
-                  Access requests and approvals will appear here.
+                  Access requests, approvals, reminders and changes to records you follow will appear here.
                 </p>
               </div>
             )}

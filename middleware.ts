@@ -11,7 +11,7 @@ export function middleware(request: NextRequest) {
     return NextResponse.redirect(signInUrl)
   }
 
-  if (pathname === "/" || pathname === "/account" || pathname === "/profile") {
+  if (pathname === "/" || pathname === "/account" || pathname === "/profile" || pathname === "/reminders") {
     if (!authCookie) {
       const signInUrl = new URL("/sign-in", request.url)
       return NextResponse.redirect(signInUrl)
@@ -27,5 +27,5 @@ export function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/", "/account", "/profile", "/login", "/sign-in"],
+  matcher: ["/", "/account", "/profile", "/reminders", "/login", "/sign-in"],
 }

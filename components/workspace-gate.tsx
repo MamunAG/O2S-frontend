@@ -16,7 +16,7 @@ import { loadMyCompanies } from "@/lib/my-companies"
 import { organizationIdOfToken, readSelectedOrganizationId, switchOrganization } from "@/lib/organization-selection"
 
 /** Pages an account may still open without an organization or a company (the request form among them). */
-const OPEN_PAGES = ["/organization-access-request", "/profile", "/account", "/notifications"]
+const OPEN_PAGES = ["/organization-access-request", "/profile", "/account", "/notifications", "/reminders", "/unsubscribe"]
 
 /** The selected organization, when the user has no company in it. */
 type NoCompany = { organizationId: string; organizationName: string; isAdmin: boolean; canCreate: boolean }
