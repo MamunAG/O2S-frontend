@@ -1,13 +1,15 @@
 "use client"
 
 import { useMemo } from "react"
-import { BriefcaseBusiness, MoreHorizontal } from "lucide-react"
+import { Bell, BriefcaseBusiness, MoreHorizontal } from "lucide-react"
 import type { ColumnDef } from "@tanstack/react-table"
 
 import { APP_AUDIT_COLUMN_CLASS_NAMES, appAuditColumns, AppAuditLines } from "@/components/app-audit-columns"
 import { AppDataSection } from "@/components/app-data-section"
 import { Badge } from "@/components/ui/badge"
 import { PINNED_ACTIONS_CLASS } from "@/features/merchandising/payments/component/payment-common"
+import { ReminderCountCell } from "@/features/reminders/component/record-reminders-dialog"
+import type { ReminderCount } from "@/features/reminders/reminders.types"
 
 import { JobConfirmedBadge } from "./job-confirmation-section"
 import { Button } from "@/components/ui/button"
@@ -33,10 +35,14 @@ type RowActionHandlers = {
   onEdit: (id: string) => void
   onDelete: (job: JobRecord) => void
   onOpenPoSummary: (job: JobRecord) => void
+  /** The signed-in user's own reminders on the job (any user who can open the list may set them). */
+  onSetReminder: (job: JobRecord) => void
 }
 
 type ActiveJobsSectionProps = RowActionHandlers & {
   data: JobRecord[]
+  /** The caller's reminders per job id (the Reminders column). */
+  reminderCounts: Record<string, ReminderCount>
   meta: PaginationMeta | null
   page: number
   limit: number
@@ -126,7 +132,7 @@ export function EmptyState({
   )
 }
 
-function RowActions({ job, access, onEdit, onDelete, onOpenPoSummary }: RowActionHandlers & { job: JobRecord }) {
+function RowActions({ job, access, onEdit, onDelete, onOpenPoSummary, onSetReminder }: RowActionHandlers & { job: JobRecord }) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -137,6 +143,10 @@ function RowActions({ job, access, onEdit, onDelete, onOpenPoSummary }: RowActio
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-44">
         <DropdownMenuItem onSelect={() => onOpenPoSummary(job)}>PO Summary</DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => onSetReminder(job)}>
+          <Bell className="size-3.5" />
+          Set reminder
+        </DropdownMenuItem>
         {access.canUpdate || access.canDelete ? <DropdownMenuSeparator /> : null}
         {access.canUpdate ? <DropdownMenuItem onSelect={() => onEdit(job.id)}>Edit job</DropdownMenuItem> : null}
         {access.canDelete ? (
@@ -168,6 +178,8 @@ export function ActiveJobsSection({
   onEdit,
   onDelete,
   onOpenPoSummary,
+  onSetReminder,
+  reminderCounts,
 }: ActiveJobsSectionProps) {
   const filtersActive = Object.values(filters).some((value) => value.trim())
 
@@ -247,17 +259,29 @@ export function ActiveJobsSection({
         </div>
       ),
     },
+    {
+      // the signed-in user's own reminders on the job: pending count, a click lists them and sets new ones
+      id: "reminders",
+      header: "Reminders",
+      cell: ({ row }) => (
+        <ReminderCountCell
+          count={reminderCounts[row.original.id]}
+          label={row.original.jobNo || "the job"}
+          onOpen={() => onSetReminder(row.original)}
+        />
+      ),
+    },
     ...appAuditColumns<JobRecord>(),
     {
       id: "actions",
       header: () => <span className="sr-only">Actions</span>,
       cell: ({ row }) => (
         <div className="flex justify-center">
-          <RowActions job={row.original} access={access} onEdit={onEdit} onDelete={onDelete} onOpenPoSummary={onOpenPoSummary} />
+          <RowActions job={row.original} access={access} onEdit={onEdit} onDelete={onDelete} onOpenPoSummary={onOpenPoSummary} onSetReminder={onSetReminder} />
         </div>
       ),
     },
-  ], [access, onDelete, onEdit, onOpenPoSummary])
+  ], [access, onDelete, onEdit, onOpenPoSummary, onSetReminder, reminderCounts])
 
   const clearFilters = () => {
     onFilterChange(EMPTY_FILTERS)
@@ -309,6 +333,7 @@ export function ActiveJobsSection({
         received: "h-8 py-1",
         status: "h-8 py-1",
         confirmed: "h-8 py-1",
+        reminders: "h-8 py-1",
         ...APP_AUDIT_COLUMN_CLASS_NAMES,
         actions: PINNED_ACTIONS_CLASS,
       }}
@@ -333,7 +358,7 @@ export function ActiveJobsSection({
               <p className="mt-1 truncate text-xs font-medium text-slate-600 dark:text-slate-300">PO: {getPoLabel(job)}</p>
               <p className="mt-1 truncate text-xs text-slate-500 dark:text-slate-400">{getCompanyLabel(job)}</p>
             </div>
-            <RowActions job={job} access={access} onEdit={onEdit} onDelete={onDelete} onOpenPoSummary={onOpenPoSummary} />
+            <RowActions job={job} access={access} onEdit={onEdit} onDelete={onDelete} onOpenPoSummary={onOpenPoSummary} onSetReminder={onSetReminder} />
           </div>
 
           <div className="mt-3 flex flex-wrap gap-2">
@@ -347,6 +372,10 @@ export function ActiveJobsSection({
             <p>Qty: {Number(job.totalPoQty ?? 0)}</p>
             <p>Details: {job.jobDetails?.length ?? 0}</p>
             <p>Received: {formatDate(job.poReceiveDate)}</p>
+            <div className="flex items-center gap-2">
+              <span>Reminders:</span>
+              <ReminderCountCell count={reminderCounts[job.id]} label={job.jobNo || "the job"} onOpen={() => onSetReminder(job)} />
+            </div>
             <AppAuditLines record={job} />
           </div>
         </article>

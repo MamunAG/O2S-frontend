@@ -12,6 +12,9 @@ export type ReminderRecord = {
   entityId?: string | null
   entityLabel?: string | null
   entityTypeTitle?: string | null
+  /** The screen it was set from (a menu name: "Job", "TNA Task") and its row there. */
+  pageName?: string | null
+  otherPageId?: string | null
   link?: string | null
   remindAt: string
   repeatType: ReminderRepeat
@@ -101,6 +104,9 @@ export type ReminderFormValues = {
   notifyInApp: boolean
   notifyEmail: boolean
   link: string
+  /** Kept as they were on edit (the page's row the reminder hangs on), never shown as fields. */
+  pageName: string
+  otherPageId: string
 }
 
 export type FollowFormValues = {
@@ -126,3 +132,12 @@ export const REPEAT_OPTIONS: Array<{ value: ReminderRepeat; label: string }> = [
 ]
 
 export const REMINDERS_PAGE = "/reminders"
+
+/** The caller's own reminders on one row of a page (O2S /support/reminder/counts). */
+export type ReminderCount = {
+  id: string
+  pendingCount: number
+  sentCount: number
+  totalCount: number
+  nextRemindAt?: string | null
+}

@@ -85,7 +85,15 @@ export function ReminderFormDialog({
                 typesLoading={typesLoading}
                 entityType={values.entityType}
                 entity={values.entity}
-                onChange={(entityType, entity) => onValuesChange({ ...values, entityType, entity })}
+                onChange={(entityType, entity) =>
+                  // another record: the page row it hung on (a TNA task) no longer applies, the API fills the record's own
+                  onValuesChange({
+                    ...values,
+                    entityType,
+                    entity,
+                    ...(entity?.id === values.entity?.id ? {} : { pageName: "", otherPageId: "" }),
+                  })
+                }
                 disabled={submitting}
               />
 

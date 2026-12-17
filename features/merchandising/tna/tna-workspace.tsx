@@ -24,6 +24,8 @@ import { ScrollArea } from "@/components/ui/scroll-area"
 import { fetchCurrentMenuPermission } from "@/features/iam/menu-permissions/menu-permission.service"
 import { fetchBuyers } from "@/features/merchandising/buyers/buyer.service"
 import { fetchJobNumbersByBuyer } from "@/features/merchandising/jobs/job.service"
+import type { ApiContext } from "@/features/reminders/reminders.api"
+import { useRowReminders } from "@/features/reminders/use-row-reminders"
 import { endSession, parseStoredAuthUser } from "@/lib/auth-session"
 import { readSelectedOrganizationId, SELECTED_ORGANIZATION_CHANGED_EVENT } from "@/lib/organization-selection"
 
@@ -250,6 +252,7 @@ export function TnaWorkspace({ apiUrl }: { apiUrl: string }) {
 
   const organizationId = selectedOrganizationId || undefined
 
+
   // Which organization's access was last read, and which list request last finished: "loading" and "error" are
   // derived from these instead of set inside the effects (react-hooks/set-state-in-effect).
   const accessKey = JSON.stringify([organizationId, refreshVersion])
@@ -281,6 +284,44 @@ export function TnaWorkspace({ apiUrl }: { apiUrl: string }) {
     if (!token) handleAuthFailure("Your session expired. Please sign in again.")
     return token
   }, [handleAuthFailure])
+
+  // The signed-in user's own reminders on a TNA's tasks: the list's Reminders column and the row menu's "Set reminder"
+  // (each reminder names its task: page "TNA Task" + the task row's id, the TNA as the record).
+  const reminderCtx = useMemo<ApiContext>(() => ({ apiUrl, organizationId: selectedOrganizationId }), [apiUrl, selectedOrganizationId])
+  const tnaIds = useMemo(() => records.map((record) => record.id), [records])
+  const tnaReminders = useRowReminders(reminderCtx, "tna", tnaIds)
+  const openTnaReminders = tnaReminders.open
+  const openSetReminder = useCallback(
+    async (record: Pick<TnaRecord, "id" | "job">, taskDetailId?: string) => {
+      // the list carries no task rows: read the TNA for its tasks and their days
+      const token = readToken()
+      if (!token) return
+      let full: TnaRecord
+      try {
+        full = await fetchTnaRecord({ apiUrl, accessToken: token, id: record.id, organizationId })
+      } catch (caught) {
+        const message = caught instanceof Error ? caught.message : "Unable to load the TNA."
+        if (!handleAuthFailure(message)) toast.error(message)
+        return
+      }
+      const jobNo = full.job?.jobNo?.trim() || record.job?.jobNo?.trim() || "the job"
+      const events = [...(full.tnaDetails ?? [])]
+        .sort((a, b) => Number(a.sortOrder ?? 0) - Number(b.sortOrder ?? 0))
+        .map((detail) => ({ id: detail.id, label: detail.task?.name?.trim() || "Task", date: detail.executionDate ?? null }))
+      openTnaReminders({
+        entityType: "tna",
+        entityId: record.id,
+        label: `the TNA of ${jobNo}`,
+        pageName: "TNA",
+        otherPageId: record.id,
+        link: "/merchandising/production/tna",
+        events,
+        eventPageName: "TNA Task",
+        initialEventId: taskDetailId,
+      })
+    },
+    [apiUrl, handleAuthFailure, openTnaReminders, organizationId, readToken],
+  )
 
   const closeEditor = useCallback(() => {
     editorSessionRef.current += 1
@@ -801,6 +842,8 @@ export function TnaWorkspace({ apiUrl }: { apiUrl: string }) {
                 onLimitChange={setLimit}
                 onEdit={openEditDialog}
                 onDelete={requestSoftDelete}
+                onSetReminder={(record) => void openSetReminder(record)}
+                reminderCounts={tnaReminders.counts}
               />
 
               <DeletedTnaSection
@@ -844,11 +887,15 @@ export function TnaWorkspace({ apiUrl }: { apiUrl: string }) {
         loadImportTnaRecord={loadImportTnaRecord}
         loadDetailRevisions={loadDetailRevisions}
         onNewTask={() => setTaskManagerOpen(true)}
+        onSetTaskReminder={editingId ? (detailId) => void openSetReminder({ id: editingId }, detailId) : undefined}
         onOpenChange={(open) => {
           if (!open) closeEditor()
         }}
         onSubmit={submitEditor}
       />
+
+      {/* after the editor, so a task's reminder dialog opens over it */}
+      {tnaReminders.dialog}
 
       <TnaTaskFromDialog
         open={taskManagerOpen}

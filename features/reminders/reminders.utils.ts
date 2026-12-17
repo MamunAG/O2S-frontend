@@ -50,6 +50,8 @@ export function emptyReminderForm(entityType = "", entity: ReminderFormValues["e
     notifyInApp: true,
     notifyEmail: true,
     link: "",
+    pageName: "",
+    otherPageId: "",
   }
 }
 
@@ -73,6 +75,8 @@ export function reminderToForm(reminder: ReminderRecord): ReminderFormValues {
     notifyInApp: reminder.notifyInApp,
     notifyEmail: reminder.notifyEmail,
     link: reminder.link ?? "",
+    pageName: reminder.pageName ?? "",
+    otherPageId: reminder.otherPageId ?? "",
   }
 }
 
@@ -114,6 +118,9 @@ export function buildReminderPayload(values: ReminderFormValues) {
     note: values.note.trim() || null,
     entityType: values.entity ? values.entityType : null,
     entityId: values.entity?.id ?? null,
+    // the page's row stays with a reminder set on it (a TNA task), unless its record was changed or cleared
+    pageName: values.pageName.trim() || null,
+    otherPageId: values.otherPageId.trim() || null,
     link: values.link.trim() || null,
     remindAt: at ? at.toISOString() : null,
     repeatType: values.repeatType,
