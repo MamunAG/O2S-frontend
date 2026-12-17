@@ -177,6 +177,8 @@ type JobFormDialogProps = {
   onUseSuggestedJobNo?: (jobNo: string) => void
   /** The footer's left side (R29): the Configuration popover with the job number format. */
   footerStart?: ReactNode
+  /** Beside the title on mobile: the footer's Configuration popover as an icon (R29, `placement="header"`). */
+  titleEnd?: ReactNode
   /**
    * Edit mode (M-13): the "Confirmation & Amendments" section, given the ref the nav scrolls to and the class that
    * outlines it while selected (R33).
@@ -479,6 +481,7 @@ export function JobFormDialog({
   exporting = false,
   onUseSuggestedJobNo,
   footerStart,
+  titleEnd,
   renderConfirmation,
   buyerLocked = false,
   onOpenChange,
@@ -1052,7 +1055,10 @@ export function JobFormDialog({
           {/* Header bar: stays put while the body scrolls (R16). */}
           <div className="border-b border-slate-200/70 bg-white/80 py-1 pr-10 pl-6 dark:border-white/10 dark:bg-[#0a0d19]/95">
             <DialogHeader className="gap-0.5">
-              <DialogTitle>{mode === "create" ? "Create job entry" : "Edit job entry"}</DialogTitle>
+              <div className="flex min-w-0 items-center gap-1.5">
+                <DialogTitle className="min-w-0">{mode === "create" ? "Create job entry" : "Edit job entry"}</DialogTitle>
+                {titleEnd}
+              </div>
               <DialogDescription>
                 অর্ডারের মূল তথ্য আর PO-র লাইনগুলো এখানে লিখুন। PO নম্বর সার্ভার নিজেই মিলিয়ে নেয়।
               </DialogDescription>
@@ -1114,22 +1120,24 @@ export function JobFormDialog({
                         <CardHeader className={APP_FORM_SECTION_HEADER_CLASS}>
                           <CardTitle className="text-sm">Basic Info</CardTitle>
                           <div className="flex flex-wrap items-center justify-end gap-1.5">
-                            {mode === "edit" && onExport ? (
-                              <Button
-                                type="button"
-                                variant="outline"
-                                size="sm"
-                                className={JOB_HEADER_BUTTON_CLASS}
-                                disabled={exporting}
-                                title="This job's lines as saved, as an Excel file"
-                                onClick={onExport}
-                              >
-                                {exporting ? <Loader2 className="size-3 animate-spin" /> : <Download className="size-3" />}
-                                Export
-                              </Button>
-                            ) : null}
                             <AppBulkUploadMenu
                               recordsLabel="PO details"
+                              downloadLabel="Download PO details template"
+                              actions={
+                                mode === "edit" && onExport
+                                  ? [
+                                      {
+                                        key: "export",
+                                        label: "Export",
+                                        busyLabel: "Exporting...",
+                                        icon: <Download className="size-3.5" />,
+                                        busy: exporting,
+                                        title: "This job's lines as saved, as an Excel file",
+                                        onSelect: onExport,
+                                      },
+                                    ]
+                                  : []
+                              }
                               downloading={poTemplateDownloading}
                               uploading={poUploadChecking}
                               onDownload={onPoTemplateDownload}

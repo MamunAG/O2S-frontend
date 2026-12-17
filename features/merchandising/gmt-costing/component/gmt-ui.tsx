@@ -3,12 +3,11 @@
 // Small controls shared by the GMT Costing screen (and the budget / booking ports that follow it).
 
 import { useState, type ReactNode } from "react"
-import { Settings2 } from "lucide-react"
 
+import { AppConfigurationTrigger, appConfigurationPopoverSide, type AppConfigurationPlacement } from "@/components/app-configuration-trigger"
 import { APP_FORM_SECTION_BODY_CLASS, APP_FORM_SECTION_CARD_CLASS, APP_FORM_SECTION_HEADER_CLASS } from "@/components/app-form-section"
 import { APP_COMBOBOX_CONTENT_CLASS, AppCombobox, type AppComboboxLoadParams, type AppComboboxOption } from "@/components/app-combobox"
 import type { AppGridCellProps } from "@/components/app-grid-keyboard"
-import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { cn } from "@/lib/utils"
@@ -204,18 +203,27 @@ export type ConfigurationSetting = {
 }
 
 /**
- * A dialog footer's Configuration popover (R29, left side, opening upward): the organization's settings for the
+ * A dialog's Configuration popover (R29: the footer's left side from sm up, an icon beside the title on mobile): the organization's settings for the
  * dialog, one text setting per row. Everyone sees the values; only an organization admin changes them.
  */
-export function ConfigurationPopover({ title, canEdit, settings }: { title: string; canEdit: boolean; settings: ConfigurationSetting[] }) {
+export function ConfigurationPopover({
+  title,
+  canEdit,
+  settings,
+  placement = "footer",
+}: {
+  title: string
+  canEdit: boolean
+  settings: ConfigurationSetting[]
+  /** `footer` (default, from sm up) or `header`: the mobile icon beside the dialog's title. A dialog renders both. */
+  placement?: AppConfigurationPlacement
+}) {
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button type="button" variant="outline" className={CANCEL_BUTTON_CLASS}>
-          <Settings2 className="size-4 sm:size-3.5" /> Configuration
-        </Button>
+        <AppConfigurationTrigger placement={placement} />
       </PopoverTrigger>
-      <PopoverContent side="top" align="start" className="w-80 max-w-[calc(100vw-2rem)] space-y-3 p-3 text-xs">
+      <PopoverContent side={appConfigurationPopoverSide(placement)} align="start" className="w-80 max-w-[calc(100vw-2rem)] space-y-3 p-3 text-xs">
         <p className="font-semibold">{title}</p>
         {settings.map((setting) => (
           <SettingText

@@ -266,13 +266,25 @@ export function BackToBackLcFormDialog({
           {/* Header bar: stays put while the body scrolls (R16). */}
           <div className="border-b border-slate-200/70 bg-white/80 py-1 pr-10 pl-6 dark:border-white/10 dark:bg-[#0a0d19]/95">
             <DialogHeader className="gap-0.5">
-              <DialogTitle className="flex flex-wrap items-center gap-2">
-                {title}
-                {isEdit && info ? <LcStatusBadge status={info.status} /> : null}
-                {info && info.amendmentNo > 0 ? (
-                  <span className="text-xs font-normal text-slate-500 dark:text-slate-400">Amendment {info.amendmentNo}</span>
+              <div className="flex min-w-0 items-center gap-1.5">
+                <DialogTitle className="min-w-0 flex flex-wrap items-center gap-2">
+                  {title}
+                  {isEdit && info ? <LcStatusBadge status={info.status} /> : null}
+                  {info && info.amendmentNo > 0 ? (
+                    <span className="text-xs font-normal text-slate-500 dark:text-slate-400">Amendment {info.amendmentNo}</span>
+                  ) : null}
+                </DialogTitle>
+                {/* R29: the Configuration popover as an icon beside the title on mobile; the footer holds it from sm up. */}
+                {configurationCtx ? (
+                  <DocumentNumberFormatPopover
+                    placement="header"
+                    ctx={configurationCtx}
+                    pageName="Back to Back LC"
+                    title="Back to back L/C number format (for the whole organization)"
+                    defaultFormat={DEFAULT_FORMAT}
+                  />
                 ) : null}
-              </DialogTitle>
+              </div>
               <DialogDescription>{description}</DialogDescription>
             </DialogHeader>
             {errors.length > 0 ? (

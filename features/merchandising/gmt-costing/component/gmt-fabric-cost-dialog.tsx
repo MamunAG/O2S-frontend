@@ -54,6 +54,7 @@ import {
   CANCEL_BUTTON_CLASS,
   CELL_INPUT_CLASS,
   ConfigurationPopover,
+  type ConfigurationSetting,
   DIALOG_FOOTER_CLASS,
   DIALOG_HEADER_CLASS,
   LookupCombobox,
@@ -198,12 +199,26 @@ export function GmtFabricCostDialog({
   const thisItems = useMemo(() => thisCostingItems(rows, row.clientId), [row.clientId, rows])
   const th = cn(TH_CLASS, APP_GRID_HEADER_CELL_CLASS)
 
+  // R29: one list for both popovers, the footer's (from sm up) and the mobile icon beside the title.
+  const configurationSettings: ConfigurationSetting[] = [
+    {
+      key: "yarn-groups",
+      label: "Yarn material group names",
+      hint: "Yarn তালিকায় শুধু এই গ্রুপগুলোর ম্যাটেরিয়াল দেখাবে: কমা দিয়ে আলাদা, নামের যেকোনো অংশ, ছোট-বড় অক্ষর যেকোনো (yarn, cotton)। খালি রাখলে: সব ম্যাটেরিয়াল।",
+      value: yarnGroupNames,
+      onChange: changeYarnGroupNames,
+    },
+  ]
+
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       {/* R16: an entry dialog, at most 95% of a phone's height; header and footer stay, the body scrolls. */}
       <DialogContent className="flex h-[95dvh] max-h-[95dvh] w-[calc(100vw-1rem)] max-w-[calc(100vw-1rem)] flex-col gap-0 overflow-hidden rounded-xl p-0 sm:h-[calc(100vh-2rem)] sm:max-h-[calc(100vh-2rem)] sm:w-[calc(100vw-2rem)] sm:max-w-[min(1500px,calc(100vw-2rem))] sm:rounded-lg">
         <DialogHeader className={`${DIALOG_HEADER_CLASS} gap-0.5`}>
-          <DialogTitle>Fabric costing</DialogTitle>
+          <div className="flex min-w-0 items-center gap-1.5">
+            <DialogTitle className="min-w-0">Fabric costing</DialogTitle>
+            <ConfigurationPopover placement="header" title="Fabric costing settings (for the whole organization)" canEdit={organizationSettings.canEdit} settings={configurationSettings} />
+          </div>
           <DialogDescription>
             {row.fabricItemName || "Fabric"} {row.gmtPartsName ? `· ${row.gmtPartsName}` : ""} · {isForward ? "ফরওয়ার্ড" : "ব্যাকওয়ার্ড"} ওয়েস্টেজ হিসাব
           </DialogDescription>
@@ -362,19 +377,7 @@ export function GmtFabricCostDialog({
 
         <DialogFooter className={`${DIALOG_FOOTER_CLASS} sm:items-center`}>
           <div className="order-last flex min-w-0 flex-wrap items-center gap-2 text-xs sm:order-none sm:mr-auto">
-            <ConfigurationPopover
-              title="Fabric costing settings (for the whole organization)"
-              canEdit={organizationSettings.canEdit}
-              settings={[
-                {
-                  key: "yarn-groups",
-                  label: "Yarn material group names",
-                  hint: "Yarn তালিকায় শুধু এই গ্রুপগুলোর ম্যাটেরিয়াল দেখাবে: কমা দিয়ে আলাদা, নামের যেকোনো অংশ, ছোট-বড় অক্ষর যেকোনো (yarn, cotton)। খালি রাখলে: সব ম্যাটেরিয়াল।",
-                  value: yarnGroupNames,
-                  onChange: changeYarnGroupNames,
-                },
-              ]}
-            />
+            <ConfigurationPopover title="Fabric costing settings (for the whole organization)" canEdit={organizationSettings.canEdit} settings={configurationSettings} />
             <Badge variant="outline" className="rounded-md" title={`${isForward ? "(ΣE ÷ ΣA − 1)" : "(1 − ΣA ÷ ΣE)"} × 100`}>
               Fabric wastage {formatNumber(wastage, 2)}%
             </Badge>

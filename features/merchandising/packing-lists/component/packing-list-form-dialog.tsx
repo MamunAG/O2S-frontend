@@ -243,20 +243,32 @@ export function PackingListFormDialog({
           {/* Header bar: stays put while the body scrolls (R16). */}
           <div className="border-b border-slate-200/70 bg-white/80 py-1 pr-10 pl-6 dark:border-white/10 dark:bg-[#0a0d19]/95">
             <DialogHeader className="gap-0.5">
-              <DialogTitle className="flex flex-wrap items-center gap-2">
-                {title}
-                {info && values.cartons.length > 0 ? (
-                  loose === 0 ? (
-                    <Badge variant="outline" className="rounded-full border-emerald-200 bg-emerald-50 px-2 py-0 text-[11px] text-emerald-700 dark:border-emerald-400/30 dark:bg-emerald-500/10 dark:text-emerald-200">
-                      All packed
-                    </Badge>
-                  ) : (
-                    <Badge variant="outline" className="rounded-full border-amber-200 bg-amber-50 px-2 py-0 text-[11px] text-amber-700 dark:border-amber-400/30 dark:bg-amber-500/10 dark:text-amber-200">
-                      {formatQty(loose)} pcs not packed
-                    </Badge>
-                  )
+              <div className="flex min-w-0 items-center gap-1.5">
+                <DialogTitle className="min-w-0 flex flex-wrap items-center gap-2">
+                  {title}
+                  {info && values.cartons.length > 0 ? (
+                    loose === 0 ? (
+                      <Badge variant="outline" className="rounded-full border-emerald-200 bg-emerald-50 px-2 py-0 text-[11px] text-emerald-700 dark:border-emerald-400/30 dark:bg-emerald-500/10 dark:text-emerald-200">
+                        All packed
+                      </Badge>
+                    ) : (
+                      <Badge variant="outline" className="rounded-full border-amber-200 bg-amber-50 px-2 py-0 text-[11px] text-amber-700 dark:border-amber-400/30 dark:bg-amber-500/10 dark:text-amber-200">
+                        {formatQty(loose)} pcs not packed
+                      </Badge>
+                    )
+                  ) : null}
+                </DialogTitle>
+                {/* R29: the Configuration popover as an icon beside the title on mobile; the footer holds it from sm up. */}
+                {configurationCtx ? (
+                  <DocumentNumberFormatPopover
+                    placement="header"
+                    ctx={configurationCtx}
+                    pageName="Packing List"
+                    title="Packing list number format (for the whole organization)"
+                    defaultFormat={DEFAULT_FORMAT}
+                  />
                 ) : null}
-              </DialogTitle>
+              </div>
               <DialogDescription>{description}</DialogDescription>
             </DialogHeader>
             {errors.length > 0 ? (
