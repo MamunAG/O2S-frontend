@@ -5,6 +5,7 @@ import { Building2 } from "lucide-react"
 
 import { Skeleton } from "@/components/ui/skeleton"
 import { fetchDashboardSection } from "@/features/merchandising/dashboard/dashboard.api"
+import { RemindersHomeCard } from "@/features/reminders/component/reminders-home-card"
 import type { DashboardSummary } from "@/features/merchandising/dashboard/dashboard.types"
 import { endSession, getAuthUserLabel, parseStoredAuthUser } from "@/lib/auth-session"
 import { readSelectedOrganizationId, SELECTED_ORGANIZATION_CHANGED_EVENT } from "@/lib/organization-selection"
@@ -232,7 +233,10 @@ export function HomeWorkspace({ apiUrl }: { apiUrl: string }) {
                 canOpen={canOpen}
               />
             </div>
-            <HomeActivityCard state={part(s.activity, (x) => x.activity)} onRetry={() => home.retry("activity")} canOpen={canOpen} />
+            <div className="grid min-w-0 items-start gap-3 sm:gap-4">
+              <RemindersHomeCard ctx={ctx} />
+              <HomeActivityCard state={part(s.activity, (x) => x.activity)} onRetry={() => home.retry("activity")} canOpen={canOpen} />
+            </div>
           </div>
 
           {showPipeline ? (

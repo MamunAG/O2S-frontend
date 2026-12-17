@@ -1,7 +1,7 @@
 "use client"
 
 import Link from "next/link"
-import { LogOut, UserRound, Settings2 } from "lucide-react"
+import { BellRing, LogOut, UserRound, Settings2 } from "lucide-react"
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import {
@@ -101,6 +101,15 @@ export function AuthAvatarMenu({ userLabel, imageUrl }: AuthAvatarMenuProps) {
           <Link href="/profile" className="gap-2 text-xs text-slate-700 dark:text-slate-200">
             <UserRound className="size-3.5 text-slate-400 dark:text-slate-500" />
             Profile
+          </Link>
+        </DropdownMenuItem>
+        <DropdownMenuItem
+          asChild
+          className="rounded-md transition-colors hover:bg-slate-900/40 hover:text-slate-100 dark:hover:bg-white/5 dark:hover:text-slate-100"
+        >
+          <Link href="/reminders" className="gap-2 text-xs text-slate-700 dark:text-slate-200">
+            <BellRing className="size-3.5 text-slate-400 dark:text-slate-500" />
+            Reminders &amp; follows
           </Link>
         </DropdownMenuItem>
         <DropdownMenuSeparator className="my-2 bg-slate-200/80 dark:bg-white/10" />

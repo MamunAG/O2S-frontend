@@ -7,6 +7,7 @@ import { MenuSearchDialog } from "@/components/menu-search-dialog"
 import { ModuleNavMenu } from "@/components/module-nav-menu"
 import { NotificationBell } from "@/components/notification-bell"
 import { ThemeToggle } from "@/components/theme-toggle"
+import { RemindFollowButton } from "@/features/reminders/component/remind-follow-button"
 import {
   AUTH_COOKIE_NAME,
   AUTH_USER_AVATAR_COOKIE_NAME,
@@ -96,6 +97,9 @@ export async function EntryTopNav({ current }: EntryTopNavProps) {
             </div>
             <MenuSearchDialog />
             <ThemeToggle />
+            <div className="hidden sm:flex">
+              <RemindFollowButton />
+            </div>
             <NotificationBell />
             <AuthAvatarMenu userLabel={userLabel} imageUrl={userImageUrl} />
           </div>

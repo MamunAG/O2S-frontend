@@ -1,6 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useState } from "react"
+import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { Bell, Loader2 } from "lucide-react"
 import { toast } from "sonner"
@@ -9,6 +10,12 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { fetchNotifications, markAllNotificationsRead, markNotificationRead } from "@/features/notifications/notification.service"
 import type { NotificationRecord } from "@/features/notifications/notification.types"
+
+/** A reminder's or a follow's notice carries the token of its unsubscribe link. */
+function unsubscribeTokenOf(item: NotificationRecord) {
+  const token = item.metadata?.unsubscribeToken
+  return typeof token === "string" && token.trim() ? token.trim() : ""
+}
 
 function safePath(link?: string | null) { if (!link) return "/"; try { const url = new URL(link, window.location.origin); return url.origin === window.location.origin ? `${url.pathname}${url.search}${url.hash}` : "/" } catch { return link.startsWith("/") && !link.startsWith("//") ? link : "/" } }
 export function NotificationCenter() {
@@ -29,7 +36,7 @@ export function NotificationCenter() {
           <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
             <div className="min-w-0">
               <CardTitle className="flex items-center gap-2"><Bell className="size-5 shrink-0" />Notification center</CardTitle>
-              <CardDescription>Leave approvals, decisions, and other account activity.</CardDescription>
+              <CardDescription>Leave approvals, decisions, your reminders, changes to records you follow and other account activity.</CardDescription>
             </div>
             <Button variant="outline" className="self-start" disabled={!unread} onClick={() => void markAll()}>Mark all read</Button>
           </div>
@@ -38,23 +45,37 @@ export function NotificationCenter() {
       {loading ? (
         <Card><CardContent className="flex justify-center py-20"><Loader2 className="animate-spin" /></CardContent></Card>
       ) : items.length ? (
-        items.map((item) => (
-          <button key={item.id} type="button" className="block w-full text-left" onClick={() => void open(item)}>
-            <Card className={item.isRead ? "opacity-75" : "ring-primary/30"}>
-              <CardContent className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <p className="break-words font-semibold">{item.title}</p>
-                    {!item.isRead ? <Badge>Unread</Badge> : null}
-                    <Badge variant="outline">{item.type.replaceAll("_", " ")}</Badge>
+        items.map((item) => {
+          const unsubscribeToken = unsubscribeTokenOf(item)
+          return (
+            <Card key={item.id} className={item.isRead ? "opacity-75" : "ring-primary/30"}>
+              <CardContent className="space-y-2">
+                <button type="button" className="flex w-full flex-col gap-2 text-left sm:flex-row sm:items-start sm:justify-between sm:gap-4" onClick={() => void open(item)}>
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="break-words font-semibold">{item.title}</p>
+                      {!item.isRead ? <Badge>Unread</Badge> : null}
+                      <Badge variant="outline">{item.type.replaceAll("_", " ")}</Badge>
+                    </div>
+                    <p className="mt-2 break-words text-muted-foreground">{item.body}</p>
                   </div>
-                  <p className="mt-2 break-words text-muted-foreground">{item.body}</p>
-                </div>
-                <time className="shrink-0 text-xs text-muted-foreground sm:text-sm">{new Date(item.created_at).toLocaleString()}</time>
+                  <time className="shrink-0 text-xs text-muted-foreground sm:text-sm">{new Date(item.created_at).toLocaleString()}</time>
+                </button>
+                {unsubscribeToken ? (
+                  <div className="flex justify-end">
+                    {/* A reminder's or a follow's notice: stop it (or only its emails) on the unsubscribe page. */}
+                    <Link
+                      href={`/unsubscribe?token=${encodeURIComponent(unsubscribeToken)}`}
+                      className="text-xs font-medium text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+                    >
+                      Unsubscribe
+                    </Link>
+                  </div>
+                ) : null}
               </CardContent>
             </Card>
-          </button>
-        ))
+          )
+        })
       ) : (
         <Card><CardContent className="py-20 text-center text-muted-foreground">You have no notifications.</CardContent></Card>
       )}
