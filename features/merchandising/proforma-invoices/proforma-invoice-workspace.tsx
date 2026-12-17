@@ -11,6 +11,8 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { fetchCurrentMenuPermission } from "@/features/iam/menu-permissions/menu-permission.service"
+import type { ReminderSuggestion } from "@/features/reminders/component/record-reminders-dialog"
+import { useRowReminders } from "@/features/reminders/use-row-reminders"
 import { endSession, parseStoredAuthUser } from "@/lib/auth-session"
 import { LcEmptyState } from "@/features/merchandising/export-lcs/component/lc-common"
 import { readSelectedOrganizationId, SELECTED_ORGANIZATION_CHANGED_EVENT } from "@/lib/organization-selection"
@@ -115,6 +117,16 @@ function PageSkeleton() {
   )
 }
 
+// What a merchandiser follows up on a supplier's PI; a dated one fills the reminder's day from the PI.
+function proformaInvoiceReminderSuggestions(record: ProformaInvoiceRecord): ReminderSuggestion[] {
+  return [
+    { label: "PI validity", date: record.validityDate },
+    { label: "Open back-to-back L/C" },
+    { label: "Goods receive" },
+    { label: "Payment follow-up" },
+  ]
+}
+
 export function ProformaInvoiceWorkspace({ apiUrl }: { apiUrl: string }) {
   const [refreshVersion, setRefreshVersion] = useState(0)
   const [selectedOrganizationId, setSelectedOrganizationId] = useState(() =>
@@ -154,6 +166,10 @@ export function ProformaInvoiceWorkspace({ apiUrl }: { apiUrl: string }) {
 
   const organizationId = selectedOrganizationId || undefined
   const ctx = useMemo<ApiContext>(() => ({ apiUrl, organizationId: selectedOrganizationId }), [apiUrl, selectedOrganizationId])
+
+  // The signed-in user's own reminders per row: the list's Reminders column and the row menu's "Set reminder".
+  const recordIds = useMemo(() => records.map((record) => record.id), [records])
+  const piReminders = useRowReminders(ctx, "proforma-invoice", recordIds)
   // The dialog's bank pickers: the organization's active banks.
   const bankLoader = useCallback((params: AppComboboxLoadParams) => loadBankOptions(ctx, params), [ctx])
 
@@ -458,6 +474,18 @@ export function ProformaInvoiceWorkspace({ apiUrl }: { apiUrl: string }) {
   }
 
   function handleRowAction(record: ProformaInvoiceRecord, action: ProformaInvoiceRowAction) {
+    if (action === "reminder") {
+      piReminders.open({
+        entityType: "proforma-invoice",
+        entityId: record.id,
+        label: record.supplierPiNo || record.piNo || "the PI",
+        pageName: "Proforma Invoice",
+        otherPageId: record.id,
+        link: "/commercial/lc/proforma-invoices",
+        suggestions: proformaInvoiceReminderSuggestions(record),
+      })
+      return
+    }
     if (action === "open") openEditDialog(record.id)
     else setDeleteTarget(record)
   }
@@ -565,6 +593,7 @@ export function ProformaInvoiceWorkspace({ apiUrl }: { apiUrl: string }) {
                 onPageChange={setPage}
                 onLimitChange={setLimit}
                 onAction={handleRowAction}
+                reminderCounts={piReminders.counts}
               />
 
               <DeletedProformaInvoicesSection
@@ -654,6 +683,8 @@ export function ProformaInvoiceWorkspace({ apiUrl }: { apiUrl: string }) {
         }}
         onConfirm={() => void confirmPendingAction()}
       />
+
+      {piReminders.dialog}
     </div>
   )
 }

@@ -11,6 +11,8 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { fetchCurrentMenuPermission } from "@/features/iam/menu-permissions/menu-permission.service"
+import type { ReminderSuggestion } from "@/features/reminders/component/record-reminders-dialog"
+import { useRowReminders } from "@/features/reminders/use-row-reminders"
 import { endSession, parseStoredAuthUser } from "@/lib/auth-session"
 import { readSelectedOrganizationId, SELECTED_ORGANIZATION_CHANGED_EVENT } from "@/lib/organization-selection"
 
@@ -158,6 +160,18 @@ function PageSkeleton() {
   )
 }
 
+// What a merchandiser follows up on an export L/C; a dated one fills the reminder's day from the L/C.
+function exportLcReminderSuggestions(record: ExportLcRecord): ReminderSuggestion[] {
+  return [
+    { label: "Last shipment date", date: record.lastShipmentDate },
+    { label: "L/C expiry", date: record.expiryDate },
+    { label: "Amendment follow-up" },
+    { label: "Documents to bank" },
+    { label: "Document acceptance" },
+    { label: "Payment realisation" },
+  ]
+}
+
 export function ExportLcWorkspace({ apiUrl }: { apiUrl: string }) {
   const [refreshVersion, setRefreshVersion] = useState(0)
   const [selectedOrganizationId, setSelectedOrganizationId] = useState(() =>
@@ -208,6 +222,10 @@ export function ExportLcWorkspace({ apiUrl }: { apiUrl: string }) {
 
   const organizationId = selectedOrganizationId || undefined
   const ctx = useMemo<ApiContext>(() => ({ apiUrl, organizationId: selectedOrganizationId }), [apiUrl, selectedOrganizationId])
+
+  // The signed-in user's own reminders per row: the list's Reminders column and the row menu's "Set reminder".
+  const recordIds = useMemo(() => records.map((record) => record.id), [records])
+  const exportLcReminders = useRowReminders(ctx, "export-lc", recordIds)
   // The dialog's bank pickers: the organization's active banks.
   const bankLoader = useCallback((params: AppComboboxLoadParams) => loadBankOptions(ctx, params), [ctx])
 
@@ -613,6 +631,18 @@ export function ExportLcWorkspace({ apiUrl }: { apiUrl: string }) {
   }
 
   function handleRowAction(record: ExportLcRecord, action: ExportLcRowAction) {
+    if (action === "reminder") {
+      exportLcReminders.open({
+        entityType: "export-lc",
+        entityId: record.id,
+        label: record.lcNo || record.elcNo || "the L/C",
+        pageName: "Export LC",
+        otherPageId: record.id,
+        link: "/commercial/lc/export-lcs",
+        suggestions: exportLcReminderSuggestions(record),
+      })
+      return
+    }
     if (action === "open") openEditDialog(record.id)
     else if (action === "delete") setDeleteTarget(record)
     else openStatusStep(action === "openLc" ? "open" : action, record)
@@ -731,6 +761,7 @@ export function ExportLcWorkspace({ apiUrl }: { apiUrl: string }) {
                 onPageChange={setPage}
                 onLimitChange={setLimit}
                 onAction={handleRowAction}
+                reminderCounts={exportLcReminders.counts}
               />
 
               <DeletedExportLcsSection
@@ -854,6 +885,8 @@ export function ExportLcWorkspace({ apiUrl }: { apiUrl: string }) {
         }}
         onConfirm={() => void confirmPendingAction()}
       />
+
+      {exportLcReminders.dialog}
     </div>
   )
 }

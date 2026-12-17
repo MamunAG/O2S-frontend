@@ -49,9 +49,11 @@ export type ReminderTarget = {
   eventPageName?: string
   /** The event the first new row is about (a TNA task's bell). */
   initialEventId?: string
-  /** Titles offered while typing (the row's usual events). */
-  suggestions?: string[]
+  /** Titles offered while typing (the row's usual events); one with a date (an L/C's expiry) fills the day when picked. */
+  suggestions?: Array<string | ReminderSuggestion>
 }
+
+export type ReminderSuggestion = { label: string; date?: string | null }
 
 type Row = { key: string; event: ReminderEvent | null; title: string; date: string; time: string }
 
@@ -127,6 +129,16 @@ export function RecordRemindersDialog({
   )
   const eventLabels = useMemo(() => new Map((target.events ?? []).map((event) => [event.id, event.label])), [target.events])
   const suggestionsId = `${GRID_ID}-suggestions`
+  const suggestions = useMemo<ReminderSuggestion[]>(
+    () => (target.suggestions ?? []).map((item) => (typeof item === "string" ? { label: item } : item)),
+    [target.suggestions],
+  )
+
+  function changeTitle(row: Row, title: string) {
+    // a suggestion with a day still ahead (the L/C's expiry) brings its day along
+    const day = suggestions.find((item) => item.label === title)?.date?.slice(0, 10) ?? ""
+    updateRow(row.key, day && day >= localDate(new Date()) ? { title, date: day } : { title })
+  }
 
   const columns = useMemo<AppGridColumn[]>(
     () => [
@@ -410,8 +422,8 @@ export function RecordRemindersDialog({
                                 <Input
                                   value={row.title}
                                   maxLength={200}
-                                  list={target.suggestions?.length ? suggestionsId : undefined}
-                                  onChange={(event) => updateRow(row.key, { title: event.target.value })}
+                                  list={suggestions.length ? suggestionsId : undefined}
+                                  onChange={(event) => changeTitle(row, event.target.value)}
                                   placeholder={hasEvents ? "e.g. Follow up the lab dip" : "e.g. Fabric dyeing approval received"}
                                   disabled={submitting}
                                   className={CELL_INPUT_CLASS}
@@ -459,10 +471,10 @@ export function RecordRemindersDialog({
                     </AppGridTable>
                   </div>
                 )}
-                {target.suggestions?.length ? (
+                {suggestions.length ? (
                   <datalist id={suggestionsId}>
-                    {target.suggestions.map((suggestion) => (
-                      <option key={suggestion} value={suggestion} />
+                    {suggestions.map((suggestion) => (
+                      <option key={suggestion.label} value={suggestion.label} label={suggestion.date ? suggestion.date.slice(0, 10) : undefined} />
                     ))}
                   </datalist>
                 ) : null}

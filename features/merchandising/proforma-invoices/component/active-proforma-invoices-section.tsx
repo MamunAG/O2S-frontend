@@ -1,7 +1,7 @@
 "use client"
 
 import { useMemo } from "react"
-import { FileSignature, MoreHorizontal } from "lucide-react"
+import { Bell, FileSignature, MoreHorizontal } from "lucide-react"
 import type { ColumnDef } from "@tanstack/react-table"
 
 import { APP_AUDIT_COLUMN_CLASS_NAMES, appAuditColumns, AppAuditLines } from "@/components/app-audit-columns"
@@ -15,6 +15,8 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
+import { ReminderCountCell } from "@/features/reminders/component/record-reminders-dialog"
+import type { ReminderCount } from "@/features/reminders/reminders.types"
 import { LcEmptyState, LcStatusBadge } from "@/features/merchandising/export-lcs/component/lc-common"
 
 import {
@@ -30,7 +32,7 @@ import {
 } from "../proforma-invoice.types"
 import { ProformaInvoiceFilters, type ProformaInvoiceFilterLoaders } from "./proforma-invoice-filters"
 
-export type ProformaInvoiceRowAction = "open" | "delete"
+export type ProformaInvoiceRowAction = "open" | "reminder" | "delete"
 
 type RowActionHandlers = {
   access: ProformaInvoiceAccessRules
@@ -39,6 +41,8 @@ type RowActionHandlers = {
 
 type ActiveProformaInvoicesSectionProps = RowActionHandlers & {
   data: ProformaInvoiceRecord[]
+  /** The signed-in user's own reminders per row (pending / sent), from the Reminders column. */
+  reminderCounts: Record<string, ReminderCount>
   meta: PaginationMeta | null
   page: number
   limit: number
@@ -81,6 +85,10 @@ function RowActions({ record, access, onAction }: RowActionHandlers & { record: 
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-48">
         <DropdownMenuItem onSelect={() => onAction(record, "open")}>{access.canUpdate && !locked ? "Edit PI" : "View PI"}</DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => onAction(record, "reminder")}>
+          <Bell className="size-3.5" />
+          Set reminder
+        </DropdownMenuItem>
         {canDelete ? (
           <>
             <DropdownMenuSeparator />
@@ -107,6 +115,7 @@ export function ActiveProformaInvoicesSection({
   onPageChange,
   onLimitChange,
   onAction,
+  reminderCounts,
 }: ActiveProformaInvoicesSectionProps) {
   const filtersActive = Object.values(filters).some((value) => value.trim())
 
@@ -181,6 +190,18 @@ export function ActiveProformaInvoicesSection({
       header: "Back to Back L/C",
       cell: ({ row }) => <PiBtbCell record={row.original} />,
     },
+    {
+      // the signed-in user's own reminders on the row: pending count, a click lists them and sets new ones
+      id: "reminders",
+      header: "Reminders",
+      cell: ({ row }) => (
+        <ReminderCountCell
+          count={reminderCounts[row.original.id]}
+          label={row.original.supplierPiNo || row.original.piNo || "the PI"}
+          onOpen={() => onAction(row.original, "reminder")}
+        />
+      ),
+    },
     ...appAuditColumns<ProformaInvoiceRecord>(),
     {
       id: "actions",
@@ -191,7 +212,7 @@ export function ActiveProformaInvoicesSection({
         </div>
       ),
     },
-  ], [access, onAction])
+  ], [access, onAction, reminderCounts])
 
   const clearFilters = () => {
     onFilterChange(EMPTY_FILTERS)
@@ -239,6 +260,7 @@ export function ActiveProformaInvoicesSection({
         validity: "h-8 py-1",
         amount: "h-8 py-1",
         btb: "h-8 py-1",
+        reminders: "h-8 py-1",
         actions: PINNED_ACTIONS_CLASS,
       }}
       filters={<ProformaInvoiceFilters idPrefix="filterProformaInvoice-" filters={filters} loaders={loaders} onFilterChange={onFilterChange} onReset={clearFilters} />}
@@ -266,6 +288,10 @@ export function ActiveProformaInvoicesSection({
             <div className="flex items-center gap-1">
               <span>Back to Back L/C:</span>
               <PiBtbCell record={record} />
+            </div>
+            <div className="flex items-center gap-2">
+              <span>Reminders:</span>
+              <ReminderCountCell count={reminderCounts[record.id]} label={record.supplierPiNo || record.piNo || "the PI"} onOpen={() => onAction(record, "reminder")} />
             </div>
             <AppAuditLines record={record} />
           </div>
