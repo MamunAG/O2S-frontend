@@ -1,7 +1,7 @@
 "use client"
 
 import { useMemo } from "react"
-import { MoreHorizontal } from "lucide-react"
+import { Bell, MoreHorizontal } from "lucide-react"
 import type { ColumnDef } from "@tanstack/react-table"
 
 import { APP_AUDIT_COLUMN_CLASS_NAMES, appAuditColumns, AppAuditLines } from "@/components/app-audit-columns"
@@ -14,6 +14,8 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
+import { ReminderCountCell } from "@/features/reminders/component/record-reminders-dialog"
+import type { ReminderCount } from "@/features/reminders/reminders.types"
 import { LcEmptyState, LcStatusBadge } from "@/features/merchandising/export-lcs/component/lc-common"
 
 import {
@@ -27,7 +29,7 @@ import {
 } from "../back-to-back-lc.types"
 import { BackToBackLcFilters, type BackToBackLcFilterLoaders } from "./back-to-back-lc-filters"
 
-export type BackToBackLcRowAction = "open" | "openLc" | "close" | "cancel" | "reopen" | "delete"
+export type BackToBackLcRowAction = "open" | "reminder" | "openLc" | "close" | "cancel" | "reopen" | "delete"
 
 type RowActionHandlers = {
   access: BackToBackLcAccessRules
@@ -36,6 +38,8 @@ type RowActionHandlers = {
 
 type ActiveBackToBackLcsSectionProps = RowActionHandlers & {
   data: BackToBackLcRecord[]
+  /** The signed-in user's own reminders per row (pending / sent), from the Reminders column. */
+  reminderCounts: Record<string, ReminderCount>
   meta: PaginationMeta | null
   page: number
   limit: number
@@ -81,6 +85,10 @@ function RowActions({ record, access, onAction }: RowActionHandlers & { record: 
         <DropdownMenuItem onSelect={() => onAction(record, "open")}>
           {steps.edit ? (record.status === "OPENED" ? "Amend L/C" : "Edit L/C") : "View L/C"}
         </DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => onAction(record, "reminder")}>
+          <Bell className="size-3.5" />
+          Set reminder
+        </DropdownMenuItem>
         {steps.open ? <DropdownMenuItem onSelect={() => onAction(record, "openLc")}>Open L/C</DropdownMenuItem> : null}
         {steps.close ? <DropdownMenuItem onSelect={() => onAction(record, "close")}>Close L/C</DropdownMenuItem> : null}
         {steps.reopen ? <DropdownMenuItem onSelect={() => onAction(record, "reopen")}>Reopen L/C</DropdownMenuItem> : null}
@@ -116,6 +124,7 @@ export function ActiveBackToBackLcsSection({
   onPageChange,
   onLimitChange,
   onAction,
+  reminderCounts,
 }: ActiveBackToBackLcsSectionProps) {
   const filtersActive = Object.values(filters).some((value) => value.trim())
 
@@ -187,6 +196,18 @@ export function ActiveBackToBackLcsSection({
         </div>
       ),
     },
+    {
+      // the signed-in user's own reminders on the row: pending count, a click lists them and sets new ones
+      id: "reminders",
+      header: "Reminders",
+      cell: ({ row }) => (
+        <ReminderCountCell
+          count={reminderCounts[row.original.id]}
+          label={row.original.lcNo || row.original.btbNo || "the L/C"}
+          onOpen={() => onAction(row.original, "reminder")}
+        />
+      ),
+    },
     ...appAuditColumns<BackToBackLcRecord>(),
     {
       id: "actions",
@@ -197,7 +218,7 @@ export function ActiveBackToBackLcsSection({
         </div>
       ),
     },
-  ], [access, onAction])
+  ], [access, onAction, reminderCounts])
 
   const clearFilters = () => {
     onFilterChange(EMPTY_FILTERS)
@@ -244,6 +265,7 @@ export function ActiveBackToBackLcsSection({
         expiry: "h-8 py-1",
         value: "h-8 py-1",
         status: "h-8 py-1",
+        reminders: "h-8 py-1",
         actions: PINNED_ACTIONS_CLASS,
       }}
       filters={<BackToBackLcFilters idPrefix="filterBackToBackLc-" filters={filters} loaders={loaders} onFilterChange={onFilterChange} onReset={clearFilters} />}
@@ -269,6 +291,10 @@ export function ActiveBackToBackLcsSection({
             <p>
               Value {btbMoney(record, record.lcValue)} · Paid {formatMoney(record.paidAmount ?? 0)} · Expiry {formatDay(record.expiryDate)}
             </p>
+            <div className="flex items-center gap-2">
+              <span>Reminders:</span>
+              <ReminderCountCell count={reminderCounts[record.id]} label={record.lcNo || record.btbNo || "the L/C"} onOpen={() => onAction(record, "reminder")} />
+            </div>
             <AppAuditLines record={record} />
           </div>
         </article>

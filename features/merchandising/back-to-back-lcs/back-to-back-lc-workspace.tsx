@@ -11,6 +11,8 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { fetchCurrentMenuPermission } from "@/features/iam/menu-permissions/menu-permission.service"
+import type { ReminderSuggestion } from "@/features/reminders/component/record-reminders-dialog"
+import { useRowReminders } from "@/features/reminders/use-row-reminders"
 import { endSession, parseStoredAuthUser } from "@/lib/auth-session"
 import { readSelectedOrganizationId, SELECTED_ORGANIZATION_CHANGED_EVENT } from "@/lib/organization-selection"
 
@@ -158,6 +160,18 @@ function PageSkeleton() {
   )
 }
 
+// What a merchandiser follows up on a back-to-back L/C; a dated one fills the reminder's day from the L/C.
+function backToBackLcReminderSuggestions(record: BackToBackLcRecord): ReminderSuggestion[] {
+  return [
+    { label: "Open L/C at the bank" },
+    { label: "Last shipment date", date: record.lastShipmentDate },
+    { label: "L/C expiry", date: record.expiryDate },
+    { label: "Goods receive" },
+    { label: "Document acceptance" },
+    { label: "Maturity payment" },
+  ]
+}
+
 export function BackToBackLcWorkspace({ apiUrl }: { apiUrl: string }) {
   const [refreshVersion, setRefreshVersion] = useState(0)
   const [selectedOrganizationId, setSelectedOrganizationId] = useState(() =>
@@ -212,6 +226,10 @@ export function BackToBackLcWorkspace({ apiUrl }: { apiUrl: string }) {
 
   const organizationId = selectedOrganizationId || undefined
   const ctx = useMemo<ApiContext>(() => ({ apiUrl, organizationId: selectedOrganizationId }), [apiUrl, selectedOrganizationId])
+
+  // The signed-in user's own reminders per row: the list's Reminders column and the row menu's "Set reminder".
+  const recordIds = useMemo(() => records.map((record) => record.id), [records])
+  const btbLcReminders = useRowReminders(ctx, "back-to-back-lc", recordIds)
   // The dialog's bank pickers: the organization's active banks.
   const bankLoader = useCallback((params: AppComboboxLoadParams) => loadBankOptions(ctx, params), [ctx])
 
@@ -651,6 +669,18 @@ export function BackToBackLcWorkspace({ apiUrl }: { apiUrl: string }) {
   }
 
   function handleRowAction(record: BackToBackLcRecord, action: BackToBackLcRowAction) {
+    if (action === "reminder") {
+      btbLcReminders.open({
+        entityType: "back-to-back-lc",
+        entityId: record.id,
+        label: record.lcNo || record.btbNo || "the L/C",
+        pageName: "Back to Back LC",
+        otherPageId: record.id,
+        link: "/commercial/lc/back-to-back-lcs",
+        suggestions: backToBackLcReminderSuggestions(record),
+      })
+      return
+    }
     if (action === "open") openEditDialog(record.id)
     else if (action === "delete") setDeleteTarget(record)
     else openStatusStep(action === "openLc" ? "open" : action, record)
@@ -769,6 +799,7 @@ export function BackToBackLcWorkspace({ apiUrl }: { apiUrl: string }) {
                 onPageChange={setPage}
                 onLimitChange={setLimit}
                 onAction={handleRowAction}
+                reminderCounts={btbLcReminders.counts}
               />
 
               <DeletedBackToBackLcsSection
@@ -895,6 +926,8 @@ export function BackToBackLcWorkspace({ apiUrl }: { apiUrl: string }) {
         }}
         onConfirm={() => void confirmPendingAction()}
       />
+
+      {btbLcReminders.dialog}
     </div>
   )
 }

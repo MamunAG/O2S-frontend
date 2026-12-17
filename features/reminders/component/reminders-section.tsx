@@ -22,7 +22,7 @@ import {
 import { cn } from "@/lib/utils"
 
 import { EMPTY_REMINDER_FILTERS, REMINDER_STATUS_OPTIONS, type RecordType, type ReminderFilters, type ReminderRecord } from "../reminders.types"
-import { channelText, formatDay, formatWhen, recordLink, relativeTime, repeatText, statusClassName, statusText } from "../reminders.utils"
+import { channelText, formatDay, formatWhen, recordLink, relativeTime, reminderRecordKind, repeatText, statusClassName, statusText } from "../reminders.utils"
 
 const ALL = "__all__"
 const CELL = "h-8 py-1"
@@ -41,21 +41,13 @@ function StatusBadge({ reminder }: { reminder: ReminderRecord }) {
   )
 }
 
-/** "TNA · TNA Task": the record type, and the page it was set from when that is another one (a TNA's task row). */
-function recordKindText(reminder: ReminderRecord) {
-  const type = reminder.entityTypeTitle ?? reminder.entityType ?? ""
-  const page = reminder.pageName?.trim() ?? ""
-  if (!page || page.toLowerCase() === type.toLowerCase()) return type
-  return type ? `${type} · ${page}` : page
-}
-
 function RecordCell({ reminder, link }: { reminder: ReminderRecord; link: string }) {
   if (!reminder.entityType && !reminder.pageName) return <span className="text-xs text-slate-500 dark:text-slate-400">-</span>
   const label = reminder.entityLabel || reminder.entityId || "-"
   return (
     <div className="min-w-0">
-      <p className="truncate text-[11px] text-slate-500 dark:text-slate-400" title={recordKindText(reminder)}>
-        {recordKindText(reminder)}
+      <p className="truncate text-[11px] text-slate-500 dark:text-slate-400" title={reminderRecordKind(reminder)}>
+        {reminderRecordKind(reminder)}
       </p>
       {link ? (
         <Link href={link} className="block truncate text-xs font-medium text-blue-700 hover:underline dark:text-blue-300" title={label}>
@@ -334,7 +326,7 @@ export function RemindersSection({
             <div className="mt-3 space-y-1 text-xs text-slate-500 dark:text-slate-400">
               {reminder.entityType ? (
                 <p className="truncate">
-                  {recordKindText(reminder)}:{" "}
+                  {reminderRecordKind(reminder)}:{" "}
                   {link ? (
                     <Link href={link} className="font-medium text-blue-700 hover:underline dark:text-blue-300">
                       {reminder.entityLabel || reminder.entityId}

@@ -193,6 +193,14 @@ export function statusClassName(value: ReminderStatus) {
   }
 }
 
+/** "TNA · TNA Task": the record type, and the page it was set from when that is another one (a TNA's task row). */
+export function reminderRecordKind(reminder: Pick<ReminderRecord, "entityType" | "entityTypeTitle" | "pageName">) {
+  const type = reminder.entityTypeTitle ?? reminder.entityType ?? ""
+  const page = reminder.pageName?.trim() ?? ""
+  if (!page || page.toLowerCase() === type.toLowerCase()) return type
+  return type ? `${type} · ${page}` : page
+}
+
 /** "Notification + email", "Email", ... */
 export function channelText(record: { notifyInApp: boolean; notifyEmail: boolean }) {
   if (record.notifyInApp && record.notifyEmail) return "Notification + email"
