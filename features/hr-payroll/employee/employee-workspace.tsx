@@ -53,6 +53,7 @@ import {
   EmployeeUploadReportError,
   fetchEmployee,
   fetchEmployees,
+  fetchEmployeeUserOptions,
   permanentlyDeleteEmployee,
   restoreEmployee,
   saveEmployeeUpload,
@@ -107,6 +108,13 @@ function companyLabel(company: { displayName?: string | null; name?: string | nu
   return company.displayName?.trim() || company.name?.trim() || "Selected company"
 }
 
+/** The linked login as the picker shows it: the full name, then "login · email". */
+function userLabel(record: EmployeeRecord) {
+  const name = record.userFullName?.trim() || record.userName?.trim() || "Selected user"
+  const details = [record.userName?.trim(), record.userEmail?.trim()].filter((part, index, all) => part && all.indexOf(part) === index)
+  return details.length ? `${name} - ${details.join(" · ")}` : name
+}
+
 function errorMessage(caught: unknown, fallback: string) {
   return caught instanceof Error ? caught.message : fallback
 }
@@ -140,6 +148,7 @@ function toFormValues(record: EmployeeRecord): EmployeeFormValues {
     payGroupId: record.payGroupId ?? "",
     workLocationId: record.workLocationId ?? "",
     supervisorId: record.supervisorId ?? "",
+    userId: record.userId ?? "",
     dateOfBirth: dateOnly(record.dateOfBirth),
     maritalStatus: record.maritalStatus ?? "",
     taxStatus: record.taxStatus ?? "",
@@ -299,6 +308,7 @@ export function EmployeeWorkspace({ apiUrl }: { apiUrl: string }) {
   const [editorCompany, setEditorCompany] = useState<AppComboboxOption | null>(null)
   const [editorDesignation, setEditorDesignation] = useState<AppComboboxOption | null>(null)
   const [editorDepartment, setEditorDepartment] = useState<AppComboboxOption | null>(null)
+  const [editorUser, setEditorUser] = useState<AppComboboxOption | null>(null)
   const [imagePreviewUrl, setImagePreviewUrl] = useState("")
   const [imageUploading, setImageUploading] = useState(false)
   const [editingId, setEditingId] = useState<string | null>(null)
@@ -359,6 +369,7 @@ export function EmployeeWorkspace({ apiUrl }: { apiUrl: string }) {
     setEditorCompany(null)
     setEditorDesignation(null)
     setEditorDepartment(null)
+    setEditorUser(null)
     setImagePreviewUrl("")
     setImageUploading(false)
     setEditorError("")
@@ -528,6 +539,7 @@ export function EmployeeWorkspace({ apiUrl }: { apiUrl: string }) {
     setEditorCompany(companyId ? { value: companyId, label: "Selected company" } : null)
     setEditorDesignation(null)
     setEditorDepartment(null)
+    setEditorUser(null)
     setImagePreviewUrl("")
     setImageUploading(false)
     setEditorOpen(true)
@@ -571,6 +583,7 @@ export function EmployeeWorkspace({ apiUrl }: { apiUrl: string }) {
     setEditorCompany(null)
     setEditorDesignation(null)
     setEditorDepartment(null)
+    setEditorUser(null)
     setImagePreviewUrl("")
     setImageUploading(false)
     setEditorOpen(true)
@@ -600,6 +613,7 @@ export function EmployeeWorkspace({ apiUrl }: { apiUrl: string }) {
           ? { value: record.department.id, label: record.department.departmentName?.trim() || "Selected department" }
           : null,
       )
+      setEditorUser(record.userId ? { value: record.userId, label: userLabel(record) } : null)
       setImagePreviewUrl(filePreviewUrl(record.image))
     } catch (caught) {
       if (!isCurrent()) return
@@ -655,6 +669,25 @@ export function EmployeeWorkspace({ apiUrl }: { apiUrl: string }) {
       }
     },
     [apiUrl, organizationId, readToken],
+  )
+
+  /** The login user picker: the organization's active users not linked to another employee (not cached, R18). */
+  const loadUserOptions = useCallback<ComboboxLoader>(
+    async ({ query, page: lookupPage, limit: lookupLimit }) => {
+      const token = readToken()
+      if (!token) return { items: [], hasNextPage: false }
+
+      return fetchEmployeeUserOptions({
+        apiUrl,
+        accessToken: token,
+        organizationId,
+        query,
+        page: lookupPage,
+        limit: lookupLimit,
+        employeeId: editingId,
+      })
+    },
+    [apiUrl, editingId, organizationId, readToken],
   )
 
   const uploadEmployeeImage = useCallback(async (file: File | null | undefined) => {
@@ -1098,6 +1131,9 @@ export function EmployeeWorkspace({ apiUrl }: { apiUrl: string }) {
         department={editorDepartment}
         onDepartmentChange={setEditorDepartment}
         loadDepartmentOptions={loadDepartmentOptions}
+        user={editorUser}
+        onUserChange={setEditorUser}
+        loadUserOptions={loadUserOptions}
         imagePreviewUrl={imagePreviewUrl}
         imageUploading={imageUploading}
         onImageUpload={(file) => void uploadEmployeeImage(file)}

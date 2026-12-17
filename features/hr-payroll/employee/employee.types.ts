@@ -103,6 +103,11 @@ export type EmployeeRecord = {
   payGroupId?: string | null
   workLocationId?: string | null
   supervisorId?: string | null
+  /** The login (ASP.NET user) this employee is; the three after it are display only. */
+  userId?: string | null
+  userName?: string | null
+  userFullName?: string | null
+  userEmail?: string | null
   dateOfBirth?: string | null
   maritalStatus?: string | null
   taxStatus?: string | null
@@ -136,6 +141,8 @@ export type EmployeeFilterValues = {
   departmentId: string
   gender: string
   isActive: string
+  /** "true" = linked to a login user, "false" = not linked, "" = all. */
+  hasUser: string
 }
 
 export type EmployeeFormValues = {
@@ -157,6 +164,7 @@ export type EmployeeFormValues = {
   payGroupId: string
   workLocationId: string
   supervisorId: string
+  userId: string
   dateOfBirth: string
   maritalStatus: string
   taxStatus: string
@@ -266,6 +274,7 @@ export const EMPTY_FILTERS: EmployeeFilterValues = {
   departmentId: "",
   gender: "",
   isActive: "",
+  hasUser: "",
 }
 
 export const EMPTY_FORM_VALUES: EmployeeFormValues = {
@@ -287,6 +296,7 @@ export const EMPTY_FORM_VALUES: EmployeeFormValues = {
   payGroupId: "",
   workLocationId: "",
   supervisorId: "",
+  userId: "",
   dateOfBirth: "",
   maritalStatus: "",
   taxStatus: "",
