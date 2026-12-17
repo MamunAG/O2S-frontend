@@ -1,9 +1,10 @@
 "use client"
 
 import { useCallback, useMemo, useState } from "react"
-import { FileDown, Loader2, ReceiptText } from "lucide-react"
+import { FileDown, ReceiptText } from "lucide-react"
 import { toast } from "sonner"
 
+import { AppActionButton } from "@/components/app-action-button"
 import type { AppComboboxLoadParams, AppComboboxOption } from "@/components/app-combobox"
 import { AppReportToolbar } from "@/components/app-report-toolbar"
 import { Button } from "@/components/ui/button"
@@ -171,10 +172,9 @@ export function ReportsWorkspace({ apiUrl }: { apiUrl: string }) {
           exporting={exporting === "xlsx"}
           onExportExcel={() => void exportReport("xlsx")}
         >
-          <Button type="button" variant="outline" size="sm" className="rounded-xl" disabled={blocked || exporting !== ""} onClick={() => void exportReport("pdf")}>
-            {exporting === "pdf" ? <Loader2 className="size-3.5 animate-spin" /> : <FileDown className="size-3.5" />}
+          <AppActionButton icon={<FileDown />} loading={exporting === "pdf"} disabled={blocked || exporting !== ""} onClick={() => void exportReport("pdf")}>
             PDF
-          </Button>
+          </AppActionButton>
         </AppReportToolbar>
         <h2 className="hidden text-base font-semibold print:block">{reportLabel(filters.type)} report</h2>
         <ReportPreviewSection

@@ -4,8 +4,8 @@ import { useCallback, useMemo, useState } from "react"
 import { UserPlus } from "lucide-react"
 import { toast } from "sonner"
 
+import { AppActionButton } from "@/components/app-action-button"
 import type { AppComboboxLoadParams, AppComboboxOption } from "@/components/app-combobox"
-import { Button } from "@/components/ui/button"
 import { ActiveCompensationSection } from "./component/active-compensation-section"
 import { SalaryAssignmentDialog } from "./component/salary-assignment-dialog"
 import { SalaryAssignmentsSection } from "./component/salary-assignments-section"
@@ -204,10 +204,9 @@ export function CompensationWorkspace({ apiUrl }: { apiUrl: string }) {
         onCreate={openNewStructure}
         createLabel="New structure"
         actions={
-          <Button variant="outline" size="sm" className="rounded-xl" onClick={openAssign}>
-            <UserPlus />
+          <AppActionButton icon={<UserPlus />} onClick={openAssign}>
             Assign salary
-          </Button>
+          </AppActionButton>
         }
       />
       <ActiveCompensationSection

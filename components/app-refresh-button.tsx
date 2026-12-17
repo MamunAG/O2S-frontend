@@ -1,28 +1,17 @@
-import React, { ComponentProps } from "react"
-import { Button } from "./ui/button"
-import { Plus, RefreshCcw } from "lucide-react"
+import { RefreshCcw } from "lucide-react"
 
-type AppRefreshButtonProps = ComponentProps<typeof Button> & {
+import { AppActionButton, type AppActionButtonProps } from "./app-action-button"
+
+type AppRefreshButtonProps = Omit<AppActionButtonProps, "icon" | "children"> & {
   title: string
   triggerRefresh: () => void
 }
 
-export default function AppRefreshButton({
-  title,
-  triggerRefresh,
-  className,
-  ...props
-}: AppRefreshButtonProps) {
+/** The page header's Refresh: the shared AppActionButton (R35). */
+export default function AppRefreshButton({ title, triggerRefresh, ...props }: AppRefreshButtonProps) {
   return (
-    <Button
-      type="button"
-      variant="outline"
-      onClick={triggerRefresh}
-      className={`h-7 rounded-xl ${className ?? ""}`}
-      {...props}
-    >
-      <RefreshCcw className="size-3.5" />
+    <AppActionButton icon={<RefreshCcw />} onClick={triggerRefresh} {...props}>
       {title}
-    </Button>
+    </AppActionButton>
   )
 }

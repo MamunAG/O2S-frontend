@@ -1,10 +1,10 @@
 "use client"
 
 import { useMemo, useState } from "react"
-import { Loader2, Sprout } from "lucide-react"
+import { Sprout } from "lucide-react"
 import { toast } from "sonner"
 
-import { Button } from "@/components/ui/button"
+import { AppActionButton } from "@/components/app-action-button"
 import { StatutoryRulesSection, type StatutoryRuleFilters } from "./component/active-statutory-rules-section"
 import {
   EMPTY_STATUTORY_RULE,
@@ -138,10 +138,9 @@ export function StatutoryRulesWorkspace({ apiUrl }: { apiUrl: string }) {
         }}
         createLabel="New rule pack"
         actions={
-          <Button type="button" variant="outline" size="sm" className="rounded-xl" disabled={seeding} onClick={seed}>
-            {seeding ? <Loader2 className="size-3.5 animate-spin" /> : <Sprout className="size-3.5" />}
+          <AppActionButton icon={<Sprout />} loading={seeding} disabled={seeding} onClick={seed}>
             Seed Bangladesh defaults
-          </Button>
+          </AppActionButton>
         }
       />
       <StatutoryRulesSection

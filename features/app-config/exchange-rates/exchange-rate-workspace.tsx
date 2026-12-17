@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react"
 import { Loader2, Plus, RotateCw, Trash2 } from "lucide-react"
 import { toast } from "sonner"
 
+import { AppActionButton } from "@/components/app-action-button"
 import { ModulePageHeader } from "@/components/module-page-header"
 import {
   AlertDialog,
@@ -337,35 +338,23 @@ export function ExchangeRateWorkspace({ apiUrl }: { apiUrl: string }) {
           <Badge variant="secondary" className="rounded-full px-2 py-0.5 text-[10px]">
             {selectedRows.length} selected
           </Badge>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="rounded-xl"
-            onClick={() => setSelection({ key: requestKey, keys: [] })}
-          >
-            Clear
-          </Button>
-          <Button type="button" variant="destructive" size="sm" className="rounded-xl" onClick={() => setDeleteTargets(selectedRows)}>
-            <Trash2 className="size-3.5" />
+          <AppActionButton onClick={() => setSelection({ key: requestKey, keys: [] })}>Clear</AppActionButton>
+          <AppActionButton variant="destructive" icon={<Trash2 />} onClick={() => setDeleteTargets(selectedRows)}>
             Delete
-          </Button>
+          </AppActionButton>
         </div>
       ) : null}
-      <Button
-        type="button"
-        variant="outline"
-        size="sm"
-        className="rounded-xl"
+      <AppActionButton
+        icon={<RotateCw />}
+        loading={rerunWorking}
         onClick={() => {
           setRerunError("")
           setRerunOpen(true)
         }}
         disabled={rerunWorking}
       >
-        {rerunWorking ? <Loader2 className="size-3.5 animate-spin" /> : <RotateCw className="size-3.5" />}
         Rerun latest
-      </Button>
+      </AppActionButton>
     </>
   )
 
