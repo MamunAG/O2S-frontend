@@ -12,7 +12,7 @@ import { EmptyNote, HomeCard, OpenLink, SectionFailure } from "@/features/home/c
 
 import { fetchReminderSummary, type ApiContext } from "../reminders.api"
 import { REMINDERS_PAGE } from "../reminders.types"
-import { channelText, formatWhen, relativeTime } from "../reminders.utils"
+import { channelText, formatWhen, relativeTime, reminderRecordKind } from "../reminders.utils"
 import { errorMessage, REMINDERS_QUERY_KEY } from "../use-reminders"
 import { useSubscriptionDialogs } from "./subscription-dialogs"
 
@@ -96,8 +96,12 @@ export function RemindersHomeCard({ ctx }: { ctx: ApiContext }) {
                       <p className="truncate text-xs font-medium text-slate-800 dark:text-slate-100" title={reminder.title}>
                         {reminder.title}
                       </p>
-                      <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">
-                        {formatWhen(reminder.remindAt)} · {channelText(reminder)}
+                      <p className="truncate text-[11px] text-slate-500 dark:text-slate-400" title={channelText(reminder)}>
+                        {formatWhen(reminder.remindAt)}
+                        {/* what it is about: "TNA · TNA Task: JOB-1027 · Zara", else how it is sent */}
+                        {reminder.entityType || reminder.pageName
+                          ? ` · ${reminderRecordKind(reminder)}${reminder.entityLabel ? `: ${reminder.entityLabel}` : ""}`
+                          : ` · ${channelText(reminder)}`}
                       </p>
                     </div>
                     <span className="shrink-0 rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-medium text-blue-700 dark:bg-blue-400/10 dark:text-blue-200">
