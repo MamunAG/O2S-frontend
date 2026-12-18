@@ -11,18 +11,18 @@ import { budgetFromDto } from "@/features/merchandising/gmt-budget/gmt-budget.ca
 import { Info, ReportSection, SmallTable, type ReportColumn } from "./report-parts"
 
 const DETAIL_COLUMNS: ReportColumn[] = [
-  { id: "fabric", label: "Fabric / item", width: 200 },
-  { id: "part", label: "GMT part", width: 120 },
-  { id: "color", label: "Fabric colour", width: 130 },
-  { id: "groups", label: "Colour / size group", width: 170 },
-  { id: "gsm", label: "GSM / dia", width: 100 },
-  { id: "poQty", label: "PO qty", width: 90, right: true },
-  { id: "reqQty", label: "Total req. qty", width: 110, right: true },
-  { id: "uom", label: "UOM", width: 70 },
-  { id: "priceCosting", label: "Price / unit (costing)", width: 130, right: true },
-  { id: "priceBudget", label: "Price / unit (budget)", width: 130, right: true },
-  { id: "pcsCosting", label: "Cost / pcs (costing)", width: 130, right: true },
-  { id: "pcsBudget", label: "Cost / pcs (budget)", width: 130, right: true },
+  { id: "fabric", label: "Fabric / item", width: 170 },
+  { id: "part", label: "GMT part", width: 100 },
+  { id: "color", label: "Fabric colour", width: 100 },
+  { id: "groups", label: "Colour / size group", width: 140 },
+  { id: "gsm", label: "GSM / dia", width: 80 },
+  { id: "poQty", label: "PO qty", width: 80, right: true },
+  { id: "reqQty", label: "Req. qty", width: 90, right: true },
+  { id: "uom", label: "UOM", width: 55 },
+  { id: "priceCosting", label: "Price / unit (costing)", width: 110, right: true },
+  { id: "priceBudget", label: "Price / unit (budget)", width: 110, right: true },
+  { id: "pcsCosting", label: "Cost / pcs (costing)", width: 110, right: true },
+  { id: "pcsBudget", label: "Cost / pcs (budget)", width: 110, right: true },
 ]
 const OTHER_COST_COLUMNS: ReportColumn[] = [
   { id: "name", label: "Other cost", width: 200 },
@@ -30,11 +30,11 @@ const OTHER_COST_COLUMNS: ReportColumn[] = [
   { id: "budget", label: "Per pcs (budget)", width: 120, right: true },
 ]
 const COMMISSION_COLUMNS: ReportColumn[] = [
-  { id: "name", label: "Commission", width: 200 },
-  { id: "pc", label: "% (costing)", width: 90, right: true },
-  { id: "pb", label: "% (budget)", width: 90, right: true },
-  { id: "vc", label: "Value (costing)", width: 110, right: true },
-  { id: "vb", label: "Value (budget)", width: 110, right: true },
+  { id: "name", label: "Commission", width: 150 },
+  { id: "pc", label: "% (costing)", width: 80, right: true },
+  { id: "pb", label: "% (budget)", width: 80, right: true },
+  { id: "vc", label: "Value (costing)", width: 100, right: true },
+  { id: "vb", label: "Value (budget)", width: 100, right: true },
 ]
 const PRICE_COLUMNS: ReportColumn[] = [
   { id: "colorGroup", label: "Colour group", width: 180 },
