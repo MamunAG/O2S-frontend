@@ -1,20 +1,9 @@
 "use client"
 
-// The factory's frontend half: which component shows a kind of document in the approval dialog, by its
-// `documentType` (the backend's IApprovalDocument.DocumentType). A new kind of document adds one line here, its view
-// reading the JSON its backend GetViewAsync returns. A kind without one falls back to a plain list of the fields.
-
-import type { ComponentType } from "react"
+// Any kind of document without a report of its own (approval-document-registry.tsx): its plain fields, and the size
+// of each list.
 
 import { formatAuditDateTime } from "@/components/app-audit-columns"
-
-import { GmtCostingApprovalView } from "./gmt-costing-approval-view"
-
-export type ApprovalDocumentViewProps = { view: unknown }
-
-export const APPROVAL_DOCUMENT_VIEWS: Record<string, ComponentType<ApprovalDocumentViewProps>> = {
-  "gmt-costing": GmtCostingApprovalView,
-}
 
 const DATE_LIKE = /^\d{4}-\d{2}-\d{2}T/
 
@@ -32,11 +21,13 @@ function text(value: unknown) {
   return String(value)
 }
 
-/** Any document: its plain fields, and the size of each list. */
-function GenericApprovalView({ view }: ApprovalDocumentViewProps) {
+export function GenericDocumentReport({ view }: { view: unknown }) {
   const record = view && typeof view === "object" ? (view as Record<string, unknown>) : null
   if (!record) return <p className="text-sm text-slate-500">This document has nothing to show.</p>
-  const entries = Object.entries(record).filter(([key]) => !key.toLowerCase().endsWith("id") && key !== "id")
+  // A view wrapping one object ({ budget }) shows that object's fields.
+  const values = Object.values(record)
+  const inner = values.length === 1 && values[0] && typeof values[0] === "object" && !Array.isArray(values[0]) ? (values[0] as Record<string, unknown>) : record
+  const entries = Object.entries(inner).filter(([key]) => !key.toLowerCase().endsWith("id") && key !== "id")
   return (
     <dl className="grid gap-x-6 gap-y-1 text-xs sm:grid-cols-2 lg:grid-cols-3">
       {entries.map(([key, value]) => (
@@ -49,9 +40,4 @@ function GenericApprovalView({ view }: ApprovalDocumentViewProps) {
       ))}
     </dl>
   )
-}
-
-export function ApprovalDocumentBody({ documentType, view }: { documentType: string; view: unknown }) {
-  const View = APPROVAL_DOCUMENT_VIEWS[documentType] ?? GenericApprovalView
-  return <View view={view} />
 }

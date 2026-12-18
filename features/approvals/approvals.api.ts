@@ -10,7 +10,8 @@ import type {
   ApprovalDecision,
   ApprovalDocumentType,
   ApprovalFilters,
-  ApprovalLevelRow,
+  ApprovalSetup,
+  ApprovalSetupFilters,
   DocumentApproval,
   DocumentApprovalSummary,
   DocumentApprovalView,
@@ -82,15 +83,40 @@ export const decideApproval = (ctx: ApiContext, id: string, decision: ApprovalDe
 export const fetchSetupDocumentTypes = (ctx: ApiContext) =>
   request<ApprovalDocumentType[]>(ctx, `${SETUP}/document-types`, { fallback: "Unable to load the document types." })
 
-export const fetchApprovalLevels = (ctx: ApiContext, documentType: string) =>
-  request<ApprovalLevelRow[]>(ctx, `${SETUP}/`, { query: { documentType }, fallback: "Unable to load the approval levels." })
-
-export const saveApprovalLevels = (ctx: ApiContext, documentType: string, levels: unknown[]) =>
-  request<ApprovalLevelRow[]>(ctx, `${SETUP}/${encodeURIComponent(documentType)}`, {
-    method: "PUT",
-    body: { levels },
-    fallback: "Unable to save the approval levels.",
+export const fetchApprovalSetups = (ctx: ApiContext, filters: ApprovalSetupFilters, page: number, limit: number) =>
+  request<Page<ApprovalSetup>>(ctx, `${SETUP}/paginated-list`, {
+    query: {
+      pageNumber: page,
+      pageSize: limit,
+      documentType: filters.documentType,
+      userId: filters.userId,
+      search: filters.search.trim(),
+      isActive: filters.isActive,
+    },
+    fallback: "Unable to load the approval setups.",
   })
+
+export const fetchApprovalSetup = (ctx: ApiContext, id: string) =>
+  request<ApprovalSetup>(ctx, `${SETUP}/${id}`, { fallback: "Unable to load the approval setup." })
+
+/** The master + its levels; levels are replace-all on update (kept rows by id). */
+export type ApprovalSetupPayload = {
+  documentType: string
+  userId: string | null
+  isActive: boolean
+  remarks: string | null
+  levels: { id: string | null; levelNo: number; userId: string; isActive: boolean; remarks: string | null }[]
+}
+
+export const saveApprovalSetup = (ctx: ApiContext, id: string | null, body: ApprovalSetupPayload) =>
+  request<ApprovalSetup>(ctx, id ? `${SETUP}/${id}` : `${SETUP}/`, {
+    method: id ? "PUT" : "POST",
+    body,
+    fallback: "Unable to save the approval setup.",
+  })
+
+export const deleteApprovalSetup = (ctx: ApiContext, id: string) =>
+  request<unknown>(ctx, `${SETUP}/${id}`, { method: "DELETE", fallback: "Unable to delete the approval setup." })
 
 export async function loadApproverOptions(ctx: ApiContext, p: { query: string; page: number; limit: number }) {
   const page = await request<Page<{ id: string; name: string; description?: string | null }>>(ctx, `${SETUP}/user-options`, {

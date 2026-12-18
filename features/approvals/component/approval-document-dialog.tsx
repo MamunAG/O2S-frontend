@@ -2,7 +2,7 @@
 
 // One submission opened from the Approvals page (or a notification's /approvals?id=): on top its title, status and
 // the actions the caller may take (Approve, Return, Reject for the current level's approvers; Withdraw for the
-// submitter), then the document itself — the view its kind registers (views/approval-document-views.tsx, e.g. a
+// submitter), then the document itself — the report its kind registers (views/approval-document-registry.tsx, e.g. a
 // GMT costing's costing sheet) — and beside it the levels and the history.
 
 import { useState } from "react"
@@ -23,7 +23,7 @@ import { decideApproval, fetchApproval, fetchApprovalDocument, type ApiContext }
 import type { ApprovalDecision } from "../approvals.types"
 import { levelText, requestStatusClassName, requestStatusLabel } from "../approvals.utils"
 import { APPROVALS_QUERY_KEY, endSessionOnAuthFailure, errorMessage } from "../use-approvals"
-import { ApprovalDocumentBody } from "../views/approval-document-views"
+import { ApprovalDocumentReport } from "../views/approval-document-registry"
 import { ApprovalDecisionDialog } from "./approval-decision-dialog"
 import { ApprovalHistory, ApprovalLevels } from "./approval-flow"
 
@@ -184,7 +184,7 @@ export function ApprovalDocumentDialog({
                   ))}
                 </div>
               ) : doc.data ? (
-                <ApprovalDocumentBody documentType={doc.data.documentType} view={doc.data.view} />
+                <ApprovalDocumentReport documentType={doc.data.documentType} view={doc.data.view} />
               ) : null}
             </div>
 
