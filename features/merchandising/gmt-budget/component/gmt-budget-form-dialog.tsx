@@ -6,7 +6,7 @@
 // gmt-budget-form; the look is this app's entry dialog.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
-import { BadgeDollarSign, Calculator, FileText, History, Info, Layers, Loader2, MessageSquare, Paperclip, Percent, Users } from "lucide-react"
+import { BadgeDollarSign, Calculator, ClipboardCheck, FileText, History, Info, Layers, Loader2, MessageSquare, Paperclip, Percent, Users } from "lucide-react"
 import { toast } from "sonner"
 
 import { APP_FORM_SECTION_BODY_CLASS, APP_FORM_SECTION_HEADER_CLASS } from "@/components/app-form-section"
@@ -20,6 +20,8 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Skeleton } from "@/components/ui/skeleton"
+import { DocumentApprovalDialog } from "@/features/approvals/component/document-approval-dialog"
+import { documentStatusClassName, documentStatusLabel, isApprovalLocked } from "@/features/approvals/approvals.utils"
 import { cn } from "@/lib/utils"
 
 import { FilesSection } from "../../gmt-costing/component/gmt-costing-sections"
@@ -69,7 +71,7 @@ import {
   totalFobOf,
   withBudgetFabricCost,
 } from "../gmt-budget.calc"
-import type { BudgetDetail, GmtBudget, PoStyleContext } from "../gmt-budget.types"
+import { GMT_BUDGET_DOCUMENT_TYPE, type BudgetDetail, type GmtBudget, type PoStyleContext } from "../gmt-budget.types"
 import { GmtBudgetDetailsGrid } from "./gmt-budget-details-grid"
 import { GmtBudgetFabricCostDialog } from "./gmt-budget-fabric-cost-dialog"
 import {
@@ -111,6 +113,7 @@ export function GmtBudgetFormDialog({
   onOpenChange,
   onSaved,
   onOpenBudget,
+  onApprovalChanged,
 }: {
   mode: GmtBudgetDialogMode
   budgetId: string | null
@@ -122,10 +125,15 @@ export function GmtBudgetFormDialog({
   onSaved: (id: string) => void
   /** The PO + style already has a budget: open that one instead. */
   onOpenBudget: (id: string) => void
+  /** Submitted / withdrawn from the editor's Approval dialog: the list reloads its rows. */
+  onApprovalChanged?: () => void
 }) {
   const [mode, setMode] = useState<GmtBudgetDialogMode>(initialMode)
-  const readOnly = mode === "view"
   const [budget, setBudget] = useState<GmtBudget>(() => (seed ? { ...emptyBudget(), ...seed } : emptyBudget()))
+  // A saved budget waiting for a decision, approved or rejected is locked (the API refuses the update: 409).
+  const locked = Boolean(budget.id) && isApprovalLocked(budget.approvalStatus)
+  const readOnly = mode === "view" || locked
+  const [approvalOpen, setApprovalOpen] = useState(false)
   const [po, setPo] = useState<PoStyleContext | null>(null)
   const [poKey, setPoKey] = useState("")
   const [loading, setLoading] = useState(initialMode !== "create")
@@ -432,13 +440,38 @@ export function GmtBudgetFormDialog({
                     <div className="flex flex-wrap items-center gap-2">
                       {po ? <Badge variant="outline" className="rounded-md">PO qty {formatNumber(poStyleQtyOf(po), 0)}</Badge> : null}
                       {averagePrice !== null ? <Badge variant="outline" className="rounded-md">Price {formatNumber(averagePrice)} $/pcs</Badge> : null}
-                      {readOnly && access.canUpdate ? (
+                      {budget.id ? (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          className="rounded-lg"
+                          onClick={() => setApprovalOpen(true)}
+                          title="Approval: status, submit for approval, history"
+                        >
+                          <ClipboardCheck className="size-3.5" />
+                          <span className={cn("rounded-full border px-1.5 text-[11px]", documentStatusClassName(budget.approvalStatus))}>
+                            {documentStatusLabel(budget.approvalStatus)}
+                          </span>
+                        </Button>
+                      ) : null}
+                      {readOnly && !locked && access.canUpdate ? (
                         <Button type="button" size="sm" variant="outline" className="rounded-lg" onClick={() => setMode("edit")}>
                           Edit
                         </Button>
                       ) : null}
                     </div>
                   </DialogHeader>
+
+                  {locked ? (
+                    <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-100">
+                      {budget.approvalStatus === "SUBMITTED"
+                        ? "এই বাজেট অনুমোদনের অপেক্ষায়, তাই বদলানো যাবে না। বদলাতে হলে Approval থেকে জমা ফিরিয়ে নিন।"
+                        : budget.approvalStatus === "APPROVED"
+                          ? "এই বাজেট অনুমোদিত, তাই বদলানো যাবে না।"
+                          : "এই বাজেট বাতিল (Rejected), তাই বদলানো যাবে না; মুছে নতুন বাজেট করা যায়।"}
+                    </p>
+                  ) : null}
 
                   {errors.length ? (
                     <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs leading-5 text-red-800 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-200">
@@ -645,15 +678,15 @@ export function GmtBudgetFormDialog({
             </div>
           </div>
 
-          <div className="border-t border-slate-200/70 bg-white/80 px-3 py-3 sm:px-4 dark:border-white/10 dark:bg-[#0a0d19]/95">
-            <DialogFooter className="flex-col gap-2 sm:flex-row sm:items-center">
-              <p className="mr-auto hidden text-xs text-slate-500 sm:block">{dirty && !readOnly ? "Unsaved changes" : budget.id ? `Budget #${budget.id}` : ""}</p>
-              <Button type="button" variant="outline" className="rounded-xl" onClick={requestClose}>
+          <div className="border-t border-slate-200/70 bg-white/80 px-6 py-2 dark:border-white/10 dark:bg-[#0a0d19]/95">
+            <DialogFooter className="sm:items-center">
+              <p className="mr-auto hidden text-xs text-slate-500 sm:block">{dirty && !readOnly ? "Unsaved changes" : budget.budgetName}</p>
+              <Button type="button" variant="outline" className="h-9 min-w-24 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed" onClick={requestClose}>
                 {readOnly ? "Close" : "Cancel"}
               </Button>
               {!readOnly ? (
-                <Button type="submit" disabled={loading || saving} className="rounded-xl">
-                  {saving ? <Loader2 className="size-3.5 animate-spin" /> : <FileText className="size-3.5" />}
+                <Button type="submit" disabled={loading || saving} className="h-9 min-w-28 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed">
+                  {saving ? <Loader2 className="size-4 animate-spin sm:size-3.5" /> : <FileText className="size-4 sm:size-3.5" />}
                   {budget.id ? "Save changes" : "Save GMT budget"}
                 </Button>
               ) : null}
@@ -715,6 +748,25 @@ export function GmtBudgetFormDialog({
             onOpenChange(false)
           }}
         />
+
+        {approvalOpen && budget.id ? (
+          <DocumentApprovalDialog
+            ctx={ctx}
+            documentType={GMT_BUDGET_DOCUMENT_TYPE}
+            documentId={budget.id}
+            documentLabel={`GMT Budget · ${budget.budgetName || budget.po}`}
+            approvalStatus={budget.approvalStatus}
+            // the saved budget is what is submitted: save the changes first
+            canSubmit={access.canUpdate && !dirty}
+            onOpenChange={setApprovalOpen}
+            onChanged={() => {
+              onApprovalChanged?.()
+              fetchGmtBudget(ctx, budget.id)
+                .then((dto) => setBudget((current) => ({ ...current, approvalStatus: budgetFromDto(dto).approvalStatus })))
+                .catch((caught) => fail(caught, "Unable to reload the GMT budget."))
+            }}
+          />
+        ) : null}
       </DialogContent>
     </Dialog>
   )

@@ -213,6 +213,8 @@ export type GmtBudget = {
   fabricSource: string
   commercialCompanyId: string | null
   commercialCompany: string
+  /** Read only: the approval workflow's status (DRAFT, SUBMITTED, APPROVED, RETURNED, REJECTED). */
+  approvalStatus: string
   details: BudgetDetail[]
   specialTreatments: BudgetSpecialTreatment[]
   revises: BudgetRevise[]
@@ -240,6 +242,8 @@ export type PoStyleRow = {
   styleName: string
   firstDeliveryDate: string | null
   budgetName: string
+  /** The budget's approval status; null / empty = no budget yet. */
+  approvalStatus?: string | null
   budgetDate: string | null
   costId: string
   costingNo: string
@@ -254,6 +258,9 @@ export type PoStyleRow = {
   updatedByName?: string | null
   updatedDate?: string | null
 }
+
+/** The approvals' document type of a GMT budget (the API's GmtBudgetApprovalDocument.Type). */
+export const GMT_BUDGET_DOCUMENT_TYPE = "gmt-budget"
 
 /** The PO's job lines of the budget's style: what PO qty, colours and Total FOB come from. */
 export type PoStyleContext = {

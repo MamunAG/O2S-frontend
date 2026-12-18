@@ -548,7 +548,7 @@ export function emptyBudget(): GmtBudget {
   return {
     id: "", budgetName: "", budgetDate: today(), buyerId: "", buyer: "", styleId: "", style: "", styleName: "", poId: "", po: "",
     costId: "", costingNo: "", totalFob: 0, buyingCommission: 0, balanceValue: 0, techSheetId: null, techSheet: "",
-    fabricSourceId: null, fabricSource: "", commercialCompanyId: null, commercialCompany: "",
+    fabricSourceId: null, fabricSource: "", commercialCompanyId: null, commercialCompany: "", approvalStatus: "DRAFT",
     details: [], specialTreatments: [], revises: [], otherCosts: [], mstFiles: [], costPerPcs: [], commissions: [],
     bookingComments: [], budgetComments: [],
   }
@@ -620,6 +620,7 @@ export function budgetFromDto(raw: unknown): GmtBudget {
     totalFob: n(r.totalFob), buyingCommission: n(r.buyingCommission), balanceValue: n(r.balanceValue),
     techSheetId: optionalId(r.techSheetId), techSheet: s(r.techSheet), fabricSourceId: optionalId(r.fabricSourceId), fabricSource: s(r.fabricSource),
     commercialCompanyId: optionalId(r.commercialCompanyId), commercialCompany: s(r.commercialCompany),
+    approvalStatus: s(r.approvalStatus) || "DRAFT",
     details: list<Raw>(r.details).map(detailFromDto),
     specialTreatments: list<Raw>(r.specialTreatments).map((t) => ({ clientId: newClientId(), id: s(t.id), masterId: s(t.masterId), specialTreatmentId: s(t.specialTreatmentId), treatment: s(t.treatment) })),
     revises: list<Raw>(r.revises).map((v) => ({ clientId: newClientId(), id: s(v.id), masterId: s(v.masterId), reviceNo: n(v.reviceNo), reviceDate: day(v.reviceDate), reviceReason: s(v.reviceReason), revisedByName: s(v.revisedByName || v.revisedBy) })),

@@ -12,6 +12,7 @@ export type PoStyleFilters = {
   styleId?: string
   poId?: string
   isBudgetDone?: "" | "true" | "false"
+  approvalStatus?: string
   fromDeliveryDate?: string
   toDeliveryDate?: string
   fromBudgetDate?: string
