@@ -596,52 +596,52 @@ function HeroCard({
   const updatedAt = new Date(data.loadedAt).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })
 
   return (
-    <Card className="relative overflow-hidden border-slate-900/10 bg-slate-950 py-0 text-white shadow-[0_24px_80px_rgba(15,23,42,0.28)] dark:border-white/10">
-      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_12%_0%,rgba(56,189,248,0.32),transparent_45%),radial-gradient(circle_at_95%_110%,rgba(16,185,129,0.28),transparent_45%)]" />
-      <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(rgba(255,255,255,0.04)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.04)_1px,transparent_1px)] mask-[linear-gradient(180deg,black,transparent)] bg-size-[28px_28px]" />
+    <Card className="relative overflow-hidden border-slate-200/80 bg-white py-0 text-slate-950 shadow-[0_20px_60px_rgba(15,23,42,0.10)] dark:border-white/10 dark:bg-slate-950 dark:text-white dark:shadow-[0_24px_80px_rgba(15,23,42,0.28)]">
+      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_12%_0%,rgba(56,189,248,0.16),transparent_45%),radial-gradient(circle_at_95%_110%,rgba(16,185,129,0.14),transparent_45%)] dark:bg-[radial-gradient(circle_at_12%_0%,rgba(56,189,248,0.32),transparent_45%),radial-gradient(circle_at_95%_110%,rgba(16,185,129,0.28),transparent_45%)]" />
+      <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(rgba(15,23,42,0.04)_1px,transparent_1px),linear-gradient(90deg,rgba(15,23,42,0.04)_1px,transparent_1px)] mask-[linear-gradient(180deg,black,transparent)] bg-size-[28px_28px] dark:bg-[linear-gradient(rgba(255,255,255,0.04)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.04)_1px,transparent_1px)]" />
 
       <CardContent className="relative grid gap-5 px-4 py-4 sm:px-6 sm:py-5 lg:grid-cols-[1.3fr_1fr] lg:items-center">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-2.5 py-0.5 text-[10px] font-semibold tracking-[0.18em] text-sky-100 uppercase">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-sky-200 bg-sky-50 px-2.5 py-0.5 text-[10px] font-semibold tracking-[0.18em] text-sky-700 uppercase dark:border-white/15 dark:bg-white/10 dark:text-sky-100">
               <Sparkles className="size-3" />
               App configuration
             </span>
-            <span className="text-[11px] text-slate-400">Updated {updatedAt}</span>
+            <span className="text-[11px] text-slate-500 dark:text-slate-400">Updated {updatedAt}</span>
           </div>
 
           <h1 className="mt-3 text-xl font-semibold tracking-tight sm:text-2xl">Configuration at a glance</h1>
-          <p className="mt-1 max-w-xl text-xs leading-5 text-slate-300 sm:text-sm">
+          <p className="mt-1 max-w-xl text-xs leading-5 text-slate-600 sm:text-sm dark:text-slate-300">
             Companies, menus and the reference data every other module depends on.
           </p>
 
           <div className="mt-4 flex flex-wrap items-end gap-x-6 gap-y-3">
             <div>
               <p className="text-5xl leading-none font-semibold tracking-tight">{formatCount(activeRecords)}</p>
-              <p className="mt-1.5 text-xs text-slate-400">
+              <p className="mt-1.5 text-xs text-slate-500 dark:text-slate-400">
                 active records across {data.areas.length} area{data.areas.length === 1 ? "" : "s"}
               </p>
             </div>
             <div className="flex flex-wrap gap-2 pb-1">
-              <span className="rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[11px] text-slate-200">
+              <span className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] text-slate-700 dark:border-white/10 dark:bg-white/5 dark:text-slate-200">
                 {formatCount(inactiveRecords)} inactive
               </span>
-              <span className="rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[11px] text-slate-200">
+              <span className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] text-slate-700 dark:border-white/10 dark:bg-white/5 dark:text-slate-200">
                 {formatCount(deletedRecords)} in recycle bin
               </span>
             </div>
           </div>
         </div>
 
-        <div className="rounded-2xl border border-white/10 bg-white/6 p-4 backdrop-blur">
+        <div className="rounded-2xl border border-slate-200/80 bg-slate-50/80 p-4 backdrop-blur dark:border-white/10 dark:bg-white/6">
           <div className="flex items-start justify-between gap-3">
             <div>
-              <p className="text-[10px] font-semibold tracking-[0.18em] text-slate-400 uppercase">Setup readiness</p>
+              <p className="text-[10px] font-semibold tracking-[0.18em] text-slate-500 uppercase dark:text-slate-400">Setup readiness</p>
               <p className="mt-1 text-3xl leading-none font-semibold">
                 {readiness}
-                <span className="text-lg text-slate-400">%</span>
+                <span className="text-lg text-slate-500 dark:text-slate-400">%</span>
               </p>
-              <p className="mt-1.5 text-[11px] text-slate-400">
+              <p className="mt-1.5 text-[11px] text-slate-500 dark:text-slate-400">
                 {ready.length} of {essentials.length} essential list{essentials.length === 1 ? "" : "s"} ready
               </p>
             </div>
@@ -650,7 +650,7 @@ function HeroCard({
               variant="outline"
               onClick={onRefresh}
               disabled={refreshing}
-              className="h-7 rounded-xl border-white/15 bg-white/10 text-white hover:bg-white/20 hover:text-white dark:border-white/15 dark:bg-white/10"
+              className="h-7 rounded-xl border-slate-200 bg-white text-slate-700 hover:bg-slate-100 hover:text-slate-950 dark:border-white/15 dark:bg-white/10 dark:text-white dark:hover:bg-white/20 dark:hover:text-white"
             >
               {refreshing ? <Loader2 className="size-3.5 animate-spin" /> : <RefreshCcw className="size-3.5" />}
               Refresh
@@ -668,8 +668,8 @@ function HeroCard({
                     title={`${result.area.label}: ${isReady ? "ready" : "needs setup"}`}
                     className="min-w-0 flex-1"
                   >
-                    <div className={cn("h-2 rounded-full", isReady ? "bg-emerald-400" : "bg-white/15")} />
-                    <p className="mt-1 truncate text-[10px] text-slate-400">{result.area.label}</p>
+                    <div className={cn("h-2 rounded-full", isReady ? "bg-emerald-500 dark:bg-emerald-400" : "bg-slate-200 dark:bg-white/15")} />
+                    <p className="mt-1 truncate text-[10px] text-slate-500 dark:text-slate-400">{result.area.label}</p>
                   </div>
                 )
               })}
@@ -684,7 +684,7 @@ function HeroCard({
 function OverviewSkeleton() {
   return (
     <div className="space-y-4" aria-busy="true">
-      <div className="h-56 animate-pulse rounded-xl bg-slate-900/90 lg:h-44 dark:bg-slate-900" />
+      <div className="h-56 animate-pulse rounded-xl bg-white/80 lg:h-44 dark:bg-slate-900" />
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5">
         {Array.from({ length: 10 }, (_, index) => (
           <div key={index} className="h-32 animate-pulse rounded-2xl bg-white/80 dark:bg-slate-900/70" />
