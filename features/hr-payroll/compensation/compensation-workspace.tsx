@@ -1,29 +1,19 @@
 "use client"
 
-import { useCallback, useMemo, useState } from "react"
-import { UserPlus } from "lucide-react"
+import { useMemo, useState } from "react"
 import { toast } from "sonner"
 
-import { AppActionButton } from "@/components/app-action-button"
-import type { AppComboboxLoadParams, AppComboboxOption } from "@/components/app-combobox"
 import { ActiveCompensationSection } from "./component/active-compensation-section"
-import { SalaryAssignmentDialog } from "./component/salary-assignment-dialog"
-import { SalaryAssignmentsSection } from "./component/salary-assignments-section"
 import { SalaryStructureDialog } from "./component/salary-structure-dialog"
 import {
-  assignmentPayload,
-  emptyAssignmentValues,
   emptyStructureValues,
   newVersionValues,
   structurePayload,
-  type AssignmentFormValues,
-  type AssignmentRow,
   type StructureFormValues,
   type StructureRow,
 } from "./compensation.types"
 import { hrRequest } from "../shared/hr-api"
 import { HrConfirmDialog } from "../shared/hr-confirm-dialog"
-import { loadEmployeeOptions } from "../shared/hr-options"
 import { HrPageHeader } from "../shared/hr-page-header"
 import { HrWorkspaceLayout } from "../shared/hr-workspace-layout"
 import { useHrLoad } from "../shared/use-hr-load"
@@ -31,8 +21,6 @@ import { useHrWorkspace } from "../shared/use-hr-workspace"
 
 const BASE = "/api/v1/hr/compensation"
 const NO_STRUCTURES: StructureRow[] = []
-const NO_ASSIGNMENTS: AssignmentRow[] = []
-const ASSIGNMENT_PAGE_SIZE = 5
 
 function pageOf<T>(rows: T[], page: number, size: number) {
   return rows.slice((page - 1) * size, page * size)
@@ -43,10 +31,8 @@ export function CompensationWorkspace({ apiUrl }: { apiUrl: string }) {
   const [search, setSearch] = useState("")
   const [page, setPage] = useState(1)
   const [limit, setLimit] = useState(10)
-  const [assignmentEmployee, setAssignmentEmployee] = useState<AppComboboxOption | null>(null)
-  const [assignmentPage, setAssignmentPage] = useState(1)
 
-  // Both lists come whole from the API (structures: every version; assignments: at most 2 000) and are paged here.
+  // The list comes whole from the API (every version) and is paged here. Salary assignments are a page of their own.
   const structureKey = organizationId ? JSON.stringify([organizationId, refreshVersion]) : null
   const { data: structures, loading } = useHrLoad<StructureRow[]>(
     structureKey,
@@ -54,23 +40,11 @@ export function CompensationWorkspace({ apiUrl }: { apiUrl: string }) {
     NO_STRUCTURES,
     (caught) => handleError(caught, "Unable to load the salary structures."),
   )
-  const assignmentKey = organizationId ? JSON.stringify([organizationId, assignmentEmployee?.value ?? "", refreshVersion]) : null
-  const { data: assignments, loading: assignmentsLoading } = useHrLoad<AssignmentRow[]>(
-    assignmentKey,
-    () => hrRequest<AssignmentRow[]>(context(), `${BASE}/salary-assignments`, { query: { employeeId: assignmentEmployee?.value } }),
-    NO_ASSIGNMENTS,
-    (caught) => handleError(caught, "Unable to load the salary assignments."),
-  )
   const filtered = useMemo(() => {
     const term = search.trim().toLowerCase()
     return term ? structures.filter((item) => `${item.code} ${item.name}`.toLowerCase().includes(term)) : structures
   }, [search, structures])
   const activeCount = useMemo(() => structures.filter((item) => item.isActive).length, [structures])
-
-  const loadEmployees = useCallback(
-    (params: AppComboboxLoadParams) => loadEmployeeOptions({ apiUrl, organizationId }, params),
-    [apiUrl, organizationId],
-  )
 
   // --- structure dialog: create (or a new version), then (R32) the saved structure; View opens one the same way ---
   const [structureOpen, setStructureOpen] = useState(false)
@@ -138,40 +112,6 @@ export function CompensationWorkspace({ apiUrl }: { apiUrl: string }) {
     }
   }
 
-  // --- assignment dialog: assign, then (R32) the saved assignment ---
-  const [assignmentOpen, setAssignmentOpen] = useState(false)
-  const [assignmentValues, setAssignmentValues] = useState<AssignmentFormValues>(emptyAssignmentValues)
-  const [savedAssignment, setSavedAssignment] = useState<AssignmentRow | null>(null)
-  const [assignmentSubmitting, setAssignmentSubmitting] = useState(false)
-  const [assignmentError, setAssignmentError] = useState("")
-
-  function openAssign() {
-    setAssignmentValues(emptyAssignmentValues())
-    setSavedAssignment(null)
-    setAssignmentError("")
-    setAssignmentOpen(true)
-  }
-
-  async function submitAssignment() {
-    const body = assignmentPayload(assignmentValues)
-    if (typeof body === "string") {
-      setAssignmentError(body)
-      return
-    }
-    setAssignmentSubmitting(true)
-    setAssignmentError("")
-    try {
-      const saved = await hrRequest<AssignmentRow>(context(), `${BASE}/salary-assignments`, { method: "POST", body: JSON.stringify(body) })
-      toast.success("Salary assigned successfully.")
-      triggerRefresh()
-      setSavedAssignment(saved)
-    } catch (caught) {
-      setAssignmentError(handleError(caught, "Unable to assign the salary.", false))
-    } finally {
-      setAssignmentSubmitting(false)
-    }
-  }
-
   // --- activation ---
   const [activationTarget, setActivationTarget] = useState<StructureRow | null>(null)
   const [activating, setActivating] = useState(false)
@@ -190,33 +130,49 @@ export function CompensationWorkspace({ apiUrl }: { apiUrl: string }) {
     }
   }
 
+  // --- delete: a version no payroll used and no assignment refers to (the API answers 409 otherwise) ---
+  const [deleteTarget, setDeleteTarget] = useState<StructureRow | null>(null)
+  const [deleting, setDeleting] = useState(false)
+  async function remove() {
+    if (!deleteTarget) return
+    setDeleting(true)
+    try {
+      await hrRequest(context(), `${BASE}/salary-structures/${deleteTarget.id}`, { method: "DELETE" })
+      toast.success(`Salary structure ${deleteTarget.code} v${deleteTarget.version} deleted.`)
+      setDeleteTarget(null)
+      triggerRefresh()
+    } catch (caught) {
+      handleError(caught, "Unable to delete the salary structure.")
+    } finally {
+      setDeleting(false)
+    }
+  }
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / limit))
   return (
     <HrWorkspaceLayout>
       <HrPageHeader
         title="Compensation Setup"
-        description="ভার্সনসহ বেতন কাঠামো আর ফর্মুলা তৈরি করুন, তারপর তারিখ অনুযায়ী কর্মীদের বেতন দিন।"
+        description="ভার্সনসহ বেতন কাঠামো আর ফর্মুলা তৈরি করুন; কর্মীদের বেতন দিন Salary Assignment পেজে।"
         badges={[
           { label: `${structures.length} structures`, variant: "secondary" },
           { label: `${activeCount} active` },
-          { label: `${assignments.length} assignments` },
         ]}
         onRefresh={triggerRefresh}
         onCreate={openNewStructure}
         createLabel="New structure"
-        actions={
-          <AppActionButton icon={<UserPlus />} onClick={openAssign}>
-            Assign salary
-          </AppActionButton>
-        }
       />
       <ActiveCompensationSection
-        data={pageOf(filtered, page, limit)}
+        data={pageOf(filtered, Math.min(page, totalPages), limit)}
         loading={loading}
-        page={page}
-        totalPages={Math.max(1, Math.ceil(filtered.length / limit))}
+        page={Math.min(page, totalPages)}
+        totalPages={totalPages}
         limit={limit}
         search={search}
-        onSearchChange={setSearch}
+        onSearchChange={(value) => {
+          setSearch(value)
+          setPage(1)
+        }}
         onPageChange={setPage}
         onLimitChange={(next) => {
           setLimit(next)
@@ -225,20 +181,7 @@ export function CompensationWorkspace({ apiUrl }: { apiUrl: string }) {
         onView={(row) => void openView(row)}
         onNewVersion={(row) => void openNewVersion(row)}
         onActivate={setActivationTarget}
-      />
-      <SalaryAssignmentsSection
-        data={pageOf(assignments, assignmentPage, ASSIGNMENT_PAGE_SIZE)}
-        count={assignments.length}
-        loading={assignmentsLoading}
-        page={assignmentPage}
-        totalPages={Math.max(1, Math.ceil(assignments.length / ASSIGNMENT_PAGE_SIZE))}
-        employee={assignmentEmployee}
-        loadEmployees={loadEmployees}
-        onEmployeeChange={(employee) => {
-          setAssignmentEmployee(employee)
-          setAssignmentPage(1)
-        }}
-        onPageChange={setAssignmentPage}
+        onDelete={setDeleteTarget}
       />
       <SalaryStructureDialog
         open={structureOpen}
@@ -251,18 +194,6 @@ export function CompensationWorkspace({ apiUrl }: { apiUrl: string }) {
         onValuesChange={setStructureValues}
         onSubmit={submitStructure}
       />
-      <SalaryAssignmentDialog
-        open={assignmentOpen}
-        values={assignmentValues}
-        saved={savedAssignment}
-        structures={structures}
-        submitting={assignmentSubmitting}
-        error={assignmentError}
-        loadEmployees={loadEmployees}
-        onOpenChange={setAssignmentOpen}
-        onValuesChange={setAssignmentValues}
-        onSubmit={submitAssignment}
-      />
       <HrConfirmDialog
         open={Boolean(activationTarget)}
         title="Activate salary structure?"
@@ -271,6 +202,16 @@ export function CompensationWorkspace({ apiUrl }: { apiUrl: string }) {
         working={activating}
         onOpenChange={(next) => (next ? null : setActivationTarget(null))}
         onConfirm={activate}
+      />
+      <HrConfirmDialog
+        open={Boolean(deleteTarget)}
+        title="Delete salary structure?"
+        description={`${deleteTarget?.code ?? ""} v${deleteTarget?.version ?? ""} তার উপাদানসহ স্থায়ীভাবে মুছে যাবে। কোনো পে-রোলে ব্যবহার হলে বা কোনো অ্যাসাইনমেন্ট থাকলে মোছা যাবে না।`}
+        confirmLabel="Delete"
+        destructive
+        working={deleting}
+        onOpenChange={(next) => (next ? null : setDeleteTarget(null))}
+        onConfirm={remove}
       />
     </HrWorkspaceLayout>
   )

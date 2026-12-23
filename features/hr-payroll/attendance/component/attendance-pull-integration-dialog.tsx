@@ -27,6 +27,7 @@ import type {
 } from "../attendance-pull.service"
 import {
   HR_CANCEL_BUTTON_CLASS,
+  HR_DIALOG_BUTTONS_CLASS,
   HR_DIALOG_ERROR_CLASS,
   HR_DIALOG_FOOTER_CLASS,
   HR_DIALOG_FORM_CLASS,
@@ -602,7 +603,7 @@ export function AttendancePullIntegrationDialog({
           </div>
           </ScrollArea>
           <div className={HR_DIALOG_FOOTER_CLASS}>
-            <DialogFooter>
+            <DialogFooter className={HR_DIALOG_BUTTONS_CLASS}>
               <Button type="button" variant="outline" className={HR_CANCEL_BUTTON_CLASS} disabled={saving} onClick={() => onOpenChange(false)}>
                 {savedNote ? "Close" : "Cancel"}
               </Button>

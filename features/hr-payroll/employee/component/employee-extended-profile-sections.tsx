@@ -230,7 +230,7 @@ function CollectionEditor({
       <div className="flex flex-col items-stretch gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h4 className="font-semibold">{config.title}</h4>
-          <p className="text-xs text-muted-foreground">Add as many records as required.</p>
+          <p className="text-xs text-muted-foreground">যত দরকার তত রেকর্ড যোগ করুন।</p>
         </div>
         <Button
           type="button"

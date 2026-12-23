@@ -19,6 +19,7 @@ export function ActiveCompensationSection({
   onView,
   onNewVersion,
   onActivate,
+  onDelete,
 }: {
   data: StructureRow[]
   loading: boolean
@@ -32,6 +33,7 @@ export function ActiveCompensationSection({
   onView: (row: StructureRow) => void
   onNewVersion: (row: StructureRow) => void
   onActivate: (row: StructureRow) => void
+  onDelete: (row: StructureRow) => void
 }) {
   const columns: HrDisplayColumn<StructureRow>[] = [
     {
@@ -63,6 +65,7 @@ export function ActiveCompensationSection({
             { label: "View structure", onSelect: () => onView(item) },
             { label: "New version", onSelect: () => onNewVersion(item) },
             !item.isActive && { label: "Activate", onSelect: () => onActivate(item), separated: true },
+            !item.lockedDate && { label: "Delete", onSelect: () => onDelete(item), destructive: true, separated: true },
           ]}
         />
       ),

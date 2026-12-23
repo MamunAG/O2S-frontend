@@ -52,6 +52,26 @@ export function formatEmployeeDate(value?: string | null) {
   return new Intl.DateTimeFormat("en-US", { dateStyle: "medium" }).format(parsed)
 }
 
+/** The employee's login user on one line: "Full Name (login)", or "Not linked". */
+export function employeeLoginUserLabel(employee: EmployeeRecord) {
+  if (!employee.userId) return "Not linked"
+  const name = employee.userFullName || employee.userName
+  return [name, employee.userName && name !== employee.userName ? `(${employee.userName})` : ""].filter(Boolean).join(" ") || "-"
+}
+
+/** The Login User column's cell: the user's name over their login (active and deleted tables). */
+export function EmployeeLoginUserCell({ employee }: { employee: EmployeeRecord }) {
+  if (!employee.userId) return <p className="text-[11px] text-slate-400 dark:text-slate-500">Not linked</p>
+  return (
+    <div>
+      <p className="truncate text-xs text-slate-700 dark:text-slate-200" title={employee.userEmail ?? undefined}>
+        {employee.userFullName || employee.userName || "-"}
+      </p>
+      <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">{employee.userName || employee.userEmail || "-"}</p>
+    </div>
+  )
+}
+
 export function employeeCompanyLabel(employee: EmployeeRecord) {
   return employee.company?.displayName?.trim() || employee.company?.name?.trim() || "No company"
 }
@@ -198,18 +218,8 @@ export function ActiveEmployeesSection({
     },
     {
       id: "loginUser",
-      header: "Login user",
-      cell: ({ row }) =>
-        row.original.userId ? (
-          <div>
-            <p className="truncate text-xs text-slate-700 dark:text-slate-200" title={row.original.userEmail ?? undefined}>
-              {row.original.userFullName || row.original.userName || "-"}
-            </p>
-            <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">{row.original.userName || row.original.userEmail || "-"}</p>
-          </div>
-        ) : (
-          <p className="text-[11px] text-slate-400 dark:text-slate-500">Not linked</p>
-        ),
+      header: "Login User",
+      cell: ({ row }) => <EmployeeLoginUserCell employee={row.original} />,
     },
     {
       id: "status",
@@ -288,7 +298,7 @@ export function ActiveEmployeesSection({
         assignment: "h-8 py-1",
         department: "h-8 py-1",
         contact: "h-8 py-1",
-        loginUser: "h-8 py-1",
+        loginUser: "h-8 w-[180px] py-1",
         status: "h-8 py-1",
         joining: "h-8 py-1",
         ...APP_AUDIT_COLUMN_CLASS_NAMES,
@@ -330,14 +340,7 @@ export function ActiveEmployeesSection({
             <p>Company: {employeeCompanyLabel(employee)}</p>
             <p>Designation: {employeeDesignationLabel(employee)}</p>
             <p>Contact: {employee.phoneNo || employee.email || "-"}</p>
-            <p>
-              Login user:{" "}
-              {employee.userId
-                ? [employee.userFullName || employee.userName, employee.userName && employee.userFullName !== employee.userName ? `(${employee.userName})` : ""]
-                    .filter(Boolean)
-                    .join(" ")
-                : "Not linked"}
-            </p>
+            <p>Login User: {employeeLoginUserLabel(employee)}</p>
             <p>Joining: {formatEmployeeDate(employee.joiningDate)}</p>
             <AppAuditLines record={employee} />
           </div>

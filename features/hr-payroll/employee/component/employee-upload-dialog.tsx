@@ -24,6 +24,7 @@ import {
   type EmployeeUploadRow,
   type EmployeeUploadState,
 } from "../employee.types"
+import { HR_DIALOG_BUTTONS_CLASS } from "../../shared/hr-form-dialog"
 import { AppGridTable, AppGridTh, type AppGridColumn } from "@/components/app-grid-column-resize"
 
 // R28: every column resizes (checkbox and row actions excepted); default widths in px.
@@ -63,7 +64,7 @@ const MAX_MISSING_SHOWN = 200
 const MAX_ROW_NUMBERS_SHOWN = 10
 const MAX_ROWS_SHOWN = 5
 
-const BUTTON_CLASS = "h-9 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed"
+const BUTTON_CLASS = "h-9 rounded-xl px-4 text-sm sm:h-7 sm:w-full sm:min-w-20 sm:px-3 sm:text-xs/relaxed"
 const HEAD_CLASS = "px-2 py-1 text-left font-medium text-slate-500 dark:text-slate-400"
 const CELL_CLASS = "px-2 py-1 align-top break-words"
 const TABLE_BOX_CLASS = "overflow-x-auto rounded-sm border border-slate-200 dark:border-white/10"
@@ -371,7 +372,7 @@ export function EmployeeUploadDialog({
             </ScrollArea>
 
             <div className="border-t border-slate-200/70 px-6 py-2 dark:border-white/10">
-              <DialogFooter>
+              <DialogFooter className={HR_DIALOG_BUTTONS_CLASS}>
                 <Button type="button" variant="outline" onClick={onClose} disabled={saving} className={`${BUTTON_CLASS} min-w-24`}>
                   Close
                 </Button>

@@ -23,7 +23,13 @@ import {
   type EmployeeRecord,
   type PaginationMeta,
 } from "../employee.types"
-import { employeeDepartmentLabel, employeeDesignationLabel, employeeCompanyLabel } from "./active-employees-section"
+import {
+  EmployeeLoginUserCell,
+  employeeCompanyLabel,
+  employeeDepartmentLabel,
+  employeeDesignationLabel,
+  employeeLoginUserLabel,
+} from "./active-employees-section"
 import { EmployeeFilters, type EmployeeOptionLoader } from "./employee-filters"
 
 export type DeletedEmployeeActionMode = "restore" | "permanent"
@@ -144,6 +150,11 @@ export function DeletedEmployeesSection({
       ),
     },
     {
+      id: "loginUser",
+      header: "Login User",
+      cell: ({ row }) => <EmployeeLoginUserCell employee={row.original} />,
+    },
+    {
       id: "status",
       header: "Status",
       cell: () => <Badge variant="destructive" className="rounded-full px-2 py-0">Deleted</Badge>,
@@ -214,6 +225,7 @@ export function DeletedEmployeesSection({
         employee: "h-8 py-1",
         assignment: "h-8 py-1",
         department: "h-8 py-1",
+        loginUser: "h-8 w-[180px] py-1",
         status: "h-8 py-1",
         deleted: "h-8 py-1",
         ...APP_AUDIT_COLUMN_CLASS_NAMES,
@@ -250,6 +262,7 @@ export function DeletedEmployeesSection({
           </div>
 
           <div className="mt-4 space-y-1 text-xs text-slate-500 dark:text-slate-400">
+            <p>Login User: {employeeLoginUserLabel(employee)}</p>
             <AppAuditLines record={employee} />
             <p>Deleted At: {formatAuditDateTime(employee.deleted_at)}</p>
             <p>{getDeletedByLabel(employee)}</p>

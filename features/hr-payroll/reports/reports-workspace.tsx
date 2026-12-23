@@ -7,7 +7,6 @@ import { toast } from "sonner"
 import { AppActionButton } from "@/components/app-action-button"
 import type { AppComboboxLoadParams, AppComboboxOption } from "@/components/app-combobox"
 import { AppReportToolbar } from "@/components/app-report-toolbar"
-import { Button } from "@/components/ui/button"
 
 import { PayslipsDialog } from "./component/payslips-dialog"
 import { ReportDownloadsSection } from "./component/report-downloads-section"
@@ -148,15 +147,12 @@ export function ReportsWorkspace({ apiUrl }: { apiUrl: string }) {
         badges={[{ label: `${total} rows`, variant: "secondary" }]}
         onRefresh={triggerRefresh}
         actions={
-          <Button
-            variant="outline"
-            size="sm"
-            className="rounded-xl"
+          <AppActionButton
+            icon={<ReceiptText />}
             onClick={() => setPayslips({ open: true, values: EMPTY_PAYSLIP_VALUES, submitting: false, error: "", savedName: "" })}
           >
-            <ReceiptText className="size-3.5" />
             Bulk payslips
-          </Button>
+          </AppActionButton>
         }
       />
       <div className="app-print-area space-y-2">
