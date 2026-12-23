@@ -16,6 +16,7 @@ import { Textarea } from "@/components/ui/textarea"
 import type { LeavePreview, LeaveRequestRecord } from "../../operations/operations.types"
 import {
   HR_CANCEL_BUTTON_CLASS,
+  HR_DIALOG_BUTTONS_CLASS,
   HR_DIALOG_ERROR_CLASS,
   HR_DIALOG_FOOTER_CLASS,
   HR_DIALOG_FORM_CLASS,
@@ -260,7 +261,7 @@ export function LeaveFormDialog({
             </div>
           </ScrollArea>
           <div className={HR_DIALOG_FOOTER_CLASS}>
-            <DialogFooter>
+            <DialogFooter className={HR_DIALOG_BUTTONS_CLASS}>
               <Button type="button" variant="outline" className={HR_CANCEL_BUTTON_CLASS} disabled={submitting} onClick={() => onOpenChange(false)}>
                 {saved ? "Close" : "Cancel"}
               </Button>

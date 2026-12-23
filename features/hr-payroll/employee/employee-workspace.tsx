@@ -46,6 +46,7 @@ import { ActiveEmployeesSection, EmptyState } from "./component/active-employees
 import { DeletedEmployeesSection, type DeletedEmployeeActionMode } from "./component/deleted-employees-section"
 import { EmployeeFormDialog } from "./component/employee-form-dialog"
 import { EmployeeUploadDialog } from "./component/employee-upload-dialog"
+import { HR_CANCEL_BUTTON_CLASS, HR_DIALOG_BUTTONS_CLASS, HR_SAVE_BUTTON_CLASS } from "../shared/hr-form-dialog"
 import {
   createEmployee,
   downloadEmployeeUploadTemplate,
@@ -179,21 +180,20 @@ function DeleteConfirmDialog({
 }) {
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
-      <AlertDialogContent>
+      <AlertDialogContent className="max-h-[90dvh] overflow-y-auto">
         <AlertDialogHeader>
           <AlertDialogTitle>Delete employee</AlertDialogTitle>
           <AlertDialogDescription>
-            This will soft delete{" "}
             <span className="font-medium text-slate-900 dark:text-slate-100">
-              {employee ? getEmployeeLabel(employee) : "this employee"}
-            </span>
-            . You can restore it from the deleted list before removing it permanently.
+              {employee ? getEmployeeLabel(employee) : "এই কর্মী"}
+            </span>{" "}
+            মুছে ফেলা হবে। স্থায়ীভাবে মোছার আগে Deleted employees তালিকা থেকে ফিরিয়ে আনা যাবে।
           </AlertDialogDescription>
         </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel>Cancel</AlertDialogCancel>
-          <AlertDialogAction variant="destructive" onClick={onConfirm} disabled={working}>
-            {working ? <Loader2 className="size-3.5 animate-spin" /> : null}
+        <AlertDialogFooter className={HR_DIALOG_BUTTONS_CLASS}>
+          <AlertDialogCancel className={HR_CANCEL_BUTTON_CLASS}>Cancel</AlertDialogCancel>
+          <AlertDialogAction variant="destructive" onClick={onConfirm} disabled={working} className={HR_SAVE_BUTTON_CLASS}>
+            {working ? <Loader2 className="size-4 animate-spin sm:size-3.5" /> : null}
             Delete
           </AlertDialogAction>
         </AlertDialogFooter>
@@ -220,26 +220,31 @@ function DeletedActionDialog({
   const title = action === "restore" ? "Restore employee" : "Delete employee permanently"
   const description =
     action === "restore"
-      ? "Bring this employee back into the active list."
-      : "This will permanently remove the employee record and cannot be undone."
+      ? "এই কর্মীকে আবার সক্রিয় তালিকায় ফিরিয়ে আনা হবে:"
+      : "এই কর্মীর রেকর্ড স্থায়ীভাবে মুছে যাবে, আর ফেরানো যাবে না:"
 
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
-      <AlertDialogContent>
+      <AlertDialogContent className="max-h-[90dvh] overflow-y-auto">
         <AlertDialogHeader>
           <AlertDialogTitle>{title}</AlertDialogTitle>
           <AlertDialogDescription>
             {description}{" "}
             <span className="font-medium text-slate-900 dark:text-slate-100">
-              {employee ? getEmployeeLabel(employee) : "this employee"}
+              {employee ? getEmployeeLabel(employee) : "এই কর্মী"}
             </span>
-            .
+            ।
           </AlertDialogDescription>
         </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel>Cancel</AlertDialogCancel>
-          <AlertDialogAction variant={action === "restore" ? "default" : "destructive"} onClick={onConfirm} disabled={working}>
-            {working ? <Loader2 className="size-3.5 animate-spin" /> : null}
+        <AlertDialogFooter className={HR_DIALOG_BUTTONS_CLASS}>
+          <AlertDialogCancel className={HR_CANCEL_BUTTON_CLASS}>Cancel</AlertDialogCancel>
+          <AlertDialogAction
+            variant={action === "restore" ? "default" : "destructive"}
+            onClick={onConfirm}
+            disabled={working}
+            className={HR_SAVE_BUTTON_CLASS}
+          >
+            {working ? <Loader2 className="size-4 animate-spin sm:size-3.5" /> : null}
             {action === "restore" ? "Restore" : "Delete permanently"}
           </AlertDialogAction>
         </AlertDialogFooter>
@@ -983,7 +988,7 @@ export function EmployeeWorkspace({ apiUrl }: { apiUrl: string }) {
     <ModulePageHeader
       eyebrow="HR & Payroll"
       title="Employee"
-      description="Create, review, and maintain employee records for the selected organization."
+      description="নির্বাচিত কোম্পানির কর্মীদের রেকর্ড তৈরি, দেখা আর হালনাগাদ করুন।"
       badges={
         problem
           ? []

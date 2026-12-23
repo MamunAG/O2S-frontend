@@ -322,9 +322,14 @@ export const MODULE_NAVIGATION: ModuleNavigationItem[] = [
           {
             label: "Compensation Setup",
             href: "/hr-payroll/compensation",
-            description:
-              "Configure salary structures and employee assignments.",
+            description: "Configure versioned salary structures and their formulas.",
             permissionMenuName: "Compensation Setup",
+          },
+          {
+            label: "Salary Assignment",
+            href: "/hr-payroll/salary-assignment",
+            description: "Assign salary structures and base pay to employees by date.",
+            permissionMenuName: "Salary Assignment",
           },
           {
             label: "Loan Management",

@@ -66,7 +66,7 @@ export function PayslipsDialog({
           loadItems={loadRuns}
           placeholder="Select a locked run"
           disabled={busy}
-          inputClassName="h-8 text-sm"
+          inputClassName="h-7"
         />
       </div>
       <div className="min-w-0 space-y-0.5">
@@ -79,7 +79,7 @@ export function PayslipsDialog({
             { value: "xlsx", label: "Excel" },
           ]}
           disabled={busy}
-          triggerClassName="h-8 text-sm"
+          triggerClassName="h-7"
         />
       </div>
       <div className="min-w-0 space-y-0.5">
@@ -89,7 +89,7 @@ export function PayslipsDialog({
           onValueChange={(language) => onValuesChange({ language })}
           options={LANGUAGES.map((option) => ({ ...option, disabled: option.value === "bn" && values.format === "pdf" }))}
           disabled={busy}
-          triggerClassName="h-8 text-sm"
+          triggerClassName="h-7"
         />
       </div>
     </HrFormDialog>

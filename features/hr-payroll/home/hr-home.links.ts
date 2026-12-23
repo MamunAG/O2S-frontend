@@ -31,6 +31,7 @@ export const HR_PAGE = {
   leaveCalendar: `${HR}/leave?view=calendar`,
   leaveBalance: `${HR}/leave?view=balance`,
   compensation: `${HR}/compensation`,
+  salaryAssignment: `${HR}/salary-assignment`,
   loans: `${HR}/loans`,
   statutoryRules: `${HR}/statutory-rules`,
   payrollRuns: `${HR}/payroll-runs`,
@@ -64,7 +65,7 @@ export const TODO_LINKS: Record<string, string> = {
   contractExpired: HR_PAGE.employees,
   missingPlacement: HR_PAGE.employees,
   noRoster: HR_PAGE.rosters,
-  noSalary: HR_PAGE.compensation,
+  noSalary: HR_PAGE.salaryAssignment,
 }
 
 /** The workforce card's data gaps (HrWorkforceDto.dataGaps): label and page. */
@@ -73,7 +74,7 @@ export const DATA_GAPS: Record<string, { label: string; href: string }> = {
   noDesignation: { label: "No designation", href: HR_PAGE.employees },
   noJoiningDate: { label: "No joining date", href: HR_PAGE.employees },
   noRoster: { label: "No roster today", href: HR_PAGE.rosters },
-  noSalary: { label: "No salary assigned", href: HR_PAGE.compensation },
+  noSalary: { label: "No salary assigned", href: HR_PAGE.salaryAssignment },
   noLogin: { label: "No login user", href: HR_PAGE.employees },
 }
 

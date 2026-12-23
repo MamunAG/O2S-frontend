@@ -104,7 +104,7 @@ export function AttendanceActionDialog({
         placeholder={required ? "Select an employee" : "All active employees"}
         showClear={!required}
         disabled={busy || fixed}
-        inputClassName="h-8 text-sm"
+        inputClassName="h-7"
       />
     </Field>
   )
@@ -115,10 +115,10 @@ export function AttendanceActionDialog({
       body = (
         <>
           <Field label="Date from" required>
-            <AppDatePicker value={values.dateFrom} max={values.dateTo || undefined} onValueChange={(dateFrom) => set({ dateFrom })} disabled={busy} required className="h-8 w-full" />
+            <AppDatePicker value={values.dateFrom} max={values.dateTo || undefined} onValueChange={(dateFrom) => set({ dateFrom })} disabled={busy} required className="h-7 w-full" />
           </Field>
           <Field label="Date to" required>
-            <AppDatePicker value={values.dateTo} min={values.dateFrom || undefined} onValueChange={(dateTo) => set({ dateTo })} disabled={busy} required className="h-8 w-full" />
+            <AppDatePicker value={values.dateTo} min={values.dateFrom || undefined} onValueChange={(dateTo) => set({ dateTo })} disabled={busy} required className="h-7 w-full" />
           </Field>
           {employee(false, false)}
           <label className="flex items-center justify-between gap-3 rounded-xl border p-3 sm:col-span-2">
@@ -138,10 +138,10 @@ export function AttendanceActionDialog({
         <>
           {employee(true, false)}
           <Field label="Punch date" required>
-            <AppDatePicker value={values.punchDate} onValueChange={(punchDate) => set({ punchDate })} disabled={busy} required className="h-8 w-full" />
+            <AppDatePicker value={values.punchDate} onValueChange={(punchDate) => set({ punchDate })} disabled={busy} required className="h-7 w-full" />
           </Field>
           <Field label="Punch time" required hint="সংস্থার এইচআর টাইমজোনে পড়া হবে।">
-            <Input type="time" value={values.punchTime} onChange={(event) => set({ punchTime: event.target.value })} disabled={busy} className="h-8" />
+            <Input type="time" value={values.punchTime} onChange={(event) => set({ punchTime: event.target.value })} disabled={busy} className="h-7" />
           </Field>
           <Field label="Direction">
             <AppSelect
@@ -149,14 +149,14 @@ export function AttendanceActionDialog({
               onValueChange={(direction) => set({ direction })}
               options={DIRECTIONS.map((value) => ({ value, label: label(value) }))}
               disabled={busy}
-              triggerClassName="h-8 text-sm"
+              triggerClassName="h-7"
             />
           </Field>
           <Field label="Device identifier">
-            <Input value={values.deviceIdentifier} onChange={(event) => set({ deviceIdentifier: event.target.value })} disabled={busy} className="h-8" />
+            <Input value={values.deviceIdentifier} onChange={(event) => set({ deviceIdentifier: event.target.value })} disabled={busy} className="h-7" />
           </Field>
           <Field label="External event ID" required wide hint="একই আইডি আবার পাঠালে পাঞ্চটি দুবার যোগ হয় না।">
-            <Input value={values.externalEventId} onChange={(event) => set({ externalEventId: event.target.value })} disabled={busy} className="h-8" />
+            <Input value={values.externalEventId} onChange={(event) => set({ externalEventId: event.target.value })} disabled={busy} className="h-7" />
           </Field>
         </>
       )
@@ -178,7 +178,7 @@ export function AttendanceActionDialog({
               onValueChange={(status) => set({ status })}
               options={DAY_STATUSES.map((value) => ({ value, label: label(value) }))}
               disabled={busy}
-              triggerClassName="h-8 text-sm"
+              triggerClassName="h-7"
             />
           </Field>
           <div className="hidden sm:block" />
@@ -199,7 +199,7 @@ export function AttendanceActionDialog({
         <>
           {employee(true, target?.kind === "day")}
           <Field label="Work date" required>
-            <AppDatePicker value={values.workDate} onValueChange={(workDate) => set({ workDate })} disabled={busy || target?.kind === "day"} required className="h-8 w-full" />
+            <AppDatePicker value={values.workDate} onValueChange={(workDate) => set({ workDate })} disabled={busy || target?.kind === "day"} required className="h-7 w-full" />
           </Field>
           <MinutesField label="Requested minutes" required value={values.requestedMinutes} disabled={busy} onChange={(requestedMinutes) => set({ requestedMinutes })} />
           <Field label="Reason" wide>
@@ -242,7 +242,7 @@ export function AttendanceActionDialog({
                 { value: "REJECTED", label: "Reject" },
               ]}
               disabled={busy}
-              triggerClassName="h-8 text-sm"
+              triggerClassName="h-7"
             />
           </Field>
           {mode === "overtime-decision" && values.decision === "APPROVED" ? (
@@ -260,10 +260,10 @@ export function AttendanceActionDialog({
       body = (
         <>
           <Field label="Source" required hint="ডিভাইস বা মিডলওয়্যারের নাম, যেমন GATE_1; পাঞ্চের Source হিসেবে দেখা যাবে।">
-            <Input value={values.source} onChange={(event) => set({ source: event.target.value.toUpperCase() })} disabled={busy} className="h-8" />
+            <Input value={values.source} onChange={(event) => set({ source: event.target.value.toUpperCase() })} disabled={busy} className="h-7" />
           </Field>
           <Field label="Allowed IPs" hint="কমা দিয়ে আলাদা; খালি রাখলে: যেকোনো ঠিকানা।">
-            <Input value={values.allowedIps} onChange={(event) => set({ allowedIps: event.target.value })} disabled={busy} placeholder="10.0.0.10, 10.0.0.11" className="h-8" />
+            <Input value={values.allowedIps} onChange={(event) => set({ allowedIps: event.target.value })} disabled={busy} placeholder="10.0.0.10, 10.0.0.11" className="h-7" />
           </Field>
         </>
       )
@@ -335,7 +335,7 @@ function MinutesField({
 }) {
   return (
     <Field label={text} required={required}>
-      <Input type="number" inputMode="numeric" min={0} step={1} value={value} onChange={(event) => onChange(event.target.value)} disabled={disabled} className="h-8" />
+      <Input type="number" inputMode="numeric" min={0} step={1} value={value} onChange={(event) => onChange(event.target.value)} disabled={disabled} className="h-7" />
     </Field>
   )
 }
@@ -346,8 +346,8 @@ function DateTimeField({ label: text, value, disabled, onChange }: { label: stri
   return (
     <Field label={text}>
       <div className="grid grid-cols-[minmax(0,1fr)_7rem] gap-2">
-        <AppDatePicker value={date} onValueChange={(next) => onChange(next ? `${next}T${clock || "00:00"}` : "")} disabled={disabled} className="h-8 w-full" />
-        <Input type="time" value={clock} onChange={(event) => onChange(date ? `${date}T${event.target.value || "00:00"}` : "")} disabled={disabled || !date} className="h-8" />
+        <AppDatePicker value={date} onValueChange={(next) => onChange(next ? `${next}T${clock || "00:00"}` : "")} disabled={disabled} className="h-7 w-full" />
+        <Input type="time" value={clock} onChange={(event) => onChange(date ? `${date}T${event.target.value || "00:00"}` : "")} disabled={disabled || !date} className="h-7" />
       </div>
     </Field>
   )

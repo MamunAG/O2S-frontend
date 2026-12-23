@@ -2,31 +2,39 @@
 
 import { AppCombobox, type AppComboboxLoadParams, type AppComboboxLoadResult, type AppComboboxOption } from "@/components/app-combobox"
 import { HrRecordsSection, type HrDisplayColumn } from "../../shared/hr-records-section"
-import { money, period, type AssignmentRow } from "../compensation.types"
+import { HrRowActions } from "../../shared/hr-row-actions"
+import { money, period, type AssignmentRow } from "../../compensation/compensation.types"
 
 type Loader = (params: AppComboboxLoadParams) => Promise<AppComboboxLoadResult<AppComboboxOption>>
 
-/** Salary assignments: effective-dated history, never edited or deleted by the API. */
+/**
+ * Salary assignments: effective-dated history, never edited (a change is a new assignment from a new date). One a
+ * calculated payroll run used cannot be deleted (the API answers 409).
+ */
 export function SalaryAssignmentsSection({
   data,
-  count,
   loading,
   page,
   totalPages,
+  limit,
   employee,
   loadEmployees,
   onEmployeeChange,
   onPageChange,
+  onLimitChange,
+  onDelete,
 }: {
   data: AssignmentRow[]
-  count: number
   loading: boolean
   page: number
   totalPages: number
+  limit: number
   employee: AppComboboxOption | null
   loadEmployees: Loader
   onEmployeeChange: (employee: AppComboboxOption | null) => void
   onPageChange: (page: number) => void
+  onLimitChange: (limit: number) => void
+  onDelete: (row: AssignmentRow) => void
 }) {
   const columns: HrDisplayColumn<AssignmentRow>[] = [
     {
@@ -50,14 +58,15 @@ export function SalaryAssignmentsSection({
         return <span className="text-xs break-words">{entries.length ? entries.map(([code, amount]) => `${code} ${money(amount)}`).join(", ") : "-"}</span>
       },
     },
+    {
+      id: "actions",
+      header: "Actions",
+      render: (item) => <HrRowActions actions={[{ label: "Delete", onSelect: () => onDelete(item), destructive: true }]} />,
+    },
   ]
   return (
     <HrRecordsSection
-      kind="secondary"
-      title="Salary assignments"
-      description="কর্মীর বেতন কাঠামো আর মূল বেতন তারিখ অনুযায়ী ইতিহাস হিসেবে থাকে; বদলাতে নতুন তারিখ থেকে নতুন অ্যাসাইনমেন্ট দিন।"
-      countLabel="assignments"
-      count={count}
+      kind="active"
       data={data}
       loading={loading}
       columns={columns}
@@ -82,8 +91,10 @@ export function SalaryAssignmentsSection({
       onReset={() => onEmployeeChange(null)}
       page={page}
       totalPages={totalPages}
+      pageSize={limit}
       onPageChange={onPageChange}
-      emptyMessage="No salary assignments yet."
+      onPageSizeChange={onLimitChange}
+      emptyMessage={employee ? "This employee has no salary assignment." : "No salary assignments yet."}
     />
   )
 }

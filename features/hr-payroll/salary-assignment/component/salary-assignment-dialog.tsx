@@ -22,7 +22,7 @@ import {
   type AssignmentRow,
   type OverrideFormRow,
   type StructureRow,
-} from "../compensation.types"
+} from "../../compensation/compensation.types"
 
 type Loader = (params: AppComboboxLoadParams) => Promise<AppComboboxLoadResult<AppComboboxOption>>
 
@@ -126,7 +126,10 @@ export function SalaryAssignmentDialog({
         <AppCombobox value={values.employee} onValueChange={(employee) => set("employee", employee)} loadItems={loadEmployees} placeholder="Pick employee" disabled={submitting} inputClassName="h-7" />
       </div>
       <div className="min-w-0 space-y-0.5 sm:col-span-2">
-        <label className={HR_FIELD_LABEL_CLASS}>Salary structure *</label>
+        <div className="flex items-center gap-1">
+          <label className={HR_FIELD_LABEL_CLASS}>Salary structure *</label>
+          <AppListPageLink href="/hr-payroll/compensation" label="salary structure" />
+        </div>
         <AppSelect
           value={values.salaryStructureId}
           onValueChange={(salaryStructureId) => set("salaryStructureId", salaryStructureId)}

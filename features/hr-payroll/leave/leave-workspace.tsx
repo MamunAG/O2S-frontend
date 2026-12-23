@@ -5,9 +5,10 @@ import { useCallback, useEffect, useMemo, useState, type MouseEvent } from "reac
 import { Scale } from "lucide-react"
 import { toast } from "sonner"
 
+import { AppActionButton } from "@/components/app-action-button"
+
 import { AppCombobox, type AppComboboxLoadParams, type AppComboboxOption } from "@/components/app-combobox"
 import type { AppDataFilterField } from "@/components/app-data-filter-form"
-import { Button } from "@/components/ui/button"
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area"
 import { downloadAttachment, saveBlob, uploadFile } from "@/features/merchandising/gmt-costing/gmt-costing.api"
 import { isGlobalAdmin, parseStoredAuthUser } from "@/lib/auth-session"
@@ -456,11 +457,8 @@ export function LeaveWorkspace({ apiUrl }: { apiUrl: string }) {
         createLabel="Apply leave"
         actions={
           view === "balance" && isAdmin ? (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="rounded-xl"
+            <AppActionButton
+              icon={<Scale />}
               onClick={() => {
                 setAdjustment(emptyAdjustment())
                 setAdjustResult(null)
@@ -468,9 +466,8 @@ export function LeaveWorkspace({ apiUrl }: { apiUrl: string }) {
                 setAdjustOpen(true)
               }}
             >
-              <Scale />
               Adjust balance
-            </Button>
+            </AppActionButton>
           ) : undefined
         }
       />

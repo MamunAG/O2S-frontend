@@ -685,7 +685,7 @@ export function HrPayrollCard({ state, onRetry, canOpen }: { state: SectionLoad<
                     label="Salaries assigned"
                     value={formatCount(p.activeSalaryAssignments)}
                     detail="In force today"
-                    href={HR_PAGE.compensation}
+                    href={HR_PAGE.salaryAssignment}
                     canOpen={canOpen}
                   />
                 ) : null}

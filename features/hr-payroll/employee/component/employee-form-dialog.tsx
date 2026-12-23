@@ -24,6 +24,7 @@ import { ScrollArea } from "@/components/ui/scroll-area"
 import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
 
+import { HR_CANCEL_BUTTON_CLASS, HR_DIALOG_BUTTONS_CLASS, HR_SAVE_BUTTON_CLASS } from "../../shared/hr-form-dialog"
 import type { EmployeeFormValues, EmployeeSetupOptions } from "../employee.types"
 import { EmployeeExtendedProfileSections } from "./employee-extended-profile-sections"
 import { AppDatePicker } from "@/components/app-date-picker"
@@ -197,7 +198,7 @@ export function EmployeeFormDialog({
                         {imageUploading ? "Uploading image..." : "Upload image"}
                       </Button>
                       <p className="text-xs leading-5 text-slate-500 dark:text-slate-400">
-                        The uploaded file id will be saved as imageId.
+                        ছবি আপলোড করলে কর্মীর রেকর্ডে সেটি যুক্ত হবে।
                       </p>
                     </div>
 
@@ -215,7 +216,7 @@ export function EmployeeFormDialog({
                 </div>
               </div>
 
-              <div className="grid gap-4 md:grid-cols-2">
+              <div className="grid gap-x-3 gap-y-3 md:grid-cols-2">
                 <div className="min-w-0 space-y-0.5">
                   <div className="flex items-center gap-1">
                     <label htmlFor="employee-company" className="text-sm font-medium">
@@ -253,7 +254,7 @@ export function EmployeeFormDialog({
                     />
                   )}
                   {mode === "edit" ? (
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400">An employee stays in their company.</p>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400">কর্মী তার কোম্পানিতেই থাকে; কোম্পানি বদলানো যায় না।</p>
                   ) : null}
                 </div>
 
@@ -271,22 +272,60 @@ export function EmployeeFormDialog({
                 </div>
               </div>
 
-              <div className="min-w-0 space-y-0.5">
-                <FieldLabel required>Employee name</FieldLabel>
-                <Input
-                  value={draft.employeeName}
-                  readOnly
-                  aria-readonly="true"
-                  placeholder="Generated from first, middle, and last name"
-                  className="cursor-default bg-muted/50"
-                  disabled={loading || submitting}
-                />
-                <p className="text-xs text-muted-foreground">
-                  এখানে লেখা যাবে না। নিচের Personal অংশের নামের ঘরগুলো থেকে স্বয়ংক্রিয়ভাবে তৈরি হয়।
-                </p>
+              <div className="grid gap-x-3 gap-y-3 md:grid-cols-2">
+                <div className="min-w-0 space-y-0.5">
+                  {/* a block row as Login user's, so the two inputs line up */}
+                  <div className="flex items-center gap-1">
+                    <FieldLabel required>Employee name</FieldLabel>
+                  </div>
+                  <Input
+                    value={draft.employeeName}
+                    readOnly
+                    aria-readonly="true"
+                    placeholder="Generated from first, middle, and last name"
+                    className="cursor-default bg-muted/50"
+                    disabled={loading || submitting}
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    এখানে লেখা যাবে না। নিচের Personal অংশের নামের ঘরগুলো থেকে স্বয়ংক্রিয়ভাবে তৈরি হয়।
+                  </p>
+                </div>
+
+                <div className="min-w-0 space-y-0.5">
+                  <div className="flex items-center gap-1">
+                    <label htmlFor="employee-user-combobox" className="text-sm font-medium">
+                      Login user
+                    </label>
+                    <AppListPageLink href="/iam/identity/user-setup" label="user" />
+                  </div>
+                  <AppCombobox
+                    open={userComboboxOpen}
+                    onOpenChange={setUserComboboxOpen}
+                    value={selectedUser}
+                    onValueChange={(user) => {
+                      onUserChange(user)
+                      update("userId", user?.value ?? "")
+                      setUserComboboxOpen(false)
+                    }}
+                    loadItems={loadUserOptions}
+                    initialLimit={10}
+                    searchLimit={10}
+                    inputProps={{
+                      id: "employee-user-combobox",
+                    }}
+                    placeholder="Search user by name, login or email"
+                    loadingMessage="Loading users..."
+                    emptyMessage="No free user matches your search."
+                    showClear={Boolean(draft.userId)}
+                    disabled={loading || submitting}
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    এই কর্মী কোন লগইন ইউজার, তা বেছে নিন। একজন ইউজার একজন কর্মীর সাথেই যুক্ত হতে পারে; ছুটির আবেদনে নিজের কর্মী এখান থেকেই চেনা হয়।
+                  </p>
+                </div>
               </div>
 
-              <div className="grid gap-4 md:grid-cols-2">
+              <div className="grid gap-x-3 gap-y-3 md:grid-cols-2">
                 <div className="min-w-0 space-y-0.5">
                   <div className="flex items-center gap-1">
                     <label htmlFor="employee-designation-combobox" className="text-sm font-medium">
@@ -348,7 +387,7 @@ export function EmployeeFormDialog({
                 </div>
               </div>
 
-              <div className="grid gap-4 md:grid-cols-2">
+              <div className="grid gap-x-3 gap-y-3 md:grid-cols-2">
                 <div className="min-w-0 space-y-0.5">
                   <FieldLabel>Phone number</FieldLabel>
                   <Input
@@ -371,7 +410,7 @@ export function EmployeeFormDialog({
                 </div>
               </div>
 
-              <div className="grid gap-4 md:grid-cols-2">
+              <div className="grid gap-x-3 gap-y-3 md:grid-cols-2">
                 <div className="min-w-0 space-y-0.5">
                   <label htmlFor="employee-gender-combobox" className="block text-sm font-medium">
                     Gender
@@ -405,7 +444,7 @@ export function EmployeeFormDialog({
                 </div>
               </div>
 
-              <div className="grid gap-4 md:grid-cols-2">
+              <div className="grid gap-x-3 gap-y-3 md:grid-cols-2">
                 <div className="min-w-0 space-y-0.5">
                   <FieldLabel>NID / ID card</FieldLabel>
                   <Input
@@ -414,39 +453,6 @@ export function EmployeeFormDialog({
                     placeholder="1234567890"
                     disabled={loading || submitting}
                   />
-                </div>
-
-                <div className="min-w-0 space-y-0.5">
-                  <div className="flex items-center gap-1">
-                    <label htmlFor="employee-user-combobox" className="text-sm font-medium">
-                      Login user
-                    </label>
-                    <AppListPageLink href="/iam/identity/user-setup" label="user" />
-                  </div>
-                  <AppCombobox
-                    open={userComboboxOpen}
-                    onOpenChange={setUserComboboxOpen}
-                    value={selectedUser}
-                    onValueChange={(user) => {
-                      onUserChange(user)
-                      update("userId", user?.value ?? "")
-                      setUserComboboxOpen(false)
-                    }}
-                    loadItems={loadUserOptions}
-                    initialLimit={10}
-                    searchLimit={10}
-                    inputProps={{
-                      id: "employee-user-combobox",
-                    }}
-                    placeholder="Search user by name, login or email"
-                    loadingMessage="Loading users..."
-                    emptyMessage="No free user matches your search."
-                    showClear={Boolean(draft.userId)}
-                    disabled={loading || submitting}
-                  />
-                  <p className="text-xs text-muted-foreground">
-                    এই কর্মী কোন লগইন ইউজার, তা বেছে নিন। একজন ইউজার একজন কর্মীর সাথেই যুক্ত হতে পারে; ছুটির আবেদনে নিজের কর্মী এখান থেকেই চেনা হয়।
-                  </p>
                 </div>
               </div>
 
@@ -498,19 +504,19 @@ export function EmployeeFormDialog({
           </ScrollArea>
 
           <div className="shrink-0 border-t border-slate-200/70 px-6 py-2 dark:border-white/10">
-            <DialogFooter>
+            <DialogFooter className={HR_DIALOG_BUTTONS_CLASS}>
               <Button
                 type="button"
                 variant="outline"
                 onClick={() => onOpenChange(false)}
-                className="h-9 min-w-24 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed"
+                className={HR_CANCEL_BUTTON_CLASS}
               >
                 Cancel
               </Button>
               <Button
                 type="submit"
                 disabled={loading || submitting || imageUploading}
-                className="h-9 min-w-28 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed"
+                className={HR_SAVE_BUTTON_CLASS}
               >
                 {submitting ? <Loader2 className="size-4 animate-spin sm:size-3.5" /> : <FileText className="size-4 sm:size-3.5" />}
                 {mode === "create" ? "Save employee" : "Save changes"}

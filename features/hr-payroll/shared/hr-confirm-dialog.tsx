@@ -1,6 +1,8 @@
 "use client"
 
 import { Loader2 } from "lucide-react"
+
+import { HR_CANCEL_BUTTON_CLASS, HR_DIALOG_BUTTONS_CLASS, HR_SAVE_BUTTON_CLASS } from "./hr-form-dialog"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -38,14 +40,14 @@ export function HrConfirmDialog({
           <AlertDialogTitle>{title}</AlertDialogTitle>
           <AlertDialogDescription>{description}</AlertDialogDescription>
         </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel className="h-9 min-w-24 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed">
+        <AlertDialogFooter className={HR_DIALOG_BUTTONS_CLASS}>
+          <AlertDialogCancel className={HR_CANCEL_BUTTON_CLASS}>
             Cancel
           </AlertDialogCancel>
           <AlertDialogAction
             variant={destructive ? "destructive" : "default"}
             disabled={working}
-            className="h-9 min-w-28 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed"
+            className={HR_SAVE_BUTTON_CLASS}
             onClick={onConfirm}
           >
             {working ? <Loader2 className="size-4 animate-spin sm:size-3.5" /> : null}
