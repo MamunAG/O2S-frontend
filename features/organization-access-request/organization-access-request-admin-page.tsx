@@ -217,7 +217,7 @@ export function OrganizationAccessRequestAdminPage() {
   }
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-hidden px-3 py-4 sm:px-4 sm:py-6">
+    <div className="flex h-full min-h-0 flex-1 flex-col gap-4 overflow-hidden p-2 sm:p-3 lg:p-4">
       <section className="rounded-3xl border border-slate-200/80 bg-white/85 p-6 shadow-[0_20px_70px_rgba(15,23,42,0.10)] backdrop-blur dark:border-white/10 dark:bg-slate-950/75 dark:shadow-[0_20px_70px_rgba(0,0,0,0.32)]">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>

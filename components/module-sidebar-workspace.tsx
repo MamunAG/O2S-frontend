@@ -23,6 +23,7 @@ import {
 } from "@/components/ui/sheet"
 import { fetchMenuPermissions } from "@/features/iam/menu-permissions/menu-permission.service"
 import { isGlobalAdmin, parseStoredAuthUser } from "@/lib/auth-session"
+import { isOrganizationAdmin } from "@/lib/iam-access"
 import {
   readSelectedOrganizationId,
   SELECTED_ORGANIZATION_CHANGED_EVENT,
@@ -209,16 +210,22 @@ export function ModuleSidebarWorkspace({ moduleKey, children }: { moduleKey: Mod
       }
 
       try {
-        const permissions = await fetchMenuPermissions({
-          apiUrl,
-          accessToken,
-          userId: storedUser.id,
-          organizationId: selectedOrganizationId,
-        })
+        // IAM's screens are the organization admins' (lib/iam-access): they see them whatever their menu grants.
+        const [permissions, organizationAdmin] = await Promise.all([
+          fetchMenuPermissions({
+            apiUrl,
+            accessToken,
+            userId: storedUser.id,
+            organizationId: selectedOrganizationId,
+          }),
+          moduleKey === "iam"
+            ? isOrganizationAdmin({ apiUrl, accessToken, user: storedUser, organizationId: selectedOrganizationId }).catch(() => false)
+            : Promise.resolve(false),
+        ])
 
         if (active) {
           setVisibleGroups(
-            filterModuleSidebarGroupsByPermissions(app_module.groups, permissions, false),
+            filterModuleSidebarGroupsByPermissions(app_module.groups, permissions, false, organizationAdmin),
           )
         }
       } catch {
@@ -241,7 +248,7 @@ export function ModuleSidebarWorkspace({ moduleKey, children }: { moduleKey: Mod
       window.removeEventListener(SELECTED_ORGANIZATION_CHANGED_EVENT, handleOrganizationChange)
       window.removeEventListener("storage", handleOrganizationChange)
     }
-  }, [app_module])
+  }, [app_module, moduleKey])
 
   // null = still loading: the menu shows a skeleton instead of an empty sidebar.
   const groups = useMemo(() => visibleGroups ?? [], [visibleGroups])

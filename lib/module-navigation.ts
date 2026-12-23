@@ -3,6 +3,8 @@ export type ModuleLeafItem = {
   href: string
   description?: string
   permissionMenuName?: string
+  /** Shown to the selected organization's admins whatever their menu grants (the IAM screens they manage). */
+  organizationAdmins?: boolean
 }
 
 export type ModuleNavItem = ModuleLeafItem & {
@@ -816,6 +818,7 @@ export const MODULE_NAVIGATION: ModuleNavigationItem[] = [
           {
             label: "User Setup",
             href: "/iam/identity/user-setup",
+            organizationAdmins: true,
             permissionMenuName: "User Setup",
             description: "Create logins with a one-time password and manage the organization's users.",
           },
@@ -852,24 +855,28 @@ export const MODULE_NAVIGATION: ModuleNavigationItem[] = [
           {
             label: "User menu access",
             href: "/iam/access/menu-permissions",
+            organizationAdmins: true,
             description:
               "Grant view, create, update, and delete menu access to users.",
           },
           {
             label: "User Company Permission",
             href: "/iam/access/user-company-permissions",
+            organizationAdmins: true,
             permissionMenuName: "User Company Permission",
             description: "Choose which companies each user may work with.",
           },
           {
             label: "Approval Setup",
             href: "/iam/access/approval-setup",
+            organizationAdmins: true,
             permissionMenuName: "Approval Setup",
             description: "Choose who approves each kind of document, level by level.",
           },
           {
             label: "Organization access",
             href: "/iam/access/organization-requests",
+            organizationAdmins: true,
             description:
               "Review membership requests and assign users to organizations.",
           },
@@ -898,6 +905,7 @@ export const MODULE_NAVIGATION: ModuleNavigationItem[] = [
                 label: "Events",
                 href: "/iam/security/audit-logs/events",
                 permissionMenuName: "IAM Audit Log",
+                organizationAdmins: true,
               },
               { label: "Exports", href: "/iam/security/audit-logs/exports" },
             ],
@@ -907,6 +915,12 @@ export const MODULE_NAVIGATION: ModuleNavigationItem[] = [
             label: "Test Push Notification",
             href: "/iam/security/test-push",
             description: "Send a test push to any user, yourself included, and see whether it reached their devices.",
+          },
+          {
+            // No permissionMenuName and no children: shown to global admins only (the API checks the admin role too).
+            label: "Device Tokens",
+            href: "/iam/security/device-tokens",
+            description: "See which browsers and phones each member of the organization gets push notifications on.",
           },
           {
             label: "Dummy IAM",
@@ -999,16 +1013,18 @@ function buildVisibleMenuNameSet(permissions: NavigationPermissionRecord[]) {
 
 function filterSidebarItemsByPermissions(
   items: ModuleNavItem[],
-  visibleMenuNameSet: Set<string>
+  visibleMenuNameSet: Set<string>,
+  isOrganizationAdmin = false
 ): ModuleNavItem[] {
   return items.flatMap((item) => {
     const children = item.children?.length
-      ? filterSidebarItemsByPermissions(item.children, visibleMenuNameSet)
+      ? filterSidebarItemsByPermissions(item.children, visibleMenuNameSet, isOrganizationAdmin)
       : []
     const permissionMenuName = normalizeNavigationKey(item.permissionMenuName)
-    const canShowItem = permissionMenuName
-      ? visibleMenuNameSet.has(permissionMenuName)
-      : children.length > 0
+    const canShowItem = (isOrganizationAdmin && item.organizationAdmins)
+      || (permissionMenuName
+        ? visibleMenuNameSet.has(permissionMenuName)
+        : children.length > 0)
 
     if (!canShowItem) {
       return []
@@ -1026,7 +1042,8 @@ function filterSidebarItemsByPermissions(
 export function filterModuleSidebarGroupsByPermissions(
   groups: ModuleGroup[],
   permissions: NavigationPermissionRecord[],
-  isAdmin: boolean
+  isAdmin: boolean,
+  isOrganizationAdmin = false
 ) {
   if (isAdmin) {
     return groups
@@ -1037,7 +1054,8 @@ export function filterModuleSidebarGroupsByPermissions(
   return groups.flatMap((group) => {
     const items = filterSidebarItemsByPermissions(
       group.items,
-      visibleMenuNameSet
+      visibleMenuNameSet,
+      isOrganizationAdmin
     )
 
     return items.length
