@@ -170,7 +170,7 @@ export function HomeWorkspace({ apiUrl }: { apiUrl: string }) {
   const quickActions = accessLoading ? [] : QUICK_ACTIONS.filter((action) => canOpen(action.href)).slice(0, 8)
 
   return (
-    <div className="mx-auto w-full max-w-8xl space-y-3 px-3 pt-16 pb-8 sm:space-y-4 sm:px-4">
+    <div className="mx-auto w-full max-w-8xl space-y-3 px-3 pt-4 pb-8 sm:space-y-4 sm:px-4">
       <HomeHero
         userName={userName}
         organizationName={overview?.organizationName}
