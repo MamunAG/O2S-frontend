@@ -7,6 +7,8 @@ export type TestPushUser = {
   email?: string | null
   isActive: boolean
   deviceCount: number
+  /** The user's profile setting: off = nothing is pushed to them. */
+  notificationsEnabled: boolean
   lastSeenDate?: string | null
 }
 
@@ -28,6 +30,8 @@ export type TestPushResult = {
   pushConfigured: boolean
   userName?: string | null
   deviceCount: number
+  /** The user's profile setting: off = nothing is pushed to them. */
+  notificationsEnabled: boolean
   sentCount: number
   failedCount: number
   removedCount: number

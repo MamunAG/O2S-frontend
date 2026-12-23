@@ -61,7 +61,7 @@ function toPick(user: TestPushUser): UserPick {
   return {
     value: user.id,
     label: userLabel(user),
-    description: `${login}${login ? " · " : ""}${devicesText(user.deviceCount)}${user.isActive ? "" : " · inactive"}`,
+    description: `${login}${login ? " · " : ""}${devicesText(user.deviceCount)}${user.isActive ? "" : " · inactive"}${user.notificationsEnabled === false ? " · notifications off" : ""}`,
     user,
   }
 }
@@ -251,6 +251,11 @@ export function TestPushWorkspace({ apiUrl }: { apiUrl: string }) {
                           : `${devicesText(target.user.deviceCount)} registered · last seen ${formatTime(target.user.lastSeenDate)}`}
                       </p>
                     ) : null}
+                    {target?.user?.notificationsEnabled === false ? (
+                      <p className="text-[11px] text-amber-700 dark:text-amber-300">
+                        Notifications are off in their profile, so nothing is pushed to them (Account → Preferences turns them on).
+                      </p>
+                    ) : null}
                   </div>
                   <div className="space-y-1">
                     <label htmlFor="testPushTitle" className="text-xs font-medium text-slate-700 dark:text-slate-200">
@@ -311,6 +316,7 @@ export function TestPushWorkspace({ apiUrl }: { apiUrl: string }) {
                       <div className="flex flex-wrap gap-1.5">
                         <Badge variant="secondary">Server push {result.pushConfigured ? "on" : "off"}</Badge>
                         <Badge variant="secondary">Devices {result.deviceCount}</Badge>
+                        {result.notificationsEnabled === false ? <Badge variant="secondary">Profile notifications off</Badge> : null}
                         <Badge variant="secondary">Sent {result.sentCount}</Badge>
                         {result.failedCount ? <Badge variant="destructive">Failed {result.failedCount}</Badge> : null}
                         {result.removedCount ? <Badge variant="outline">Removed {result.removedCount}</Badge> : null}

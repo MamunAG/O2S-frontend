@@ -140,3 +140,18 @@ export async function updateProfile({
 
   return data
 }
+
+/** Turns push notifications on or off for the signed-in user (the profile's "Notifications"); nothing else changes. */
+export async function updateNotificationPreference({
+  apiUrl,
+  accessToken,
+  userId,
+  enabled,
+}: Omit<UpdateProfileRequest, "payload"> & { enabled: boolean }) {
+  return updateProfile({
+    apiUrl,
+    accessToken,
+    userId,
+    payload: { is_enable_notifications: enabled } as unknown as ProfileUpdatePayload,
+  })
+}
