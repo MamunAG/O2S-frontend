@@ -97,6 +97,27 @@ export async function requestFirebaseMessagingToken() {
   return token
 }
 
+/** Why this browser cannot take push, before asking Firebase: missing web settings, no support, or the permission. */
+export async function diagnosePushSupport(): Promise<{
+  missing: string[]
+  supported: boolean
+  unsupportedReason?: string
+  permission: NotificationPermission | "unsupported"
+}> {
+  const missing = missingFirebaseConfigKeys()
+  if (!("Notification" in window)) return { missing, supported: false, unsupportedReason: "This browser has no notifications.", permission: "unsupported" }
+  if (!("serviceWorker" in navigator)) {
+    return { missing, supported: false, unsupportedReason: "This browser has no service workers (a private window, or not https).", permission: Notification.permission }
+  }
+  const supported = await isSupported().catch(() => false)
+  return {
+    missing,
+    supported,
+    unsupportedReason: supported ? undefined : "Firebase Messaging does not support this browser.",
+    permission: Notification.permission,
+  }
+}
+
 export async function listenForForegroundMessages(handler: ForegroundMessageHandler) {
   const { config, configured } = getFirebaseConfig()
 
