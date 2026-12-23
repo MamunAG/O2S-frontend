@@ -9,7 +9,7 @@ import { CheckCircle2, CircleAlert, CircleDashed, Loader2, MonitorSmartphone } f
 
 import { Button } from "@/components/ui/button"
 import { registerFirebaseToken, reportPushError } from "@/features/notifications/notification.service"
-import { diagnosePushSupport, requestFirebaseMessagingToken } from "@/lib/firebase-client"
+import { diagnosePushSupport, firebaseConfigProblems, firebaseConfigSummary, requestFirebaseMessagingToken } from "@/lib/firebase-client"
 import { cn } from "@/lib/utils"
 
 type StepState = "pending" | "ok" | "failed" | "skipped"
@@ -34,7 +34,8 @@ function errorText(error: unknown) {
 function tokenHint(error: unknown) {
   const text = errorText(error).toLowerCase()
   if (text.includes("installations") || text.includes("api key") || text.includes("api-key")) {
-    return " Firebase refused this app's web settings: check the API key (not deleted, and its restrictions allow this site and the Firebase Installations API) and that the app id belongs to the same Firebase project."
+    const s = firebaseConfigSummary()
+    return ` Firebase refused this app's web settings (400 INVALID_ARGUMENT means the appId does not fit the project or the API key). This build uses project ${s.projectId}, appId ${s.appId}, messagingSenderId ${s.messagingSenderId}, API key …${s.apiKeyEnd}: compare them with Firebase console > Project settings > General > Your apps > the Web app (</>), and check the API key in Google Cloud > Credentials (not deleted; its restrictions allow this site and the Firebase Installations API).`
   }
   if (text.includes("vapid") || text.includes("applicationserverkey") || text.includes("subscribe")) {
     return " The web push key (VAPID, o2s_fb_webpushcertificates_keypair) looks wrong: copy the key pair from Firebase → Project settings → Cloud Messaging → Web Push certificates."
@@ -72,6 +73,11 @@ export function ThisBrowserPanel({ apiUrl, onRegistered }: { apiUrl: string; onR
       const support = await diagnosePushSupport()
       if (support.missing.length) {
         fail("config", `Missing: ${support.missing.join(", ")}. Set the o2s_fb_* (or NEXT_PUBLIC_FIREBASE_*) variables on the hosting and redeploy.`, `The web app has no Firebase setting for ${support.missing.join(", ")}.`)
+        return
+      }
+      const problems = firebaseConfigProblems()
+      if (problems.length) {
+        fail("config", `${problems.join(" ")} Fix the o2s_fb_* (or NEXT_PUBLIC_FIREBASE_*) variables on the hosting and redeploy.`, `The web app's Firebase settings are wrong: ${problems.join(" ")}`)
         return
       }
       set("config", "ok")
