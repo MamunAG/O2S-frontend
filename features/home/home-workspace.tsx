@@ -169,8 +169,9 @@ export function HomeWorkspace({ apiUrl }: { apiUrl: string }) {
   const counts = overview?.counts ?? []
   const quickActions = accessLoading ? [] : QUICK_ACTIONS.filter((action) => canOpen(action.href)).slice(0, 8)
 
+  // The hero sits as far below the top bar as the module pages' (top bar 49px + this = 73px; 101px on sm, as theirs).
   return (
-    <div className="mx-auto w-full max-w-8xl space-y-3 px-3 pt-4 pb-8 sm:space-y-4 sm:px-4">
+    <div className="mx-auto w-full max-w-8xl space-y-3 px-3 pt-6 pb-8 sm:space-y-4 sm:px-4 sm:pt-13 lg:pt-6">
       <HomeHero
         userName={userName}
         organizationName={overview?.organizationName}

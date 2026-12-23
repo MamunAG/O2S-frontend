@@ -23,6 +23,8 @@ import {
 import { cn } from "@/lib/utils"
 
 const NOTIFICATION_PAGE_SIZE = 10
+// Set once the app has asked for the notification permission in this session (signing in again asks again).
+const PUSH_PROMPTED_KEY = "o2s_push_permission_prompted"
 
 function formatNotificationTime(value: string) {
   const date = new Date(value)
@@ -165,6 +167,34 @@ export function NotificationBell() {
       setEnablingPush(false)
     }
   }
+
+  // After signing in: ask for the notification permission once per session while it is undecided. Chrome / Edge show the
+  // browser's prompt straight away; Firefox / Safari only allow it after a click, so a toast with an Enable button follows.
+  const enablePushRef = useRef(enablePushNotifications)
+  useEffect(() => {
+    enablePushRef.current = enablePushNotifications
+  })
+  useEffect(() => {
+    if (pushState !== "default" || !isFirebaseMessagingConfigured()) return
+    if (!window.localStorage.getItem("access_token") || window.sessionStorage.getItem(PUSH_PROMPTED_KEY)) return
+    window.sessionStorage.setItem(PUSH_PROMPTED_KEY, "1")
+    const pending = window.setTimeout(async () => {
+      try {
+        const permission = await Notification.requestPermission()
+        // granted: the effect below gets the device token and registers it.
+        setPushState(permission)
+        if (permission !== "default") return
+      } catch {
+        // a browser that refuses to ask without a click: the toast's button asks
+      }
+      toast("Turn on notifications", {
+        description: "Get reminders, approvals and leave decisions on this device even when the app is closed.",
+        duration: 20000,
+        action: { label: "Enable", onClick: () => void enablePushRef.current() },
+      })
+    }, 1200)
+    return () => window.clearTimeout(pending)
+  }, [pushState])
 
   // A build without the Firebase web settings can never push: say so on Discord (once per session).
   useEffect(() => {

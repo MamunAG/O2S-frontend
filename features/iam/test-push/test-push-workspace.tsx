@@ -26,6 +26,7 @@ import {
   type TestPushResult,
   type TestPushUser,
 } from "./test-push.service"
+import { ThisBrowserPanel } from "./this-browser-panel"
 
 const CARD_CLASS =
   "overflow-hidden border-white/60 bg-white/85 shadow-[0_20px_80px_rgba(15,23,42,0.08)] backdrop-blur dark:border-white/10 dark:bg-slate-950/75"
@@ -282,6 +283,9 @@ export function TestPushWorkspace({ apiUrl }: { apiUrl: string }) {
                     {sending ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Send className="size-4" aria-hidden />}
                     {sending ? "Sending..." : "Send test push"}
                   </Button>
+                  <div className="border-t border-slate-200 pt-3 dark:border-white/10">
+                    <ThisBrowserPanel apiUrl={apiUrl} onRegistered={() => void pickMyself()} />
+                  </div>
                 </CardContent>
               </Card>
 

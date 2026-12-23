@@ -33,6 +33,8 @@ export function clearStoredAuthSession() {
   window.localStorage.removeItem(MUST_CHANGE_PASSWORD_KEY)
   // The organization is the access token's; this key held it before.
   window.localStorage.removeItem("selected_organization_id")
+  // The next sign-in asks for the notification permission again (components/notification-bell.tsx).
+  window.sessionStorage.removeItem("o2s_push_permission_prompted")
 }
 
 /**
