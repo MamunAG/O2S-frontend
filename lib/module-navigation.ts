@@ -903,6 +903,12 @@ export const MODULE_NAVIGATION: ModuleNavigationItem[] = [
             ],
           },
           {
+            // No permissionMenuName and no children: shown to global admins only (the API checks the admin role too).
+            label: "Test Push Notification",
+            href: "/iam/security/test-push",
+            description: "Send a test push to any user, yourself included, and see whether it reached their devices.",
+          },
+          {
             label: "Dummy IAM",
             href: "/iam/security/dummy-iam",
             description:

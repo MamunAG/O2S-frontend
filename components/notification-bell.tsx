@@ -11,11 +11,13 @@ import {
   markAllNotificationsRead,
   markNotificationRead,
   registerFirebaseToken,
+  reportPushError,
 } from "@/features/notifications/notification.service"
 import type { NotificationRecord } from "@/features/notifications/notification.types"
 import {
   isFirebaseMessagingConfigured,
   listenForForegroundMessages,
+  missingFirebaseConfigKeys,
   requestFirebaseMessagingToken,
 } from "@/lib/firebase-client"
 import { cn } from "@/lib/utils"
@@ -144,17 +146,59 @@ export function NotificationBell() {
     const accessToken = window.localStorage.getItem("access_token")
     if (!apiUrl || !accessToken || !isFirebaseMessagingConfigured()) return
     setEnablingPush(true)
-    try { const token = await requestFirebaseMessagingToken(); setPushState(Notification.permission); if (token) { await registerFirebaseToken({ apiUrl, accessToken, token }); toast.success("Push notifications enabled.") } }
-    catch (error) { toast.error(error instanceof Error ? error.message : "Unable to enable push notifications.") }
-    finally { setEnablingPush(false) }
+    try {
+      const token = await requestFirebaseMessagingToken().catch((error: unknown) => {
+        void reportPushError({ apiUrl, accessToken, stage: "token", error })
+        throw error
+      })
+      setPushState(Notification.permission)
+      if (token) {
+        await registerFirebaseToken({ apiUrl, accessToken, token }).catch((error: unknown) => {
+          void reportPushError({ apiUrl, accessToken, stage: "register", error })
+          throw error
+        })
+        toast.success("Push notifications enabled.")
+      }
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Unable to enable push notifications.")
+    } finally {
+      setEnablingPush(false)
+    }
   }
+
+  // A build without the Firebase web settings can never push: say so on Discord (once per session).
+  useEffect(() => {
+    const apiUrl = process.env.NEXT_PUBLIC_API_URL
+    const accessToken = window.localStorage.getItem("access_token")
+    const missing = missingFirebaseConfigKeys()
+    if (!apiUrl || !accessToken || missing.length === 0) return
+    void reportPushError({
+      apiUrl,
+      accessToken,
+      stage: "config",
+      error: `The web app has no Firebase setting for ${missing.join(", ")}, so it cannot register for push.`,
+    })
+  }, [])
 
   useEffect(() => {
     if (pushState !== "granted" || !isFirebaseMessagingConfigured()) return
     const pending = window.setTimeout(async () => {
       const apiUrl = process.env.NEXT_PUBLIC_API_URL; const accessToken = window.localStorage.getItem("access_token")
       if (!apiUrl || !accessToken) return
-      try { const token = await requestFirebaseMessagingToken(); if (token) await registerFirebaseToken({ apiUrl, accessToken, token }) } catch { /* retry on the next authenticated mount */ }
+      // Retried on the next authenticated mount; a failure is reported to the Discord live-error channel.
+      let token: string | null = null
+      try {
+        token = await requestFirebaseMessagingToken()
+      } catch (error) {
+        void reportPushError({ apiUrl, accessToken, stage: "token", error })
+        return
+      }
+      if (!token) return
+      try {
+        await registerFirebaseToken({ apiUrl, accessToken, token })
+      } catch (error) {
+        void reportPushError({ apiUrl, accessToken, stage: "register", error })
+      }
     }, 0)
     return () => window.clearTimeout(pending)
   }, [pushState])
