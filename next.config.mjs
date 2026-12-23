@@ -7,7 +7,10 @@ const apiUrl = (process.env.NEXT_PUBLIC_API_URL ?? "").replace(/\/+$/, "")
 // Firebase web config: the o2s_fb_* names (the repository's GitHub Actions secrets, or the hosting's
 // environment variables named the same) win; the NEXT_PUBLIC_FIREBASE_* names still work. Only these
 // public web values reach the browser; the service account (o2s_fb_private_key, ...) is the backend's.
-const firebase = (o2sName, publicName) => process.env[o2sName] || process.env[publicName] || ""
+// Spaces, line breaks and wrapping quotes (a secret pasted as "1:...:web:...") are dropped: Firebase answers 400
+// INVALID_ARGUMENT for such a value.
+const firebase = (o2sName, publicName) =>
+  (process.env[o2sName] || process.env[publicName] || "").trim().replace(/^["']+|["']+$/g, "").trim()
 
 const nextConfig = {
   env: {

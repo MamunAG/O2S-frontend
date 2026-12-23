@@ -27,6 +27,7 @@ import {
   type TestPushUser,
 } from "./test-push.service"
 import { ThisBrowserPanel } from "./this-browser-panel"
+import { browserName } from "../push-device"
 
 const CARD_CLASS =
   "overflow-hidden border-white/60 bg-white/85 shadow-[0_20px_80px_rgba(15,23,42,0.08)] backdrop-blur dark:border-white/10 dark:bg-slate-950/75"
@@ -61,7 +62,7 @@ function toPick(user: TestPushUser): UserPick {
   return {
     value: user.id,
     label: userLabel(user),
-    description: `${login}${login ? " · " : ""}${devicesText(user.deviceCount)}${user.isActive ? "" : " · inactive"}`,
+    description: `${login}${login ? " · " : ""}${devicesText(user.deviceCount)}${user.isActive ? "" : " · inactive"}${user.notificationsEnabled === false ? " · notifications off" : ""}`,
     user,
   }
 }
@@ -75,32 +76,6 @@ function formatTime(value?: string | null) {
 }
 
 /** "Chrome on Windows" from a user agent; the raw text when nothing is recognised. */
-function browserName(userAgent?: string | null) {
-  if (!userAgent) return "Unknown browser"
-  const browser = /Edg\//.test(userAgent)
-    ? "Edge"
-    : /OPR\//.test(userAgent)
-      ? "Opera"
-      : /Chrome\//.test(userAgent)
-        ? "Chrome"
-        : /Firefox\//.test(userAgent)
-          ? "Firefox"
-          : /Safari\//.test(userAgent)
-            ? "Safari"
-            : null
-  const system = /Windows/.test(userAgent)
-    ? "Windows"
-    : /Android/.test(userAgent)
-      ? "Android"
-      : /iPhone|iPad/.test(userAgent)
-        ? "iOS"
-        : /Mac OS X/.test(userAgent)
-          ? "macOS"
-          : /Linux/.test(userAgent)
-            ? "Linux"
-            : null
-  return browser ? `${browser}${system ? ` on ${system}` : ""}` : userAgent.slice(0, 60)
-}
 
 const STATUS: Record<TestPushDeviceStatus, { label: string; className: string }> = {
   SENT: { label: "Sent", className: "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-400/30 dark:bg-emerald-400/10 dark:text-emerald-300" },
@@ -195,7 +170,7 @@ export function TestPushWorkspace({ apiUrl }: { apiUrl: string }) {
   return (
     <div className="flex h-full min-h-0 flex-col overflow-hidden">
       <ScrollArea className="h-full" viewportClassName="[&>div]:!block [&>div]:!min-w-0 [&>div]:!max-w-full">
-        <div className="min-w-0 space-y-4 py-3 [contain:inline-size] sm:py-4">
+        <div className="min-w-0 space-y-4 p-2 [contain:inline-size] sm:p-3 lg:p-4">
           <ModulePageHeader
             eyebrow="Security"
             title="Test Push Notification"
@@ -249,6 +224,11 @@ export function TestPushWorkspace({ apiUrl }: { apiUrl: string }) {
                         {target.user.deviceCount === 0
                           ? "No device registered for push: nothing can be sent until they allow notifications in the app."
                           : `${devicesText(target.user.deviceCount)} registered · last seen ${formatTime(target.user.lastSeenDate)}`}
+                      </p>
+                    ) : null}
+                    {target?.user?.notificationsEnabled === false ? (
+                      <p className="text-[11px] text-amber-700 dark:text-amber-300">
+                        Notifications are off in their profile, so nothing is pushed to them (Account → Preferences turns them on).
                       </p>
                     ) : null}
                   </div>
@@ -311,6 +291,7 @@ export function TestPushWorkspace({ apiUrl }: { apiUrl: string }) {
                       <div className="flex flex-wrap gap-1.5">
                         <Badge variant="secondary">Server push {result.pushConfigured ? "on" : "off"}</Badge>
                         <Badge variant="secondary">Devices {result.deviceCount}</Badge>
+                        {result.notificationsEnabled === false ? <Badge variant="secondary">Profile notifications off</Badge> : null}
                         <Badge variant="secondary">Sent {result.sentCount}</Badge>
                         {result.failedCount ? <Badge variant="destructive">Failed {result.failedCount}</Badge> : null}
                         {result.removedCount ? <Badge variant="outline">Removed {result.removedCount}</Badge> : null}

@@ -40,6 +40,8 @@ import {
   endSession,
 } from "@/lib/auth-session"
 import type { BackendProfileUser } from "@/features/profile/profile.types"
+import { fetchProfile, updateNotificationPreference } from "@/features/profile/profile.service"
+import { toast } from "sonner"
 
 type AccountOption = {
   title: string
@@ -236,6 +238,29 @@ export function AccountDashboard() {
   const router = useRouter()
   const [profile, setProfile] = useState<BackendProfileUser | null>(null)
   const [isReady, setIsReady] = useState(false)
+  const [savingNotifications, setSavingNotifications] = useState(false)
+
+  // The profile's Notifications setting: off = nothing is pushed to this user's devices (the in-app list still fills).
+  async function changeNotifications(enabled: boolean) {
+    const apiUrl = process.env.NEXT_PUBLIC_API_URL
+    const accessToken = window.localStorage.getItem("access_token")
+    if (!apiUrl || !accessToken || !profile?.id) return
+    const userId = String(profile.id)
+    setSavingNotifications(true)
+    setProfile({ ...profile, is_enable_notifications: enabled })
+    try {
+      await updateNotificationPreference({ apiUrl, accessToken, userId, enabled })
+      const refreshed = await fetchProfile({ apiUrl, accessToken, userId })
+      setProfile(refreshed)
+      window.localStorage.setItem("auth_user", JSON.stringify(refreshed))
+      toast.success(enabled ? "Push notifications turned on." : "Push notifications turned off. You will still see them in the app.")
+    } catch (error) {
+      setProfile(profile)
+      toast.error(error instanceof Error ? error.message : "Unable to change notifications right now.")
+    } finally {
+      setSavingNotifications(false)
+    }
+  }
 
   useEffect(() => {
     queueMicrotask(() => {
@@ -464,14 +489,15 @@ export function AccountDashboard() {
                     <div>
                       <p className="text-sm font-medium">Notifications</p>
                       <p className="text-xs text-slate-500 dark:text-slate-400">
-                        {profile?.is_enable_notifications ? "Enabled" : "Disabled"}
+                        {profile?.is_enable_notifications ? "Push to your devices is on" : "Push is off (still listed in the app)"}
                       </p>
                     </div>
                   </div>
                   <Switch
                     checked={Boolean(profile?.is_enable_notifications)}
-                    disabled
-                    aria-label="Notification preference"
+                    disabled={savingNotifications || !profile}
+                    onCheckedChange={(checked) => void changeNotifications(checked)}
+                    aria-label="Push notifications"
                   />
                 </div>
 
