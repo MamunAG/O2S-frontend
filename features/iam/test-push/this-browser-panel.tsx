@@ -72,12 +72,12 @@ export function ThisBrowserPanel({ apiUrl, onRegistered }: { apiUrl: string; onR
     try {
       const support = await diagnosePushSupport()
       if (support.missing.length) {
-        fail("config", `Missing: ${support.missing.join(", ")}. Set the o2s_fb_* (or NEXT_PUBLIC_FIREBASE_*) variables on the hosting and redeploy.`, `The web app has no Firebase setting for ${support.missing.join(", ")}.`)
+        fail("config", `Missing: ${support.missing.join(", ")}. Set the o2s_fb_* variables on the hosting (Vercel) and redeploy.`, `The web app has no Firebase setting for ${support.missing.join(", ")}.`)
         return
       }
       const problems = firebaseConfigProblems()
       if (problems.length) {
-        fail("config", `${problems.join(" ")} Fix the o2s_fb_* (or NEXT_PUBLIC_FIREBASE_*) variables on the hosting and redeploy.`, `The web app's Firebase settings are wrong: ${problems.join(" ")}`)
+        fail("config", `${problems.join(" ")} Fix the o2s_fb_* variables on the hosting (Vercel) and redeploy.`, `The web app's Firebase settings are wrong: ${problems.join(" ")}`)
         return
       }
       set("config", "ok")
