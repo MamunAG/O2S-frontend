@@ -102,7 +102,7 @@ const SAVE_BUTTON_CLASS = "h-9 min-w-28 rounded-xl px-4 text-sm sm:h-7 sm:min-w-
 const LINK_CLASS = "size-3.5 [&>svg]:size-3"
 
 const ROUNDS_GRID_ID = "approval-rounds"
-const DEFAULT_FORMAT = "APR-{{OrganizationWiseSerial}}"
+const DEFAULT_FORMAT = "APR-{{GrossSerial}}"
 
 const NO_ITEMS: ApprovalLoader = () => Promise.resolve({ items: [], hasNextPage: false })
 

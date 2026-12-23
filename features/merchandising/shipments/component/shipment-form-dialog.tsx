@@ -106,7 +106,7 @@ const SAVE_BUTTON_CLASS = "h-9 min-w-28 rounded-xl px-4 text-sm sm:h-7 sm:min-w-
 const LINK_CLASS = "size-3.5 [&>svg]:size-3"
 
 const LINES_GRID_ID = "shipment-lines"
-const DEFAULT_FORMAT = "SHP-{{OrganizationWiseSerial}}"
+const DEFAULT_FORMAT = "SHP-{{GrossSerial}}"
 
 const NO_ITEMS: ShipmentOptionLoader = () => Promise.resolve({ items: [], hasNextPage: false })
 

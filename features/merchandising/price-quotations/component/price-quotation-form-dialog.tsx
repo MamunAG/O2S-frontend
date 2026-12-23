@@ -333,7 +333,7 @@ export function PriceQuotationFormDialog({
       submitting={submitting}
       isEdit={isEdit}
       configuration={
-        configurationCtx ? { ctx: configurationCtx, pageName: "Price Quotation", title: "Price Quotation", defaultFormat: "QT-{{OrganizationWiseSerial}}" } : undefined
+        configurationCtx ? { ctx: configurationCtx, pageName: "Price Quotation", title: "Price Quotation", defaultFormat: "QT-{{GrossSerial}}" } : undefined
       }
       footerNote={
         <Badge variant="outline" className="rounded-full px-2.5 py-0.5 text-[11px]">

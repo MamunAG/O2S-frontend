@@ -190,7 +190,7 @@ export function BuyerReceiptFormDialog({
       readOnly={readOnly}
       submitting={submitting}
       isEdit={isEdit}
-      configuration={configurationCtx ? { ctx: configurationCtx, pageName: "Buyer Receipt", title: "Buyer Receipt", defaultFormat: "RCV-{{OrganizationWiseSerial}}" } : undefined}
+      configuration={configurationCtx ? { ctx: configurationCtx, pageName: "Buyer Receipt", title: "Buyer Receipt", defaultFormat: "RCV-{{GrossSerial}}" } : undefined}
       onOpenChange={onOpenChange}
       onSubmit={onSubmit}
     >

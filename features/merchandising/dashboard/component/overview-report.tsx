@@ -2,9 +2,12 @@
 
 import { useMemo } from "react"
 
+import type { ModuleHeroHeadline } from "@/components/module-hero"
+
 import {
   EMPTY_DASHBOARD_FILTERS,
   formatDay,
+  formatQty,
   type DashboardFilterValues,
 } from "../dashboard.types"
 import { useDashboardSections } from "../use-dashboard-sections"
@@ -69,10 +72,44 @@ export function OverviewReport({
     (section) => section.loading
   ).length
   const first = Object.values(sections).find((section) => section.data)?.data
+  const orders = sections.orders.data
+  const tna = sections.tna.data
+  const headlines: ModuleHeroHeadline[] = [
+    {
+      key: "open-jobs",
+      label: "Open jobs",
+      value: sections.orders.error ? "-" : (orders?.openJobCount ?? null),
+      detail: orders ? `${formatQty(orders.openPoCount)} open POs · ${formatQty(orders.openOrderQty)} pcs to ship` : undefined,
+      onOpen: () => onOpenTab("order-book", { openOnly: "true" }),
+    },
+    {
+      key: "shipped-month",
+      label: "Shipped this month",
+      value: sections.orders.error ? "-" : orders ? `${formatQty(orders.shippedThisMonthQty)} pcs` : null,
+      detail: orders ? `${formatQty(orders.shippedQty)} pcs shipped in all` : undefined,
+      onOpen: () => onOpenTab("shipment-pending"),
+    },
+    {
+      key: "overdue",
+      label: "Overdue PO + styles",
+      value: sections.orders.error ? "-" : (orders?.overduePoStyles ?? null),
+      detail: orders ? (orders.overduePoStyles ? `${formatQty(orders.overdueQty)} pcs past delivery` : "Nothing overdue") : undefined,
+      tone: orders?.overduePoStyles ? "red" : undefined,
+      onOpen: () => onOpenTab("shipment-pending", { dueBucket: "OVERDUE" }),
+    },
+    {
+      key: "tna-today",
+      label: "TNA tasks today",
+      value: sections.tna.error ? "-" : (tna?.tnaCounts.today ?? null),
+      detail: tna ? `${tna.tnaCounts.overdue} missed · ${tna.tnaCounts.upcoming} in ${tna.tnaCounts.upcomingDays} days` : undefined,
+      tone: tna?.tnaCounts.overdue ? "amber" : undefined,
+      onOpen: () => onOpenTab("tna-tasks", { taskState: "TODAY" }),
+    },
+  ]
 
   return (
     <ReportFrame
-      header={header}
+      header={header(headlines)}
       title="Merchandising Dashboard"
       summary={
         first

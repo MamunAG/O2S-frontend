@@ -118,7 +118,7 @@ export function TnaDelayReport({ ctx, header, filters, onFiltersChange, onAuthFa
 
   return (
     <ReportFrame
-      header={header}
+      header={header()}
       title="TNA Delay"
       landscape
       summary={loading ? "Loading..." : `${meta?.total ?? 0} job${meta?.total === 1 ? "" : "s"} · ${tasks.length} tasks · Print prints this page; Export Excel has every job`}

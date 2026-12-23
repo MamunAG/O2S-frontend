@@ -110,7 +110,7 @@ export function SampleStatusReport({ ctx, header, filters, onFiltersChange, onAu
 
   return (
     <ReportFrame
-      header={header}
+      header={header()}
       title="Sample Status"
       summary={loading ? "Loading..." : `${sum(samples, "total")} samples · ${sum(approvals, "total")} approvals`}
       disabled={loading || nothing}

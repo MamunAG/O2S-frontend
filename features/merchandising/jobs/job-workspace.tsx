@@ -181,7 +181,7 @@ function isAuthFailure(message: string) {
 /** The API's document number format name for jobs (JobEndpoints.menuName): key "job-document-number-format". */
 const JOB_DOCUMENT_NUMBER_FORMAT_PAGE = "Job"
 /** The format the API uses while the organization has saved none (CONFIG_APP_PAGE_CONFIGURATION "Job"). */
-const JOB_DEFAULT_DOCUMENT_NUMBER_FORMAT = "JOB-{{OrganizationWiseSerial}}"
+const JOB_DEFAULT_DOCUMENT_NUMBER_FORMAT = "JOB-{{GrossSerial}}"
 
 function errorMessage(caught: unknown, fallback: string) {
   return caught instanceof Error ? caught.message : fallback

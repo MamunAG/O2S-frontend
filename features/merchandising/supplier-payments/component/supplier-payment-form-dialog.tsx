@@ -159,7 +159,7 @@ export function SupplierPaymentFormDialog({
       readOnly={readOnly}
       submitting={submitting}
       isEdit={isEdit}
-      configuration={configurationCtx ? { ctx: configurationCtx, pageName: "Supplier Payment", title: "Supplier Payment", defaultFormat: "PAY-{{OrganizationWiseSerial}}" } : undefined}
+      configuration={configurationCtx ? { ctx: configurationCtx, pageName: "Supplier Payment", title: "Supplier Payment", defaultFormat: "PAY-{{GrossSerial}}" } : undefined}
       onOpenChange={onOpenChange}
       onSubmit={onSubmit}
     >

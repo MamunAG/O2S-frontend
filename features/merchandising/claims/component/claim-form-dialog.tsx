@@ -260,7 +260,7 @@ export function ClaimFormDialog({
       readOnly={readOnly}
       submitting={submitting}
       isEdit={isEdit}
-      configuration={configurationCtx ? { ctx: configurationCtx, pageName: "Claim", title: "Claim", defaultFormat: "CLM-{{OrganizationWiseSerial}}" } : undefined}
+      configuration={configurationCtx ? { ctx: configurationCtx, pageName: "Claim", title: "Claim", defaultFormat: "CLM-{{GrossSerial}}" } : undefined}
       onOpenChange={onOpenChange}
       onSubmit={onSubmit}
     >

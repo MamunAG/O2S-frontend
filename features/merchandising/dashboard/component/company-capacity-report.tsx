@@ -113,7 +113,7 @@ export function CompanyCapacityReport({ ctx, header, filters, onFiltersChange, o
 
   return (
     <ReportFrame
-      header={header}
+      header={header()}
       title={`Company Capacity ${range}`.trim()}
       landscape
       summary={loading ? "Loading..." : `${rows.length} factor${rows.length === 1 ? "y" : "ies"} · ${range}`}

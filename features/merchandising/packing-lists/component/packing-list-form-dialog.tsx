@@ -92,7 +92,7 @@ const HEAD_CLASS = "bg-slate-50 text-[11px] uppercase tracking-[0.12em] text-sla
 
 const RUNS_GRID_ID = "packing-list-runs"
 const LINES_GRID_ID = "packing-list-lines"
-const DEFAULT_FORMAT = "PKL-{{OrganizationWiseSerial}}"
+const DEFAULT_FORMAT = "PKL-{{GrossSerial}}"
 
 function FieldLabel({ children, required = false }: { children: ReactNode; required?: boolean }) {
   return (

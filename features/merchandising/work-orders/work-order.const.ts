@@ -27,7 +27,7 @@ export const WORK_ORDER_TYPES: readonly WorkOrderTypeInfo[] = [
     label: "Accessories",
     configKey: "accessories-work-order",
     documentNumberFormat: "Accessories Work Order",
-    defaultDocumentNumberFormat: "AWO-{{OrganizationWiseSerial}}",
+    defaultDocumentNumberFormat: "AWO-{{GrossSerial}}",
     ordersMaterial: true,
   },
   {
@@ -35,7 +35,7 @@ export const WORK_ORDER_TYPES: readonly WorkOrderTypeInfo[] = [
     label: "Fabric Purchase",
     configKey: "fabric-purchase-work-order",
     documentNumberFormat: "Fabric Purchase Work Order",
-    defaultDocumentNumberFormat: "FWO-{{OrganizationWiseSerial}}",
+    defaultDocumentNumberFormat: "FWO-{{GrossSerial}}",
     ordersMaterial: true,
   },
   {
@@ -43,7 +43,7 @@ export const WORK_ORDER_TYPES: readonly WorkOrderTypeInfo[] = [
     label: "Yarn",
     configKey: "yarn-work-order",
     documentNumberFormat: "Yarn Work Order",
-    defaultDocumentNumberFormat: "YWO-{{OrganizationWiseSerial}}",
+    defaultDocumentNumberFormat: "YWO-{{GrossSerial}}",
     ordersMaterial: true,
   },
   {
@@ -51,7 +51,7 @@ export const WORK_ORDER_TYPES: readonly WorkOrderTypeInfo[] = [
     label: "Embellishment",
     configKey: "embellishment-work-order",
     documentNumberFormat: "Embellishment Work Order",
-    defaultDocumentNumberFormat: "EWO-{{OrganizationWiseSerial}}",
+    defaultDocumentNumberFormat: "EWO-{{GrossSerial}}",
     ordersMaterial: false,
   },
 ]

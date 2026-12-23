@@ -20,25 +20,14 @@ import {
   missingFirebaseConfigKeys,
   requestFirebaseMessagingToken,
 } from "@/lib/firebase-client"
-import { cn } from "@/lib/utils"
+import { cn, formatDateTimeShort } from "@/lib/utils"
 
 const NOTIFICATION_PAGE_SIZE = 10
 // Set once the app has asked for the notification permission in this session (signing in again asks again).
 const PUSH_PROMPTED_KEY = "o2s_push_permission_prompted"
 
 function formatNotificationTime(value: string) {
-  const date = new Date(value)
-
-  if (Number.isNaN(date.getTime())) {
-    return ""
-  }
-
-  return new Intl.DateTimeFormat(undefined, {
-    month: "short",
-    day: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-  }).format(date)
+  return formatDateTimeShort(value)
 }
 
 /** A reminder's or a follow's notice carries the token of its unsubscribe link. */
