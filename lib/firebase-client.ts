@@ -6,7 +6,7 @@ import { getMessaging, getToken, isSupported, onMessage, type MessagePayload } f
 type ForegroundMessageHandler = (payload: MessagePayload) => void
 export const FCM_TOKEN_STORAGE_KEY = "fcm_web_token"
 
-// Set from the o2s_fb_* variables (or NEXT_PUBLIC_FIREBASE_*) by next.config.mjs.
+// Set from the o2s_fb_* variables by next.config.mjs (the NEXT_PUBLIC_FIREBASE_* names are its output only).
 function getFirebaseConfig() {
   const config = {
     apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
@@ -35,7 +35,7 @@ export function isFirebaseMessagingConfigured() {
   return getFirebaseConfig().configured
 }
 
-/** The Firebase web settings this build lacks (the deploy's o2s_fb_* / NEXT_PUBLIC_FIREBASE_* variables). */
+/** The Firebase web settings this build lacks (the hosting's o2s_fb_* variables). */
 export function missingFirebaseConfigKeys() {
   const { config, vapidKey } = getFirebaseConfig()
   const required: Record<string, unknown> = {
