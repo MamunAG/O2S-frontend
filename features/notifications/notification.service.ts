@@ -149,3 +149,46 @@ export async function removeFirebaseToken({ apiUrl, accessToken, token }: { apiU
   const response = await fetch(buildApiUrl(apiUrl, "/api/v1/notifications/firebase-token"), { method: "DELETE", headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify({ token }) })
   await readJsonResponse(response, "Unable to unregister this browser from push notifications.")
 }
+
+export type PushErrorStage = "config" | "token" | "register" | "foreground"
+
+const reportedPushErrors = "o2s_push_errors_reported"
+
+/**
+ * The browser could not turn push on: tell the API, which sends it to the Discord live-error channel. Once per session
+ * per stage + message (a page reload does not report it again); never throws.
+ */
+export async function reportPushError({
+  apiUrl,
+  accessToken,
+  stage,
+  error,
+}: {
+  apiUrl: string
+  accessToken: string
+  stage: PushErrorStage
+  error: unknown
+}): Promise<void> {
+  try {
+    const message = error instanceof Error ? error.message : typeof error === "string" ? error : "Unknown error"
+    const code = typeof error === "object" && error && "code" in error ? String((error as { code: unknown }).code) : undefined
+    const key = `${stage}|${code ?? ""}|${message}`
+    const seen = JSON.parse(window.sessionStorage.getItem(reportedPushErrors) ?? "[]") as string[]
+    if (seen.includes(key)) return
+    window.sessionStorage.setItem(reportedPushErrors, JSON.stringify([...seen, key].slice(-20)))
+    await fetch(buildApiUrl(apiUrl, "/api/v1/notifications/push-error"), {
+      method: "POST",
+      headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify({
+        stage,
+        message,
+        code,
+        permission: "Notification" in window ? Notification.permission : "unsupported",
+        page: window.location.pathname,
+        userAgent: window.navigator.userAgent,
+      }),
+    })
+  } catch {
+    // reporting must never break the page
+  }
+}

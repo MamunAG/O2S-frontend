@@ -7,7 +7,6 @@ import { useCallback, useMemo } from "react"
 
 import { AppCombobox, type AppComboboxLoadParams } from "@/components/app-combobox"
 import { AppListPageLink } from "@/components/app-list-page-link"
-import { AppSelect } from "@/components/app-select"
 import { Checkbox } from "@/components/ui/checkbox"
 
 import { fetchRecordOptions, type ApiContext } from "../reminders.api"
@@ -60,6 +59,8 @@ export function RecordPicker({
     [entityType, required, type, types],
   )
 
+  const typeValue = typeOptions.find((option) => option.value === (entityType || (required ? "" : NO_TYPE))) ?? null
+
   const loadItems = useCallback(
     async ({ query, page, limit }: AppComboboxLoadParams) => {
       if (!entityType) return { items: [], hasNextPage: false }
@@ -80,13 +81,17 @@ export function RecordPicker({
         <FieldLabel required={required} htmlFor="recordType">
           Record type
         </FieldLabel>
-        <AppSelect
-          triggerId="recordType"
-          value={entityType || (required ? "" : NO_TYPE)}
-          onValueChange={(next) => onChange(next === NO_TYPE ? "" : next, null)}
-          options={typeOptions}
-          placeholder={typesLoading ? "Loading..." : "Choose a record type"}
+        <AppCombobox<RecordPick>
+          items={typeOptions}
+          value={typeValue}
+          // Cleared: no record (a plain reminder), or nothing picked yet on a follow.
+          onValueChange={(next) => onChange(!next || next.value === NO_TYPE ? "" : next.value, null)}
+          placeholder={typesLoading ? "Loading..." : "Search record types..."}
+          loading={typesLoading}
           disabled={disabled || locked || typesLoading}
+          showClear={Boolean(entityType)}
+          emptyMessage="No record type matches."
+          inputProps={{ id: "recordType" }}
         />
       </div>
       <div className="min-w-0 space-y-0.5">

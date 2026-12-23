@@ -35,6 +35,20 @@ export function isFirebaseMessagingConfigured() {
   return getFirebaseConfig().configured
 }
 
+/** The Firebase web settings this build lacks (the deploy's o2s_fb_* / NEXT_PUBLIC_FIREBASE_* variables). */
+export function missingFirebaseConfigKeys() {
+  const { config, vapidKey } = getFirebaseConfig()
+  const required: Record<string, unknown> = {
+    apiKey: config.apiKey,
+    authDomain: config.authDomain,
+    projectId: config.projectId,
+    messagingSenderId: config.messagingSenderId,
+    appId: config.appId,
+    vapidKey,
+  }
+  return Object.entries(required).filter(([, value]) => !value).map(([key]) => key)
+}
+
 function buildServiceWorkerUrl() {
   const { config } = getFirebaseConfig()
   const params = new URLSearchParams()
