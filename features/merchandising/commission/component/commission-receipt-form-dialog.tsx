@@ -186,7 +186,7 @@ export function CommissionReceiptFormDialog({
       readOnly={readOnly}
       submitting={submitting}
       isEdit={isEdit}
-      configuration={configurationCtx ? { ctx: configurationCtx, pageName: "Commission", title: "Commission", defaultFormat: "CMR-{{OrganizationWiseSerial}}" } : undefined}
+      configuration={configurationCtx ? { ctx: configurationCtx, pageName: "Commission", title: "Commission", defaultFormat: "CMR-{{GrossSerial}}" } : undefined}
       onOpenChange={onOpenChange}
       onSubmit={onSubmit}
     >

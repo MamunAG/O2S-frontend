@@ -108,7 +108,7 @@ const HEAD_CLASS = "bg-slate-50 text-[11px] uppercase tracking-[0.12em] text-sla
 
 const LINES_GRID_ID = "export-lc-lines"
 const AMENDMENTS_GRID_ID = "export-lc-amendments"
-const DEFAULT_FORMAT = "ELC-{{OrganizationWiseSerial}}"
+const DEFAULT_FORMAT = "ELC-{{GrossSerial}}"
 
 const CONTRACT_TYPE_OPTIONS = Object.entries(CONTRACT_TYPE_LABELS).map(([value, label]) => ({ value, label }))
 

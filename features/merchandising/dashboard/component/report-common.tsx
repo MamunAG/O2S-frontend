@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils"
 import { downloadDashboardReport, saveBlob, type ApiContext, type DashboardReport } from "../dashboard.api"
 import { todayValue, type DashboardFilterValues } from "../dashboard.types"
 import type { AppComboboxOption } from "@/components/app-combobox"
+import type { ModuleHeroHeadline } from "@/components/module-hero"
 
 import type { DashboardLoaders, DashboardLookupKey, DashboardPicked } from "./dashboard-filters"
 
@@ -23,8 +24,8 @@ export const CELL_CLASS = "h-8 py-1"
 /** What every report tab gets from the workspace. */
 export type ReportProps = {
   ctx: ApiContext
-  /** The page header and the tab row, shown under the toolbar. */
-  header: ReactNode
+  /** The page's hero with the tab row, shown under the toolbar; the Overview passes its headline figures. */
+  header: (headlines?: ModuleHeroHeadline[]) => ReactNode
   filters: DashboardFilterValues
   onFiltersChange: (next: DashboardFilterValues) => void
   onAuthFailure: (message: string) => boolean
@@ -100,7 +101,7 @@ export function ReportFrame({
         <div className="space-y-3 print:hidden">{header}</div>
         {filters ? (
           <Card className={cn(TILE_CLASS, "print:hidden")}>
-            <CardContent className="p-0">{filters}</CardContent>
+            <CardContent className="px-3 py-2 sm:px-4">{filters}</CardContent>
           </Card>
         ) : null}
         {error ? (

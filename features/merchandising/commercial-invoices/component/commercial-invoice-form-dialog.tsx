@@ -109,7 +109,7 @@ const HEAD_CLASS = "bg-slate-50 text-[11px] uppercase tracking-[0.12em] text-sla
 
 const LINES_GRID_ID = "commercial-invoice-lines"
 const ADJUSTMENTS_GRID_ID = "commercial-invoice-adjustments"
-const DEFAULT_FORMAT = "INV-{{OrganizationWiseSerial}}"
+const DEFAULT_FORMAT = "INV-{{GrossSerial}}"
 
 const ADJUSTMENT_OPTIONS = [
   { value: "LESS", label: "Less (−)" },

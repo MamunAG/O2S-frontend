@@ -94,7 +94,7 @@ const LINK_CLASS = "size-3.5 [&>svg]:size-3"
 const HEAD_CLASS = "bg-slate-50 text-[11px] uppercase tracking-[0.12em] text-slate-500 dark:bg-white/[0.04] dark:text-slate-400"
 
 const LINES_GRID_ID = "proforma-invoice-lines"
-const DEFAULT_FORMAT = "PI-{{OrganizationWiseSerial}}"
+const DEFAULT_FORMAT = "PI-{{GrossSerial}}"
 
 function FieldLabel({ children, required = false }: { children: ReactNode; required?: boolean }) {
   return (

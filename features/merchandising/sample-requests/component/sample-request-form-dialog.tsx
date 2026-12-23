@@ -108,7 +108,7 @@ const LINK_CLASS = "size-3.5 [&>svg]:size-3"
 
 const LINES_GRID_ID = "sample-request-lines"
 const ROUNDS_GRID_ID = "sample-request-rounds"
-const DEFAULT_FORMAT = "SMP-{{OrganizationWiseSerial}}"
+const DEFAULT_FORMAT = "SMP-{{GrossSerial}}"
 
 const NO_ITEMS: SampleLoader = () => Promise.resolve({ items: [], hasNextPage: false })
 

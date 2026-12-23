@@ -3,6 +3,9 @@
 
 import {
   BadgeCheck,
+  Container,
+  Percent,
+  Ship,
   Banknote,
   ClipboardCheck,
   ClipboardList,
@@ -14,6 +17,8 @@ import {
   ShieldAlert,
   XCircle,
 } from "lucide-react"
+
+import type { ModuleHeroQuickAction } from "@/components/module-hero"
 
 import type { HomeTile } from "./module-home"
 
@@ -29,6 +34,7 @@ function monthStart() {
 export const COMMERCIAL_TILES: HomeTile[] = [
   {
     key: "export-lc",
+    headline: true,
     label: "Export LCs",
     href: "/commercial/lc/export-lcs",
     icon: FileCheck2,
@@ -45,6 +51,7 @@ export const COMMERCIAL_TILES: HomeTile[] = [
   },
   {
     key: "commercial-invoice",
+    headline: true,
     label: "Commercial Invoices",
     href: "/commercial/lc/commercial-invoices",
     icon: Receipt,
@@ -62,6 +69,7 @@ export const COMMERCIAL_TILES: HomeTile[] = [
   },
   {
     key: "buyer-receipt",
+    headline: true,
     label: "Buyer Receipts",
     href: "/commercial/payments/buyer-receipts",
     icon: HandCoins,
@@ -79,6 +87,7 @@ export const COMMERCIAL_TILES: HomeTile[] = [
   },
   {
     key: "claim-open",
+    headline: true,
     label: "Claims",
     href: "/commercial/payments/claims",
     icon: ShieldAlert,
@@ -100,6 +109,7 @@ const INSPECTION_LIST = `${MERCH}/quality-inspection/paginated-list`
 export const QUALITY_TILES: HomeTile[] = [
   {
     key: "inspection-draft",
+    headline: true,
     label: "Draft inspections",
     href: "/quality/inspections",
     icon: ClipboardList,
@@ -108,6 +118,7 @@ export const QUALITY_TILES: HomeTile[] = [
   },
   {
     key: "inspection-month",
+    headline: true,
     label: "Inspections this month",
     href: "/quality/inspections",
     icon: ClipboardCheck,
@@ -116,6 +127,7 @@ export const QUALITY_TILES: HomeTile[] = [
   },
   {
     key: "inspection-passed",
+    headline: true,
     label: "Passed this month",
     href: "/quality/inspections",
     icon: BadgeCheck,
@@ -124,6 +136,7 @@ export const QUALITY_TILES: HomeTile[] = [
   },
   {
     key: "inspection-failed",
+    headline: true,
     label: "Failed this month",
     href: "/quality/inspections",
     icon: XCircle,
@@ -131,4 +144,23 @@ export const QUALITY_TILES: HomeTile[] = [
     main: { label: "failed", path: INSPECTION_LIST, query: () => ({ status: "COMPLETED", result: "FAIL", fromInspectionDate: monthStart() }) },
     secondary: { label: "failed in all", path: INSPECTION_LIST, query: { status: "COMPLETED", result: "FAIL" } },
   },
+]
+
+/** The hero's quick actions (each only when the user sees its page in the sidebar). */
+export const COMMERCIAL_ACTIONS: ModuleHeroQuickAction[] = [
+  { label: "Export LCs", hint: "Open & amend", href: "/commercial/lc/export-lcs", icon: FileCheck2 },
+  { label: "Proforma invoices", hint: "Supplier PIs", href: "/commercial/lc/proforma-invoices", icon: FileText },
+  { label: "Back to back LCs", hint: "Against export LCs", href: "/commercial/lc/back-to-back-lcs", icon: Landmark },
+  { label: "Commercial invoices", hint: "Issue & export", href: "/commercial/lc/commercial-invoices", icon: Receipt },
+  { label: "Buyer receipts", hint: "Money received", href: "/commercial/payments/buyer-receipts", icon: HandCoins },
+  { label: "Supplier payments", hint: "Money paid", href: "/commercial/payments/supplier-payments", icon: Banknote },
+  { label: "Commission", hint: "Statement", href: "/commercial/payments/commission-statement", icon: Percent },
+  { label: "Claims", hint: "Buyer claims", href: "/commercial/payments/claims", icon: ShieldAlert },
+]
+
+export const QUALITY_ACTIONS: ModuleHeroQuickAction[] = [
+  { label: "Inspections", hint: "Inline, mid & final", href: "/quality/inspections", icon: ClipboardCheck },
+  { label: "Shipments", hint: "Final inspection status", href: "/merchandising/production/orders/shipments", icon: Ship },
+  { label: "Packing lists", hint: "Cartons & weights", href: "/merchandising/production/orders/packing-lists", icon: Container },
+  { label: "Claims", hint: "Quality claims", href: "/commercial/payments/claims", icon: ShieldAlert },
 ]

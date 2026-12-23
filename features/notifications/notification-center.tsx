@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { fetchNotifications, markAllNotificationsRead, markNotificationRead } from "@/features/notifications/notification.service"
 import type { NotificationRecord } from "@/features/notifications/notification.types"
+import { formatDateTimeShort } from "@/lib/utils"
 
 /** A reminder's or a follow's notice carries the token of its unsubscribe link. */
 function unsubscribeTokenOf(item: NotificationRecord) {
@@ -59,7 +60,7 @@ export function NotificationCenter() {
                     </div>
                     <p className="mt-2 break-words text-muted-foreground">{item.body}</p>
                   </div>
-                  <time className="shrink-0 text-xs text-muted-foreground sm:text-sm">{new Date(item.created_at).toLocaleString()}</time>
+                  <time className="shrink-0 text-xs text-muted-foreground sm:text-sm">{formatDateTimeShort(item.created_at)}</time>
                 </button>
                 {unsubscribeToken ? (
                   <div className="flex justify-end">

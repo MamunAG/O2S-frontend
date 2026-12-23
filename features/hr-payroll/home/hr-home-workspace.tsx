@@ -8,7 +8,8 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { EmptyNote, HomeCard } from "@/features/home/component/home-ui"
 import { useSectionLoads, type SectionLoad } from "@/features/home/use-section-loads"
 import { loadVisibleGroups } from "@/features/module-home/module-home.api"
-import { endSession, getAuthUserLabel, parseStoredAuthUser } from "@/lib/auth-session"
+import { useHeroUserName } from "@/components/module-hero"
+import { endSession } from "@/lib/auth-session"
 import type { ModuleGroup, ModuleNavItem } from "@/lib/module-navigation"
 import { readSelectedOrganizationId, SELECTED_ORGANIZATION_CHANGED_EVENT } from "@/lib/organization-selection"
 
@@ -27,16 +28,6 @@ function subscribeOrganization(onChange: () => void) {
     window.removeEventListener(SELECTED_ORGANIZATION_CHANGED_EVENT, onChange)
     window.removeEventListener("storage", onChange)
   }
-}
-
-const subscribeNothing = () => () => {}
-
-let userNameCache: { raw: string | null; name: string } | null = null
-
-function readUserName() {
-  const raw = window.localStorage.getItem("auth_user")
-  if (userNameCache?.raw !== raw) userNameCache = { raw, name: getAuthUserLabel(parseStoredAuthUser(raw), "") }
-  return userNameCache.name
 }
 
 function isAuthFailure(message: string) {
@@ -72,7 +63,7 @@ export function HrHomeWorkspace({ apiUrl }: { apiUrl: string }) {
   const [refreshVersion, setRefreshVersion] = useState(0)
   const [eventFilter, setEventFilter] = useState<"all" | "hr" | "celebrations">("all")
   const knownOrganizationId = useSyncExternalStore(subscribeOrganization, readSelectedOrganizationId, () => null)
-  const userName = useSyncExternalStore(subscribeNothing, readUserName, () => "")
+  const userName = useHeroUserName()
   const organizationId = knownOrganizationId ?? ""
 
   const ctx = useMemo<ApiContext>(() => ({ apiUrl, organizationId }), [apiUrl, organizationId])

@@ -347,7 +347,7 @@ export function CompanyQuotationFormDialog({
       isEdit={isEdit}
       configuration={
         configurationCtx
-          ? { ctx: configurationCtx, pageName: "Company Quotation", title: "Company Quotation", defaultFormat: "FQ-{{OrganizationWiseSerial}}" }
+          ? { ctx: configurationCtx, pageName: "Company Quotation", title: "Company Quotation", defaultFormat: "FQ-{{GrossSerial}}" }
           : undefined
       }
       footerNote={

@@ -25,8 +25,7 @@ import { cn } from "@/lib/utils"
 
 /** The placeholders the API fills in (DocumentNumberFormat.Placeholders), with what each one becomes. */
 export const DOCUMENT_NUMBER_PLACEHOLDERS: Array<{ name: string; label: string; sample: (now: Date) => string }> = [
-  { name: "OrganizationWiseSerial", label: "Organization serial", sample: () => "1" },
-  { name: "GrossSerial", label: "Gross serial (every organization)", sample: () => "1" },
+  { name: "GrossSerial", label: "Serial (this organization)", sample: () => "1" },
   { name: "LoggedInOrganizationPrefix", label: "Organization prefix", sample: () => "ORG" },
   { name: "Day", label: "Day", sample: (now) => pad(now.getDate()) },
   {
@@ -76,8 +75,7 @@ export function documentNumberFormatProblem(format: string) {
   const unknown = [...text.matchAll(PLACEHOLDER)].map((m) => m[0].slice(2, -2)).filter((name) => !PLACEHOLDER_NAMES.has(name))
   if (unknown.length > 0) return `Unknown placeholder ${unknown.map((name) => `{{${name}}}`).join(", ")}.`
   if (/[{}]/.test(text.replace(PLACEHOLDER, ""))) return "Remove the brace that is not part of a placeholder."
-  if (!text.includes("{{OrganizationWiseSerial}}") && !text.includes("{{GrossSerial}}"))
-    return "Add a serial: {{OrganizationWiseSerial}} or {{GrossSerial}}."
+  if (!text.includes("{{GrossSerial}}")) return "Add the serial: {{GrossSerial}}."
   return ""
 }
 
@@ -298,7 +296,7 @@ function DocumentNumberFormatEditor({
       </div>
       <p className="text-[11px] text-slate-500 dark:text-slate-400">
         নিচের অপশনে ক্লিক করলে সেটি কার্সরের জায়গায় বসবে; বাকি লেখা (যেমন JOB-, /) নিজে টাইপ করুন। {"{{…}}"} অপশনের
-        কোনো অক্ষর মুছলে পুরো অপশনটি মুছে যাবে। একটি সিরিয়াল ({"{{OrganizationWiseSerial}}"} বা {"{{GrossSerial}}"})
+        কোনো অক্ষর মুছলে পুরো অপশনটি মুছে যাবে। সিরিয়াল ({"{{GrossSerial}}"}, এই অর্গানাইজেশনের নিজের ক্রমিক নম্বর)
         লাগবেই। খালি রেখে Save করলে: {defaultFormat}।
       </p>
       <p className="min-w-0 break-words text-[11px]">

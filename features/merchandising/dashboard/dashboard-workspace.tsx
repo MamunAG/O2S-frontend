@@ -1,12 +1,25 @@
 "use client"
 
 import { useCallback, useEffect, useMemo, useState, type MouseEvent, type ReactNode } from "react"
+import {
+  CalendarDays,
+  ClipboardList,
+  FileSpreadsheet,
+  FlaskConical,
+  Package,
+  Ship,
+  Shirt,
+  Truck,
+  Workflow,
+} from "lucide-react"
 import { toast } from "sonner"
 
 import type { AppComboboxOption } from "@/components/app-combobox"
+import { ModuleHero, useHeroUserName, type ModuleHeroHeadline, type ModuleHeroQuickAction } from "@/components/module-hero"
 import { ModulePageHeader } from "@/components/module-page-header"
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area"
 import { fetchCurrentMenuPermission } from "@/features/iam/menu-permissions/menu-permission.service"
+import { loadVisibleGroups, visibleHrefs } from "@/features/module-home/module-home.api"
 import { LcEmptyState } from "@/features/merchandising/export-lcs/component/lc-common"
 import { PaymentPageSkeleton } from "@/features/merchandising/payments/component/payment-common"
 import { errorMessage, NO_ACCESS, type PaymentAccessRules } from "@/features/merchandising/payments/use-payment-documents"
@@ -28,6 +41,22 @@ import { TnaDelayReport } from "./component/tna-delay-report"
 import { TnaTasksReport } from "./component/tna-tasks-report"
 
 const MENU_NAME = "Merchandising Dashboard"
+
+/** The hero's quick actions (each only when the user sees its page in the sidebar). */
+const QUICK_ACTIONS: ModuleHeroQuickAction[] = [
+  { label: "Job entry", hint: "Orders & PO lines", href: "/merchandising/production/orders/purchase-order", icon: ClipboardList },
+  { label: "Styles", hint: "Add or edit", href: "/merchandising/masters/styles", icon: Shirt },
+  { label: "Order placement", hint: "Place with companies", href: "/merchandising/production/orders/order-placement", icon: Package },
+  { label: "TNA", hint: "Time & action", href: "/merchandising/production/tna", icon: Workflow },
+  { label: "Samples", hint: "Buyer samples", href: "/merchandising/production/orders/samples", icon: FlaskConical },
+  { label: "Work orders", hint: "To suppliers", href: "/merchandising/production/orders/work-orders", icon: Truck },
+  { label: "Shipments", hint: "Plan & book", href: "/merchandising/production/orders/shipments", icon: Ship },
+  { label: "Price quotations", hint: "Offers & counters", href: "/merchandising/production/orders/quotations", icon: FileSpreadsheet },
+]
+
+function todayLabel() {
+  return new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric" }).format(new Date())
+}
 const FULL_ACCESS: PaymentAccessRules = { canView: true, canCreate: true, canUpdate: true, canDelete: true }
 
 const TABS: Array<{ id: DashboardTab; label: string; description: string }> = [
@@ -97,6 +126,7 @@ export function MerchandisingDashboardWorkspace({ apiUrl, deniedFallback }: { ap
   const [picked, setPicked] = useState<DashboardPicked>({})
 
   const organizationId = selectedOrganizationId || undefined
+  const userName = useHeroUserName()
   const ctx = useMemo<ApiContext>(() => ({ apiUrl, organizationId: selectedOrganizationId }), [apiUrl, selectedOrganizationId])
   const triggerRefresh = useCallback(() => setRefreshVersion((current) => current + 1), [])
 
@@ -149,6 +179,24 @@ export function MerchandisingDashboardWorkspace({ apiUrl, deniedFallback }: { ap
     }
   }, [accessKey, apiUrl, handleAuthFailure, organizationId])
 
+  // The merchandising pages the user sees in the sidebar: the hero's quick actions follow it.
+  const [visible, setVisible] = useState<{ key: string; hrefs: Set<string> } | null>(null)
+  useEffect(() => {
+    if (!selectedOrganizationId) return
+    let cancelled = false
+    loadVisibleGroups("merchandising", ctx)
+      .then((groups) => {
+        if (!cancelled) setVisible({ key: accessKey, hrefs: visibleHrefs(groups) })
+      })
+      .catch(() => {
+        if (!cancelled) setVisible({ key: accessKey, hrefs: new Set() })
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [accessKey, ctx, selectedOrganizationId])
+  const quickActions = visible?.key === accessKey ? QUICK_ACTIONS.filter((action) => visible.hrefs.has(action.href)) : []
+
   const loaders = useMemo<DashboardLoaders>(
     () => ({
       company: (p) => loadCompanyOptions(ctx, p),
@@ -196,32 +244,49 @@ export function MerchandisingDashboardWorkspace({ apiUrl, deniedFallback }: { ap
   const denied = ready && !loadedAccess.rules.canView
   const active = TABS.find((item) => item.id === tab) ?? TABS[0]
 
-  const header = (
-    <>
-      <ModulePageHeader eyebrow="Merchandising reports" title="Merchandising Dashboard" description={active.description} onRefresh={triggerRefresh} />
-      <ScrollArea type="auto" className="w-full">
-        <div role="tablist" aria-label="Dashboard reports" className="flex w-max gap-1 pb-3">
-          {TABS.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              role="tab"
-              aria-selected={item.id === tab}
-              onClick={(event) => selectTab(item.id, event)}
-              className={cn(
-                "h-7 rounded-lg border px-3 text-xs font-medium whitespace-nowrap transition-colors",
-                item.id === tab
-                  ? "border-slate-900 bg-slate-900 text-white dark:border-slate-100 dark:bg-slate-100 dark:text-slate-950"
-                  : "border-slate-200 bg-white/80 text-slate-700 hover:bg-slate-50 dark:border-white/10 dark:bg-white/5 dark:text-slate-200 dark:hover:bg-white/10",
-              )}
-            >
-              {item.label}
-            </button>
-          ))}
-        </div>
-        <ScrollBar orientation="horizontal" />
-      </ScrollArea>
-    </>
+  const tabs = (
+    <ScrollArea type="auto" className="w-full">
+      <div role="tablist" aria-label="Dashboard reports" className="flex w-max gap-1 pb-3">
+        {TABS.map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            role="tab"
+            aria-selected={item.id === tab}
+            onClick={(event) => selectTab(item.id, event)}
+            className={cn(
+              "h-7 rounded-lg border px-3 text-xs font-medium whitespace-nowrap transition-colors",
+              item.id === tab
+                ? "border-slate-900 bg-slate-900 text-white dark:border-slate-100 dark:bg-slate-100 dark:text-slate-950"
+                : "border-slate-200 bg-white/80 text-slate-700 hover:bg-slate-50 dark:border-white/10 dark:bg-white/5 dark:text-slate-200 dark:hover:bg-white/10",
+            )}
+          >
+            {item.label}
+          </button>
+        ))}
+      </div>
+      <ScrollBar orientation="horizontal" />
+    </ScrollArea>
+  )
+
+  // The shared module hero (as HR & Payroll's): the Overview passes its headline figures, the other tabs none.
+  const header = (headlines?: ModuleHeroHeadline[]) => (
+    <ModuleHero
+      icon={Shirt}
+      eyebrow="Merchandising"
+      userName={userName}
+      description={active.description}
+      chips={[
+        { key: "report", icon: FileSpreadsheet, label: active.label },
+        { key: "day", icon: CalendarDays, label: todayLabel() },
+      ]}
+      headlines={headlines}
+      quickActions={quickActions}
+      refreshing={false}
+      onRefresh={triggerRefresh}
+    >
+      {tabs}
+    </ModuleHero>
   )
 
   const props: ReportProps = {

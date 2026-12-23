@@ -104,7 +104,7 @@ const HEAD_CLASS = "bg-slate-50 text-[11px] uppercase tracking-[0.12em] text-sla
 
 const PIS_GRID_ID = "back-to-back-lc-pis"
 const AMENDMENTS_GRID_ID = "back-to-back-lc-amendments"
-const DEFAULT_FORMAT = "BTB-{{OrganizationWiseSerial}}"
+const DEFAULT_FORMAT = "BTB-{{GrossSerial}}"
 
 function FieldLabel({ children, required = false }: { children: ReactNode; required?: boolean }) {
   return (

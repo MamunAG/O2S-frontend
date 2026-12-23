@@ -244,7 +244,7 @@ export function BuyerEnquiryFormDialog({
       submitting={submitting}
       isEdit={isEdit}
       configuration={
-        configurationCtx ? { ctx: configurationCtx, pageName: "Buyer Enquiry", title: "Buyer Enquiry", defaultFormat: "ENQ-{{OrganizationWiseSerial}}" } : undefined
+        configurationCtx ? { ctx: configurationCtx, pageName: "Buyer Enquiry", title: "Buyer Enquiry", defaultFormat: "ENQ-{{GrossSerial}}" } : undefined
       }
       footerNote={
         <Badge variant="outline" className="rounded-full px-2.5 py-0.5 text-[11px]">

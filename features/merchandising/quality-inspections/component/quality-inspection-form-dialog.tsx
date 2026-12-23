@@ -366,7 +366,7 @@ export function QualityInspectionFormDialog({
       isEdit={isEdit}
       configuration={
         configurationCtx
-          ? { ctx: configurationCtx, pageName: "Quality Inspection", title: "Quality Inspection", defaultFormat: "QI-{{OrganizationWiseSerial}}" }
+          ? { ctx: configurationCtx, pageName: "Quality Inspection", title: "Quality Inspection", defaultFormat: "QI-{{GrossSerial}}" }
           : undefined
       }
       footerNote={

@@ -99,7 +99,7 @@ export function TnaTasksReport({ ctx, header, filters, onFiltersChange, onAuthFa
 
   return (
     <ReportFrame
-      header={header}
+      header={header()}
       title="TNA Tasks"
       summary={loading ? "Loading..." : `${meta?.total ?? 0} ${stateLabel} task${meta?.total === 1 ? "" : "s"} · Print prints this page; Export Excel has every task`}
       disabled={loading || rows.length === 0}

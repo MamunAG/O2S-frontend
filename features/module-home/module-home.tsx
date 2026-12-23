@@ -2,10 +2,10 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react"
 import Link from "next/link"
-import { AlertTriangle, ArrowRight, LayoutGrid, Lock, type LucideIcon } from "lucide-react"
+import { AlertTriangle, ArrowRight, BadgeCheck, CalendarDays, Landmark, LayoutGrid, Lock, Shirt, type LucideIcon } from "lucide-react"
 import { toast } from "sonner"
 
-import { ModulePageHeader } from "@/components/module-page-header"
+import { ModuleHero, useHeroUserName, type ModuleHeroHeadline, type ModuleHeroQuickAction } from "@/components/module-hero"
 import { Card, CardContent } from "@/components/ui/card"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -17,11 +17,19 @@ import { readSelectedOrganizationId, SELECTED_ORGANIZATION_CHANGED_EVENT } from 
 import { cn } from "@/lib/utils"
 
 import { countRecords, loadVisibleGroups, visibleHrefs, type ApiContext } from "./module-home.api"
-import { COMMERCIAL_TILES, QUALITY_TILES } from "./module-home.tiles"
+import { COMMERCIAL_ACTIONS, COMMERCIAL_TILES, QUALITY_ACTIONS, QUALITY_TILES } from "./module-home.tiles"
 
 // The tile sets by name: a server page passes the name, since icons and filter functions cannot cross to the client.
 const TILE_SETS = { commercial: COMMERCIAL_TILES, quality: QUALITY_TILES } satisfies Record<string, HomeTile[]>
+const ACTION_SETS = { commercial: COMMERCIAL_ACTIONS, quality: QUALITY_ACTIONS } satisfies Record<keyof typeof TILE_SETS, ModuleHeroQuickAction[]>
 const NO_TILES: HomeTile[] = []
+const NO_ACTIONS: ModuleHeroQuickAction[] = []
+
+const MODULE_ICONS: Partial<Record<ModuleNavigationItem["key"], LucideIcon>> = {
+  merchandising: Shirt,
+  commercial: Landmark,
+  quality: BadgeCheck,
+}
 
 /** One number on a tile: an O2S list route and its filters (a function for filters worked out at load time). */
 export type HomeTileCount = {
@@ -38,6 +46,8 @@ export type HomeTile = {
   icon: LucideIcon
   /** amber: waiting for someone; rose: gone wrong; emerald: done; sky: everything else. */
   tone?: "sky" | "amber" | "rose" | "emerald"
+  /** One of the hero's headline figures instead of a tile under it. */
+  headline?: boolean
   main: HomeTileCount
   secondary?: HomeTileCount
 }
@@ -70,7 +80,7 @@ const TONES: Record<NonNullable<HomeTile["tone"]>, { icon: string; number: strin
   },
 }
 
-const numberFormat = new Intl.NumberFormat(undefined)
+const NUMBER_FORMAT = new Intl.NumberFormat(undefined)
 
 function errorMessage(caught: unknown, fallback: string) {
   return caught instanceof Error ? caught.message : fallback
@@ -143,12 +153,12 @@ function TileCard({ result }: { result: TileResult }) {
         <>
           <div className="flex items-baseline gap-1.5">
             <span className={cn("text-2xl leading-none font-semibold tracking-tight tabular-nums", main ? tone.number : "text-slate-950 dark:text-white")}>
-              {numberFormat.format(main ?? 0)}
+              {NUMBER_FORMAT.format(main ?? 0)}
             </span>
             <span className="truncate text-[11px] text-slate-500 dark:text-slate-400">{tile.main.label}</span>
           </div>
           <p className="min-h-4 truncate text-[11px] text-slate-500 dark:text-slate-400">
-            {tile.secondary && secondary !== null ? `${numberFormat.format(secondary)} ${tile.secondary.label}` : ""}
+            {tile.secondary && secondary !== null ? `${NUMBER_FORMAT.format(secondary)} ${tile.secondary.label}` : ""}
           </p>
         </>
       )}
@@ -206,13 +216,34 @@ function HomeSkeleton({ tiles }: { tiles: number }) {
   )
 }
 
+/** A headline tile as the hero's figure: null while loading, "-" when its count failed. */
+function headlineOf(tile: HomeTile, result: TileResult | undefined, loading: boolean): ModuleHeroHeadline {
+  const failed = !loading && (!result || Boolean(result.error))
+  const main = result?.main ?? null
+  const secondary = result?.secondary ?? null
+  return {
+    key: tile.key,
+    label: tile.label,
+    value: loading ? null : failed ? "-" : (main ?? 0),
+    detail: failed
+      ? "Not available"
+      : `${tile.main.label}${tile.secondary && secondary !== null ? ` · ${NUMBER_FORMAT.format(secondary)} ${tile.secondary.label}` : ""}`,
+    href: tile.href,
+    tone: main ? (tile.tone === "amber" ? "amber" : tile.tone === "rose" ? "red" : undefined) : undefined,
+  }
+}
+
+function todayLabel() {
+  return new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric" }).format(new Date())
+}
+
 function SectionTitle({ title }: { title: string }) {
   return <h2 className="px-1 text-sm font-semibold text-slate-900 dark:text-slate-100">{title}</h2>
 }
 
 /**
- * A module's home page: tiles with the counts that need attention (each only when the user sees its page) and a card per
- * sidebar group with the pages the user may open. Used by Commercial and Quality, and by Merchandising for a user
+ * A module's home page: the shared module hero (greeting, headline counts, quick actions), tiles with the other counts
+ * (each only when the user sees its page) and a card per sidebar group with the pages the user may open. Used by Commercial and Quality, and by Merchandising for a user
  * without the Merchandising Dashboard.
  */
 export function ModuleHome({
@@ -231,6 +262,8 @@ export function ModuleHome({
   tileSet?: keyof typeof TILE_SETS
 }) {
   const tiles = tileSet ? TILE_SETS[tileSet] : NO_TILES
+  const actions = tileSet ? ACTION_SETS[tileSet] : NO_ACTIONS
+  const userName = useHeroUserName()
   const [refreshVersion, setRefreshVersion] = useState(0)
   const [selectedOrganizationId, setSelectedOrganizationId] = useState(() => (typeof window === "undefined" ? "" : readSelectedOrganizationId()))
   const ctx = useMemo<ApiContext>(() => ({ apiUrl, organizationId: selectedOrganizationId }), [apiUrl, selectedOrganizationId])
@@ -275,24 +308,37 @@ export function ModuleHome({
   const groups = data?.groups.filter((group) => leaves(group.items).length) ?? []
   const shownTiles = data?.tiles ?? []
   const attention = shownTiles.filter((result) => result.tile.tone === "amber" || result.tile.tone === "rose").reduce((sum, result) => sum + (result.main ?? 0), 0)
+  const hrefs = useMemo(() => (data ? visibleHrefs(data.groups) : new Set<string>()), [data])
+  const headlineTiles = tiles.filter((tile) => tile.headline && (!data || hrefs.has(tile.href)))
+  const headlines = headlineTiles.map((tile) => headlineOf(tile, shownTiles.find((result) => result.tile.key === tile.key), !ready))
+  const glanceTiles = shownTiles.filter((result) => !result.tile.headline)
+  const quickActions = data ? actions.filter((action) => hrefs.has(action.href)) : []
+  // Only the user's own visible pages count as "known": a figure for a page they cannot open is not a link.
+  const canOpen = useCallback((href: string) => hrefs.has(href), [hrefs])
 
   return (
     <ScrollArea className="h-full" viewportClassName="overflow-x-hidden [&>div]:!block [&>div]:!w-full [&>div]:!min-w-0 [&>div]:!max-w-full">
       <div className={PAGE_CLASS}>
-        <ModulePageHeader
+        <ModuleHero
+          icon={MODULE_ICONS[moduleKey] ?? LayoutGrid}
           eyebrow={eyebrow}
-          title={title}
+          userName={userName}
           description={description}
-          badges={
-            data && shownTiles.length
-              ? [{ label: attention ? `${numberFormat.format(attention)} need attention` : "Nothing waiting", variant: attention ? "secondary" : "outline" }]
-              : []
-          }
+          chips={[
+            { key: "day", icon: CalendarDays, label: todayLabel() },
+            ...(data && shownTiles.length
+              ? [{ key: "attention", icon: AlertTriangle, label: attention ? `${NUMBER_FORMAT.format(attention)} need attention` : "Nothing waiting" }]
+              : []),
+          ]}
+          headlines={headlines}
+          quickActions={quickActions}
+          canOpen={canOpen}
+          refreshing={!ready}
           onRefresh={triggerRefresh}
         />
 
         {!ready ? (
-          <HomeSkeleton tiles={tiles.length} />
+          <HomeSkeleton tiles={tiles.filter((tile) => !tile.headline).length} />
         ) : loaded.error ? (
           <LcEmptyState title="Unable to load" description={loaded.error} actionLabel="Retry" onAction={triggerRefresh} icon={<AlertTriangle className="size-5" />} />
         ) : !groups.length ? (
@@ -305,11 +351,11 @@ export function ModuleHome({
           />
         ) : (
           <>
-            {shownTiles.length ? (
+            {glanceTiles.length ? (
               <section className="space-y-2">
                 <SectionTitle title="At a glance" />
                 <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-                  {shownTiles.map((result) => (
+                  {glanceTiles.map((result) => (
                     <TileCard key={result.tile.key} result={result} />
                   ))}
                 </div>

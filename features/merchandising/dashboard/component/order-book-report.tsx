@@ -80,7 +80,7 @@ export function OrderBookReport({ ctx, header, filters, onFiltersChange, onAuthF
 
   return (
     <ReportFrame
-      header={header}
+      header={header()}
       title={`Order Book by ${GROUP_BY_LABELS[groupBy]}`}
       summary={loading ? "Loading..." : `${meta?.total ?? 0} row${meta?.total === 1 ? "" : "s"} · Print prints this page; Export Excel has every row`}
       disabled={loading || rows.length === 0}

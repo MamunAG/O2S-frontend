@@ -131,7 +131,7 @@ export function ShipmentPendingReport({ ctx, header, filters, onFiltersChange, o
 
   return (
     <ReportFrame
-      header={header}
+      header={header()}
       title="Shipment Pending"
       summary={loading ? "Loading..." : `${meta?.total ?? 0} PO + style${meta?.total === 1 ? "" : "s"} · Print prints this page; Export Excel has every row`}
       disabled={loading || rows.length === 0}
