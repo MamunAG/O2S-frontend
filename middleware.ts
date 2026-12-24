@@ -11,7 +11,14 @@ export function middleware(request: NextRequest) {
     return NextResponse.redirect(signInUrl)
   }
 
-  if (pathname === "/" || pathname === "/account" || pathname === "/profile" || pathname === "/reminders" || pathname === "/approvals") {
+  if (
+    pathname === "/" ||
+    pathname === "/account" ||
+    pathname === "/profile" ||
+    pathname === "/reminders" ||
+    pathname === "/approvals" ||
+    pathname.startsWith("/reports/")
+  ) {
     if (!authCookie) {
       const signInUrl = new URL("/sign-in", request.url)
       return NextResponse.redirect(signInUrl)
@@ -27,5 +34,5 @@ export function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/", "/account", "/profile", "/reminders", "/approvals", "/login", "/sign-in"],
+  matcher: ["/", "/account", "/profile", "/reminders", "/approvals", "/reports/:path*", "/login", "/sign-in"],
 }

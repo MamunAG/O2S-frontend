@@ -79,7 +79,7 @@ function runColumns(onView: (run: PayrollRunRecord) => void, onAction?: (run: Pa
       render: (run) => (
         <HrRowActions
           actions={[
-            { label: "View salary details", onSelect: () => onView(run) },
+            { label: "View salary sheet", onSelect: () => onView(run) },
             ...(onAction
               ? payrollActions(run).map((action, index) => ({
                   label: action === "calculate" && run.status !== "DRAFT" ? "Calculate again" : ACTION_LABELS[action],

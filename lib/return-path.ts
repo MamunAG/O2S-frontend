@@ -15,6 +15,9 @@ import { readSelectedOrganizationId } from "@/lib/organization-selection"
 /** Pages every signed-in user has; no menu permission behind them. */
 const OPEN_PAGES = ["/", "/profile", "/account", "/notifications", "/organization-access-request"]
 
+/** Report pages outside a module's menu, each checked as the sidebar page it opens from. */
+const REPORT_PAGE_OWNERS: Array<[prefix: string, owner: string]> = [["/reports/salary-sheet/", "/hr-payroll/payroll-runs"]]
+
 function pathOnly(path: string) {
   return path.split(/[?#]/)[0].replace(/\/+$/, "") || "/"
 }
@@ -58,7 +61,8 @@ export async function resolveReturnPath({
   const target = takeReturnPath()
   // only a path of this site (not "//host/…" or a full URL)
   if (!target.startsWith("/") || target.startsWith("//")) return "/"
-  const path = pathOnly(target)
+  const targetPath = pathOnly(target)
+  const path = REPORT_PAGE_OWNERS.find(([prefix]) => targetPath.startsWith(prefix))?.[1] ?? targetPath
   if (AUTH_PAGES.includes(path)) return "/"
   if (OPEN_PAGES.includes(path)) return target
 

@@ -100,6 +100,8 @@ export type StatutoryRuleRecord = HrBaseRecord & {
 export type PayrollRunRecord = HrBaseRecord & {
   companyId: string
   companyName?: string | null
+  /** The company's address, for the salary sheet's heading. */
+  companyAddress?: string | null
   payGroupId: string
   payGroupName?: string | null
   processingMode: "INDIVIDUAL" | "BULK"

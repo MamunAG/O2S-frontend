@@ -7,7 +7,6 @@ import type { AppComboboxLoadParams } from "@/components/app-combobox"
 import { readSelectedCompanyId } from "@/lib/company-selection"
 
 import { PayrollActionDialog, type PayrollActionValues } from "./component/payroll-action-dialog"
-import { PayrollDetailsDialog } from "./component/payroll-details-dialog"
 import { PayrollEntryForm } from "./component/payroll-entry-form"
 import { ClosedRunsSection, PayrollRunsSection } from "./component/payroll-runs-section"
 import {
@@ -15,14 +14,13 @@ import {
   EMPTY_PAYROLL_FILTERS,
   EMPTY_PAYROLL_VALUES,
   REASON_ACTIONS,
-  day,
   payrollPayload,
   type PayrollAction,
   type PayrollFilters,
   type PayrollFormValues,
 } from "./payroll.types"
-import type { PayrollEmployeeRecord, PayrollRunRecord, PayrollScopeOptions, StatutoryRuleRecord } from "../operations/operations.types"
-import { hrDownload, hrRequest, saveBlob } from "../shared/hr-api"
+import type { PayrollRunRecord, PayrollScopeOptions, StatutoryRuleRecord } from "../operations/operations.types"
+import { hrRequest } from "../shared/hr-api"
 import { loadCompanyOptions, loadPayGroupOptions } from "../shared/hr-options"
 import { HrPageHeader } from "../shared/hr-page-header"
 import type { HrOption, HrPaginatedResponse } from "../shared/hr.types"
@@ -34,7 +32,6 @@ type Page<T> = HrPaginatedResponse<T>
 const EMPTY_PAGE: Page<PayrollRunRecord> = { items: [], meta: { total: 0, page: 1, limit: 10, totalPages: 1, hasNextPage: false, hasPreviousPage: false } }
 const NO_RULE_PACKS: HrOption[] = []
 const CLOSED_PAGE_SIZE = 5
-const DETAIL_PAGE_SIZE = 100
 
 export function PayrollWorkspace({ apiUrl }: { apiUrl: string }) {
   const { organizationId, context, handleError, refreshVersion, triggerRefresh } = useHrWorkspace(apiUrl)
@@ -198,9 +195,9 @@ export function PayrollWorkspace({ apiUrl }: { apiUrl: string }) {
       }
       const failed = action === "calculate" ? (result?.totals?.failed ?? 0) : 0
       const skipped = action === "calculate" ? (result?.snapshotMetadata?.skipped?.length ?? 0) : 0
-      if (failed) toast.error(`${failed} employee(s) could not be calculated. Open the salary details for the reasons, correct them, then calculate again.`)
+      if (failed) toast.error(`${failed} employee(s) could not be calculated. Open the salary sheet for the reasons, correct them, then calculate again.`)
       else toast.success(action === "paid" ? "Paid status saved." : `${ACTION_LABELS[action]}: done.`)
-      if (skipped) toast.warning(`${skipped} employee(s) are left out of this run. The salary details name them and why.`)
+      if (skipped) toast.warning(`${skipped} employee(s) are left out of this run. The salary sheet names them and why.`)
       setTarget(null)
       triggerRefresh()
     } catch (caught) {
@@ -210,68 +207,10 @@ export function PayrollWorkspace({ apiUrl }: { apiUrl: string }) {
     }
   }
 
-  // --- salary details ---
-  const [detailRun, setDetailRun] = useState<PayrollRunRecord | null>(null)
-  const [detailEmployees, setDetailEmployees] = useState<PayrollEmployeeRecord[]>([])
-  const [detailLoading, setDetailLoading] = useState(false)
-  const [detailError, setDetailError] = useState("")
-  const [detailPage, setDetailPage] = useState({ page: 1, total: 0, hasNextPage: false, loading: false })
-  const loadDetailPage = useCallback(
-    (id: string, next: number) =>
-      hrRequest<Page<PayrollEmployeeRecord>>(context(), `/api/v1/hr/payroll-runs/${id}/details`, { query: { page: next, limit: DETAIL_PAGE_SIZE } }),
-    [context],
-  )
-  const showDetails = useCallback(
-    async (run: PayrollRunRecord) => {
-      setDetailRun(run)
-      setDetailEmployees([])
-      setDetailError("")
-      setDetailLoading(true)
-      try {
-        const [fresh, details] = await Promise.all([
-          hrRequest<PayrollRunRecord>(context(), `/api/v1/hr/payroll-runs/${run.id}`),
-          loadDetailPage(run.id, 1),
-        ])
-        setDetailRun(fresh)
-        setDetailEmployees(details.items)
-        setDetailPage({ page: 1, total: details.meta.total, hasNextPage: details.meta.hasNextPage, loading: false })
-      } catch (caught) {
-        setDetailError(handleError(caught, "Unable to load the salary details.", false))
-      } finally {
-        setDetailLoading(false)
-      }
-    },
-    [context, handleError, loadDetailPage],
-  )
-  // R20: the API's .xlsx of the whole sheet, every employee (not only the ones loaded in the dialog).
-  const [exportingSheet, setExportingSheet] = useState(false)
-  async function exportSheet() {
-    if (!detailRun) return
-    setExportingSheet(true)
-    try {
-      const blob = await hrDownload(context(), `/api/v1/hr/payroll-runs/${detailRun.id}/details/export`)
-      saveBlob(blob, `salary-sheet-${day(detailRun.periodStart)}-to-${day(detailRun.periodEnd)}.xlsx`)
-      toast.success("Salary sheet downloaded.")
-    } catch (caught) {
-      handleError(caught, "Unable to export the salary sheet.")
-    } finally {
-      setExportingSheet(false)
-    }
-  }
-
-  async function showMoreEmployees() {
-    if (!detailRun) return
-    const next = detailPage.page + 1
-    setDetailPage((current) => ({ ...current, loading: true }))
-    try {
-      const details = await loadDetailPage(detailRun.id, next)
-      setDetailEmployees((current) => [...current, ...details.items])
-      setDetailPage({ page: next, total: details.meta.total, hasNextPage: details.meta.hasNextPage, loading: false })
-    } catch (caught) {
-      setDetailError(handleError(caught, "Unable to load more employees.", false))
-      setDetailPage((current) => ({ ...current, loading: false }))
-    }
-  }
+  // --- salary sheet: a blank page of its own, in a new tab (app/reports/salary-sheet/[runId]) ---
+  const showSalarySheet = useCallback((run: PayrollRunRecord) => {
+    window.open(`/reports/salary-sheet/${encodeURIComponent(run.id)}`, "_blank", "noopener")
+  }, [])
 
   const lockedOnPage = useMemo(() => runs.items.filter((run) => run.status === "LOCKED").length, [runs])
 
@@ -305,7 +244,7 @@ export function PayrollWorkspace({ apiUrl }: { apiUrl: string }) {
           setLimit(next)
           setPage(1)
         }}
-        onView={showDetails}
+        onView={showSalarySheet}
         onAction={openAction}
       />
       <ClosedRunsSection
@@ -315,7 +254,7 @@ export function PayrollWorkspace({ apiUrl }: { apiUrl: string }) {
         page={closedPage}
         totalPages={Math.max(1, closed.meta.totalPages)}
         onPageChange={setClosedPage}
-        onView={showDetails}
+        onView={showSalarySheet}
       />
       <PayrollEntryForm
         open={dialogOpen}
@@ -344,22 +283,6 @@ export function PayrollWorkspace({ apiUrl }: { apiUrl: string }) {
         }}
         onChange={(name, value) => setActionValues((current) => ({ ...current, [name]: String(value ?? "") }))}
         onSubmit={() => void runAction()}
-      />
-      <PayrollDetailsDialog
-        open={Boolean(detailRun)}
-        run={detailRun}
-        employees={detailEmployees}
-        loading={detailLoading}
-        error={detailError}
-        total={detailPage.total}
-        hasMore={detailPage.hasNextPage}
-        loadingMore={detailPage.loading}
-        exporting={exportingSheet}
-        onShowMore={() => void showMoreEmployees()}
-        onExportExcel={() => void exportSheet()}
-        onOpenChange={(next) => {
-          if (!next) setDetailRun(null)
-        }}
       />
     </HrWorkspaceLayout>
   )
