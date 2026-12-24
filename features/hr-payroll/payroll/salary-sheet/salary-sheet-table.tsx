@@ -5,7 +5,17 @@ import { ChevronRight } from "lucide-react"
 
 import { formatAuditDateTime } from "@/components/app-audit-columns"
 import { AppGridTable, AppGridTh, type AppGridColumn } from "@/components/app-grid-column-resize"
-import { Button } from "@/components/ui/button"
+import {
+  APP_REPORT_GROUP_TH_CLASS,
+  APP_REPORT_NUM_CLASS,
+  APP_REPORT_RULE_CLASS,
+  APP_REPORT_TABLE_CLASS,
+  APP_REPORT_TABLE_WRAPPER_CLASS,
+  APP_REPORT_TD_CLASS,
+  APP_REPORT_TH_CLASS,
+  APP_REPORT_TOTAL_CLASS,
+  APP_REPORT_TOTAL_ROW_CLASS,
+} from "@/components/app-report-document"
 import { cn } from "@/lib/utils"
 
 import type { PayrollEmployeeRecord, PayrollRunRecord } from "../../operations/operations.types"
@@ -43,18 +53,21 @@ function notesOf(record: PayrollEmployeeRecord) {
 }
 
 const SECTION_TITLE_CLASS = "text-[11px] font-semibold tracking-wide text-slate-500 uppercase"
-const TH_CLASS = "border-b border-slate-200/70 bg-slate-50 px-2 py-1.5 text-left align-bottom font-medium dark:border-white/10 dark:bg-slate-900"
-const TD_CLASS = "border-b border-slate-200/70 px-2 py-1 align-top dark:border-white/10"
-const NUM_CLASS = "text-right tabular-nums"
-const GROUP_TH_CLASS =
-  "border-b border-l border-slate-200/70 bg-slate-100/80 px-2 py-1 text-center text-[11px] font-semibold tracking-wide text-slate-600 uppercase dark:border-white/10 dark:bg-slate-800 dark:text-slate-300"
-// The row toggle, SL and Employee stay on the left while the components scroll sideways (R28: the columns before the
-// last pinned one keep their width, so the offsets hold).
-const PIN_TOGGLE = "sticky left-0 z-10"
-const PIN_SL = "sticky left-[28px] z-10"
-const PIN_EMPLOYEE = "sticky left-[72px] z-10 border-r"
+// The shared ruled report table (R36, components/app-report-document.tsx).
+const RULE = APP_REPORT_RULE_CLASS
+const TH_CLASS = APP_REPORT_TH_CLASS
+const TD_CLASS = APP_REPORT_TD_CLASS
+const NUM_CLASS = APP_REPORT_NUM_CLASS
+const GROUP_TH_CLASS = APP_REPORT_GROUP_TH_CLASS
+// The toggle, SL and ID keep their width, so Name can be pinned after them at fixed offsets (R28); in print nothing
+// is pinned and the sheet lays itself out to the page.
+const PIN = "sticky z-10 print:static"
+const PIN_TOGGLE = cn(PIN, "left-0")
+const PIN_SL = cn(PIN, "left-[24px]")
+const PIN_ID = cn(PIN, "left-[60px]")
+const PIN_NAME = cn(PIN, "left-[136px]")
 const ROW_BG = "bg-white dark:bg-slate-950"
-const TOTAL_BG = "bg-slate-100 dark:bg-slate-800"
+const TOTAL_BG = APP_REPORT_TOTAL_CLASS
 
 const TYPE_ORDER = ["EARNING", "DEDUCTION", "EMPLOYER_CONTRIBUTION", "INFORMATIONAL"]
 const GROUP_LABELS: Record<string, string> = {
@@ -231,9 +244,11 @@ export function RunHistory({ run }: { run: PayrollRunRecord }) {
   )
 }
 
+
 /**
- * A run's salary sheet: a row per employee, a column per salary component (grouped Earnings + Gross, Deductions +
- * Total deductions, Net pay, Employer contributions, Information), a Total row; each row's arrow opens its working.
+ * A run's salary sheet: a row per employee (SL, ID, name, designation, department), a column per salary component
+ * (grouped Earnings + Gross, Deductions + Total deductions, Net pay, Employer contributions, Information) and a Total
+ * row. On screen each row's arrow opens its working and Notes shows failures and warnings; neither is printed.
  */
 export function SalarySheetTable({ employees, currency }: { employees: PayrollEmployeeRecord[]; currency: string }) {
   const [openIds, setOpenIds] = useState<string[]>([])
@@ -251,26 +266,28 @@ export function SalarySheetTable({ employees, currency }: { employees: PayrollEm
     const componentTotals = new Map(components.map((column) => [column.id, sum((row) => row.amounts.get(column.id) ?? 0)]))
 
     const gridColumns: AppGridColumn[] = [
-      { id: "toggle", width: 28, resizable: false },
-      { id: "sl", width: 44, resizable: false },
-      { id: "employee", width: 190 },
-      { id: "placement", width: 160 },
+      { id: "toggle", width: 24, resizable: false },
+      { id: "sl", width: 36, resizable: false },
+      { id: "code", width: 76, resizable: false },
+      { id: "name", width: 170 },
+      { id: "designation", width: 130 },
+      { id: "department", width: 130 },
       ...(hasAttendance
         ? [
-            { id: "payableDays", width: 72 },
-            { id: "unpaidLeave", width: 72 },
-            { id: "overtime", width: 72 },
-            { id: "late", width: 72 },
+            { id: "payableDays", width: 52 },
+            { id: "unpaidLeave", width: 52 },
+            { id: "overtime", width: 52 },
+            { id: "late", width: 52 },
           ]
         : []),
-      ...byType("EARNING").map((column) => ({ id: column.id, width: 110 })),
-      { id: "gross", width: 120 },
-      ...byType("DEDUCTION").map((column) => ({ id: column.id, width: 110 })),
-      { id: "deductions", width: 120 },
-      { id: "net", width: 130 },
-      ...(hasEmployer ? [...byType("EMPLOYER_CONTRIBUTION").map((column) => ({ id: column.id, width: 110 })), { id: "employer", width: 120 }] : []),
-      ...byType("INFORMATIONAL").map((column) => ({ id: column.id, width: 110 })),
-      ...(hasNotes ? [{ id: "notes", width: 220 }] : []),
+      ...byType("EARNING").map((column) => ({ id: column.id, width: 92 })),
+      { id: "gross", width: 100 },
+      ...byType("DEDUCTION").map((column) => ({ id: column.id, width: 92 })),
+      { id: "deductions", width: 100 },
+      { id: "net", width: 106 },
+      ...(hasEmployer ? [...byType("EMPLOYER_CONTRIBUTION").map((column) => ({ id: column.id, width: 92 })), { id: "employer", width: 100 }] : []),
+      ...byType("INFORMATIONAL").map((column) => ({ id: column.id, width: 92 })),
+      ...(hasNotes ? [{ id: "notes", width: 200 }] : []),
     ]
 
     return {
@@ -291,44 +308,59 @@ export function SalarySheetTable({ employees, currency }: { employees: PayrollEm
     }
   }, [employees])
 
-  const componentHeader = (column: ComponentColumn, first: boolean) => (
-    <AppGridTh key={column.id} column={column.id} className={cn(TH_CLASS, NUM_CLASS, first && "border-l")} title={`${column.name} (${column.code})`}>
-      <span className="block truncate">{column.name}</span>
-      <span className="block truncate font-mono text-[10px] font-normal text-slate-500">{column.code}</span>
+  const componentHeader = (column: ComponentColumn) => (
+    <AppGridTh key={column.id} column={column.id} className={cn(TH_CLASS, NUM_CLASS)} title={`${column.name} (${column.code})`}>
+      {column.name}
     </AppGridTh>
   )
-  const componentCells = (columns: ComponentColumn[], amounts: Map<string, number>, deduction = false) =>
-    columns.map((column, index) => {
+  const componentCells = (columns: ComponentColumn[], amounts: Map<string, number>) =>
+    columns.map((column) => {
       const value = amounts.get(column.id)
       return (
-        <td key={column.id} className={cn(TD_CLASS, NUM_CLASS, index === 0 && "border-l", deduction && value ? "text-amber-700 dark:text-amber-300" : "")}>
-          {value === undefined ? <span className="text-slate-300 dark:text-slate-600">–</span> : amount(value)}
+        <td key={column.id} className={cn(TD_CLASS, NUM_CLASS)}>
+          {value === undefined ? "-" : amount(value)}
         </td>
       )
     })
   const componentTotalCells = (columns: ComponentColumn[]) =>
-    columns.map((column, index) => (
-      <td key={column.id} className={cn(TD_CLASS, NUM_CLASS, TOTAL_BG, index === 0 && "border-l")}>
+    columns.map((column) => (
+      <td key={column.id} className={cn(TD_CLASS, NUM_CLASS, TOTAL_BG)}>
         {amount(sheet.componentTotals.get(column.id))}
       </td>
     ))
+  const text = (value: string) => (
+    <span className="block truncate" title={value}>
+      {value || "-"}
+    </span>
+  )
 
   return (
-    <div className="max-w-full min-w-0 overflow-x-auto rounded-lg border border-slate-200/70 print:overflow-visible dark:border-white/10">
-      <AppGridTable gridId="payroll-salary-sheet" columns={sheet.gridColumns} className="border-separate border-spacing-0 text-xs">
+    <div className={APP_REPORT_TABLE_WRAPPER_CLASS}>
+      <AppGridTable
+        gridId="payroll-salary-sheet"
+        columns={sheet.gridColumns}
+        // print: the sheet fits the page by its content (smaller type, no saved widths), not the screen's column widths
+        className={APP_REPORT_TABLE_CLASS}
+      >
         <thead>
           <tr>
-            <th rowSpan={2} className={cn(TH_CLASS, PIN_TOGGLE, "z-20 px-0")}>
+            <th rowSpan={2} className={cn(TH_CLASS, PIN_TOGGLE, "z-20 px-0 print:hidden")}>
               <span className="sr-only">Show working</span>
             </th>
             <AppGridTh column="sl" rowSpan={2} className={cn(TH_CLASS, PIN_SL, "z-20", NUM_CLASS)}>
               SL
             </AppGridTh>
-            <AppGridTh column="employee" rowSpan={2} className={cn(TH_CLASS, PIN_EMPLOYEE, "z-20")}>
-              Employee
+            <AppGridTh column="code" rowSpan={2} className={cn(TH_CLASS, PIN_ID, "z-20")}>
+              ID
             </AppGridTh>
-            <AppGridTh column="placement" rowSpan={2} className={TH_CLASS}>
-              Department / Designation
+            <AppGridTh column="name" rowSpan={2} className={cn(TH_CLASS, PIN_NAME, "z-20")}>
+              Employee name
+            </AppGridTh>
+            <AppGridTh column="designation" rowSpan={2} className={TH_CLASS}>
+              Designation
+            </AppGridTh>
+            <AppGridTh column="department" rowSpan={2} className={TH_CLASS}>
+              Department
             </AppGridTh>
             {sheet.hasAttendance ? (
               <th colSpan={4} className={GROUP_TH_CLASS}>
@@ -341,8 +373,8 @@ export function SalarySheetTable({ employees, currency }: { employees: PayrollEm
             <th colSpan={sheet.deductions.length + 1} className={GROUP_TH_CLASS}>
               {GROUP_LABELS.DEDUCTION}
             </th>
-            <AppGridTh column="net" rowSpan={2} className={cn(TH_CLASS, NUM_CLASS, "border-l")}>
-              Net pay
+            <AppGridTh column="net" rowSpan={2} className={cn(TH_CLASS, NUM_CLASS)}>
+              Net payable
             </AppGridTh>
             {sheet.hasEmployer ? (
               <th colSpan={sheet.employer.length + 1} className={GROUP_TH_CLASS}>
@@ -355,7 +387,7 @@ export function SalarySheetTable({ employees, currency }: { employees: PayrollEm
               </th>
             ) : null}
             {sheet.hasNotes ? (
-              <AppGridTh column="notes" rowSpan={2} className={cn(TH_CLASS, "border-l")}>
+              <AppGridTh column="notes" rowSpan={2} className={cn(TH_CLASS, "print:hidden")}>
                 Notes
               </AppGridTh>
             ) : null}
@@ -363,37 +395,37 @@ export function SalarySheetTable({ employees, currency }: { employees: PayrollEm
           <tr>
             {sheet.hasAttendance ? (
               <>
-                <AppGridTh column="payableDays" className={cn(TH_CLASS, NUM_CLASS, "border-l")} title="Payable days">
-                  Payable days
+                <AppGridTh column="payableDays" className={cn(TH_CLASS, NUM_CLASS)} title="Payable days">
+                  Days
                 </AppGridTh>
                 <AppGridTh column="unpaidLeave" className={cn(TH_CLASS, NUM_CLASS)} title="Unpaid leave days">
-                  Unpaid leave
+                  Unpaid lv
                 </AppGridTh>
                 <AppGridTh column="overtime" className={cn(TH_CLASS, NUM_CLASS)} title="Approved overtime hours">
-                  OT hours
+                  OT hrs
                 </AppGridTh>
                 <AppGridTh column="late" className={cn(TH_CLASS, NUM_CLASS)} title="Late minutes">
                   Late min
                 </AppGridTh>
               </>
             ) : null}
-            {sheet.earnings.map((column, index) => componentHeader(column, index === 0))}
-            <AppGridTh column="gross" className={cn(TH_CLASS, NUM_CLASS, !sheet.earnings.length && "border-l", "font-semibold")}>
+            {sheet.earnings.map(componentHeader)}
+            <AppGridTh column="gross" className={cn(TH_CLASS, NUM_CLASS)}>
               Gross
             </AppGridTh>
-            {sheet.deductions.map((column, index) => componentHeader(column, index === 0))}
-            <AppGridTh column="deductions" className={cn(TH_CLASS, NUM_CLASS, !sheet.deductions.length && "border-l", "font-semibold")}>
-              Total deductions
+            {sheet.deductions.map(componentHeader)}
+            <AppGridTh column="deductions" className={cn(TH_CLASS, NUM_CLASS)}>
+              Total
             </AppGridTh>
             {sheet.hasEmployer ? (
               <>
-                {sheet.employer.map((column, index) => componentHeader(column, index === 0))}
-                <AppGridTh column="employer" className={cn(TH_CLASS, NUM_CLASS, !sheet.employer.length && "border-l", "font-semibold")}>
+                {sheet.employer.map(componentHeader)}
+                <AppGridTh column="employer" className={cn(TH_CLASS, NUM_CLASS)}>
                   Total
                 </AppGridTh>
               </>
             ) : null}
-            {sheet.informational.map((column, index) => componentHeader(column, index === 0))}
+            {sheet.informational.map(componentHeader)}
           </tr>
         </thead>
         <tbody>
@@ -402,73 +434,51 @@ export function SalarySheetTable({ employees, currency }: { employees: PayrollEm
             const calculation = calculationOf(record)
             const isOpen = openIds.includes(record.id)
             const name = textOf(employee, "employeeName") || "Employee"
+            const department = [textOf(employee, "departmentName"), textOf(employee, "sectionName")].filter(Boolean).join(" · ")
             return (
               <Fragment key={record.id}>
-                <tr className={cn(record.error && "bg-red-50/60 dark:bg-red-500/5")}>
-                  <td className={cn(TD_CLASS, PIN_TOGGLE, ROW_BG, "px-0 text-center")}>
-                    <Button
+                <tr className={cn("hover:[&>td]:bg-slate-50 dark:hover:[&>td]:bg-white/5", record.error && "[&>td]:text-red-700 dark:[&>td]:text-red-300")}>
+                  <td className={cn(TD_CLASS, PIN_TOGGLE, ROW_BG, "px-0 text-center print:hidden")}>
+                    <button
                       type="button"
-                      variant="ghost"
-                      size="icon"
-                      className="size-6 rounded-md print:invisible"
+                      className="inline-flex size-5 items-center justify-center rounded text-slate-500 hover:bg-slate-200 hover:text-slate-900 dark:hover:bg-white/10 dark:hover:text-white"
                       aria-expanded={isOpen}
                       aria-label={`${isOpen ? "Hide" : "Show"} the working of ${name}`}
                       title={isOpen ? "Hide the working" : "Show the working and formulas"}
                       onClick={() => toggle(record.id)}
                     >
-                      <ChevronRight className={cn("size-3.5 transition-transform", isOpen && "rotate-90")} />
-                    </Button>
+                      <ChevronRight className={cn("size-3 transition-transform", isOpen && "rotate-90")} />
+                    </button>
                   </td>
-                  <td className={cn(TD_CLASS, PIN_SL, ROW_BG, NUM_CLASS, "text-slate-500")}>{index + 1}</td>
-                  <td className={cn(TD_CLASS, PIN_EMPLOYEE, ROW_BG)}>
-                    <p className="truncate font-medium" title={name}>
-                      {name}
-                    </p>
-                    <p className="truncate font-mono text-[10px] text-slate-500">{textOf(employee, "employeeCode") || "-"}</p>
-                  </td>
-                  <td className={TD_CLASS}>
-                    <p className="truncate">{[textOf(employee, "departmentName"), textOf(employee, "sectionName")].filter(Boolean).join(" · ") || "-"}</p>
-                    <p className="truncate text-[11px] text-slate-500">{textOf(employee, "designationName") || "-"}</p>
-                  </td>
+                  <td className={cn(TD_CLASS, PIN_SL, ROW_BG, NUM_CLASS)}>{index + 1}</td>
+                  <td className={cn(TD_CLASS, PIN_ID, ROW_BG, "font-mono")}>{text(textOf(employee, "employeeCode"))}</td>
+                  <td className={cn(TD_CLASS, PIN_NAME, ROW_BG, "font-medium")}>{text(name)}</td>
+                  <td className={TD_CLASS}>{text(textOf(employee, "designationName"))}</td>
+                  <td className={TD_CLASS}>{text(department)}</td>
                   {sheet.hasAttendance ? (
                     <>
-                      <td className={cn(TD_CLASS, NUM_CLASS, "border-l")}>{calculation ? numberOf(calculation.PAYABLE_DAYS) : "–"}</td>
-                      <td className={cn(TD_CLASS, NUM_CLASS)}>{calculation ? numberOf(calculation.UNPAID_LEAVE_DAYS) : "–"}</td>
-                      <td className={cn(TD_CLASS, NUM_CLASS)}>{calculation ? numberOf(calculation.OVERTIME_HOURS).toFixed(2) : "–"}</td>
-                      <td className={cn(TD_CLASS, NUM_CLASS)}>{calculation ? numberOf(calculation.LATE_MINUTES) : "–"}</td>
+                      <td className={cn(TD_CLASS, NUM_CLASS)}>{calculation ? numberOf(calculation.PAYABLE_DAYS) : "-"}</td>
+                      <td className={cn(TD_CLASS, NUM_CLASS)}>{calculation ? numberOf(calculation.UNPAID_LEAVE_DAYS) : "-"}</td>
+                      <td className={cn(TD_CLASS, NUM_CLASS)}>{calculation ? numberOf(calculation.OVERTIME_HOURS).toFixed(2) : "-"}</td>
+                      <td className={cn(TD_CLASS, NUM_CLASS)}>{calculation ? numberOf(calculation.LATE_MINUTES) : "-"}</td>
                     </>
                   ) : null}
                   {componentCells(sheet.earnings, amounts)}
-                  <td className={cn(TD_CLASS, NUM_CLASS, !sheet.earnings.length && "border-l", "bg-slate-50/70 font-semibold dark:bg-white/[0.03]")}>
-                    {amount(record.grossAmount)}
-                  </td>
-                  {componentCells(sheet.deductions, amounts, true)}
-                  <td
-                    className={cn(
-                      TD_CLASS,
-                      NUM_CLASS,
-                      !sheet.deductions.length && "border-l",
-                      "bg-slate-50/70 font-semibold text-amber-700 dark:bg-white/[0.03] dark:text-amber-300",
-                    )}
-                  >
-                    {amount(record.deductionAmount)}
-                  </td>
-                  <td className={cn(TD_CLASS, NUM_CLASS, "border-l bg-emerald-50/60 font-semibold text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300")}>
-                    {amount(record.netAmount)}
-                  </td>
+                  <td className={cn(TD_CLASS, NUM_CLASS, "font-semibold")}>{amount(record.grossAmount)}</td>
+                  {componentCells(sheet.deductions, amounts)}
+                  <td className={cn(TD_CLASS, NUM_CLASS, "font-semibold")}>{amount(record.deductionAmount)}</td>
+                  <td className={cn(TD_CLASS, NUM_CLASS, "font-bold")}>{amount(record.netAmount)}</td>
                   {sheet.hasEmployer ? (
                     <>
                       {componentCells(sheet.employer, amounts)}
-                      <td className={cn(TD_CLASS, NUM_CLASS, !sheet.employer.length && "border-l", "bg-slate-50/70 font-semibold dark:bg-white/[0.03]")}>
-                        {amount(record.employerContributionAmount)}
-                      </td>
+                      <td className={cn(TD_CLASS, NUM_CLASS, "font-semibold")}>{amount(record.employerContributionAmount)}</td>
                     </>
                   ) : null}
                   {componentCells(sheet.informational, amounts)}
                   {sheet.hasNotes ? (
-                    <td className={cn(TD_CLASS, "border-l")}>
+                    <td className={cn(TD_CLASS, "print:hidden")}>
                       {/* One line, cut with "…": the whole note shows on hover (widen the column to read more). */}
-                      <p className="truncate whitespace-nowrap" title={notesOf(record)}>
+                      <p className="truncate" title={notesOf(record)}>
                         {record.error ? <span className="font-medium text-red-700 dark:text-red-300">Calculation failed: {record.error}</span> : null}
                         {record.error && record.warnings?.length ? " · " : null}
                         {record.warnings?.length ? (
@@ -481,9 +491,9 @@ export function SalarySheetTable({ employees, currency }: { employees: PayrollEm
                   ) : null}
                 </tr>
                 {isOpen ? (
-                  <tr>
-                    <td colSpan={sheet.gridColumns.length} className={cn(TD_CLASS, "bg-slate-50/70 px-3 py-2 dark:bg-white/[0.03]")}>
-                      <div className="sticky left-3 w-fit max-w-[min(1100px,calc(100vw-4rem))]">
+                  <tr className="print:hidden">
+                    <td colSpan={sheet.gridColumns.length} className={cn(RULE, "bg-slate-50 px-3 py-2 dark:bg-white/3")}>
+                      <div className="sticky left-3 w-fit max-w-[min(1100px,calc(100vw-4rem))] whitespace-normal">
                         <EmployeeWorking record={record} currency={currency} />
                       </div>
                     </td>
@@ -494,26 +504,24 @@ export function SalarySheetTable({ employees, currency }: { employees: PayrollEm
           })}
         </tbody>
         <tfoot>
-          <tr className="font-semibold">
-            <td className={cn(TD_CLASS, PIN_TOGGLE, TOTAL_BG)} />
-            <td className={cn(TD_CLASS, PIN_SL, TOTAL_BG)} />
-            <td className={cn(TD_CLASS, PIN_EMPLOYEE, TOTAL_BG)}>Total</td>
-            <td colSpan={sheet.hasAttendance ? 5 : 1} className={cn(TD_CLASS, TOTAL_BG)} />
-            {componentTotalCells(sheet.earnings)}
-            <td className={cn(TD_CLASS, NUM_CLASS, TOTAL_BG, !sheet.earnings.length && "border-l")}>{amount(sheet.gross)}</td>
-            {componentTotalCells(sheet.deductions)}
-            <td className={cn(TD_CLASS, NUM_CLASS, TOTAL_BG, "text-amber-700 dark:text-amber-300", !sheet.deductions.length && "border-l")}>
-              {amount(sheet.deductionTotal)}
+          <tr className={APP_REPORT_TOTAL_ROW_CLASS}>
+            <td className={cn(TD_CLASS, PIN_TOGGLE, TOTAL_BG, "print:hidden")} />
+            <td colSpan={sheet.hasAttendance ? 9 : 5} className={cn(TD_CLASS, TOTAL_BG, "text-right uppercase")}>
+              Total ({employees.length} employee{employees.length === 1 ? "" : "s"})
             </td>
-            <td className={cn(TD_CLASS, NUM_CLASS, "border-l bg-emerald-100/70 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-200")}>{amount(sheet.net)}</td>
+            {componentTotalCells(sheet.earnings)}
+            <td className={cn(TD_CLASS, NUM_CLASS, TOTAL_BG)}>{amount(sheet.gross)}</td>
+            {componentTotalCells(sheet.deductions)}
+            <td className={cn(TD_CLASS, NUM_CLASS, TOTAL_BG)}>{amount(sheet.deductionTotal)}</td>
+            <td className={cn(TD_CLASS, NUM_CLASS, TOTAL_BG)}>{amount(sheet.net)}</td>
             {sheet.hasEmployer ? (
               <>
                 {componentTotalCells(sheet.employer)}
-                <td className={cn(TD_CLASS, NUM_CLASS, TOTAL_BG, !sheet.employer.length && "border-l")}>{amount(sheet.employerTotal)}</td>
+                <td className={cn(TD_CLASS, NUM_CLASS, TOTAL_BG)}>{amount(sheet.employerTotal)}</td>
               </>
             ) : null}
             {componentTotalCells(sheet.informational)}
-            {sheet.hasNotes ? <td className={cn(TD_CLASS, TOTAL_BG, "border-l")} /> : null}
+            {sheet.hasNotes ? <td className={cn(TD_CLASS, TOTAL_BG, "print:hidden")} /> : null}
           </tr>
         </tfoot>
       </AppGridTable>
