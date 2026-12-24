@@ -137,7 +137,7 @@ export type OverrideFormRow = { key: string; code: string; amount: string }
 
 export type AssignmentFormValues = {
   employee: AppComboboxOption | null
-  salaryStructureId: string
+  structure: AppComboboxOption | null
   effectiveFrom: string
   effectiveTo: string
   baseAmount: string
@@ -151,7 +151,7 @@ export function newOverrideRow(): OverrideFormRow {
 }
 
 export function emptyAssignmentValues(): AssignmentFormValues {
-  return { employee: null, salaryStructureId: "", effectiveFrom: "", effectiveTo: "", baseAmount: "", currency: "", overrides: [] }
+  return { employee: null, structure: null, effectiveFrom: "", effectiveTo: "", baseAmount: "", currency: "", overrides: [] }
 }
 
 /** assign: a first salary. edit: correct one. revise: a raise — ends the current one the day before the new one starts. */
@@ -174,7 +174,7 @@ export function firstRevisionDay(row: AssignmentRow) {
 export function assignmentValuesOf(row: AssignmentRow, mode: AssignmentMode): AssignmentFormValues {
   return {
     employee: { value: row.employeeId, label: [row.employeeCode, row.employeeName].filter(Boolean).join(" · ") || row.employeeId },
-    salaryStructureId: row.salaryStructureId,
+    structure: { value: row.salaryStructureId, label: `${row.structureCode ?? ""} · v${row.structureVersion}` },
     effectiveFrom: mode === "revise" ? (row.paidUntil ? firstRevisionDay(row) : "") : day(row.effectiveFrom),
     effectiveTo: mode === "revise" ? "" : day(row.effectiveTo),
     baseAmount: String(row.baseAmount),
@@ -185,7 +185,7 @@ export function assignmentValuesOf(row: AssignmentRow, mode: AssignmentMode): As
 
 export function assignmentPayload(values: AssignmentFormValues): Record<string, unknown> | string {
   if (!values.employee) return "Pick the employee."
-  if (!values.salaryStructureId) return "Pick an active salary structure."
+  if (!values.structure) return "Pick an active salary structure."
   if (!values.effectiveFrom) return "Pick the effective from date."
   if (values.effectiveTo && values.effectiveTo < values.effectiveFrom) return "Effective to cannot be before effective from."
   const base = Number(values.baseAmount)
@@ -199,7 +199,7 @@ export function assignmentPayload(values: AssignmentFormValues): Record<string, 
   }
   return {
     employeeId: values.employee.value,
-    salaryStructureId: values.salaryStructureId,
+    salaryStructureId: values.structure.value,
     effectiveFrom: values.effectiveFrom,
     effectiveTo: values.effectiveTo || null,
     baseAmount: base,

@@ -3,6 +3,7 @@
 
 import type { AppComboboxOption } from "@/components/app-combobox"
 import { request, selectOptions, type ApiContext, type LoadParams, type Page } from "@/features/merchandising/gmt-costing/gmt-costing.api"
+import { structureLabel, type StructureRow } from "../salary-structure/salary-structure.types"
 
 export const EMPLOYEE_LIST_PAGE = { href: "/hr-payroll/employee", label: "employee" }
 export const SHIFT_LIST_PAGE = { href: "/hr-payroll/shifts", label: "shift" }
@@ -82,4 +83,14 @@ export async function loadSalaryComponentOptions(ctx: ApiContext, p: LoadParams)
     items: (page?.items ?? []).map((row): SalaryComponentOption => ({ value: row.code, label: row.code, name: row.name, nameBn: row.nameBn ?? "" })),
     hasNextPage: Boolean(page?.meta?.hasNextPage ?? (page?.meta ? page.meta.page < page.meta.totalPages : false)),
   }
+}
+
+export const SALARY_STRUCTURE_LIST_PAGE = { href: "/hr-payroll/salary-structure", label: "salary structure" }
+
+/** The active salary structures (Read on Salary Assignment is enough), searched by code or name. The API sends them all. */
+export async function loadSalaryStructureOptions(ctx: ApiContext, p: LoadParams) {
+  const rows = (await request<StructureRow[]>(ctx, "/hr/salary-assignment/structure-options")) ?? []
+  const term = p.query.trim().toLowerCase()
+  const found = rows.map((row) => ({ value: row.id, label: structureLabel(row) })).filter((item) => item.label.toLowerCase().includes(term))
+  return { items: found.slice((p.page - 1) * p.limit, p.page * p.limit), hasNextPage: found.length > p.page * p.limit }
 }

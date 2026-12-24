@@ -8,23 +8,20 @@ import { APP_FORM_SECTION_BUTTON_CLASS } from "@/components/app-form-section"
 import { AppGridTable, AppGridTh, type AppGridColumn } from "@/components/app-grid-column-resize"
 import { appGridCell } from "@/components/app-grid-keyboard"
 import { AppListPageLink } from "@/components/app-list-page-link"
-import { AppSelect } from "@/components/app-select"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { HR_FIELD_LABEL_CLASS, HrFormDialog } from "../../shared/hr-form-dialog"
-import { EMPLOYEE_LIST_PAGE } from "../../shared/hr-options"
+import { EMPLOYEE_LIST_PAGE, SALARY_STRUCTURE_LIST_PAGE } from "../../shared/hr-options"
 import {
   day,
   firstRevisionDay,
   money,
   newOverrideRow,
   period,
-  structureLabel,
   type AssignmentFormValues,
   type AssignmentMode,
   type AssignmentRow,
   type OverrideFormRow,
-  type StructureRow,
 } from "../../salary-structure/salary-structure.types"
 
 type Loader = (params: AppComboboxLoadParams) => Promise<AppComboboxLoadResult<AppComboboxOption>>
@@ -62,10 +59,10 @@ export function SalaryAssignmentDialog({
   mode,
   current,
   values,
-  structures,
   submitting,
   error,
   loadEmployees,
+  loadStructures,
   onOpenChange,
   onValuesChange,
   onSubmit,
@@ -75,10 +72,10 @@ export function SalaryAssignmentDialog({
   /** The assignment being edited or revised, with `paidUntil`. */
   current: AssignmentRow | null
   values: AssignmentFormValues
-  structures: StructureRow[]
   submitting: boolean
   error: string
   loadEmployees: Loader
+  loadStructures: Loader
   onOpenChange: (open: boolean) => void
   onValuesChange: (values: AssignmentFormValues) => void
   onSubmit: () => void
@@ -86,10 +83,6 @@ export function SalaryAssignmentDialog({
   const set = <K extends keyof AssignmentFormValues>(name: K, value: AssignmentFormValues[K]) => onValuesChange({ ...values, [name]: value })
   const setRow = (key: string, patch: Partial<OverrideFormRow>) =>
     set("overrides", values.overrides.map((row) => (row.key === key ? { ...row, ...patch } : row)))
-  const options = structures.filter((item) => item.isActive).map((item) => ({ value: item.id, label: structureLabel(item) }))
-  // An edit keeps the structure it has, even one no longer active.
-  if (mode === "edit" && current && !options.some((item) => item.value === current.salaryStructureId))
-    options.unshift({ value: current.salaryStructureId, label: `${current.structureCode ?? ""} · v${current.structureVersion}` })
   // Already paid: only the end date changes.
   const paidUntil = mode === "edit" ? day(current?.paidUntil) : ""
   const locked = submitting || Boolean(paidUntil)
@@ -135,15 +128,16 @@ export function SalaryAssignmentDialog({
       <div className="min-w-0 space-y-0.5 sm:col-span-2">
         <div className="flex items-center gap-1">
           <label className={HR_FIELD_LABEL_CLASS}>Salary structure *</label>
-          <AppListPageLink href="/hr-payroll/salary-structure" label="salary structure" />
+          <AppListPageLink href={SALARY_STRUCTURE_LIST_PAGE.href} label={SALARY_STRUCTURE_LIST_PAGE.label} />
         </div>
-        <AppSelect
-          value={values.salaryStructureId}
-          onValueChange={(salaryStructureId) => set("salaryStructureId", salaryStructureId)}
-          options={options}
-          placeholder={options.length ? "Pick an active structure" : "No active structure yet"}
+        <AppCombobox
+          value={values.structure}
+          onValueChange={(structure) => set("structure", structure)}
+          loadItems={loadStructures}
+          placeholder="Pick an active structure"
+          emptyMessage="No active salary structure found."
           disabled={locked}
-          triggerClassName="h-7 w-full"
+          inputClassName="h-7"
         />
       </div>
       <div className="min-w-0 space-y-0.5">

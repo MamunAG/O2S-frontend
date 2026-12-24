@@ -106,6 +106,7 @@ export const MASTER_DATA_CONFIGS = {
     codeIsVariable: true,
     hasSortOrder: true,
     showNameBn: true,
+    translateNameBn: true,
     columns: [],
     fields: [],
   },

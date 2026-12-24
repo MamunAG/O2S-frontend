@@ -1,11 +1,14 @@
 "use client"
 
 import type { ReactNode } from "react"
+import { Loader2 } from "lucide-react"
 
 import { Input } from "@/components/ui/input"
 import { Switch } from "@/components/ui/switch"
+import type { ApiContext } from "@/features/merchandising/gmt-costing/gmt-costing.api"
 import { HR_FIELD_LABEL_CLASS, HrFormDialog } from "./hr-form-dialog"
 import type { HrMasterDataFormProps } from "./hr-master-data-page"
+import { useBanglaName } from "./use-bangla-name"
 
 /** A labelled field (R25: block label right on its input). */
 export function ConfigField({ label, htmlFor, wide, children }: { label: ReactNode; htmlFor?: string; wide?: boolean; children: ReactNode }) {
@@ -41,6 +44,7 @@ export function HrMasterDataDialog({
   codePlaceholder,
   namePlaceholder,
   wide,
+  translateNameBn,
   children,
 }: {
   form: HrMasterDataFormProps
@@ -49,10 +53,13 @@ export function HrMasterDataDialog({
   codePlaceholder?: string
   namePlaceholder?: string
   wide?: boolean
+  /** Fills Name (Bangla) from the name (`useBanglaName`); left out = typed by hand. */
+  translateNameBn?: ApiContext
   children: ReactNode
 }) {
   const { values, mode, submitting, loading, onValuesChange } = form
-  const busy = submitting || loading
+  const bangla = useBanglaName(form, translateNameBn)
+  const busy = submitting || loading || bangla.waiting
   return (
     <HrFormDialog
       open={form.open}
@@ -63,9 +70,9 @@ export function HrMasterDataDialog({
       error={form.error}
       submitLabel={mode === "create" ? "Save" : "Save changes"}
       contentClassName={wide ? "sm:max-w-5xl" : undefined}
-      onOpenChange={form.onOpenChange}
+      onOpenChange={bangla.close}
       onChange={() => undefined}
-      onSubmit={form.onSubmit}
+      onSubmit={bangla.submit}
     >
       <ConfigField label="Code *" htmlFor="config-code">
         <Input
@@ -78,10 +85,20 @@ export function HrMasterDataDialog({
         />
       </ConfigField>
       <ConfigField label="Name *" htmlFor="config-name">
-        <Input id="config-name" value={values.name} maxLength={255} placeholder={namePlaceholder} disabled={busy} onChange={(event) => onValuesChange({ ...values, name: event.target.value })} />
+        <Input id="config-name" value={values.name} maxLength={255} placeholder={namePlaceholder} disabled={busy} onChange={(event) => bangla.changeName(event.target.value)} />
       </ConfigField>
       <ConfigField label="Name (Bangla)" htmlFor="config-name-bn">
-        <Input id="config-name-bn" value={values.nameBn} maxLength={255} disabled={busy} onChange={(event) => onValuesChange({ ...values, nameBn: event.target.value })} />
+        <Input id="config-name-bn" value={values.nameBn} maxLength={255} disabled={busy} onChange={(event) => bangla.changeNameBn(event.target.value)} onBlur={bangla.leaveNameBn} />
+        {translateNameBn ? (
+          <p className="flex items-center gap-1 text-[11px] text-muted-foreground" aria-live="polite">
+            {bangla.status === "pending" ? <Loader2 className="size-3 animate-spin" /> : null}
+            {bangla.status === "pending"
+              ? "বাংলা করা হচ্ছে…"
+              : bangla.status === "failed"
+                ? "বাংলা অনুবাদ পাওয়া যায়নি; নামটি নিজে লিখুন বা মিলিয়ে নিন।"
+                : "Name থেকে নিজে আসে; ভুল হলে ঠিক করে নিন।"}
+          </p>
+        ) : null}
       </ConfigField>
       <div className="flex min-w-0 items-end">
         <div className="w-full">

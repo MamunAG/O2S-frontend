@@ -17,7 +17,7 @@ import { Switch } from "@/components/ui/switch"
 
 import type { PayrollRunRecord, PayrollScopeEmployee, PayrollScopeOptions } from "../../operations/operations.types"
 import { HR_FIELD_LABEL_CLASS, HrFormDialog } from "../../shared/hr-form-dialog"
-import { COMPANY_LIST_PAGE, PAY_GROUP_LIST_PAGE } from "../../shared/hr-options"
+import { COMPANY_LIST_PAGE, EMPLOYEE_LIST_PAGE, PAY_GROUP_LIST_PAGE } from "../../shared/hr-options"
 import type { HrOption } from "../../shared/hr.types"
 import {
   AMOUNT_RUN_TYPES,
@@ -196,6 +196,7 @@ export function PayrollEntryForm({
   const readOnly = Boolean(created)
   const disabled = readOnly || submitting
   const employees = scopeOptions?.employees ?? []
+  const employeeOptions = employees.map((employee) => ({ value: employee.id, label: `${employee.employeeCode} · ${employee.employeeName}` }))
   const scopeReady = Boolean(values.company && values.payGroup)
   const bulk = values.processingMode === "BULK"
   const filtered = bulk && !values.includeAllEligible
@@ -324,14 +325,15 @@ export function PayrollEntryForm({
           </Field>
         </>
       ) : (
-          <Field label="Employee *" wide>
-            <AppSelect
-              value={values.employeeId}
-              onValueChange={(value) => onChange("employeeId", value)}
-              options={employees.map((employee) => ({ value: employee.id, label: `${employee.employeeCode} · ${employee.employeeName}` }))}
+          <Field label="Employee *" wide link={<AppListPageLink href={EMPLOYEE_LIST_PAGE.href} label={EMPLOYEE_LIST_PAGE.label} />}>
+            <AppCombobox
+              items={employeeOptions}
+              value={employeeOptions.find((item) => item.value === values.employeeId) ?? null}
+              onValueChange={(employee) => onChange("employeeId", employee?.value ?? "")}
               placeholder={scopeLoading ? "Loading employees…" : scopeReady ? "Select employee" : "Select a company and pay group first"}
+              emptyMessage="No employee of this company and pay group found."
               disabled={scopeDisabled}
-              triggerClassName="h-7 w-full"
+              inputClassName="h-7 text-xs"
             />
           </Field>
       )}

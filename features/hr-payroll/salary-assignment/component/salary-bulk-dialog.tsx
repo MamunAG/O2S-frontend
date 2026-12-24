@@ -3,11 +3,11 @@
 import { useState } from "react"
 import { toast } from "sonner"
 
+import { AppCombobox, type AppComboboxLoadParams, type AppComboboxLoadResult, type AppComboboxOption } from "@/components/app-combobox"
 import { AppDatePicker } from "@/components/app-date-picker"
 import { APP_FORM_SECTION_BUTTON_CLASS } from "@/components/app-form-section"
 import { appGridCell } from "@/components/app-grid-keyboard"
 import { AppListPageLink } from "@/components/app-list-page-link"
-import { AppSelect } from "@/components/app-select"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Switch } from "@/components/ui/switch"
@@ -23,8 +23,9 @@ import {
 } from "../../shared/hr-bulk-employees"
 import { hrRequest, type HrRequestContext } from "../../shared/hr-api"
 import { HR_FIELD_LABEL_CLASS, HrFormDialog } from "../../shared/hr-form-dialog"
+import { SALARY_STRUCTURE_LIST_PAGE } from "../../shared/hr-options"
 import { useHrLoad } from "../../shared/use-hr-load"
-import { addDays, money, period, structureLabel, type StructureRow } from "../../salary-structure/salary-structure.types"
+import { addDays, money, period } from "../../salary-structure/salary-structure.types"
 
 const BASE = "/api/v1/hr/salary-assignment/bulk"
 const GRID = "hr-salary-bulk"
@@ -50,7 +51,7 @@ const NO_EMPLOYEES: HrBulkList<BulkRow> = { total: 0, limit: 0, employees: [] }
 export function SalaryBulkDialog({
   apiUrl,
   organizationId,
-  structures,
+  loadStructures,
   context,
   handleError,
   onClose,
@@ -58,13 +59,14 @@ export function SalaryBulkDialog({
 }: {
   apiUrl: string
   organizationId: string
-  structures: StructureRow[]
+  loadStructures: (params: AppComboboxLoadParams) => Promise<AppComboboxLoadResult<AppComboboxOption>>
   context: () => HrRequestContext
   handleError: (error: unknown, fallback: string, showToast?: boolean) => string
   onClose: () => void
   onSaved: () => void
 }) {
-  const [salaryStructureId, setSalaryStructureId] = useState("")
+  const [structure, setStructure] = useState<AppComboboxOption | null>(null)
+  const salaryStructureId = structure?.value ?? ""
   const [effectiveFrom, setEffectiveFrom] = useState("")
   const [effectiveTo, setEffectiveTo] = useState("")
   const [currency, setCurrency] = useState("")
@@ -92,7 +94,6 @@ export function SalaryBulkDialog({
   )
   const ticks = useBulkTicks(list.employees, (row) => !row.currentAssignmentId)
   const amountOf = (row: BulkRow) => amounts[row.employeeId] ?? (row.currentBaseAmount != null ? String(row.currentBaseAmount) : "")
-  const options = structures.filter((item) => item.isActive).map((item) => ({ value: item.id, label: structureLabel(item) }))
   const hasOverrides = list.employees.some((row) => Object.keys(row.currentOverrides ?? {}).length > 0)
 
   function fillTicked() {
@@ -160,15 +161,16 @@ export function SalaryBulkDialog({
         <div className="min-w-0 space-y-0.5 sm:col-span-2">
           <div className="flex items-center gap-1">
             <label className={HR_FIELD_LABEL_CLASS}>Salary structure *</label>
-            <AppListPageLink href="/hr-payroll/salary-structure" label="salary structure" />
+            <AppListPageLink href={SALARY_STRUCTURE_LIST_PAGE.href} label={SALARY_STRUCTURE_LIST_PAGE.label} />
           </div>
-          <AppSelect
-            value={salaryStructureId}
-            onValueChange={setSalaryStructureId}
-            options={options}
-            placeholder={options.length ? "Pick an active structure" : "No active structure yet"}
+          <AppCombobox
+            value={structure}
+            onValueChange={setStructure}
+            loadItems={loadStructures}
+            placeholder="Pick an active structure"
+            emptyMessage="No active salary structure found."
             disabled={submitting}
-            triggerClassName="h-7 w-full"
+            inputClassName="h-7"
           />
         </div>
         <div className="min-w-0 space-y-0.5">
