@@ -797,6 +797,10 @@ export function EmployeeWorkspace({ apiUrl }: { apiUrl: string }) {
         toast.success("Employee updated successfully.")
         if (isCurrent()) void loadEditor(editingId)
       }
+      // Saved all the same, but no payroll finds an employee without a pay group.
+      if (!values.payGroupId.trim()) {
+        toast.warning("Pay group is not assigned. Pick it in the Official tab, or payroll will leave this employee out.")
+      }
 
       triggerRefresh()
     } catch (caught) {
