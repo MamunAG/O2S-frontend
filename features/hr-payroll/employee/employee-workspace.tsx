@@ -349,6 +349,7 @@ export function EmployeeWorkspace({ apiUrl }: { apiUrl: string }) {
   const access = loadedAccess?.rules ?? null
   // The form's HR master data choices, read with the access of the same organization.
   const [loadedSetup, setLoadedSetup] = useState<{ key: string; options: EmployeeSetupOptions } | null>(null)
+  const [setupVersion, setSetupVersion] = useState(0)
   const setupOptions = loadedSetup?.key === accessKey ? loadedSetup.options : EMPTY_SETUP_OPTIONS
 
   const requestKey = JSON.stringify([
@@ -451,6 +452,16 @@ export function EmployeeWorkspace({ apiUrl }: { apiUrl: string }) {
   const canLoad = loadedAccess?.key === accessKey && loadedAccess.rules.canView
   const canSeeDeleted = Boolean(access?.canView)
 
+  // Back from a list page opened by a link in the form: load its lists again, so what was added there can be picked.
+  useEffect(() => {
+    if (!editorOpen) return
+    const reload = () => {
+      if (document.visibilityState === "visible") setSetupVersion((current) => current + 1)
+    }
+    document.addEventListener("visibilitychange", reload)
+    return () => document.removeEventListener("visibilitychange", reload)
+  }, [editorOpen])
+
   // The form's employment types, grades, pay groups and work locations (active HR master data).
   useEffect(() => {
     if (!canLoad) return
@@ -491,7 +502,7 @@ export function EmployeeWorkspace({ apiUrl }: { apiUrl: string }) {
     return () => {
       cancelled = true
     }
-  }, [accessKey, apiUrl, canLoad, handleAuthFailure, organizationId, readToken])
+  }, [accessKey, apiUrl, canLoad, handleAuthFailure, organizationId, readToken, setupVersion])
 
   // Loads the active and the deleted page together; a newer request cancels the older one's result.
   useEffect(() => {
