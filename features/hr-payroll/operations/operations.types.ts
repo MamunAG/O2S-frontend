@@ -191,6 +191,8 @@ export type PayrollLineRecord = {
   amount: number | string
   formula: string
   calculationTrace?: Record<string, unknown>
+  /** The component's Sorting number in Salary Component Setup: the salary details order their columns by it. */
+  sortOrder?: number
 }
 
 export type PayrollEmployeeRecord = {

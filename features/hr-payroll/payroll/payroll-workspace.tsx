@@ -15,13 +15,14 @@ import {
   EMPTY_PAYROLL_FILTERS,
   EMPTY_PAYROLL_VALUES,
   REASON_ACTIONS,
+  day,
   payrollPayload,
   type PayrollAction,
   type PayrollFilters,
   type PayrollFormValues,
 } from "./payroll.types"
 import type { PayrollEmployeeRecord, PayrollRunRecord, PayrollScopeOptions, StatutoryRuleRecord } from "../operations/operations.types"
-import { hrRequest } from "../shared/hr-api"
+import { hrDownload, hrRequest, saveBlob } from "../shared/hr-api"
 import { loadCompanyOptions, loadPayGroupOptions } from "../shared/hr-options"
 import { HrPageHeader } from "../shared/hr-page-header"
 import type { HrOption, HrPaginatedResponse } from "../shared/hr.types"
@@ -242,6 +243,22 @@ export function PayrollWorkspace({ apiUrl }: { apiUrl: string }) {
     },
     [context, handleError, loadDetailPage],
   )
+  // R20: the API's .xlsx of the whole sheet, every employee (not only the ones loaded in the dialog).
+  const [exportingSheet, setExportingSheet] = useState(false)
+  async function exportSheet() {
+    if (!detailRun) return
+    setExportingSheet(true)
+    try {
+      const blob = await hrDownload(context(), `/api/v1/hr/payroll-runs/${detailRun.id}/details/export`)
+      saveBlob(blob, `salary-sheet-${day(detailRun.periodStart)}-to-${day(detailRun.periodEnd)}.xlsx`)
+      toast.success("Salary sheet downloaded.")
+    } catch (caught) {
+      handleError(caught, "Unable to export the salary sheet.")
+    } finally {
+      setExportingSheet(false)
+    }
+  }
+
   async function showMoreEmployees() {
     if (!detailRun) return
     const next = detailPage.page + 1
@@ -337,7 +354,9 @@ export function PayrollWorkspace({ apiUrl }: { apiUrl: string }) {
         total={detailPage.total}
         hasMore={detailPage.hasNextPage}
         loadingMore={detailPage.loading}
+        exporting={exportingSheet}
         onShowMore={() => void showMoreEmployees()}
+        onExportExcel={() => void exportSheet()}
         onOpenChange={(next) => {
           if (!next) setDetailRun(null)
         }}

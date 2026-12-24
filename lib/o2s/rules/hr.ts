@@ -127,8 +127,13 @@ export const hrRules: O2sRule[] = [
     handle: async (m) => ({ data: { id: m[1], status: "COMPLETED", progress: 100, result: null, error: null } }),
   },
 
-  // --- reports, payslips and imports: files pass through ---
-  { methods: ["GET"], match: /^\/api\/v1\/hr\/(reports\/[^/]+|payslips\/.+|imports\/templates\/.+)$/, to: (m, ctx) => organizationPath(ctx, `/hr/${m[1]}`), file: true },
+  // --- reports, payslips, imports and a run's salary sheet: files pass through ---
+  {
+    methods: ["GET"],
+    match: /^\/api\/v1\/hr\/(reports\/[^/]+|payslips\/.+|imports\/templates\/.+|payroll-runs\/[^/]+\/details\/export)$/,
+    to: (m, ctx) => organizationPath(ctx, `/hr/${m[1]}`),
+    file: true,
+  },
 
   // --- everything else under /hr: the same route in the organization ---
   { match: /^\/api\/v1\/hr\/(.+)$/, to: (m, ctx) => organizationPath(ctx, `/hr/${m[1]}`) },
