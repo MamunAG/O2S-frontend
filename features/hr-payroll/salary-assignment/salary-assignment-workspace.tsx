@@ -20,7 +20,7 @@ import {
 } from "../salary-structure/salary-structure.types"
 import { hrRequest } from "../shared/hr-api"
 import { HrConfirmDialog } from "../shared/hr-confirm-dialog"
-import { loadEmployeeOptions } from "../shared/hr-options"
+import { loadEmployeeOptions, loadSalaryStructureOptions } from "../shared/hr-options"
 import { HrPageHeader } from "../shared/hr-page-header"
 import { HrWorkspaceLayout } from "../shared/hr-workspace-layout"
 import { useHrLoad } from "../shared/use-hr-load"
@@ -49,7 +49,7 @@ export function SalaryAssignmentWorkspace({ apiUrl }: { apiUrl: string }) {
     NO_ASSIGNMENTS,
     (caught) => handleError(caught, "Unable to load the salary assignments."),
   )
-  // The dialog's picker: the active structures (Read on this menu is enough).
+  // The header's count of active structures; the dialogs' picker loads its own (`loadStructures`).
   const structureKey = organizationId ? JSON.stringify([organizationId, refreshVersion]) : null
   const { data: structures } = useHrLoad<StructureRow[]>(
     structureKey,
@@ -60,6 +60,11 @@ export function SalaryAssignmentWorkspace({ apiUrl }: { apiUrl: string }) {
 
   const loadEmployees = useCallback(
     (params: AppComboboxLoadParams) => loadEmployeeOptions({ apiUrl, organizationId }, params),
+    [apiUrl, organizationId],
+  )
+
+  const loadStructures = useCallback(
+    (params: AppComboboxLoadParams) => loadSalaryStructureOptions({ apiUrl, organizationId }, params),
     [apiUrl, organizationId],
   )
 
@@ -181,10 +186,10 @@ export function SalaryAssignmentWorkspace({ apiUrl }: { apiUrl: string }) {
         mode={mode}
         current={current}
         values={values}
-        structures={structures}
         submitting={submitting}
         error={error}
         loadEmployees={loadEmployees}
+        loadStructures={loadStructures}
         onOpenChange={setOpen}
         onValuesChange={setValues}
         onSubmit={submit}
@@ -193,7 +198,7 @@ export function SalaryAssignmentWorkspace({ apiUrl }: { apiUrl: string }) {
         <SalaryBulkDialog
           apiUrl={apiUrl}
           organizationId={organizationId}
-          structures={structures}
+          loadStructures={loadStructures}
           context={context}
           handleError={handleError}
           onClose={() => setBulkOpen(false)}
