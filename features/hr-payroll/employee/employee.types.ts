@@ -101,6 +101,8 @@ export type EmployeeRecord = {
   employmentTypeId?: string | null
   gradeId?: string | null
   payGroupId?: string | null
+  /** Display only. */
+  payGroup?: { id: string; name?: string | null } | null
   workLocationId?: string | null
   supervisorId?: string | null
   /** Display only. */
@@ -259,15 +261,14 @@ export type EmployeeUploadState =
   | { phase: "verified"; file: File; verified: EmployeeUploadVerified; forbidden?: boolean }
   | { phase: "saving"; file: File; verified: EmployeeUploadVerified }
 
-/** The form's HR master data choices (employment type, grade, pay group, work location). */
+/** The form's HR master data choices (employment type, grade, work location). */
 export type EmployeeSetupOptions = {
   employmentTypes: Array<{ value: string; label: string }>
   grades: Array<{ value: string; label: string }>
-  payGroups: Array<{ value: string; label: string }>
   workLocations: Array<{ value: string; label: string }>
 }
 
-export const EMPTY_SETUP_OPTIONS: EmployeeSetupOptions = { employmentTypes: [], grades: [], payGroups: [], workLocations: [] }
+export const EMPTY_SETUP_OPTIONS: EmployeeSetupOptions = { employmentTypes: [], grades: [], workLocations: [] }
 
 export const EMPTY_FILTERS: EmployeeFilterValues = {
   employeeCode: "",

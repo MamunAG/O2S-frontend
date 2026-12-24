@@ -64,6 +64,10 @@ type EmployeeFormDialogProps = {
   supervisor: AppComboboxOption | null
   onSupervisorChange: (supervisor: AppComboboxOption | null) => void
   loadSupervisorOptions: (params: AppComboboxLoadParams) => Promise<AppComboboxLoadResult<AppComboboxOption>>
+  /** The pay group: an active one (today's). */
+  payGroup: AppComboboxOption | null
+  onPayGroupChange: (payGroup: AppComboboxOption | null) => void
+  loadPayGroupOptions: (params: AppComboboxLoadParams) => Promise<AppComboboxLoadResult<AppComboboxOption>>
   imagePreviewUrl: string
   imageUploading: boolean
   onOpenChange: (open: boolean) => void
@@ -116,6 +120,9 @@ export function EmployeeFormDialog({
   supervisor,
   onSupervisorChange,
   loadSupervisorOptions,
+  payGroup,
+  onPayGroupChange,
+  loadPayGroupOptions,
   imagePreviewUrl,
   imageUploading,
   onOpenChange,
@@ -507,6 +514,9 @@ export function EmployeeFormDialog({
                 supervisor={supervisor}
                 onSupervisorChange={onSupervisorChange}
                 loadSupervisorOptions={loadSupervisorOptions}
+                payGroup={payGroup}
+                onPayGroupChange={onPayGroupChange}
+                loadPayGroupOptions={loadPayGroupOptions}
                 disabled={loading || submitting}
                 onChange={onValuesChange}
               />

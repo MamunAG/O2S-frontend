@@ -22,7 +22,7 @@ import {
 } from "./payroll.types"
 import type { PayrollEmployeeRecord, PayrollRunRecord, PayrollScopeOptions, StatutoryRuleRecord } from "../operations/operations.types"
 import { hrRequest } from "../shared/hr-api"
-import { loadCompanyOptions } from "../shared/hr-options"
+import { loadCompanyOptions, loadPayGroupOptions } from "../shared/hr-options"
 import { HrPageHeader } from "../shared/hr-page-header"
 import type { HrOption, HrPaginatedResponse } from "../shared/hr.types"
 import { HrWorkspaceLayout } from "../shared/hr-workspace-layout"
@@ -30,9 +30,8 @@ import { useHrLoad } from "../shared/use-hr-load"
 import { useHrWorkspace } from "../shared/use-hr-workspace"
 
 type Page<T> = HrPaginatedResponse<T>
-type Lookups = { payGroups: HrOption[]; rulePacks: HrOption[] }
 const EMPTY_PAGE: Page<PayrollRunRecord> = { items: [], meta: { total: 0, page: 1, limit: 10, totalPages: 1, hasNextPage: false, hasPreviousPage: false } }
-const EMPTY_LOOKUPS: Lookups = { payGroups: [], rulePacks: [] }
+const NO_RULE_PACKS: HrOption[] = []
 const CLOSED_PAGE_SIZE = 5
 const DETAIL_PAGE_SIZE = 100
 
@@ -61,28 +60,23 @@ export function PayrollWorkspace({ apiUrl }: { apiUrl: string }) {
     (caught) => handleError(caught, "Unable to load the reversed and cancelled payroll runs."),
   )
 
-  // --- lookups for the create dialog: active pay groups and approved statutory rule packs ---
-  const { data: lookups } = useHrLoad<Lookups>(
-    organizationId ? JSON.stringify(["lookups", organizationId, refreshVersion]) : null,
-    async () => {
-      const [payGroups, rulePacks] = await Promise.all([
-        hrRequest<{ items: Array<{ id: string; code?: string; name?: string }> }>(context(), "/api/v1/hr/master-data/pay-groups", {
-          query: { page: 1, limit: 100, isActive: "true" },
-        }),
-        hrRequest<StatutoryRuleRecord[]>(context(), "/api/v1/hr/statutory-rules"),
-      ])
-      return {
-        payGroups: (payGroups.items ?? []).map((item) => ({ value: item.id, label: [item.code, item.name].filter(Boolean).join(" · ") })),
-        rulePacks: rulePacks
-          .filter((item) => item.reviewStatus === "APPROVED")
-          .map((item) => ({ value: item.id, label: `${item.code} · ${item.name} v${item.version}` })),
-      }
-    },
-    EMPTY_LOOKUPS,
-    (caught) => handleError(caught, "Unable to load pay groups and rule packs."),
+  // --- lookups for the create dialog: approved statutory rule packs, companies and active pay groups ---
+  const { data: rulePacks } = useHrLoad<HrOption[]>(
+    organizationId ? JSON.stringify(["rule-packs", organizationId, refreshVersion]) : null,
+    async () =>
+      (await hrRequest<StatutoryRuleRecord[]>(context(), "/api/v1/hr/statutory-rules"))
+        .filter((item) => item.reviewStatus === "APPROVED")
+        .map((item) => ({ value: item.id, label: `${item.code} · ${item.name} v${item.version}` })),
+    NO_RULE_PACKS,
+    (caught) => handleError(caught, "Unable to load the rule packs."),
   )
   const loadCompanies = useCallback(
     (params: AppComboboxLoadParams) => loadCompanyOptions({ apiUrl, organizationId }, params),
+    [apiUrl, organizationId],
+  )
+
+  const loadPayGroups = useCallback(
+    (params: AppComboboxLoadParams) => loadPayGroupOptions({ apiUrl, organizationId }, params),
     [apiUrl, organizationId],
   )
 
@@ -117,7 +111,7 @@ export function PayrollWorkspace({ apiUrl }: { apiUrl: string }) {
   // settlement pays only them, and a bonus may go to anyone.
   const scopeQuery = {
     companyId: values.company?.value ?? "",
-    payGroupId: values.payGroupId,
+    payGroupId: values.payGroup?.value ?? "",
     runType: values.runType,
     periodStart: values.periodStart && values.periodEnd ? values.periodStart : undefined,
     periodEnd: values.periodStart && values.periodEnd ? values.periodEnd : undefined,
@@ -137,7 +131,7 @@ export function PayrollWorkspace({ apiUrl }: { apiUrl: string }) {
     setValues((current) => {
       const next = { ...current, [name]: value }
       // a different company, pay group or mode: the scope picked from the old one no longer applies
-      if (name === "company" || name === "payGroupId" || name === "processingMode")
+      if (name === "company" || name === "payGroup" || name === "processingMode")
         Object.assign(next, { employeeId: "", departmentId: "", designationId: "", sectionName: "" })
       if (name === "processingMode") next.includeAllEligible = value === "BULK"
       if (name === "includeAllEligible" && value === true) Object.assign(next, { departmentId: "", designationId: "", sectionName: "" })
@@ -311,13 +305,13 @@ export function PayrollWorkspace({ apiUrl }: { apiUrl: string }) {
         values={values}
         created={created}
         companyLocked={companyLocked}
-        payGroups={lookups.payGroups}
-        rulePacks={lookups.rulePacks}
+        rulePacks={rulePacks}
         scopeOptions={scopeKey ? scopeOptions : null}
         scopeLoading={Boolean(scopeKey) && scopeLoading}
         submitting={submitting}
         error={error}
         loadCompanies={loadCompanies}
+        loadPayGroups={loadPayGroups}
         onOpenChange={setDialogOpen}
         onChange={changeValue}
         onSubmit={() => void submit()}
