@@ -4,7 +4,9 @@ import { useState } from "react"
 import { Plus, Trash2 } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
+import { AppCombobox, type AppComboboxLoadParams, type AppComboboxLoadResult, type AppComboboxOption } from "@/components/app-combobox"
 import { AppDatePicker } from "@/components/app-date-picker"
+import { AppListPageLink } from "@/components/app-list-page-link"
 import { AppSelect } from "@/components/app-select"
 import { Input } from "@/components/ui/input"
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area"
@@ -22,6 +24,9 @@ type Props = {
     payGroups: Array<{ value: string; label: string }>
     workLocations: Array<{ value: string; label: string }>
   }
+  supervisor: AppComboboxOption | null
+  onSupervisorChange: (supervisor: AppComboboxOption | null) => void
+  loadSupervisorOptions: (params: AppComboboxLoadParams) => Promise<AppComboboxLoadResult<AppComboboxOption>>
   disabled: boolean
   onChange: (value: EmployeeFormValues) => void
 }
@@ -288,7 +293,15 @@ function CollectionEditor({
   )
 }
 
-export function EmployeeExtendedProfileSections({ value, setupOptions, disabled, onChange }: Props) {
+export function EmployeeExtendedProfileSections({
+  value,
+  setupOptions,
+  supervisor,
+  onSupervisorChange,
+  loadSupervisorOptions,
+  disabled,
+  onChange,
+}: Props) {
   const [activeTab, setActiveTab] = useState<(typeof TABS)[number][0]>("personal")
   const profile: EmployeeProfileData = value.profile ?? {}
 
@@ -379,11 +392,6 @@ export function EmployeeExtendedProfileSections({ value, setupOptions, disabled,
     { key: "bankBranchName", label: "Bank branch" },
   ]
   const coreOfficialFields: Array<{ key: keyof EmployeeFormValues; label: string; type?: string }> = [
-    { key: "employmentTypeId", label: "Employment type ID" },
-    { key: "gradeId", label: "Grade ID" },
-    { key: "payGroupId", label: "Pay group ID" },
-    { key: "workLocationId", label: "Work location ID" },
-    { key: "supervisorId", label: "Supervisor employee ID" },
     { key: "confirmationDate", label: "Confirmation date", type: "date" },
     { key: "probationEndDate", label: "Probation end date", type: "date" },
     { key: "contractEndDate", label: "Contract end date", type: "date" },
@@ -397,7 +405,7 @@ export function EmployeeExtendedProfileSections({ value, setupOptions, disabled,
       <div className="min-w-0">
         <h3 className="font-semibold">Extended employee profile</h3>
         <p className="max-w-full break-words text-xs text-muted-foreground">
-          Personal, official, rule, qualification, nominee, and family information.
+          ব্যক্তিগত, অফিসিয়াল, নিয়ম, যোগ্যতা, নমিনি আর পরিবারের তথ্য।
         </p>
       </div>
       {/* shadcn ScrollArea: a slim themed horizontal bar (shown while the tabs overflow) instead of the browser's. */}
@@ -449,7 +457,25 @@ export function EmployeeExtendedProfileSections({ value, setupOptions, disabled,
               <AppSelect value={String(value[key] ?? "")} onValueChange={(next) => onChange({ ...value, [key]: next })} options={options} placeholder={`Select ${label.toLowerCase()}`} disabled={disabled} triggerClassName="h-10 rounded-xl px-3 text-sm" />
             </label>
           ))}
-          {coreOfficialFields.filter((field) => !["employmentTypeId", "gradeId", "payGroupId", "workLocationId"].includes(String(field.key))).map((field) => <FormField key={String(field.key)} field={{ key: String(field.key), label: field.label, type: field.type as Field["type"] }} value={value[field.key]} disabled={disabled} onChange={(next) => onChange({ ...value, [field.key]: String(next) })} />)}
+          <div className="min-w-0 space-y-0.5">
+            <div className="flex items-center gap-1">
+              <label htmlFor="employee-supervisor" className="block text-sm font-medium">Supervisor</label>
+              <AppListPageLink href="/hr-payroll/employee" label="employee" />
+            </div>
+            <AppCombobox
+              value={supervisor}
+              onValueChange={(next) => {
+                onSupervisorChange(next)
+                onChange({ ...value, supervisorId: next?.value ?? "" })
+              }}
+              loadItems={loadSupervisorOptions}
+              placeholder="Pick supervisor"
+              showClear={Boolean(value.supervisorId)}
+              disabled={disabled}
+              inputProps={{ id: "employee-supervisor" }}
+            />
+          </div>
+          {coreOfficialFields.map((field) => <FormField key={String(field.key)} field={{ key: String(field.key), label: field.label, type: field.type as Field["type"] }} value={value[field.key]} disabled={disabled} onChange={(next) => onChange({ ...value, [field.key]: String(next) })} />)}
           {officialFields.map((field) => <FormField key={field.key} field={field} value={profile.official?.[field.key]} disabled={disabled} onChange={(next) => updateSection("official", field.key, next)} />)}
         </div>
       ) : null}

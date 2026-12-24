@@ -159,8 +159,8 @@ export function SalaryAssignmentDialog({
         <Input id="assignment-base" type="number" inputMode="decimal" min={0} step="0.01" value={values.baseAmount} disabled={locked} onChange={(event) => set("baseAmount", event.target.value)} />
       </div>
       <div className="min-w-0 space-y-0.5">
-        <label htmlFor="assignment-currency" className={HR_FIELD_LABEL_CLASS}>Currency *</label>
-        <Input id="assignment-currency" value={values.currency} placeholder="BDT" maxLength={3} disabled={locked} onChange={(event) => set("currency", event.target.value)} />
+        <label htmlFor="assignment-currency" className={HR_FIELD_LABEL_CLASS}>Currency</label>
+        <Input id="assignment-currency" value={values.currency} placeholder="From HR settings" maxLength={3} disabled={locked} onChange={(event) => set("currency", event.target.value)} />
       </div>
       <div className="min-w-0 space-y-1 sm:col-span-2">
         <div className="flex flex-wrap items-center justify-between gap-2">

@@ -142,7 +142,7 @@ export function newOverrideRow(): OverrideFormRow {
 }
 
 export function emptyAssignmentValues(): AssignmentFormValues {
-  return { employee: null, salaryStructureId: "", effectiveFrom: "", effectiveTo: "", baseAmount: "", currency: "BDT", overrides: [] }
+  return { employee: null, salaryStructureId: "", effectiveFrom: "", effectiveTo: "", baseAmount: "", currency: "", overrides: [] }
 }
 
 /** assign: a first salary. edit: correct one. revise: a raise — ends the current one the day before the new one starts. */
@@ -194,7 +194,8 @@ export function assignmentPayload(values: AssignmentFormValues): Record<string, 
     effectiveFrom: values.effectiveFrom,
     effectiveTo: values.effectiveTo || null,
     baseAmount: base,
-    currency: values.currency.trim().toUpperCase() || "BDT",
+    // empty: the API takes the HR settings' currency
+    currency: values.currency.trim().toUpperCase() || null,
     componentOverrides,
   }
 }

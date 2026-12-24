@@ -224,6 +224,11 @@ export const MODULE_NAVIGATION: ModuleNavigationItem[] = [
                 href: "/hr-payroll/core/separation-reason",
                 permissionMenuName: "Separation Reason Setup",
               },
+              {
+                label: "HR Settings",
+                href: "/hr-payroll/core/hr-settings",
+                permissionMenuName: "HR Settings",
+              },
             ],
           },
           {

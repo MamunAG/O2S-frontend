@@ -45,8 +45,10 @@ import { readSelectedOrganizationId, SELECTED_ORGANIZATION_CHANGED_EVENT } from 
 import { ActiveEmployeesSection, EmptyState } from "./component/active-employees-section"
 import { DeletedEmployeesSection, type DeletedEmployeeActionMode } from "./component/deleted-employees-section"
 import { EmployeeFormDialog } from "./component/employee-form-dialog"
+import { EmployeeLifecycleDialog } from "./component/employee-lifecycle-dialog"
 import { EmployeeUploadDialog } from "./component/employee-upload-dialog"
 import { HR_CANCEL_BUTTON_CLASS, HR_DIALOG_BUTTONS_CLASS, HR_SAVE_BUTTON_CLASS } from "../shared/hr-form-dialog"
+import { loadEmployeeOptions } from "../shared/hr-options"
 import {
   createEmployee,
   downloadEmployeeUploadTemplate,
@@ -314,12 +316,14 @@ export function EmployeeWorkspace({ apiUrl }: { apiUrl: string }) {
   const [editorDesignation, setEditorDesignation] = useState<AppComboboxOption | null>(null)
   const [editorDepartment, setEditorDepartment] = useState<AppComboboxOption | null>(null)
   const [editorUser, setEditorUser] = useState<AppComboboxOption | null>(null)
+  const [editorSupervisor, setEditorSupervisor] = useState<AppComboboxOption | null>(null)
   const [imagePreviewUrl, setImagePreviewUrl] = useState("")
   const [imageUploading, setImageUploading] = useState(false)
   const [editingId, setEditingId] = useState<string | null>(null)
   // Goes up whenever the dialog opens or closes, so a slow answer for an earlier one is dropped.
   const editorSessionRef = useRef(0)
 
+  const [statusTarget, setStatusTarget] = useState<EmployeeRecord | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<EmployeeRecord | null>(null)
   const [deleteWorking, setDeleteWorking] = useState(false)
   const [recentlyDeleted, setRecentlyDeleted] = useState<EmployeeRecord | null>(null)
@@ -375,6 +379,7 @@ export function EmployeeWorkspace({ apiUrl }: { apiUrl: string }) {
     setEditorDesignation(null)
     setEditorDepartment(null)
     setEditorUser(null)
+    setEditorSupervisor(null)
     setImagePreviewUrl("")
     setImageUploading(false)
     setEditorError("")
@@ -400,6 +405,7 @@ export function EmployeeWorkspace({ apiUrl }: { apiUrl: string }) {
       setDeletedFilters(EMPTY_FILTERS)
       closeEditor()
       closeUpload()
+      setStatusTarget(null)
       setDeleteTarget(null)
       setRecentlyDeleted(null)
       setPendingTarget(null)
@@ -545,6 +551,7 @@ export function EmployeeWorkspace({ apiUrl }: { apiUrl: string }) {
     setEditorDesignation(null)
     setEditorDepartment(null)
     setEditorUser(null)
+    setEditorSupervisor(null)
     setImagePreviewUrl("")
     setImageUploading(false)
     setEditorOpen(true)
@@ -578,20 +585,11 @@ export function EmployeeWorkspace({ apiUrl }: { apiUrl: string }) {
     [apiUrl, organizationId, readToken],
   )
 
-  const openEditDialog = useCallback(async (id: string) => {
-    const session = ++editorSessionRef.current
+  /** Reads the record into the form: when Edit opens it, and again after a save (R32). */
+  const loadEditor = useCallback(async (id: string) => {
+    const session = editorSessionRef.current
     const isCurrent = () => editorSessionRef.current === session
 
-    setEditorMode("edit")
-    setEditingId(id)
-    setEditorValues(EMPTY_FORM_VALUES)
-    setEditorCompany(null)
-    setEditorDesignation(null)
-    setEditorDepartment(null)
-    setEditorUser(null)
-    setImagePreviewUrl("")
-    setImageUploading(false)
-    setEditorOpen(true)
     setEditorLoading(true)
     setEditorError("")
 
@@ -619,6 +617,9 @@ export function EmployeeWorkspace({ apiUrl }: { apiUrl: string }) {
           : null,
       )
       setEditorUser(record.userId ? { value: record.userId, label: userLabel(record) } : null)
+      setEditorSupervisor(
+        record.supervisorId ? { value: record.supervisorId, label: record.supervisorName?.trim() || "Selected supervisor" } : null,
+      )
       setImagePreviewUrl(filePreviewUrl(record.image))
     } catch (caught) {
       if (!isCurrent()) return
@@ -631,6 +632,31 @@ export function EmployeeWorkspace({ apiUrl }: { apiUrl: string }) {
       if (isCurrent()) setEditorLoading(false)
     }
   }, [apiUrl, handleAuthFailure, organizationId, readToken])
+
+  const openEditDialog = useCallback((id: string) => {
+    editorSessionRef.current += 1
+    setEditorMode("edit")
+    setEditingId(id)
+    setEditorValues(EMPTY_FORM_VALUES)
+    setEditorCompany(null)
+    setEditorDesignation(null)
+    setEditorDepartment(null)
+    setEditorUser(null)
+    setEditorSupervisor(null)
+    setImagePreviewUrl("")
+    setImageUploading(false)
+    setEditorOpen(true)
+    void loadEditor(id)
+  }, [loadEditor])
+
+  /** The supervisor picker: active employees (not cached, R18), never the employee being edited. */
+  const loadSupervisorOptions = useCallback<ComboboxLoader>(
+    async (params) => {
+      const page = await loadEmployeeOptions({ apiUrl, organizationId }, params)
+      return { ...page, items: page.items.filter((item) => item.value !== editingId) }
+    },
+    [apiUrl, editingId, organizationId],
+  )
 
   const loadDesignationOptions = useCallback<ComboboxLoader>(
     async ({ query, page: lookupPage, limit: lookupLimit }) => {
@@ -751,19 +777,27 @@ export function EmployeeWorkspace({ apiUrl }: { apiUrl: string }) {
       if (!token) return
 
       if (editorMode === "create") {
-        await createEmployee({ apiUrl, accessToken: token, payload: values, organizationId })
-        // the lists show the top bar's company only, so say where an employee of another company went
-        toast.success(
-          values.companyId === (readSelectedCompanyId(organizationId) ?? "")
-            ? "Employee created successfully."
-            : `Employee created in ${editorCompany?.label ?? "the chosen company"}. Switch to it in the top bar to see them.`,
-        )
+        const created = await createEmployee({ apiUrl, accessToken: token, payload: values, organizationId })
+        const selectedCompanyId = readSelectedCompanyId(organizationId) ?? ""
+        if (selectedCompanyId && values.companyId !== selectedCompanyId) {
+          // the page works in the top bar's company only: say where the employee went; it cannot be opened from here
+          toast.success(`Employee created in ${editorCompany?.label ?? "the chosen company"}. Switch to it in the top bar to see them.`)
+          if (isCurrent()) closeEditor()
+        } else {
+          toast.success("Employee created successfully.")
+          // R32: the dialog stays open as the new employee's edit form
+          if (isCurrent()) {
+            setEditorMode("edit")
+            setEditingId(created.id)
+            void loadEditor(created.id)
+          }
+        }
       } else if (editingId != null) {
         await updateEmployee({ apiUrl, accessToken: token, id: editingId, payload: values, organizationId })
         toast.success("Employee updated successfully.")
+        if (isCurrent()) void loadEditor(editingId)
       }
 
-      if (isCurrent()) closeEditor()
       triggerRefresh()
     } catch (caught) {
       const message = errorMessage(caught, "Unable to save the employee right now.")
@@ -774,7 +808,7 @@ export function EmployeeWorkspace({ apiUrl }: { apiUrl: string }) {
     } finally {
       if (isCurrent()) setEditorSubmitting(false)
     }
-  }, [apiUrl, closeEditor, editingId, editorCompany, editorMode, handleAuthFailure, organizationId, readToken, triggerRefresh])
+  }, [apiUrl, closeEditor, editingId, editorCompany, editorMode, handleAuthFailure, loadEditor, organizationId, readToken, triggerRefresh])
 
   const confirmSoftDelete = useCallback(async () => {
     if (!deleteTarget || deleteWorking) return
@@ -1090,6 +1124,7 @@ export function EmployeeWorkspace({ apiUrl }: { apiUrl: string }) {
                 onPageChange={setPage}
                 onLimitChange={setLimit}
                 onEdit={openEditDialog}
+                onStatus={setStatusTarget}
                 onDelete={setDeleteTarget}
               />
 
@@ -1139,6 +1174,9 @@ export function EmployeeWorkspace({ apiUrl }: { apiUrl: string }) {
         user={editorUser}
         onUserChange={setEditorUser}
         loadUserOptions={loadUserOptions}
+        supervisor={editorSupervisor}
+        onSupervisorChange={setEditorSupervisor}
+        loadSupervisorOptions={loadSupervisorOptions}
         imagePreviewUrl={imagePreviewUrl}
         imageUploading={imageUploading}
         onImageUpload={(file) => void uploadEmployeeImage(file)}
@@ -1147,6 +1185,21 @@ export function EmployeeWorkspace({ apiUrl }: { apiUrl: string }) {
         }}
         onSubmit={(values) => void submitEditor(values)}
       />
+
+      {statusTarget ? (
+        <EmployeeLifecycleDialog
+          key={statusTarget.id}
+          apiUrl={apiUrl}
+          employee={{
+            id: statusTarget.id,
+            label: `${statusTarget.employeeCode} · ${getEmployeeLabel(statusTarget)}`,
+            companyId: statusTarget.companyId,
+          }}
+          canUpdate={access?.canUpdate ?? false}
+          onChanged={triggerRefresh}
+          onClose={() => setStatusTarget(null)}
+        />
+      ) : null}
 
       <EmployeeUploadDialog
         upload={upload}

@@ -103,6 +103,8 @@ export type EmployeeRecord = {
   payGroupId?: string | null
   workLocationId?: string | null
   supervisorId?: string | null
+  /** Display only. */
+  supervisorName?: string | null
   /** The login (ASP.NET user) this employee is; the three after it are display only. */
   userId?: string | null
   userName?: string | null
