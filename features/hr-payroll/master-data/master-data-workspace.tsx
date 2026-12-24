@@ -35,6 +35,8 @@ function columnsFor(config: MasterDataConfig): HrDisplayColumn<MasterDataRecord>
   })
   return [
     identityColumn(config.singular.replace(/^./, (first) => first.toUpperCase())),
+    ...(config.showNameBn ? [{ id: "nameBn", header: "Name (Bangla)", render: (row: MasterDataRecord) => <span className="text-xs">{row.nameBn || "-"}</span> }] : []),
+    ...(config.hasSortOrder ? [{ id: "sortOrder", header: "Sorting No.", render: (row: MasterDataRecord) => <span className="text-xs tabular-nums">{row.sortOrder ?? 0}</span> }] : []),
     ...settingColumns,
     { id: "status", header: "Status", render: (row) => <StatusBadge active={isRecordActive(row)} /> },
   ]
@@ -45,11 +47,16 @@ function emptyValuesFor(config: MasterDataConfig): MasterDataFormValues {
   for (const field of config.fields) {
     if (field.defaultValue !== undefined) settings[field.key] = field.defaultValue
   }
-  return { code: "", name: "", nameBn: "", isActive: true, settings }
+  return { code: "", name: "", nameBn: "", isActive: true, sortOrder: 0, settings }
 }
 
 function validateFor(config: MasterDataConfig) {
   return (values: MasterDataFormValues) => {
+    if (config.codeIsVariable && !/^[A-Za-z_][A-Za-z0-9_]*$/.test(values.code.trim())) {
+      return "Code can have only letters, digits and _, and cannot start with a digit."
+    }
+    const sortOrder = values.sortOrder ?? 0
+    if (!Number.isInteger(sortOrder) || sortOrder < 0 || sortOrder > 9999) return "Sorting number must be a whole number between 0 and 9999."
     for (const field of config.fields) {
       const value = values.settings[field.key]
       if (field.required && (value == null || value === "")) return `${field.label} is required.`

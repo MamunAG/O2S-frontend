@@ -1,7 +1,9 @@
 "use client"
 
-import { useMemo, useState } from "react"
+import { useCallback, useMemo, useState } from "react"
 import { toast } from "sonner"
+
+import type { AppComboboxLoadParams } from "@/components/app-combobox"
 
 import { ActiveSalaryStructureSection } from "./component/active-salary-structure-section"
 import { SalaryStructureDialog } from "./component/salary-structure-dialog"
@@ -14,6 +16,7 @@ import {
 } from "./salary-structure.types"
 import { hrRequest } from "../shared/hr-api"
 import { HrConfirmDialog } from "../shared/hr-confirm-dialog"
+import { loadSalaryComponentOptions } from "../shared/hr-options"
 import { HrPageHeader } from "../shared/hr-page-header"
 import { HrWorkspaceLayout } from "../shared/hr-workspace-layout"
 import { useHrLoad } from "../shared/use-hr-load"
@@ -53,6 +56,8 @@ export function SalaryStructureWorkspace({ apiUrl }: { apiUrl: string }) {
   const [structureLoading, setStructureLoading] = useState(false)
   const [structureSubmitting, setStructureSubmitting] = useState(false)
   const [structureError, setStructureError] = useState("")
+
+  const loadComponents = useCallback((params: AppComboboxLoadParams) => loadSalaryComponentOptions({ apiUrl, organizationId }, params), [apiUrl, organizationId])
 
   async function loadStructure(id: string) {
     setStructureLoading(true)
@@ -193,6 +198,7 @@ export function SalaryStructureWorkspace({ apiUrl }: { apiUrl: string }) {
         onOpenChange={setStructureOpen}
         onValuesChange={setStructureValues}
         onSubmit={submitStructure}
+        loadComponents={loadComponents}
       />
       <HrConfirmDialog
         open={Boolean(activationTarget)}

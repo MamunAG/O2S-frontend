@@ -117,6 +117,7 @@ export function HrMasterDataPage({
       name: record.name,
       nameBn: record.nameBn ?? "",
       isActive: record.isActive,
+      sortOrder: record.sortOrder ?? 0,
       rowVersion: record.rowVersion,
       settings: { ...clone(emptyValues.settings), ...clone(record.settings ?? {}) },
     }),
@@ -129,6 +130,7 @@ export function HrMasterDataPage({
         name: values.name.trim(),
         nameBn: values.nameBn.trim() || null,
         isActive: values.isActive,
+        sortOrder: values.sortOrder ?? 0,
         settings: values.settings,
         rowVersion: values.rowVersion,
       }

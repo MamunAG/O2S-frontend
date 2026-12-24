@@ -71,16 +71,6 @@ export const hrRules: O2sRule[] = [
 
   // --- HR master data (employment types, grades, ..., leave policies) ---
   {
-    // Not in O2S: salary components are part of the salary structure there.
-    match: /^\/api\/v1\/hr\/master-data\/salary-components(\/.*)?$/,
-    handle: async (_m, ctx) => {
-      if (ctx.method === "GET") {
-        return { data: { items: [], meta: { total: 0, page: 1, limit: 10, totalPages: 0, hasNextPage: false, hasPreviousPage: false } } }
-      }
-      throw new O2sError("Salary components are set on the salary structure in O2S.", 400)
-    },
-  },
-  {
     match: /^\/api\/v1\/hr\/master-data\/([a-z-]+)(\/.*)?$/,
     handle: async (m, ctx) => {
       // Re-run as a CRUD resource on the O2S kind (query name `search` -> `name`).

@@ -2,16 +2,19 @@
 
 import { Plus, Trash2 } from "lucide-react"
 
+import { AppCombobox, type AppComboboxLoadParams, type AppComboboxLoadResult } from "@/components/app-combobox"
 import { AppDatePicker } from "@/components/app-date-picker"
 import { APP_FORM_SECTION_BUTTON_CLASS } from "@/components/app-form-section"
 import { AppGridTable, AppGridTh, type AppGridColumn } from "@/components/app-grid-column-resize"
 import { appGridCell } from "@/components/app-grid-keyboard"
+import { AppListPageLink } from "@/components/app-list-page-link"
 import { AppSelect } from "@/components/app-select"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
 import { HR_FIELD_LABEL_CLASS, HrFormDialog } from "../../shared/hr-form-dialog"
+import { SALARY_COMPONENT_LIST_PAGE, type SalaryComponentOption } from "../../shared/hr-options"
 import {
   COMPONENT_TYPES,
   newComponentRow,
@@ -23,7 +26,7 @@ import {
 
 const GRID = "hr-salary-components"
 const EDIT_COLUMNS: AppGridColumn[] = [
-  { id: "code", width: 120 },
+  { id: "code", width: 170 },
   { id: "name", width: 160 },
   { id: "nameBn", width: 140 },
   { id: "type", width: 150 },
@@ -66,6 +69,7 @@ export function SalaryStructureDialog({
   onOpenChange,
   onValuesChange,
   onSubmit,
+  loadComponents,
 }: {
   open: boolean
   values: StructureFormValues
@@ -76,6 +80,7 @@ export function SalaryStructureDialog({
   onOpenChange: (open: boolean) => void
   onValuesChange: (values: StructureFormValues) => void
   onSubmit: () => void
+  loadComponents: (params: AppComboboxLoadParams) => Promise<AppComboboxLoadResult<SalaryComponentOption>>
 }) {
   if (structure) {
     const components = structure.components ?? []
@@ -193,8 +198,13 @@ export function SalaryStructureDialog({
           <AppGridTable gridId={GRID} columns={EDIT_COLUMNS} className="w-full">
             <thead>
               <tr>
-                <AppGridTh column="code" className={TH}>Code *</AppGridTh>
-                <AppGridTh column="name" className={TH}>Name *</AppGridTh>
+                <AppGridTh column="code" className={TH}>
+                  <span className="inline-flex items-center gap-1">
+                    Salary component *
+                    <AppListPageLink href={SALARY_COMPONENT_LIST_PAGE.href} label={SALARY_COMPONENT_LIST_PAGE.label} className="size-3.5 [&>svg]:size-3" />
+                  </span>
+                </AppGridTh>
+                <AppGridTh column="name" className={TH}>Name</AppGridTh>
                 <AppGridTh column="nameBn" className={TH}>Name (Bangla)</AppGridTh>
                 <AppGridTh column="type" className={TH}>Type</AppGridTh>
                 <AppGridTh column="formula" className={TH}>Formula</AppGridTh>
@@ -206,19 +216,26 @@ export function SalaryStructureDialog({
               {values.components.map((row, index) => (
                 <tr key={row.key}>
                   <td className={TD}>
-                    <Input value={row.code} placeholder="BASIC" disabled={submitting} className={`${CELL_INPUT} font-mono`} onChange={(event) => setRow(row.key, { code: event.target.value })} {...appGridCell(GRID, index, 0)} />
+                    <AppCombobox
+                      value={row.code ? { value: row.code, label: row.code, name: row.name, nameBn: row.nameBn } : null}
+                      onValueChange={(next) => setRow(row.key, { code: next?.value ?? "", name: next?.name ?? "", nameBn: next?.nameBn ?? "" })}
+                      loadItems={loadComponents}
+                      placeholder="Pick component"
+                      emptyMessage="No salary component found."
+                      disabled={submitting}
+                      inputClassName="h-7 text-xs"
+                      contentClassName="min-w-72"
+                      inputProps={appGridCell(GRID, index, 0)}
+                      renderItem={(item) => `${item.value} · ${item.name}`}
+                    />
                   </td>
-                  <td className={TD}>
-                    <Input value={row.name} disabled={submitting} className={CELL_INPUT} onChange={(event) => setRow(row.key, { name: event.target.value })} {...appGridCell(GRID, index, 1)} />
-                  </td>
-                  <td className={TD}>
-                    <Input value={row.nameBn} disabled={submitting} className={CELL_INPUT} onChange={(event) => setRow(row.key, { nameBn: event.target.value })} {...appGridCell(GRID, index, 2)} />
-                  </td>
+                  <td className={`${TD} px-2 pt-2 break-words`}>{row.name || "-"}</td>
+                  <td className={`${TD} px-2 pt-2 break-words`}>{row.nameBn || "-"}</td>
                   <td className={TD}>
                     <AppSelect value={row.type} onValueChange={(type) => setRow(row.key, { type })} options={COMPONENT_TYPES} disabled={submitting} triggerClassName="h-7 w-full text-xs" />
                   </td>
                   <td className={TD}>
-                    <Input value={row.formula} placeholder="BASE * 0.5" disabled={submitting} className={`${CELL_INPUT} font-mono`} onChange={(event) => setRow(row.key, { formula: event.target.value })} {...appGridCell(GRID, index, 3)} />
+                    <Input value={row.formula} placeholder="BASE * 0.5" disabled={submitting} className={`${CELL_INPUT} font-mono`} onChange={(event) => setRow(row.key, { formula: event.target.value })} {...appGridCell(GRID, index, 1)} />
                   </td>
                   <td className={`${TD} text-center`}>
                     <Checkbox checked={row.isTaxable} disabled={submitting} aria-label="Taxable" className="mt-1.5" onCheckedChange={(checked) => setRow(row.key, { isTaxable: checked === true })} />
@@ -241,6 +258,9 @@ export function SalaryStructureDialog({
             </tbody>
           </AppGridTable>
         </div>
+        <p className="text-[11px] text-slate-500 dark:text-slate-400">
+          উপাদান Salary Component Setup-এর তালিকা থেকে বেছে নিন; সেভ হলে সেগুলো তালিকার Sorting number অনুযায়ী সাজানো থাকে।
+        </p>
         <p className="text-[11px] text-slate-500 dark:text-slate-400">
           ফর্মুলা: + - * / %, তুলনা, MIN MAX ROUND FLOOR CEIL ABS COALESCE IF; অজানা ভেরিয়েবল বা চক্র থাকলে সেভ হবে না।
         </p>

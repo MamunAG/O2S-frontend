@@ -6,6 +6,7 @@ export type MasterDataRecord = {
   name: string
   nameBn?: string | null
   settings: Record<string, unknown>
+  sortOrder?: number
   isActive: boolean
   rowVersion: number
   createdAt?: string
@@ -24,7 +25,7 @@ export type PaginationMeta = {
 }
 
 export type PaginatedMasterData = { items: MasterDataRecord[]; meta: PaginationMeta }
-export type MasterDataFormValues = { code: string; name: string; nameBn: string; settings: Record<string, unknown>; isActive: boolean; rowVersion?: number }
+export type MasterDataFormValues = { code: string; name: string; nameBn: string; settings: Record<string, unknown>; isActive: boolean; sortOrder?: number | null; rowVersion?: number }
 export type HolidayRow = { date: string; name: string; nameBn?: string }
 
 export type FieldOption = { label: string; value: string }
@@ -55,6 +56,12 @@ export type MasterDataConfig = {
   /** Bangla: what deleting a record keeps or blocks. */
   deletedNote: string
   permissionMenuName: string
+  /** The code is a variable in formulas: letters, digits and _. */
+  codeIsVariable?: boolean
+  /** The form has a Sorting number, and the list shows it (the API orders by it, then by name). */
+  hasSortOrder?: boolean
+  /** The Bangla name as a list column. */
+  showNameBn?: boolean
   fields: MasterDataField[]
   /** The settings shown as list columns, in order. */
   columns: string[]
