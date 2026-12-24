@@ -80,7 +80,7 @@ export function HrMasterDataDialog({
       <ConfigField label="Name *" htmlFor="config-name">
         <Input id="config-name" value={values.name} maxLength={255} placeholder={namePlaceholder} disabled={busy} onChange={(event) => onValuesChange({ ...values, name: event.target.value })} />
       </ConfigField>
-      <ConfigField label="Bangla name" htmlFor="config-name-bn">
+      <ConfigField label="Name (Bangla)" htmlFor="config-name-bn">
         <Input id="config-name-bn" value={values.nameBn} maxLength={255} disabled={busy} onChange={(event) => onValuesChange({ ...values, nameBn: event.target.value })} />
       </ConfigField>
       <div className="flex min-w-0 items-end">

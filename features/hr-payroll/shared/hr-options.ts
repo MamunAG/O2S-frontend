@@ -1,7 +1,8 @@
 // Lookup pickers shared by the HR pages: page by page through each list's select-options (no menu needed), searched by
 // the API. The list pages they link to (R18) are next to them.
 
-import { selectOptions, type ApiContext, type LoadParams } from "@/features/merchandising/gmt-costing/gmt-costing.api"
+import type { AppComboboxOption } from "@/components/app-combobox"
+import { request, selectOptions, type ApiContext, type LoadParams, type Page } from "@/features/merchandising/gmt-costing/gmt-costing.api"
 
 export const EMPLOYEE_LIST_PAGE = { href: "/hr-payroll/employee", label: "employee" }
 export const SHIFT_LIST_PAGE = { href: "/hr-payroll/shifts", label: "shift" }
@@ -66,3 +67,19 @@ export const loadMasterOptions = (kind: "grade" | "pay-group" | "separation-reas
 
 export const loadGradeOptions = loadMasterOptions("grade")
 export const loadPayGroupOptions = loadMasterOptions("pay-group")
+
+export const SALARY_COMPONENT_LIST_PAGE = { href: "/hr-payroll/core/salary-component", label: "salary component" }
+
+/** A salary component by its code (what a salary structure and its formulas use), with its names. */
+export type SalaryComponentOption = AppComboboxOption & { name: string; nameBn: string }
+
+/** The active salary components by their sorting number, searched by code or name. */
+export async function loadSalaryComponentOptions(ctx: ApiContext, p: LoadParams) {
+  const page = await request<Page<{ code: string; name: string; nameBn?: string | null }>>(ctx, "/hr/salary-component/select-options", {
+    query: { search: p.query, isActive: true, pageNumber: p.page, pageSize: p.limit },
+  })
+  return {
+    items: (page?.items ?? []).map((row): SalaryComponentOption => ({ value: row.code, label: row.code, name: row.name, nameBn: row.nameBn ?? "" })),
+    hasNextPage: Boolean(page?.meta?.hasNextPage ?? (page?.meta ? page.meta.page < page.meta.totalPages : false)),
+  }
+}

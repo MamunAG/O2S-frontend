@@ -129,6 +129,22 @@ export function MasterDataForm({ form, config, apiUrl, organizationId }: { form:
 
   return (
     <HrMasterDataDialog form={form} label={config.singular} description={config.description} wide={config.fields.some((item) => item.kind === "holidays")}>
+      {config.hasSortOrder ? (
+        <ConfigField label="Sorting number" htmlFor="md-sort-order">
+          <Input
+            id="md-sort-order"
+            type="number"
+            inputMode="numeric"
+            min={0}
+            max={9999}
+            step={1}
+            value={values.sortOrder == null ? "" : String(values.sortOrder)}
+            disabled={busy}
+            onChange={(event) => onValuesChange({ ...values, sortOrder: event.target.value === "" ? null : Number(event.target.value) })}
+          />
+          <p className="text-[11px] text-muted-foreground">ছোট নম্বর আগে দেখায়; নতুন Salary Structure-এর উপাদানও এই ক্রমে সাজে।</p>
+        </ConfigField>
+      ) : null}
       {config.fields.map(field)}
     </HrMasterDataDialog>
   )

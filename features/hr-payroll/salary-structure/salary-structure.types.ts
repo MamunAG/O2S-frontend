@@ -56,7 +56,7 @@ export const COMPONENT_TYPES = [
   { value: "INFORMATIONAL", label: "Informational" },
 ]
 
-/** A component row in the form; `key` keeps React rows stable while codes are typed. */
+/** A component row in the form: code and names come from the picked salary component. `key` keeps React rows stable. */
 export type ComponentFormRow = { key: string; code: string; name: string; nameBn: string; type: string; formula: string; isTaxable: boolean }
 
 export type StructureFormValues = { code: string; name: string; effectiveFrom: string; effectiveTo: string; components: ComponentFormRow[] }
@@ -73,7 +73,7 @@ export function emptyStructureValues(): StructureFormValues {
     name: "",
     effectiveFrom: "",
     effectiveTo: "",
-    components: [newComponentRow({ code: "BASIC", name: "Basic salary", formula: "BASE" })],
+    components: [newComponentRow({ formula: "BASE" })],
   }
 }
 
@@ -101,21 +101,19 @@ export function structurePayload(values: StructureFormValues): Record<string, un
   if (!values.code.trim() || !values.name.trim()) return "Enter the structure code and name."
   if (!values.effectiveFrom) return "Pick the effective from date."
   if (values.effectiveTo && values.effectiveTo < values.effectiveFrom) return "Effective to cannot be before effective from."
-  const rows = values.components.filter((item) => item.code.trim() || item.name.trim() || item.formula.trim())
+  const rows = values.components.filter((item) => item.code || item.formula.trim())
   if (!rows.length) return "Add at least one component."
-  const missing = rows.find((item) => !item.code.trim() || !item.name.trim())
-  if (missing) return "Every component needs a code and a name."
-  const bad = rows.find((item) => !/^[A-Za-z_][A-Za-z0-9_]*$/.test(item.code.trim()))
-  if (bad) return `Component code "${bad.code}" must be a variable name (letters, digits, _).`
+  if (rows.some((item) => !item.code)) return "Pick a salary component in every row."
+  const repeated = rows.find((item, index) => rows.findIndex((other) => other.code === item.code) !== index)
+  if (repeated) return `${repeated.code} is picked twice.`
   return {
     code: values.code.trim().toUpperCase(),
     name: values.name.trim(),
     effectiveFrom: values.effectiveFrom,
     effectiveTo: values.effectiveTo || null,
     components: rows.map((item, index) => ({
-      code: item.code.trim().toUpperCase(),
-      name: item.name.trim(),
-      nameBn: item.nameBn.trim() || null,
+      // the API takes the names and the order from the component list
+      code: item.code,
       type: item.type,
       formula: item.formula.trim(),
       sortOrder: index + 1,
