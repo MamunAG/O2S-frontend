@@ -56,13 +56,14 @@ function Field({ label, children, wide }: { label: string; children: React.React
 }
 
 /**
- * Create a salary structure (a new code, or a new version of one), or (`structure` given) view a saved one with its
- * components: a structure is never edited.
+ * Create a salary structure (a new code, or a new version of one), edit a saved one (`editing`), or (`structure` given)
+ * view one with its components.
  */
 export function SalaryStructureDialog({
   open,
   values,
   structure,
+  editing,
   loading,
   submitting,
   error,
@@ -74,6 +75,7 @@ export function SalaryStructureDialog({
   open: boolean
   values: StructureFormValues
   structure: StructureRow | null
+  editing: StructureRow | null
   loading: boolean
   submitting: boolean
   error: string
@@ -88,7 +90,7 @@ export function SalaryStructureDialog({
       <HrFormDialog
         open={open}
         title={`${structure.code} · v${structure.version}`}
-        description="বেতন কাঠামোর উপাদান আর ফর্মুলা। কাঠামো বদলানো যায় না; বদলাতে তালিকার মেনু থেকে নতুন ভার্সন করুন।"
+        description="বেতন কাঠামোর উপাদান আর ফর্মুলা। জমা, অনুমোদিত বা লক হওয়া পেরোলে ব্যবহার হলে আর বদলানো যায় না; তখন তালিকার মেনু থেকে New version করুন।"
         values={{}}
         readOnly
         submitting={loading}
@@ -152,12 +154,12 @@ export function SalaryStructureDialog({
   return (
     <HrFormDialog
       open={open}
-      title="New salary structure"
-      description="একই কোড দিলে নতুন ভার্সন হয়। ফর্মুলায় BASE, অন্য উপাদানের কোড আর পেরোলের ভেরিয়েবল ব্যবহার করা যায়; সেভের পর Activate করলে পেরোলে পাওয়া যাবে।"
+      title={editing ? `Edit ${editing.code} · v${editing.version}` : "New salary structure"}
+      description={editing ? "এই কাঠামোয় থাকা সব কর্মীর পরের পেরোলে বদলটি কাজ করবে। হিসাব করা কিন্তু জমা না দেওয়া পেরোল আবার Calculate করতে হবে।" : "একই কোড দিলে নতুন ভার্সন হয়। ফর্মুলায় BASE, অন্য উপাদানের কোড আর পেরোলের ভেরিয়েবল ব্যবহার করা যায়; সেভের পর Activate করলে পেরোলে পাওয়া যাবে।"}
       values={{}}
       submitting={submitting}
       error={error}
-      submitLabel="Save structure"
+      submitLabel={editing ? "Save changes" : "Save structure"}
       contentClassName="sm:max-w-5xl"
       onOpenChange={onOpenChange}
       onChange={() => undefined}
@@ -165,7 +167,7 @@ export function SalaryStructureDialog({
     >
       <div className="min-w-0 space-y-0.5">
         <label htmlFor="structure-code" className={HR_FIELD_LABEL_CLASS}>Code *</label>
-        <Input id="structure-code" value={values.code} placeholder="MONTHLY-STAFF" disabled={submitting} onChange={(event) => set("code", event.target.value)} />
+        <Input id="structure-code" value={values.code} placeholder="MONTHLY-STAFF" disabled={submitting || Boolean(editing)} onChange={(event) => set("code", event.target.value)} />
       </div>
       <div className="min-w-0 space-y-0.5">
         <label htmlFor="structure-name" className={HR_FIELD_LABEL_CLASS}>Name *</label>
