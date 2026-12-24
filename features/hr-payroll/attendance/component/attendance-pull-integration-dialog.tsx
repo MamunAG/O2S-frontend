@@ -2,6 +2,13 @@
 
 import { useMemo, useState } from "react"
 import { CheckCircle2, FileText, Loader2, TestTube2, Trash2 } from "lucide-react"
+import {
+  AppCombobox,
+  type AppComboboxLoadParams,
+  type AppComboboxLoadResult,
+  type AppComboboxOption,
+} from "@/components/app-combobox"
+import { AppListPageLink } from "@/components/app-list-page-link"
 import { AppSelect } from "@/components/app-select"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -37,10 +44,12 @@ import {
   HR_SCROLL_AREA_CLASS,
   HR_SCROLL_VIEWPORT_CLASS,
 } from "../../shared/hr-form-dialog"
+import { COMPANY_LIST_PAGE } from "../../shared/hr-options"
 
 export type AttendancePullDraft = {
   name: string
   source: string
+  company: AppComboboxOption | null
   endpointUrl: string
   method: "GET" | "POST"
   headersJson: string
@@ -72,6 +81,7 @@ export function emptyPullDraft(): AttendancePullDraft {
   return {
     name: "",
     source: "",
+    company: null,
     endpointUrl: "",
     method: "GET",
     headersJson: "{}",
@@ -96,6 +106,9 @@ export function draftFromIntegration(
   return {
     name: record.name,
     source: record.source,
+    company: record.companyId
+      ? { value: record.companyId, label: record.companyName || "-" }
+      : null,
     endpointUrl: record.endpointUrl,
     method: record.method,
     headersJson: JSON.stringify(record.headers ?? {}, null, 2),
@@ -158,6 +171,7 @@ export function pullDraftPayload(
     integrationId,
     name: draft.name.trim(),
     source: draft.source.trim().toUpperCase(),
+    companyId: draft.company?.value ?? null,
     endpointUrl: draft.endpointUrl.trim(),
     method: draft.method,
     headers,
@@ -203,6 +217,7 @@ export function AttendancePullIntegrationDialog({
   testing,
   error,
   savedNote,
+  loadCompanies,
   onOpenChange,
   onSave,
   onTest,
@@ -215,6 +230,9 @@ export function AttendancePullIntegrationDialog({
   error: string
   /** After a save (R32): the dialog stays open on the saved integration with this note. */
   savedNote?: string
+  loadCompanies: (
+    params: AppComboboxLoadParams
+  ) => Promise<AppComboboxLoadResult<AppComboboxOption>>
   onOpenChange: (open: boolean) => void
   onSave: (draft: AttendancePullDraft) => void
   onTest: (
@@ -317,8 +335,8 @@ export function AttendancePullIntegrationDialog({
               <div>
                 <h3 className="font-semibold">Endpoint and schedule</h3>
                 <p className="text-xs text-muted-foreground">
-                  Use HTTPS for public vendor APIs. Private-network URLs require
-                  server configuration.
+                  পাবলিক ভেন্ডর API-এর জন্য HTTPS ব্যবহার করুন। প্রাইভেট
+                  নেটওয়ার্কের URL চালাতে সার্ভারে আলাদা সেটিং লাগে।
                 </p>
               </div>
               <div className="grid gap-x-3 gap-y-2 sm:grid-cols-2">
@@ -336,6 +354,26 @@ export function AttendancePullIntegrationDialog({
                       update("source", event.target.value.toUpperCase())
                     }
                     placeholder="ZKTECO_HEAD_OFFICE"
+                  />
+                </Field>
+                <Field
+                  label="Company"
+                  className="sm:col-span-2"
+                  link={
+                    <AppListPageLink
+                      href={COMPANY_LIST_PAGE.href}
+                      label={COMPANY_LIST_PAGE.label}
+                    />
+                  }
+                  hint="কোন কোম্পানির কর্মী কোড ভেন্ডর পাঠায়। একই কোড দুই কোম্পানিতে থাকলে এটি দিতেই হবে, না হলে সেই পাঞ্চ নেওয়া হয় না।"
+                >
+                  <AppCombobox
+                    value={draft.company}
+                    onValueChange={(company) => update("company", company)}
+                    loadItems={loadCompanies}
+                    placeholder="Any company"
+                    showClear
+                    inputClassName="h-7"
                   />
                 </Field>
                 <Field
@@ -361,7 +399,7 @@ export function AttendancePullIntegrationDialog({
                       { value: "GET", label: "GET" },
                       { value: "POST", label: "POST" },
                     ]}
-                    triggerClassName="h-9 text-sm"
+                    triggerClassName="h-7"
                   />
                 </Field>
                 <Field label="Repeat every (minutes)">
@@ -382,8 +420,8 @@ export function AttendancePullIntegrationDialog({
                       Active recurring sync
                     </span>
                     <span className="text-xs text-muted-foreground">
-                      When enabled, the backend runs this integration at the
-                      configured interval.
+                      চালু থাকলে সার্ভার Repeat every (minutes) অনুযায়ী নিজে
+                      থেকেই এই API থেকে পাঞ্চ আনে।
                     </span>
                   </span>
                   <Switch
@@ -397,9 +435,9 @@ export function AttendancePullIntegrationDialog({
               <div>
                 <h3 className="font-semibold">Request configuration</h3>
                 <p className="text-xs text-muted-foreground">
-                  JSON values support {"{{now}}"}, {"{{lastRunAt}}"},{" "}
-                  {"{{lastSuccessAt}}"}, {"{{cursor}}"}, and{" "}
-                  {"{{organizationId}}"}.
+                  JSON-এর মানে {"{{now}}"}, {"{{lastSuccessAt}}"} (সর্বশেষ সফল
+                  সিঙ্ক শুরুর সময়; {"{{lastRunAt}}"} একই মান দেয়),{" "}
+                  {"{{cursor}}"} ও {"{{organizationId}}"} ব্যবহার করা যায়।
                 </p>
               </div>
               <div className="grid gap-x-3 gap-y-2 sm:grid-cols-2">
@@ -435,7 +473,7 @@ export function AttendancePullIntegrationDialog({
                       { value: "QUERY", label: "Request parameter" },
                       { value: "BODY", label: "Request body" },
                     ]}
-                    triggerClassName="h-9 text-sm"
+                    triggerClassName="h-7"
                   />
                 </Field>
                 <Field label="Secret key">
@@ -467,8 +505,8 @@ export function AttendancePullIntegrationDialog({
               <div>
                 <h3 className="font-semibold">Response and cursor</h3>
                 <p className="text-xs text-muted-foreground">
-                  Enter a dot path to the event array. Leave blank when the
-                  whole response is the array.
+                  উত্তরের কোথায় ইভেন্টের তালিকা আছে তার ডট পাথ দিন। পুরো উত্তরটিই
+                  তালিকা হলে খালি রাখুন।
                 </p>
               </div>
               <div className="grid gap-x-3 gap-y-2 sm:grid-cols-2">
@@ -513,11 +551,21 @@ export function AttendancePullIntegrationDialog({
                   <div>
                     <h4 className="font-medium">Response mapper</h4>
                     <p className="text-xs text-muted-foreground">
-                      {testResult.itemCount} item(s) found. Check a vendor
-                      property on the left and choose its internal attendance
-                      field on the right.
+                      {testResult.itemCount}টি ইভেন্ট পাওয়া গেছে। বাঁ পাশে ভেন্ডরের
+                      ফিল্ডে টিক দিন, ডান পাশে হাজিরার কোন ফিল্ড সেটি বেছে নিন।
+                      সময় yyyy-MM-dd বা dd/MM/yyyy (দিন আগে) হতে হবে।
                     </p>
                   </div>
+                  {testResult.mappingErrors?.length ? (
+                    <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs break-words text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-100">
+                      <p className="font-medium">
+                        These sample events would be refused:
+                      </p>
+                      {testResult.mappingErrors.map((problem) => (
+                        <p key={problem}>{problem}</p>
+                      ))}
+                    </div>
+                  ) : null}
                   <div className="max-h-80 space-y-2 overflow-y-auto">
                     {testResult.availablePaths.map((path) => {
                       const mapping = mappedByPath.get(path)
@@ -554,7 +602,7 @@ export function AttendancePullIntegrationDialog({
                               },
                               ...TARGETS,
                             ]}
-                            triggerClassName="h-9 rounded-lg"
+                            triggerClassName="h-7"
                           />
                         </div>
                       )
@@ -623,20 +671,30 @@ function Field({
   label,
   required,
   className,
+  link,
+  hint,
   children,
 }: {
   label: string
   required?: boolean
   className?: string
+  link?: React.ReactNode
+  hint?: string
   children: React.ReactNode
 }) {
   return (
     <div className={`min-w-0 space-y-0.5 ${className ?? ""}`}>
-      <Label className={HR_FIELD_LABEL_CLASS}>
-        {label}
-        {required ? <span className="text-destructive"> *</span> : null}
-      </Label>
+      <div className="flex items-center gap-1">
+        <Label className={HR_FIELD_LABEL_CLASS}>
+          {label}
+          {required ? <span className="text-destructive"> *</span> : null}
+        </Label>
+        {link}
+      </div>
       {children}
+      {hint ? (
+        <p className="text-[11px] text-muted-foreground">{hint}</p>
+      ) : null}
     </div>
   )
 }

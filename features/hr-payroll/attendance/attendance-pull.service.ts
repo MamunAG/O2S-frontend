@@ -18,6 +18,7 @@ export type AttendancePullPayload = {
   integrationId?: string
   name: string
   source: string
+  companyId: string | null
   endpointUrl: string
   method: "GET" | "POST"
   headers: Record<string, unknown>
@@ -40,6 +41,9 @@ export type AttendancePullIntegration = {
   id: string
   name: string
   source: string
+  /** Whose employee codes the vendor sends; none = any company. */
+  companyId?: string | null
+  companyName?: string | null
   endpointUrl: string
   method: "GET" | "POST"
   headers?: Record<string, unknown> | null
@@ -63,7 +67,7 @@ export type AttendancePullIntegration = {
   lastSuccessAt?: string | null
   lastStatus?: string | null
   lastError?: string | null
-  lastResult?: Record<string, unknown> | null
+  lastResult?: AttendancePullRunResult | null
   createdDate?: string | null
   createdByName?: string | null
   updatedDate?: string | null
@@ -77,7 +81,12 @@ export type AttendancePullRunResult = {
   inserted?: number
   duplicates?: number
   rejected?: number
+  /** Why items were refused: an unknown employee, or "<event id>: <reason>". */
   missingEmployees?: string[]
+  /** Refused by earlier runs and tried again in this one. */
+  retried?: number
+  /** Refused items kept for the next run. */
+  waiting?: number
 }
 
 export type AttendancePullTestResult = {
@@ -85,6 +94,8 @@ export type AttendancePullTestResult = {
   availablePaths: string[]
   sample: unknown[]
   mappedPreview: unknown[]
+  /** Why sample items would be refused. */
+  mappingErrors?: string[]
   cursorPreview?: unknown
 }
 
