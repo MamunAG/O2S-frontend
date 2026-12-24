@@ -238,6 +238,12 @@ export const MODULE_NAVIGATION: ModuleNavigationItem[] = [
             permissionMenuName: "Employee Setup",
           },
           {
+            label: "Salary Structure",
+            href: "/hr-payroll/salary-structure",
+            description: "Configure versioned salary structures and their formulas.",
+            permissionMenuName: "Salary Structure",
+          },
+          {
             label: "Shift Setup",
             href: "/hr-payroll/shifts",
             description: "Configure employee working hours and shift rules.",
@@ -323,12 +329,6 @@ export const MODULE_NAVIGATION: ModuleNavigationItem[] = [
                 permissionMenuName: "Leave Management",
               },
             ],
-          },
-          {
-            label: "Salary Structure",
-            href: "/hr-payroll/salary-structure",
-            description: "Configure versioned salary structures and their formulas.",
-            permissionMenuName: "Salary Structure",
           },
           {
             label: "Salary Assignment",
