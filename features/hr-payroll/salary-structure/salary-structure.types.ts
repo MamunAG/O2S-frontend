@@ -117,6 +117,8 @@ export function structurePayload(values: StructureFormValues): Record<string, un
   if (rows.some((item) => !item.code)) return "Pick a salary component in every row."
   const repeated = rows.find((item, index) => rows.findIndex((other) => other.code === item.code) !== index)
   if (repeated) return `${repeated.code} is picked twice.`
+  const noFormula = rows.find((item) => !item.formula.trim())
+  if (noFormula) return `Add the formula of ${noFormula.code}.`
   return {
     code: values.code.trim().toUpperCase(),
     name: values.name.trim(),
