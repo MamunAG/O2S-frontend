@@ -59,12 +59,13 @@ export function useReportExport(ctx: ApiContext, report: DashboardReport, filter
 /**
  * A report tab: R20's toolbar first in the page's scroll area (sticky), then the header, the filters and the report.
  * Everything from `children` on is the printable `app-print-area`; `title` prints above it in place of the header.
+ * Without `onExportExcel` (the Overview, the module's home page) there is no toolbar.
  */
 export function ReportFrame({
   header,
   summary,
-  disabled,
-  exporting,
+  disabled = false,
+  exporting = false,
   onExportExcel,
   filters,
   title,
@@ -74,10 +75,10 @@ export function ReportFrame({
   children,
 }: {
   header: ReactNode
-  summary: ReactNode
-  disabled: boolean
-  exporting: boolean
-  onExportExcel: () => void
+  summary?: ReactNode
+  disabled?: boolean
+  exporting?: boolean
+  onExportExcel?: () => void
   filters?: ReactNode
   title: string
   error?: string
@@ -89,14 +90,16 @@ export function ReportFrame({
   return (
     <>
       {landscape ? <style>{"@media print { @page { size: landscape } }"}</style> : null}
-      <AppReportToolbar
-        className="px-2 sm:px-3 lg:px-4"
-        summary={summary}
-        disabled={disabled}
-        exporting={exporting}
-        onExportExcel={onExportExcel}
-        onPrint={() => window.print()}
-      />
+      {onExportExcel ? (
+        <AppReportToolbar
+          className="px-2 sm:px-3 lg:px-4"
+          summary={summary}
+          disabled={disabled}
+          exporting={exporting}
+          onExportExcel={onExportExcel}
+          onPrint={() => window.print()}
+        />
+      ) : null}
       <div className={PAGE_CLASS}>
         <div className="space-y-3 print:hidden">{header}</div>
         {filters ? (
