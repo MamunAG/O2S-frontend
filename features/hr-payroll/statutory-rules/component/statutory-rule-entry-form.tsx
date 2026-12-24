@@ -65,14 +65,14 @@ const FUND_SWITCH: HrFormField = {
   description: "শুধু Employee Setup-এ Provident fund eligible চালু কর্মীদের। কাঠামোতে PF_EMPLOYEE আর PF_EMPLOYER ফর্মুলার উপাদান লাগবে।",
 }
 
-function BracketsGrid({ rows, disabled, onChange }: { rows: BracketRow[]; disabled: boolean; onChange: (rows: BracketRow[]) => void }) {
+function BracketsGrid({ rows, disabled, readOnly, onChange }: { rows: BracketRow[]; disabled: boolean; readOnly: boolean; onChange: (rows: BracketRow[]) => void }) {
   const set = (key: string, patch: Partial<BracketRow>) => onChange(rows.map((row) => (row.key === key ? { ...row, ...patch } : row)))
   return (
     <div className={`min-w-0 space-y-1 ${WIDE}`}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className={HR_FIELD_LABEL_CLASS}>Tax brackets *</p>
-        {disabled ? null : (
-          <Button type="button" variant="outline" size="sm" className={APP_FORM_SECTION_BUTTON_CLASS} onClick={() => onChange([...rows.slice(0, -1), newBracket(), rows[rows.length - 1]])}>
+        {readOnly ? null : (
+          <Button type="button" variant="outline" size="sm" className={APP_FORM_SECTION_BUTTON_CLASS} disabled={disabled} onClick={() => onChange([...rows.slice(0, -1), newBracket(), rows[rows.length - 1]])}>
             <Plus className="size-3" />
             Add bracket
           </Button>
@@ -98,16 +98,22 @@ function BracketsGrid({ rows, disabled, onChange }: { rows: BracketRow[]; disabl
                   <td className={TD}>
                     {last ? (
                       <span className="px-1 text-slate-500 dark:text-slate-400">The rest</span>
+                    ) : readOnly ? (
+                      <span className="px-1 tabular-nums">{Number(row.amount).toLocaleString("en-US")}</span>
                     ) : (
                       <Input type="number" inputMode="decimal" min={0} step="any" aria-label={`Bracket ${index + 1} income`} className="h-7 text-xs" value={row.amount} disabled={disabled} onChange={(event) => set(row.key, { amount: event.target.value })} {...appGridCell(GRID, index, 0)} />
                     )}
                   </td>
                   <td className={TD}>
-                    <Input type="number" inputMode="decimal" min={0} max={100} step="any" aria-label={`Bracket ${index + 1} rate`} className="h-7 text-xs" value={row.percent} disabled={disabled} onChange={(event) => set(row.key, { percent: event.target.value })} {...appGridCell(GRID, index, 1)} />
+                    {readOnly ? (
+                      <span className="px-1 tabular-nums">{row.percent}</span>
+                    ) : (
+                      <Input type="number" inputMode="decimal" min={0} max={100} step="any" aria-label={`Bracket ${index + 1} rate`} className="h-7 text-xs" value={row.percent} disabled={disabled} onChange={(event) => set(row.key, { percent: event.target.value })} {...appGridCell(GRID, index, 1)} />
+                    )}
                   </td>
                   <td className={`${TD} sticky right-0 z-10 border-l bg-white px-0.5 dark:bg-slate-950`}>
-                    {last || disabled ? null : (
-                      <Button type="button" variant="ghost" size="icon" className="size-7 rounded-lg text-slate-500 hover:text-destructive" aria-label={`Remove bracket ${index + 1}`} onClick={() => onChange(rows.filter((item) => item.key !== row.key))}>
+                    {last || readOnly ? null : (
+                      <Button type="button" variant="ghost" size="icon" className="size-7 rounded-lg text-slate-500 hover:text-destructive" disabled={disabled} aria-label={`Remove bracket ${index + 1}`} onClick={() => onChange(rows.filter((item) => item.key !== row.key))}>
                         <Trash2 className="size-3.5" />
                       </Button>
                     )}
@@ -167,7 +173,7 @@ export function StatutoryRuleEntryForm({
       fields={PACK_FIELDS}
     >
       <HrFormFields fields={[TAX_SWITCH, ...(form.values.taxOn ? TAX_FIELDS : [])]} values={form.values} disabled={disabled} onChange={setValue} />
-      {form.values.taxOn ? <BracketsGrid rows={form.brackets} disabled={disabled} onChange={(brackets) => onChange((current) => ({ ...current, brackets }))} /> : null}
+      {form.values.taxOn ? <BracketsGrid rows={form.brackets} disabled={disabled} readOnly={Boolean(viewing)} onChange={(brackets) => onChange((current) => ({ ...current, brackets }))} /> : null}
       <HrFormFields fields={[FUND_SWITCH, ...(form.values.fundOn ? FUND_FIELDS : [])]} values={form.values} disabled={disabled} onChange={setValue} />
       {unused.length ? <p className={`${HINT} ${WIDE}`}>প্যাকে আরও লেখা আছে ({unused.join(", ")}), তবে পেরোল এগুলো দিয়ে কিছু হিসাব করে না।</p> : null}
     </HrFormDialog>
