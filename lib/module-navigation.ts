@@ -244,6 +244,12 @@ export const MODULE_NAVIGATION: ModuleNavigationItem[] = [
             permissionMenuName: "Salary Structure",
           },
           {
+            label: "Salary Assignment",
+            href: "/hr-payroll/salary-assignment",
+            description: "Assign salary structures and base pay to employees by date.",
+            permissionMenuName: "Salary Assignment",
+          },
+          {
             label: "Shift Setup",
             href: "/hr-payroll/shifts",
             description: "Configure employee working hours and shift rules.",
@@ -329,12 +335,6 @@ export const MODULE_NAVIGATION: ModuleNavigationItem[] = [
                 permissionMenuName: "Leave Management",
               },
             ],
-          },
-          {
-            label: "Salary Assignment",
-            href: "/hr-payroll/salary-assignment",
-            description: "Assign salary structures and base pay to employees by date.",
-            permissionMenuName: "Salary Assignment",
           },
           {
             label: "Pay Group Assignment",
