@@ -24,13 +24,15 @@ import {
   loadDepartmentOptions,
   loadDesignationOptions,
   loadEmployeeOptions,
+  loadGradeOptions,
+  loadMasterOptions,
+  loadPayGroupOptions,
 } from "../../shared/hr-options"
 import { useHrLoad } from "../../shared/use-hr-load"
 import { useHrWorkspace } from "../../shared/use-hr-workspace"
 import {
   cancelEmployeeLifecycle,
   fetchEmployeeLifecycle,
-  loadMasterOptions,
   saveEmployeeLifecycle,
 } from "../employee-lifecycle.service"
 import {
@@ -61,8 +63,6 @@ const TD = "border-b border-slate-200/70 px-2 py-1.5 align-top text-xs dark:bord
 const NOTICE = "min-w-0 rounded-xl border px-3 py-2 text-xs sm:col-span-2"
 const AMBER = `${NOTICE} border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-100`
 
-const loadGrades = loadMasterOptions("grade")
-const loadPayGroups = loadMasterOptions("pay-group")
 const loadSeparationReasons = loadMasterOptions("separation-reason")
 
 type Lookup = "company" | "department" | "designation" | "supervisor" | "grade" | "payGroup" | "separationReason"
@@ -319,8 +319,8 @@ export function EmployeeLifecycleDialog({
                     {lookup("department", "New department", DEPARTMENT_LIST_PAGE, loader(loadDepartmentOptions))}
                     {lookup("designation", "New designation", DESIGNATION_LIST_PAGE, loader(loadDesignationOptions))}
                     {lookup("supervisor", "New supervisor", EMPLOYEE_LIST_PAGE, loader(loadEmployeeOptions))}
-                    {lookup("grade", "New grade", { href: "/hr-payroll/core/grade", label: "grade" }, loader(loadGrades))}
-                    {lookup("payGroup", "New pay group", { href: "/hr-payroll/core/pay-group", label: "pay group" }, loader(loadPayGroups))}
+                    {lookup("grade", "New grade", { href: "/hr-payroll/core/grade", label: "grade" }, loader(loadGradeOptions))}
+                    {lookup("payGroup", "New pay group", { href: "/hr-payroll/core/pay-group", label: "pay group" }, loader(loadPayGroupOptions))}
                   </>
                 ) : null}
                 {separating

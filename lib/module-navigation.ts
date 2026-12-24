@@ -337,6 +337,12 @@ export const MODULE_NAVIGATION: ModuleNavigationItem[] = [
             permissionMenuName: "Salary Assignment",
           },
           {
+            label: "Pay Group Assignment",
+            href: "/hr-payroll/pay-group-assignment",
+            description: "Put employees in a pay group by date, one by one or in bulk.",
+            permissionMenuName: "Pay Group Assignment",
+          },
+          {
             label: "Loan Management",
             href: "/hr-payroll/loans",
             description: "Manage employee loans and payroll deductions.",

@@ -1,11 +1,14 @@
 "use client"
 
 import { useCallback, useState } from "react"
+import { Users } from "lucide-react"
 import { toast } from "sonner"
 
+import { AppActionButton } from "@/components/app-action-button"
 import type { AppComboboxLoadParams, AppComboboxOption } from "@/components/app-combobox"
 import { SalaryAssignmentDialog } from "./component/salary-assignment-dialog"
 import { SalaryAssignmentsSection } from "./component/salary-assignments-section"
+import { SalaryBulkDialog } from "./component/salary-bulk-dialog"
 import {
   assignmentPayload,
   assignmentValuesOf,
@@ -113,6 +116,8 @@ export function SalaryAssignmentWorkspace({ apiUrl }: { apiUrl: string }) {
     }
   }
 
+  const [bulkOpen, setBulkOpen] = useState(false)
+
   // --- delete (hard: the API has no soft delete for assignments) ---
   const [deleteTarget, setDeleteTarget] = useState<AssignmentRow | null>(null)
   const [deleting, setDeleting] = useState(false)
@@ -142,6 +147,11 @@ export function SalaryAssignmentWorkspace({ apiUrl }: { apiUrl: string }) {
           { label: `${structures.length} active structures` },
         ]}
         onRefresh={triggerRefresh}
+        actions={
+          <AppActionButton icon={<Users />} disabled={!organizationId} onClick={() => setBulkOpen(true)}>
+            Bulk assign
+          </AppActionButton>
+        }
         onCreate={openAssign}
         createLabel="Assign salary"
       />
@@ -179,6 +189,20 @@ export function SalaryAssignmentWorkspace({ apiUrl }: { apiUrl: string }) {
         onValuesChange={setValues}
         onSubmit={submit}
       />
+      {bulkOpen ? (
+        <SalaryBulkDialog
+          apiUrl={apiUrl}
+          organizationId={organizationId}
+          structures={structures}
+          context={context}
+          handleError={handleError}
+          onClose={() => setBulkOpen(false)}
+          onSaved={() => {
+            setBulkOpen(false)
+            triggerRefresh()
+          }}
+        />
+      ) : null}
       <HrConfirmDialog
         open={Boolean(deleteTarget)}
         title="Delete salary assignment?"
