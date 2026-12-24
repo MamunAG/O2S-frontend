@@ -201,7 +201,7 @@ export function PayrollDetailsDialog({
                                   { label: "Employed / calendar days", value: `${numberOf(calculation.EMPLOYED_DAYS ?? calculation.CALENDAR_DAYS)} / ${numberOf(calculation.CALENDAR_DAYS)}`, icon: CalendarDays },
                                   { label: "Payable days", value: String(numberOf(calculation.PAYABLE_DAYS)), icon: CalendarDays },
                                   { label: "Unpaid leave", value: String(numberOf(calculation.UNPAID_LEAVE_DAYS)), icon: CalendarDays },
-                                  { label: "OT hours", value: numberOf(calculation.OVERTIME_HOURS).toFixed(2), icon: Clock3 },
+                                  { label: "Approved OT hours", value: numberOf(calculation.OVERTIME_HOURS).toFixed(2), icon: Clock3 },
                                   { label: "Late minutes", value: String(numberOf(calculation.LATE_MINUTES)), icon: Clock3 },
                                   { label: "Loan deduction", value: money(record.inputSnapshot?.loanDeducted ?? calculation.LOAN_DEDUCTION, currency), icon: Landmark },
                                   { label: "Loan outstanding", value: money(calculation.LOAN_OUTSTANDING, currency), icon: Landmark },

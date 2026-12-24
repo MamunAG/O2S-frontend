@@ -40,6 +40,8 @@ export type LeaveRequestRecord = HrBaseRecord & {
   days: number | string
   isHalfDay: boolean
   durationType?: string | null
+  /** An HOURLY leave's hours. */
+  hours?: number | null
   reason?: string | null
   contactDuringLeave?: string | null
   fileAttachmentId?: string | null
@@ -56,9 +58,9 @@ export type LeaveRequestRecord = HrBaseRecord & {
   updatedDate?: string | null
 }
 
-export type LeaveDayBreakdown = { date: string; dayType: string; label?: string | null; duration?: string | null; chargedDays: number }
+export type LeaveDayBreakdown = { date: string; dayType: string; label?: string | null; duration?: string | null; hours?: number | null; chargedDays: number }
 
-export type LeavePreview = { currentBalance: number; calendarDays: number; weeklyOffDays: number; holidays: number; chargeableDays: number; balanceAfterApproval: number; dayBreakdown: LeaveDayBreakdown[]; leaveTypeName?: string | null; requiredApprovalLevels?: number; policy?: Record<string, unknown> | null }
+export type LeavePreview = { currentBalance: number; calendarDays: number; weeklyOffDays: number; holidays: number; chargeableDays: number; hoursPerDay?: number | null; balanceAfterApproval: number; dayBreakdown: LeaveDayBreakdown[]; leaveTypeName?: string | null; requiredApprovalLevels?: number; policy?: Record<string, unknown> | null }
 
 export type LeaveBalanceRecord = { id: string; employeeId: string; leaveTypeId: string; leaveTypeName?: string | null; color?: string | null; periodYear: number; opening: number; accrued: number; adjusted: number; carriedForward: number; used: number; encashed: number; expired: number; available: number; pending: number }
 

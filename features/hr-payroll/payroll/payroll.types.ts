@@ -71,6 +71,8 @@ export const WARNING_LABELS: Record<string, string> = {
   LOAN_PARTLY_DEDUCTED: "Loan installment not fully deducted",
   LOAN_LEFT_AT_SEPARATION: "Left with a loan still outstanding",
   LEAVE_WITHOUT_APPROVED_POLICY: "Leave without an approved request",
+  LEAVE_NOT_PROCESSED: "Leave approved after the attendance was processed: process those days again",
+  OVERTIME_NOT_APPROVED: "Some worked-out overtime is not approved, so it is not paid",
   MISSING_PUNCH: "Missing punch",
   NEGATIVE_NET_PAY: "Net pay below zero",
 }

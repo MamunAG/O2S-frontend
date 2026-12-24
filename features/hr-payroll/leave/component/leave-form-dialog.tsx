@@ -28,7 +28,7 @@ import {
 } from "../../shared/hr-form-dialog"
 import { EMPLOYEE_LIST_PAGE } from "../../shared/hr-options"
 import type { HrOption } from "../../shared/hr.types"
-import { quantity, type LeaveFormValues } from "../leave.types"
+import { isPartialDay, quantity, type LeaveFormValues } from "../leave.types"
 import { LeaveDetailsBody } from "./leave-details-dialog"
 
 const FIELD_CLASS = "min-w-0 space-y-0.5"
@@ -37,6 +37,7 @@ export function LeaveFormDialog({
   open,
   values,
   isAdmin,
+  editing,
   leaveTypes,
   durationOptions,
   preview,
@@ -57,6 +58,8 @@ export function LeaveFormDialog({
   values: LeaveFormValues
   /** An admin applies for any employee; anyone else for the employee linked to their login. */
   isAdmin: boolean
+  /** The returned application being corrected; null = a new one. */
+  editing: LeaveRequestRecord | null
   leaveTypes: HrOption[]
   durationOptions: HrOption[]
   preview: LeavePreview | null
@@ -78,6 +81,8 @@ export function LeaveFormDialog({
   const [uploading, setUploading] = useState(false)
   const [uploadError, setUploadError] = useState("")
   const policy = preview?.policy ?? null
+  const partial = isPartialDay(values.durationType)
+  const returnComment = editing?.history?.filter((entry) => entry.decision === "RETURNED" && entry.comment).at(-1)
   const errors = [error, uploadError].filter(Boolean)
 
   async function pickFile(file: File | undefined) {
@@ -106,11 +111,19 @@ export function LeaveFormDialog({
         >
           <div className={HR_DIALOG_HEADER_CLASS}>
             <DialogHeader className="gap-0.5">
-              <DialogTitle>{saved ? `Leave application ${saved.applicationNumber ?? ""} submitted` : "Apply for leave"}</DialogTitle>
+              <DialogTitle>
+                {saved
+                  ? `Leave application ${saved.applicationNumber ?? ""} submitted`
+                  : editing
+                    ? `Correct leave application ${editing.applicationNumber ?? ""}`
+                    : "Apply for leave"}
+              </DialogTitle>
               <DialogDescription>
                 {saved
                   ? "আবেদন জমা হয়েছে; অনুমোদনকারীরা এখন সিদ্ধান্ত দেবেন।"
-                  : "তারিখ আর ছুটির ধরন বাছলে কত দিন কাটবে সার্ভার হিসাব করে দেখায়।"}
+                  : editing
+                    ? "ঠিক করে আবার জমা দিন; অনুমোদন প্রথম ধাপ থেকে শুরু হবে।"
+                    : "তারিখ আর ছুটির ধরন বাছলে কত দিন কাটবে সার্ভার হিসাব করে দেখায়।"}
               </DialogDescription>
             </DialogHeader>
             {errors.map((message) => (
@@ -131,13 +144,18 @@ export function LeaveFormDialog({
                 </div>
               ) : (
                 <div className="space-y-3">
+                  {returnComment ? (
+                    <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-100">
+                      Returned{returnComment.actorName ? ` by ${returnComment.actorName}` : ""}: {returnComment.comment}
+                    </p>
+                  ) : null}
                   <div className="grid gap-x-3 gap-y-2 sm:grid-cols-2">
                     <div className={FIELD_CLASS}>
                       <div className="flex items-center gap-1">
                         <label className={HR_FIELD_LABEL_CLASS}>Employee *</label>
-                        {isAdmin ? <AppListPageLink href={EMPLOYEE_LIST_PAGE.href} label={EMPLOYEE_LIST_PAGE.label} /> : null}
+                        {isAdmin && !editing ? <AppListPageLink href={EMPLOYEE_LIST_PAGE.href} label={EMPLOYEE_LIST_PAGE.label} /> : null}
                       </div>
-                      {isAdmin ? (
+                      {isAdmin && !editing ? (
                         <AppCombobox
                           value={values.employee}
                           onValueChange={(employee) => onChange("employee", employee)}
@@ -164,16 +182,32 @@ export function LeaveFormDialog({
                     </div>
                     <div className={FIELD_CLASS}>
                       <label className={HR_FIELD_LABEL_CLASS}>From date *</label>
-                      <AppDatePicker value={values.startDate} max={values.endDate || undefined} onValueChange={(value) => onChange("startDate", value)} className="h-7 w-full" />
+                      <AppDatePicker value={values.startDate} max={partial ? undefined : values.endDate || undefined} onValueChange={(value) => onChange("startDate", value)} className="h-7 w-full" />
                     </div>
                     <div className={FIELD_CLASS}>
                       <label className={HR_FIELD_LABEL_CLASS}>To date *</label>
-                      <AppDatePicker value={values.endDate} min={values.startDate || undefined} onValueChange={(value) => onChange("endDate", value)} className="h-7 w-full" />
+                      <AppDatePicker value={values.endDate} min={values.startDate || undefined} onValueChange={(value) => onChange("endDate", value)} disabled={partial} className="h-7 w-full" />
                     </div>
                     <div className={FIELD_CLASS}>
                       <label className={HR_FIELD_LABEL_CLASS}>Duration *</label>
                       <AppSelect value={values.durationType} onValueChange={(value) => onChange("durationType", value)} options={durationOptions} triggerClassName="h-7 w-full" />
                     </div>
+                    {values.durationType === "HOURLY" ? (
+                      <div className={FIELD_CLASS}>
+                        <label className={HR_FIELD_LABEL_CLASS}>Hours *</label>
+                        <Input
+                          type="number"
+                          inputMode="decimal"
+                          min={0}
+                          step="any"
+                          className="h-7 text-xs"
+                          value={values.hours}
+                          onChange={(event) => onChange("hours", event.target.value)}
+                          placeholder={preview?.hoursPerDay ? `Below ${quantity(preview.hoursPerDay)}` : "2"}
+                        />
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400">ওই দিনের শিফটের কাজের ঘণ্টার যতটুকু, ততটুকু ছুটি কাটবে।</p>
+                      </div>
+                    ) : null}
                     <div className={FIELD_CLASS}>
                       <label className={HR_FIELD_LABEL_CLASS}>Contact during leave</label>
                       <Input
@@ -189,7 +223,7 @@ export function LeaveFormDialog({
                       <Textarea
                         value={values.reason}
                         rows={3}
-                        maxLength={2000}
+                        maxLength={1000}
                         onChange={(event) => onChange("reason", event.target.value)}
                         className="min-h-16 text-xs"
                       />
@@ -273,7 +307,7 @@ export function LeaveFormDialog({
               ) : (
                 <Button type="submit" className={HR_SAVE_BUTTON_CLASS} disabled={submitting || uploading || previewing || !preview}>
                   {submitting ? <Loader2 className="size-4 animate-spin sm:size-3.5" /> : <FileText className="size-4 sm:size-3.5" />}
-                  Submit
+                  {editing ? "Resubmit" : "Submit"}
                 </Button>
               )}
             </DialogFooter>

@@ -46,7 +46,11 @@ export type AttendanceDayRecord = {
   workedMinutes: number
   lateMinutes: number
   earlyExitMinutes: number
+  /** Worked out from the punches; paid only once approved. */
   overtimeMinutes: number
+  approvedOvertimeMinutes: number
+  /** The part of the day on approved leave: 1, 0.5, or a fraction for hourly leave. */
+  leaveDays: number
   isFinalized: boolean
   rowVersion: number
   updatedDate?: string | null
@@ -74,6 +78,7 @@ export type CorrectionValues = {
   lateMinutes?: number
   earlyExitMinutes?: number
   overtimeMinutes?: number
+  leaveDays?: number
 }
 
 export type AttendanceCorrectionRecord = {
@@ -171,6 +176,8 @@ export type AttendanceMode =
   | "punch"
   | "correction"
   | "overtime"
+  | "overtime-range"
+  | "overtime-range-decision"
   | "correction-decision"
   | "overtime-decision"
   | "device-key"
@@ -196,6 +203,7 @@ export type AttendanceFormValues = {
   lateMinutes: string
   earlyExitMinutes: string
   overtimeMinutes: string
+  leaveDays: string
   decision: string
   approvedMinutes: string
   comment: string
@@ -223,6 +231,7 @@ export const EMPTY_ATTENDANCE_FORM: AttendanceFormValues = {
   lateMinutes: "",
   earlyExitMinutes: "",
   overtimeMinutes: "",
+  leaveDays: "",
   decision: "APPROVED",
   approvedMinutes: "",
   comment: "",
@@ -237,7 +246,8 @@ export type AttendanceTarget =
   | { kind: "overtime"; record: OvertimeRecord }
   | null
 
-export type DeriveResult = { processed: number; skippedFinalized: number; employees: number; dates: number; finalized: boolean }
+export type DeriveResult = { processed: number; skippedFinalized: number; employees: number; dates: number; finalized: boolean; skippedNotEmployed: number; skippedFuture: number }
+export type OvertimeRangeResult = { requests: number; employees: number; minutes: number; skipped: number }
 export type IngestResult = { inserted: number; duplicates: number; rejected: number; missingEmployees: string[] }
 
 /** The answer the dialog shows after a save (R32). */
@@ -246,6 +256,7 @@ export type AttendanceResult =
   | { mode: "punch"; data: IngestResult }
   | { mode: "correction" | "correction-decision"; data: AttendanceCorrectionRecord }
   | { mode: "overtime" | "overtime-decision"; data: OvertimeRecord }
+  | { mode: "overtime-range" | "overtime-range-decision"; data: OvertimeRangeResult }
   | { mode: "device-key"; data: DeviceKeyRecord }
 
 // --- helpers ---
@@ -257,6 +268,10 @@ export const day = (value?: string | null) => (value ? value.slice(0, 10) : "-")
 
 export const employeeOf = (record: { employeeCode?: string | null; employeeName?: string | null; employeeId?: string }) =>
   [record.employeeCode, record.employeeName].filter(Boolean).join(" · ") || "-"
+
+/** Overtime is for a day that was worked: present, or a holiday / weekly off with punches (the API's rule). */
+export const canRequestOvertime = (record: AttendanceDayRecord) =>
+  record.status === "PRESENT" || (["HOLIDAY", "WEEKLY_OFF"].includes(record.status) && record.workedMinutes > 0)
 
 /** 485 -> "8h 05m". */
 export function minutes(value?: number | null) {
@@ -295,6 +310,7 @@ export function correctionSummary(values?: CorrectionValues | null) {
   if (values.lateMinutes != null) parts.push(`Late: ${minutes(values.lateMinutes)}`)
   if (values.earlyExitMinutes != null) parts.push(`Early exit: ${minutes(values.earlyExitMinutes)}`)
   if (values.overtimeMinutes != null) parts.push(`Overtime: ${minutes(values.overtimeMinutes)}`)
+  if (values.leaveDays != null) parts.push(`On leave: ${values.leaveDays} day`)
   return parts.join(" · ") || "-"
 }
 
@@ -312,6 +328,7 @@ export function attendanceFormFor(mode: AttendanceMode, target: AttendanceTarget
     values.lateMinutes = String(record.lateMinutes)
     values.earlyExitMinutes = String(record.earlyExitMinutes)
     values.overtimeMinutes = String(record.overtimeMinutes)
+    values.leaveDays = String(record.leaveDays)
     if (mode === "overtime" && record.overtimeMinutes > 0) values.requestedMinutes = String(record.overtimeMinutes)
   }
   if (target?.kind === "overtime") values.approvedMinutes = String(target.record.requestedMinutes)
@@ -332,6 +349,14 @@ export function correctionValues(values: AttendanceFormValues, record: Attendanc
     const value = Number(text)
     if (!text || !Number.isInteger(value) || value < 0) return "Minutes must be whole numbers of 0 or more."
     changed[field] = value
+  }
+  // The part on leave: 0 up to 1; a whole day is the status Leave, which sets it itself.
+  const status = values.status || record.status
+  const leaveText = values.leaveDays.trim()
+  if (["PRESENT", "ABSENT", "MISSING_PUNCH"].includes(status) && leaveText !== String(record.leaveDays)) {
+    const value = Number(leaveText)
+    if (!leaveText || !(value >= 0 && value < 1)) return "The part on leave must be from 0 to less than 1. For a whole day choose the status Leave."
+    changed.leaveDays = value
   }
   return Object.keys(changed).length ? changed : "Change at least one value to request a correction."
 }

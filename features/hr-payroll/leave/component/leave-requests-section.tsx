@@ -15,6 +15,7 @@ import {
   EMPTY_LEAVE_FILTERS,
   LEAVE_STATUSES,
   day,
+  durationLabel,
   employeeOf,
   quantity,
   statusLabel,
@@ -86,7 +87,7 @@ export function LeaveRequestsSection({
               {day(item.startDate)} – {day(item.endDate)}
             </p>
             <p className="text-[11px] text-slate-500 dark:text-slate-400">
-              {quantity(item.days)} day(s) · {statusLabel(item.durationType ?? "FULL_DAY").toLowerCase()}
+              {quantity(item.days)} day(s) · {durationLabel(item)}
             </p>
           </div>
         ),
@@ -113,7 +114,7 @@ export function LeaveRequestsSection({
             actions={[
               { label: "View details", onSelect: () => onView(item) },
               view === "approvals" && item.status === "PENDING" && { label: "Approve, reject or return", onSelect: () => onDecide(item) },
-              view === "applications" && item.status === "RETURNED" && { label: "Resubmit", onSelect: () => onResubmit(item) },
+              view === "applications" && item.status === "RETURNED" && { label: "Edit and resubmit", onSelect: () => onResubmit(item) },
               view === "applications" &&
                 ["PENDING", "APPROVED"].includes(item.status) && {
                   label: item.status === "APPROVED" ? "Request cancellation" : "Cancel request",

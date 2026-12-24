@@ -27,6 +27,8 @@ import {
   LEAVE_VIEWS,
   durationOptions,
   employeeOf,
+  isPartialDay,
+  leaveFormOf,
   leavePayload,
   leaveTypeOptions,
   leaveViewOf,
@@ -276,23 +278,55 @@ export function LeaveWorkspace({ apiUrl }: { apiUrl: string }) {
   // --- apply (?apply=1 opens it, for the notification bell / home links) ---
   const [formOpen, setFormOpen] = useState(false)
   const [form, setForm] = useState<LeaveFormValues>(EMPTY_LEAVE_FORM)
+  // The returned application being corrected (Edit and resubmit); null = a new application.
+  const [editing, setEditing] = useState<LeaveRequestRecord | null>(null)
   const [saved, setSaved] = useState<LeaveRequestRecord | null>(null)
   const [submitting, setSubmitting] = useState(false)
   const [formError, setFormError] = useState("")
   const applyRequested = searchParams.get("apply") === "1"
   const applyOpen = formOpen || (applyRequested && Boolean(organizationId))
   // The employee: an admin picks one; anyone else applies for their own.
-  const formValues = useMemo(() => (isAdmin ? form : { ...form, employee: ownEmployee }), [form, isAdmin, ownEmployee])
+  const formValues = useMemo(() => (isAdmin || editing ? form : { ...form, employee: ownEmployee }), [editing, form, isAdmin, ownEmployee])
 
   function openApply() {
     setForm(EMPTY_LEAVE_FORM)
+    setEditing(null)
     setSaved(null)
     setFormError("")
     setFormOpen(true)
   }
+  const openEdit = useCallback(
+    async (record: LeaveRequestRecord) => {
+      try {
+        const current = await hrRequest<LeaveRequestRecord>(context(), `/api/v1/hr/leave/${record.id}`)
+        setForm(leaveFormOf(current))
+        setEditing(current)
+        setSaved(null)
+        setFormError("")
+        setFormOpen(true)
+      } catch (caught) {
+        handleError(caught, "Unable to load the leave application.")
+      }
+    },
+    [context, handleError],
+  )
+  function changeForm<K extends keyof LeaveFormValues>(name: K, value: LeaveFormValues[K]) {
+    setFormOpen(true)
+    setForm((current) => {
+      const next = { ...current, [name]: value }
+      if (name === "leaveTypeId") {
+        const allowed = durationOptions(leaveTypeRows.find((item) => item.id === next.leaveTypeId)?.settings)
+        if (!allowed.some((option) => option.value === next.durationType)) next.durationType = "FULL_DAY"
+      }
+      // half a day or some hours are of one day
+      if (isPartialDay(next.durationType)) next.endDate = next.startDate
+      return next
+    })
+  }
   function closeApply(next: boolean) {
     if (next) return
     setFormOpen(false)
+    setEditing(null)
     setSaved(null)
     if (applyRequested) {
       const params = new URLSearchParams(searchParams.toString())
@@ -305,9 +339,20 @@ export function LeaveWorkspace({ apiUrl }: { apiUrl: string }) {
   const formDurations = useMemo(() => durationOptions(formType?.settings), [formType])
   const previewBody = leavePayload(formValues)
   const previewReady =
-    applyOpen && !saved && Boolean(previewBody.employeeId && previewBody.leaveTypeId && previewBody.startDate && previewBody.endDate)
+    applyOpen &&
+    !saved &&
+    Boolean(previewBody.employeeId && previewBody.leaveTypeId && previewBody.startDate && previewBody.endDate) &&
+    (previewBody.durationType !== "HOURLY" || previewBody.hours !== null)
   const previewKey = previewReady
-    ? JSON.stringify([previewBody.employeeId, previewBody.leaveTypeId, previewBody.startDate, previewBody.endDate, previewBody.durationType])
+    ? JSON.stringify([
+        previewBody.employeeId,
+        previewBody.leaveTypeId,
+        previewBody.startDate,
+        previewBody.endDate,
+        previewBody.durationType,
+        previewBody.hours,
+        previewBody.fileAttachmentId,
+      ])
     : null
   const {
     data: previewData,
@@ -326,8 +371,12 @@ export function LeaveWorkspace({ apiUrl }: { apiUrl: string }) {
     setSubmitting(true)
     setFormError("")
     try {
-      const created = await hrRequest<LeaveRequestRecord>(context(), "/api/v1/hr/leave", { method: "POST", body: JSON.stringify(leavePayload(formValues)) })
-      toast.success(`Leave application ${created.applicationNumber ?? ""} submitted.`)
+      const body = leavePayload(formValues)
+      const created = await hrRequest<LeaveRequestRecord>(context(), editing ? `/api/v1/hr/leave/${editing.id}/resubmit` : "/api/v1/hr/leave", {
+        method: "POST",
+        body: JSON.stringify(editing ? { ...body, rowVersion: editing.rowVersion ?? 1 } : body),
+      })
+      toast.success(`Leave application ${created.applicationNumber ?? ""} ${editing ? "resubmitted" : "submitted"}.`)
       triggerRefresh()
       setSaved(created)
       setSaved(await hrRequest<LeaveRequestRecord>(context(), `/api/v1/hr/leave/${created.id}`))
@@ -338,7 +387,7 @@ export function LeaveWorkspace({ apiUrl }: { apiUrl: string }) {
     }
   }
 
-  // --- decide / cancel / resubmit ---
+  // --- decide / cancel ---
   const [actionMode, setActionMode] = useState<"decision" | "cancel" | null>(null)
   const [target, setTarget] = useState<LeaveRequestRecord | null>(null)
   const [action, setAction] = useState<LeaveActionValues>(EMPTY_ACTION)
@@ -373,18 +422,6 @@ export function LeaveWorkspace({ apiUrl }: { apiUrl: string }) {
       setActing(false)
     }
   }
-  const resubmit = useCallback(
-    async (record: LeaveRequestRecord) => {
-      try {
-        await hrRequest(context(), `/api/v1/hr/leave/${record.id}/resubmit`, { method: "POST" })
-        toast.success("Leave application resubmitted.")
-        triggerRefresh()
-      } catch (caught) {
-        handleError(caught, "Unable to resubmit the leave application.")
-      }
-    },
-    [context, handleError, triggerRefresh],
-  )
   const decide = useCallback((record: LeaveRequestRecord) => openAction(record, "decision"), [openAction])
   const cancel = useCallback((record: LeaveRequestRecord) => openAction(record, "cancel"), [openAction])
 
@@ -529,7 +566,7 @@ export function LeaveWorkspace({ apiUrl }: { apiUrl: string }) {
           }}
           onView={openDetails}
           onDecide={decide}
-          onResubmit={resubmit}
+          onResubmit={openEdit}
           onCancel={cancel}
         />
       ) : null}
@@ -591,6 +628,7 @@ export function LeaveWorkspace({ apiUrl }: { apiUrl: string }) {
         open={applyOpen}
         values={formValues}
         isAdmin={isAdmin}
+        editing={editing}
         leaveTypes={leaveTypes}
         durationOptions={formDurations}
         preview={preview}
@@ -602,10 +640,7 @@ export function LeaveWorkspace({ apiUrl }: { apiUrl: string }) {
         loadEmployees={loadEmployees}
         onUploadFile={upload}
         onOpenChange={closeApply}
-        onChange={(name, value) => {
-          setFormOpen(true)
-          setForm((current) => ({ ...current, [name]: value }))
-        }}
+        onChange={changeForm}
         onSubmit={() => void submitLeave()}
         onApplyAgain={openApply}
         onDownload={download}
