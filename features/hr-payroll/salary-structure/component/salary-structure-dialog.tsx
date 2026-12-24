@@ -19,7 +19,7 @@ import {
   type ComponentFormRow,
   type StructureFormValues,
   type StructureRow,
-} from "../compensation.types"
+} from "../salary-structure.types"
 
 const GRID = "hr-salary-components"
 const EDIT_COLUMNS: AppGridColumn[] = [

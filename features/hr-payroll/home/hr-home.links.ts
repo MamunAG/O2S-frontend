@@ -30,7 +30,7 @@ export const HR_PAGE = {
   leaveApply: `${HR}/leave?view=applications&apply=1`,
   leaveCalendar: `${HR}/leave?view=calendar`,
   leaveBalance: `${HR}/leave?view=balance`,
-  compensation: `${HR}/compensation`,
+  salaryStructure: `${HR}/salary-structure`,
   salaryAssignment: `${HR}/salary-assignment`,
   loans: `${HR}/loans`,
   statutoryRules: `${HR}/statutory-rules`,

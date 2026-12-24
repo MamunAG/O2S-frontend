@@ -1,6 +1,6 @@
 import type { AppComboboxOption } from "@/components/app-combobox"
 
-// Compensation (HR step 4): versioned salary structures whose components are formulas, and effective-dated salary
+// Salary Structure (HR step 4): versioned salary structures whose components are formulas, and effective-dated salary
 // assignments. A structure is never edited: a change is a new version (same code), activated once checked.
 
 export type StructureComponent = {

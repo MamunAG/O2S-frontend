@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react"
 import { toast } from "sonner"
 
-import { ActiveCompensationSection } from "./component/active-compensation-section"
+import { ActiveSalaryStructureSection } from "./component/active-salary-structure-section"
 import { SalaryStructureDialog } from "./component/salary-structure-dialog"
 import {
   emptyStructureValues,
@@ -11,7 +11,7 @@ import {
   structurePayload,
   type StructureFormValues,
   type StructureRow,
-} from "./compensation.types"
+} from "./salary-structure.types"
 import { hrRequest } from "../shared/hr-api"
 import { HrConfirmDialog } from "../shared/hr-confirm-dialog"
 import { HrPageHeader } from "../shared/hr-page-header"
@@ -19,14 +19,14 @@ import { HrWorkspaceLayout } from "../shared/hr-workspace-layout"
 import { useHrLoad } from "../shared/use-hr-load"
 import { useHrWorkspace } from "../shared/use-hr-workspace"
 
-const BASE = "/api/v1/hr/compensation"
+const BASE = "/api/v1/hr/salary-structure"
 const NO_STRUCTURES: StructureRow[] = []
 
 function pageOf<T>(rows: T[], page: number, size: number) {
   return rows.slice((page - 1) * size, page * size)
 }
 
-export function CompensationWorkspace({ apiUrl }: { apiUrl: string }) {
+export function SalaryStructureWorkspace({ apiUrl }: { apiUrl: string }) {
   const { organizationId, context, handleError, refreshVersion, triggerRefresh } = useHrWorkspace(apiUrl)
   const [search, setSearch] = useState("")
   const [page, setPage] = useState(1)
@@ -36,7 +36,7 @@ export function CompensationWorkspace({ apiUrl }: { apiUrl: string }) {
   const structureKey = organizationId ? JSON.stringify([organizationId, refreshVersion]) : null
   const { data: structures, loading } = useHrLoad<StructureRow[]>(
     structureKey,
-    () => hrRequest<StructureRow[]>(context(), `${BASE}/salary-structures`),
+    () => hrRequest<StructureRow[]>(context(), BASE),
     NO_STRUCTURES,
     (caught) => handleError(caught, "Unable to load the salary structures."),
   )
@@ -57,7 +57,7 @@ export function CompensationWorkspace({ apiUrl }: { apiUrl: string }) {
   async function loadStructure(id: string) {
     setStructureLoading(true)
     try {
-      return await hrRequest<StructureRow>(context(), `${BASE}/salary-structures/${id}`)
+      return await hrRequest<StructureRow>(context(), `${BASE}/${id}`)
     } catch (caught) {
       setStructureError(handleError(caught, "Unable to load the salary structure.", false))
       return null
@@ -99,7 +99,7 @@ export function CompensationWorkspace({ apiUrl }: { apiUrl: string }) {
     setStructureSubmitting(true)
     setStructureError("")
     try {
-      const saved = await hrRequest<StructureRow>(context(), `${BASE}/salary-structures`, { method: "POST", body: JSON.stringify(body) })
+      const saved = await hrRequest<StructureRow>(context(), BASE, { method: "POST", body: JSON.stringify(body) })
       toast.success(`Salary structure ${saved.code} v${saved.version} saved. Activate it to use it in payroll.`)
       triggerRefresh()
       setViewed(saved)
@@ -119,7 +119,7 @@ export function CompensationWorkspace({ apiUrl }: { apiUrl: string }) {
     if (!activationTarget) return
     setActivating(true)
     try {
-      await hrRequest(context(), `${BASE}/salary-structures/${activationTarget.id}/activate`, { method: "POST" })
+      await hrRequest(context(), `${BASE}/${activationTarget.id}/activate`, { method: "POST" })
       toast.success(`Salary structure ${activationTarget.code} v${activationTarget.version} activated.`)
       setActivationTarget(null)
       triggerRefresh()
@@ -137,7 +137,7 @@ export function CompensationWorkspace({ apiUrl }: { apiUrl: string }) {
     if (!deleteTarget) return
     setDeleting(true)
     try {
-      await hrRequest(context(), `${BASE}/salary-structures/${deleteTarget.id}`, { method: "DELETE" })
+      await hrRequest(context(), `${BASE}/${deleteTarget.id}`, { method: "DELETE" })
       toast.success(`Salary structure ${deleteTarget.code} v${deleteTarget.version} deleted.`)
       setDeleteTarget(null)
       triggerRefresh()
@@ -152,7 +152,7 @@ export function CompensationWorkspace({ apiUrl }: { apiUrl: string }) {
   return (
     <HrWorkspaceLayout>
       <HrPageHeader
-        title="Compensation Setup"
+        title="Salary Structure"
         description="ভার্সনসহ বেতন কাঠামো আর ফর্মুলা তৈরি করুন; কর্মীদের বেতন দিন Salary Assignment পেজে।"
         badges={[
           { label: `${structures.length} structures`, variant: "secondary" },
@@ -162,7 +162,7 @@ export function CompensationWorkspace({ apiUrl }: { apiUrl: string }) {
         onCreate={openNewStructure}
         createLabel="New structure"
       />
-      <ActiveCompensationSection
+      <ActiveSalaryStructureSection
         data={pageOf(filtered, Math.min(page, totalPages), limit)}
         loading={loading}
         page={Math.min(page, totalPages)}

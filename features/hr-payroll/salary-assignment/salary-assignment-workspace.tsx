@@ -14,7 +14,7 @@ import {
   type AssignmentMode,
   type AssignmentRow,
   type StructureRow,
-} from "../compensation/compensation.types"
+} from "../salary-structure/salary-structure.types"
 import { hrRequest } from "../shared/hr-api"
 import { HrConfirmDialog } from "../shared/hr-confirm-dialog"
 import { loadEmployeeOptions } from "../shared/hr-options"
@@ -23,8 +23,8 @@ import { HrWorkspaceLayout } from "../shared/hr-workspace-layout"
 import { useHrLoad } from "../shared/use-hr-load"
 import { useHrWorkspace } from "../shared/use-hr-workspace"
 
-// Menu "Salary Assignment" (split from Compensation Setup): its own routes under /hr/compensation/salary-assignments.
-const BASE = "/api/v1/hr/compensation/salary-assignments"
+// Menu "Salary Assignment" (split from Salary Structure): its own routes under /hr/salary-assignment.
+const BASE = "/api/v1/hr/salary-assignment"
 const NO_STRUCTURES: StructureRow[] = []
 const NO_ASSIGNMENTS: AssignmentRow[] = []
 

@@ -33,6 +33,7 @@ const nextConfig = {
         destination: "/merchandising/production/sourcing/company-quotations",
         permanent: false,
       },
+      { source: "/hr-payroll/compensation", destination: "/hr-payroll/salary-structure", permanent: false },
     ]
   },
   async rewrites() {

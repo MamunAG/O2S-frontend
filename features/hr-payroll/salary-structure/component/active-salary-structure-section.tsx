@@ -3,10 +3,10 @@
 import { Badge } from "@/components/ui/badge"
 import { HrRecordsSection, type HrDisplayColumn } from "../../shared/hr-records-section"
 import { HrRowActions } from "../../shared/hr-row-actions"
-import { period, type StructureRow } from "../compensation.types"
+import { period, type StructureRow } from "../salary-structure.types"
 
 /** The organization's salary structures, every version, by code then newest version first. */
-export function ActiveCompensationSection({
+export function ActiveSalaryStructureSection({
   data,
   loading,
   page,
