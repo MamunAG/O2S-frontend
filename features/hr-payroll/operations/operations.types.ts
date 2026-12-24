@@ -109,7 +109,7 @@ export type PayrollRunRecord = HrBaseRecord & {
     includeAllEligible?: boolean
   } | null
   formulaInputs?: Record<string, number> | null
-  snapshotMetadata?: Record<string, unknown> | null
+  snapshotMetadata?: (Record<string, unknown> & { skipped?: PayrollSkippedEmployee[] | null }) | null
   frequency: string
   runType: string
   sequence: number
@@ -132,6 +132,32 @@ export type PayrollRunRecord = HrBaseRecord & {
     net: number
     failed: number
   } | null
+  /** The reason, while the run's last step was a reject or a cancel. */
+  statusReason?: string | null
+  /** GET by id only: what a BONUS / ARREARS / ADJUSTMENT run pays each employee, and the run's steps, newest first. */
+  employeeAmounts?: PayrollAmountRecord[] | null
+  history?: PayrollHistoryRecord[] | null
+}
+
+/** An employee the calculation left out: already paid by another run, or inactive without a separation date. */
+export type PayrollSkippedEmployee = { employeeId: string; employeeCode: string; employeeName: string; reason: string; message: string }
+
+export type PayrollAmountRecord = {
+  employeeId: string
+  employeeCode?: string | null
+  employeeName?: string | null
+  amount: number
+  note?: string | null
+}
+
+export type PayrollHistoryRecord = {
+  id: string
+  action: string
+  fromStatus?: string | null
+  toStatus: string
+  comment?: string | null
+  actorName?: string | null
+  actionDate: string
 }
 
 export type PayrollScopeEmployee = {
@@ -143,6 +169,8 @@ export type PayrollScopeEmployee = {
   designationId?: string | null
   designationName?: string | null
   sectionName?: string | null
+  /** Set for someone who left: their last salary is still paid. */
+  separationDate?: string | null
 }
 
 export type PayrollScopeOptions = {

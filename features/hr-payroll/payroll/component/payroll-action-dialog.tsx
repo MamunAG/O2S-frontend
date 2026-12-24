@@ -1,15 +1,16 @@
 "use client"
 
 import { HrFormDialog, type HrFormValues } from "../../shared/hr-form-dialog"
-import { ACTION_LABELS, PAID_STATUSES, label, type PayrollAction } from "../payroll.types"
+import { ACTION_LABELS, PAID_STATUSES, REASON_ACTIONS, label, type PayrollAction } from "../payroll.types"
 
 export type PayrollActionValues = HrFormValues & { comment: string; paidStatus: string }
 
 const DESCRIPTIONS: Record<PayrollAction, string> = {
-  calculate: "উপস্থিতি, ছুটি, ওভারটাইম, ঋণ আর কর ধরে প্রত্যেকের বেতন এখনই হিসাব হবে।",
+  calculate: "উপস্থিতি, ছুটি, ওভারটাইম, ঋণ আর কর ধরে প্রত্যেকের বেতন এখনই হিসাব হবে। জমা দেওয়ার আগে যতবার খুশি আবার হিসাব করা যায়; আগের হিসাব মুছে নতুনটা বসে।",
   "submit-review": "হিসাব করা রান পর্যালোচনায় যাবে; প্রস্তুতকারী নিজে অনুমোদন দিতে পারবেন না।",
   approve: "পর্যালোচিত রান অনুমোদন হবে; লক করেন অন্য কেউ।",
   reject: "রান আবার প্রস্তুত অবস্থায় ফিরবে; কারণ লিখে দিন।",
+  cancel: "রান বাতিল হবে, আর ফেরানো যাবে না; কারণ লিখে দিন। এর কর্মীদের জন্য পরে নতুন রান করা যাবে।",
   lock: "লক করলে রান চূড়ান্ত হয়, ঋণের কিস্তি কাটা হয় আর পে-স্লিপ পাওয়া যায়।",
   reverse: "এই লক করা রানের বিপরীতে ঋণাত্মক অঙ্কের একটি REVERSAL রান তৈরি হবে।",
   paid: "লক করা রানের পরিশোধের অবস্থা লিখে রাখুন।",
@@ -37,7 +38,7 @@ export function PayrollActionDialog({
   return (
     <HrFormDialog
       open={open}
-      title={`${ACTION_LABELS[action]} payroll`}
+      title={action === "cancel" ? "Cancel payroll run" : `${ACTION_LABELS[action]} payroll`}
       description={DESCRIPTIONS[action]}
       values={values}
       submitting={submitting}
@@ -58,7 +59,7 @@ export function PayrollActionDialog({
                 className: "sm:col-span-2",
               },
             ]
-          : [{ name: "comment", label: action === "reject" ? "Reason" : "Comment", kind: "textarea", className: "sm:col-span-2" }]
+          : [{ name: "comment", label: REASON_ACTIONS.includes(action) ? "Reason" : "Comment", required: REASON_ACTIONS.includes(action), kind: "textarea", className: "sm:col-span-2" }]
       }
     />
   )

@@ -118,7 +118,7 @@ export const hrRules: O2sRule[] = [
   {
     // A run's transition sends the version the screen read; when it does not, use the stored one.
     methods: ["POST"],
-    match: /^\/api\/v1\/hr\/payroll-runs\/([^/]+)\/(calculate|submit-review|approve|lock|reject|reverse)$/,
+    match: /^\/api\/v1\/hr\/payroll-runs\/([^/]+)\/(calculate|submit-review|approve|lock|reject|cancel|reverse)$/,
     handle: async (m, ctx) => {
       const body = isRecord(ctx.body) ? ctx.body : {}
       let rowVersion = body.rowVersion

@@ -1,6 +1,6 @@
 "use client"
 
-import type { ReactNode } from "react"
+import { useState, type ReactNode } from "react"
 import { Calculator, Loader2, Plus, Trash2, Users } from "lucide-react"
 
 import { AppCombobox, type AppComboboxLoadParams, type AppComboboxLoadResult, type AppComboboxOption } from "@/components/app-combobox"
@@ -15,17 +15,20 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Switch } from "@/components/ui/switch"
 
-import type { PayrollRunRecord, PayrollScopeOptions } from "../../operations/operations.types"
+import type { PayrollRunRecord, PayrollScopeEmployee, PayrollScopeOptions } from "../../operations/operations.types"
 import { HR_FIELD_LABEL_CLASS, HrFormDialog } from "../../shared/hr-form-dialog"
 import { COMPANY_LIST_PAGE } from "../../shared/hr-options"
 import type { HrOption } from "../../shared/hr.types"
 import {
+  AMOUNT_RUN_TYPES,
   FREQUENCIES,
   NO_RULE_PACK,
   RUN_TYPES,
   day,
   label,
   scopeLabel,
+  selectedEmployees,
+  type AmountRow,
   type FormulaInputRow,
   type PayrollFormValues,
 } from "../payroll.types"
@@ -37,6 +40,12 @@ const COLUMNS: AppGridColumn[] = [
   { id: "name", width: 220 },
   { id: "value", width: 140 },
   { id: "actions", width: 40, resizable: false },
+]
+const AMOUNT_GRID = "hr-payroll-employee-amounts"
+const AMOUNT_COLUMNS: AppGridColumn[] = [
+  { id: "employee", width: 240 },
+  { id: "amount", width: 130 },
+  { id: "note", width: 260 },
 ]
 const TH = "border-b border-slate-200/70 bg-slate-50 px-2 py-1.5 text-left text-[11px] font-semibold dark:border-white/10 dark:bg-white/5"
 const TD = "border-b border-slate-200/70 px-1 py-1 align-top text-xs dark:border-white/10"
@@ -50,6 +59,100 @@ function Field({ label: text, link, wide, children }: { label: string; link?: Re
         {link}
       </div>
       {children}
+    </div>
+  )
+}
+
+/** BONUS / ARREARS / ADJUSTMENT: what each employee of the selection gets; a row left empty is not in the run. */
+function EmployeeAmounts({
+  employees,
+  amounts,
+  adjustment,
+  disabled,
+  onChange,
+}: {
+  employees: PayrollScopeEmployee[]
+  amounts: Record<string, AmountRow>
+  adjustment: boolean
+  disabled: boolean
+  onChange: (amounts: Record<string, AmountRow>) => void
+}) {
+  const [fill, setFill] = useState("")
+  const filled = employees.filter((employee) => Number(amounts[employee.id]?.amount))
+  const total = filled.reduce((sum, employee) => sum + Number(amounts[employee.id].amount), 0)
+  const setRow = (id: string, patch: Partial<AmountRow>) => onChange({ ...amounts, [id]: { ...(amounts[id] ?? { amount: "", note: "" }), ...patch } })
+  return (
+    <div className="min-w-0 space-y-1 sm:col-span-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className={HR_FIELD_LABEL_CLASS}>Amount per employee *</p>
+        <div className="flex items-center gap-1">
+          <Input
+            type="number"
+            inputMode="decimal"
+            step="0.01"
+            aria-label="Amount for the empty rows"
+            placeholder="Amount"
+            className="h-6 w-28 text-right text-xs"
+            value={fill}
+            disabled={disabled || !employees.length}
+            onChange={(event) => setFill(event.target.value)}
+          />
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className={APP_FORM_SECTION_BUTTON_CLASS}
+            disabled={disabled || !employees.length || !Number(fill)}
+            onClick={() =>
+              onChange({
+                ...amounts,
+                ...Object.fromEntries(
+                  employees.filter((employee) => !amounts[employee.id]?.amount).map((employee) => [employee.id, { amount: fill, note: amounts[employee.id]?.note ?? "" }]),
+                ),
+              })
+            }
+          >
+            Fill empty rows
+          </Button>
+        </div>
+      </div>
+      {employees.length ? (
+        <div className="max-h-72 max-w-full overflow-auto rounded-lg border border-slate-200/70 [contain:inline-size] dark:border-white/10">
+          <AppGridTable gridId={AMOUNT_GRID} columns={AMOUNT_COLUMNS} className="w-full">
+            <thead>
+              <tr>
+                <AppGridTh column="employee" className={TH}>Employee</AppGridTh>
+                <AppGridTh column="amount" className={`${TH} text-right`}>Amount</AppGridTh>
+                <AppGridTh column="note" className={TH}>Note</AppGridTh>
+              </tr>
+            </thead>
+            <tbody>
+              {employees.map((employee, index) => (
+                <tr key={employee.id}>
+                  <td className={`${TD} px-2`}>
+                    <p className="font-medium">{employee.employeeName}</p>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                      {employee.employeeCode}
+                      {employee.separationDate ? ` · left ${day(employee.separationDate)}` : ""}
+                    </p>
+                  </td>
+                  <td className={TD}>
+                    <Input type="number" inputMode="decimal" step="0.01" min={adjustment ? undefined : 0} aria-label={`Amount of ${employee.employeeCode}`} value={amounts[employee.id]?.amount ?? ""} disabled={disabled} className="h-7 text-right text-xs" onChange={(event) => setRow(employee.id, { amount: event.target.value })} {...appGridCell(AMOUNT_GRID, index, 0)} />
+                  </td>
+                  <td className={TD}>
+                    <Input value={amounts[employee.id]?.note ?? ""} maxLength={500} aria-label={`Note of ${employee.employeeCode}`} disabled={disabled} className="h-7 text-xs" onChange={(event) => setRow(employee.id, { note: event.target.value })} {...appGridCell(AMOUNT_GRID, index, 1)} />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </AppGridTable>
+        </div>
+      ) : null}
+      <p className="text-[11px] text-slate-500 dark:text-slate-400">
+        {employees.length
+          ? `${filled.length} জন পাবেন, মোট ${total.toLocaleString("en-US", { maximumFractionDigits: 2 })}। এই রানে শুধু এই অঙ্কই দেওয়া হয়, মূল বেতন নয়; খালি সারি বাদ থাকে।${adjustment ? " টাকা কেটে নিতে ঋণাত্মক অঙ্ক দিন।" : ""}`
+          : "উপরে কোম্পানি, পে গ্রুপ আর কর্মী বাছলে এখানে তালিকা আসবে।"}
+      </p>
     </div>
   )
 }
@@ -96,16 +199,9 @@ export function PayrollEntryForm({
   const scopeReady = Boolean(values.company && values.payGroupId)
   const bulk = values.processingMode === "BULK"
   const filtered = bulk && !values.includeAllEligible
-  const matches = employees.filter((employee) => {
-    if (!bulk) return employee.id === values.employeeId
-    if (values.includeAllEligible) return true
-    if (!values.departmentId && !values.designationId && !values.sectionName) return false
-    return (
-      (!values.departmentId || employee.departmentId === values.departmentId) &&
-      (!values.designationId || employee.designationId === values.designationId) &&
-      (!values.sectionName || employee.sectionName === values.sectionName)
-    )
-  })
+  const matches = selectedEmployees(values, employees)
+  const amountRun = AMOUNT_RUN_TYPES.includes(values.runType)
+  const settlement = values.runType === "FINAL_SETTLEMENT"
   const setRow = (key: string, patch: Partial<FormulaInputRow>) =>
     onChange("formulaInputs", values.formulaInputs.map((row) => (row.key === key ? { ...row, ...patch } : row)))
   const scopeDisabled = disabled || !scopeReady || scopeLoading
@@ -117,7 +213,7 @@ export function PayrollEntryForm({
       description={
         created
           ? "রানটি খসড়া হিসেবে তৈরি হয়েছে; তালিকা থেকে Calculate দিলে বেতন হিসাব হবে।"
-          : "একজন কর্মী বা পুরো দল বাছুন, তারপর সময়কাল আর ফর্মুলার ইনপুট দিন।"
+          : "একজন কর্মী বা পুরো দল বাছুন, তারপর ধরন আর সময়কাল দিন। একই সময়ের বেতন কেউ দুইবার পাবেন না।"
       }
       values={{}}
       submitting={submitting}
@@ -228,16 +324,16 @@ export function PayrollEntryForm({
           </Field>
         </>
       ) : (
-        <Field label="Employee *" wide>
-          <AppSelect
-            value={values.employeeId}
-            onValueChange={(value) => onChange("employeeId", value)}
-            options={employees.map((employee) => ({ value: employee.id, label: `${employee.employeeCode} · ${employee.employeeName}` }))}
-            placeholder={scopeLoading ? "Loading employees…" : scopeReady ? "Select employee" : "Select a company and pay group first"}
-            disabled={scopeDisabled}
-            triggerClassName="h-7 w-full"
-          />
-        </Field>
+          <Field label="Employee *" wide>
+            <AppSelect
+              value={values.employeeId}
+              onValueChange={(value) => onChange("employeeId", value)}
+              options={employees.map((employee) => ({ value: employee.id, label: `${employee.employeeCode} · ${employee.employeeName}` }))}
+              placeholder={scopeLoading ? "Loading employees…" : scopeReady ? "Select employee" : "Select a company and pay group first"}
+              disabled={scopeDisabled}
+              triggerClassName="h-7 w-full"
+            />
+          </Field>
       )}
 
       <Field label="Frequency *">
@@ -255,15 +351,15 @@ export function PayrollEntryForm({
       <Field label="Payment date *">
         <AppDatePicker value={values.paymentDate} disabled={disabled} onValueChange={(value) => onChange("paymentDate", value)} className="h-7 w-full" />
       </Field>
-      <Field label="Sequence *">
-        <Input type="number" inputMode="numeric" min={1} step={1} className="h-7 text-xs" value={values.sequence} disabled={disabled} onChange={(event) => onChange("sequence", event.target.value)} />
+      <Field label="Sequence">
+        <Input type="number" inputMode="numeric" min={1} step={1} className="h-7 text-xs" placeholder="Next free number" value={values.sequence} disabled={disabled} onChange={(event) => onChange("sequence", event.target.value)} />
       </Field>
       <Field label="Statutory rule pack" link={<AppListPageLink href="/hr-payroll/statutory-rules" label="statutory rule" />}>
         <AppSelect
           value={values.rulePackId}
           onValueChange={(value) => onChange("rulePackId", value)}
           options={[{ value: NO_RULE_PACK, label: "The organization's default" }, ...rulePacks]}
-          disabled={disabled}
+          disabled={disabled || amountRun}
           triggerClassName="h-7 w-full"
         />
       </Field>
@@ -271,6 +367,20 @@ export function PayrollEntryForm({
         <Input className="h-7 text-xs uppercase" maxLength={3} value={values.currency} placeholder="BDT" disabled={disabled} onChange={(event) => onChange("currency", event.target.value)} />
       </Field>
 
+      {settlement && !readOnly ? (
+        <p className="text-[11px] text-slate-500 sm:col-span-2 dark:text-slate-400">
+          যাদের Separation date এই সময়কালের মধ্যে, শুধু তাদের শেষ মাসের বেতন হবে (যত দিন ছিলেন)। গ্র্যাচুইটি, ছুটির টাকা বা অন্য পাওনা ADJUSTMENT রানে দিন।
+        </p>
+      ) : null}
+      {amountRun ? (
+        created ? (
+          <p className="text-xs text-slate-500 sm:col-span-2 dark:text-slate-400">
+            {created.employeeAmounts?.length ?? 0} employee(s), total {(created.employeeAmounts ?? []).reduce((sum, row) => sum + row.amount, 0).toLocaleString("en-US", { maximumFractionDigits: 2 })} {created.currency}
+          </p>
+        ) : (
+          <EmployeeAmounts employees={matches} amounts={values.amounts} adjustment={values.runType === "ADJUSTMENT"} disabled={disabled || scopeLoading} onChange={(amounts) => onChange("amounts", amounts)} />
+        )
+      ) : (
       <div className="min-w-0 space-y-1 sm:col-span-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className={HR_FIELD_LABEL_CLASS}>Formula inputs</p>
@@ -321,6 +431,8 @@ export function PayrollEntryForm({
         )}
       </div>
 
+      )}
+
       {readOnly ? null : (
         <div className="grid gap-3 sm:col-span-2 sm:grid-cols-2">
           <div className="rounded-xl border bg-slate-50/70 p-3 dark:bg-white/[0.03]">
@@ -330,7 +442,9 @@ export function PayrollEntryForm({
             </div>
             <p className="mt-1 text-2xl font-semibold tabular-nums">{scopeReady ? matches.length : "-"}</p>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              {scopeReady ? `${employees.length} eligible employee(s) in this company and pay group.` : "Select a company and pay group to see the employees."}
+              {!scopeReady
+                ? "Select a company and pay group to see the employees."
+                : `${employees.length} eligible employee(s) in this company and pay group${values.periodStart && values.periodEnd ? " for this period" : "; pick the period for the exact list"}.${amountRun ? " Only those with an amount are paid." : ""}`}
             </p>
           </div>
           <div className="rounded-xl border bg-slate-50/70 p-3 dark:bg-white/[0.03]">

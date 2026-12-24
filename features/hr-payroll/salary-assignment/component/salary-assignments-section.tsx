@@ -8,8 +8,8 @@ import { money, period, type AssignmentRow } from "../../compensation/compensati
 type Loader = (params: AppComboboxLoadParams) => Promise<AppComboboxLoadResult<AppComboboxOption>>
 
 /**
- * Salary assignments: effective-dated history, never edited (a change is a new assignment from a new date). One a
- * calculated payroll run used cannot be deleted (the API answers 409).
+ * Salary assignments: effective-dated history. A raise is "Revise salary" (ends this one, starts the next). Once a payroll
+ * under review, approved or locked paid one, only its end date changes and it cannot be deleted (the API answers 409).
  */
 export function SalaryAssignmentsSection({
   data,
@@ -22,6 +22,8 @@ export function SalaryAssignmentsSection({
   onEmployeeChange,
   onPageChange,
   onLimitChange,
+  onRevise,
+  onEdit,
   onDelete,
 }: {
   data: AssignmentRow[]
@@ -34,6 +36,8 @@ export function SalaryAssignmentsSection({
   onEmployeeChange: (employee: AppComboboxOption | null) => void
   onPageChange: (page: number) => void
   onLimitChange: (limit: number) => void
+  onRevise: (row: AssignmentRow) => void
+  onEdit: (row: AssignmentRow) => void
   onDelete: (row: AssignmentRow) => void
 }) {
   const columns: HrDisplayColumn<AssignmentRow>[] = [
@@ -61,7 +65,15 @@ export function SalaryAssignmentsSection({
     {
       id: "actions",
       header: "Actions",
-      render: (item) => <HrRowActions actions={[{ label: "Delete", onSelect: () => onDelete(item), destructive: true }]} />,
+      render: (item) => (
+        <HrRowActions
+          actions={[
+            { label: "Revise salary", onSelect: () => onRevise(item) },
+            { label: "Edit", onSelect: () => onEdit(item) },
+            { label: "Delete", onSelect: () => onDelete(item), destructive: true, separated: true },
+          ]}
+        />
+      ),
     },
   ]
   return (
