@@ -38,6 +38,58 @@ function calculationOf(record: PayrollEmployeeRecord) {
 
 const SECTION_TITLE_CLASS = "text-[11px] font-semibold tracking-wide text-slate-500 uppercase"
 
+function objectOf(value: unknown) {
+  return value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : null
+}
+
+/** How the period's tax and provident fund came out of the rule pack; nothing when the pack has none. */
+function StatutoryWorking({ snapshot, currency }: { snapshot: PayrollEmployeeRecord["inputSnapshot"]; currency: string }) {
+  const tax = objectOf(snapshot?.tax)
+  const fund = objectOf(snapshot?.providentFund)
+  if (!tax && !fund) return null
+  const amount = (value: unknown) => money(numberOf(value), currency)
+  const rows: Array<[string, string]> = tax
+    ? [
+        [`Taxable income paid before (from ${day(textOf(tax, "yearStart"))})`, amount(tax.earlierIncome)],
+        ["This period", amount(tax.thisPeriod)],
+        [`${numberOf(tax.periodsLeft)} more period(s) × ${amount(tax.regularPeriod)}`, amount(numberOf(tax.periodsLeft) * numberOf(tax.regularPeriod))],
+        ["Estimated income of the tax year", amount(tax.annualIncome)],
+        ["Exempt part of the salary", `− ${amount(tax.exemption)}`],
+        ["Tax-free limit", `− ${amount(tax.taxFreeLimit)}`],
+        ["Tax of the year", amount(tax.annualTax)],
+        ["Withheld before", `− ${amount(tax.withheld)}`],
+        [`Tax this period (the rest ÷ ${numberOf(tax.periodsLeft) + 1})`, amount(tax.deduction)],
+      ]
+    : []
+  return (
+    <div className="mt-3 space-y-3">
+      {tax ? (
+        <div>
+          <h4 className={SECTION_TITLE_CLASS}>Income tax</h4>
+          <dl className="mt-1.5 space-y-0.5">
+            {rows.map(([name, value], index) => (
+              <div key={name} className={`flex items-start justify-between gap-3 ${index === 3 || index === 6 || index === 8 ? "border-t pt-0.5 font-semibold" : ""}`}>
+                <dt className="min-w-0 wrap-break-word text-slate-600 dark:text-slate-300">{name}</dt>
+                <dd className="shrink-0 tabular-nums">{value}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      ) : null}
+      {fund ? (
+        <div>
+          <h4 className={SECTION_TITLE_CLASS}>Provident fund</h4>
+          <p className="mt-1 wrap-break-word">
+            {fund.member === true
+              ? `Employee ${amount(fund.employee)} · employer ${amount(fund.employer)}, on ${textOf(fund, "basis")} ${amount(fund.basisAmount)}`
+              : "Not a member yet (Provident fund eligible is off on Employee Setup, or the service is too short)."}
+          </p>
+        </div>
+      ) : null}
+    </div>
+  )
+}
+
 /** The employees the calculation left out, each with why, and every step of the run with its comment. */
 function RunNotes({ run }: { run: PayrollRunRecord }) {
   const skipped = run.snapshotMetadata?.skipped ?? []
@@ -216,6 +268,7 @@ export function PayrollDetailsDialog({
                                 ))}
                               </div>
                             ) : null}
+                            <StatutoryWorking snapshot={record.inputSnapshot} currency={currency} />
                             {record.warnings?.length ? (
                               <div className="mt-2 flex flex-wrap gap-1">
                                 {record.warnings.map((warning) => (

@@ -11,7 +11,11 @@ function day(value?: string | null) {
   return value ? value.slice(0, 10) : ""
 }
 
-function columns(onView: (item: StatutoryRuleRecord) => void, onApprove: (item: StatutoryRuleRecord) => void): HrDisplayColumn<StatutoryRuleRecord>[] {
+function columns(
+  onView: (item: StatutoryRuleRecord) => void,
+  onNewVersion: (item: StatutoryRuleRecord) => void,
+  onApprove: (item: StatutoryRuleRecord) => void,
+): HrDisplayColumn<StatutoryRuleRecord>[] {
   return [
     {
       id: "rule",
@@ -63,6 +67,7 @@ function columns(onView: (item: StatutoryRuleRecord) => void, onApprove: (item: 
         <HrRowActions
           actions={[
             { label: "View rule pack", onSelect: () => onView(item) },
+            { label: "New version from this", onSelect: () => onNewVersion(item) },
             item.reviewStatus !== "APPROVED" && { label: "Approve and lock", onSelect: () => onApprove(item), separated: true },
           ]}
         />
@@ -83,6 +88,7 @@ export function StatutoryRulesSection({
   onPageChange,
   onLimitChange,
   onView,
+  onNewVersion,
   onApprove,
 }: {
   kind: HrSectionKind
@@ -96,6 +102,7 @@ export function StatutoryRulesSection({
   onPageChange: (page: number) => void
   onLimitChange?: (limit: number) => void
   onView: (item: StatutoryRuleRecord) => void
+  onNewVersion: (item: StatutoryRuleRecord) => void
   onApprove: (item: StatutoryRuleRecord) => void
 }) {
   const active = kind === "active" && filters && onFilterChange
@@ -107,7 +114,7 @@ export function StatutoryRulesSection({
       countLabel="drafts"
       data={data}
       loading={loading}
-      columns={columns(onView, onApprove)}
+      columns={columns(onView, onNewVersion, onApprove)}
       getRowId={(item) => item.id}
       searchLabel="Search"
       searchPlaceholder="Code, name or jurisdiction"
