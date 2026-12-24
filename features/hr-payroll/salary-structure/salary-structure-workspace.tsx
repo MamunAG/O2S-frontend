@@ -6,11 +6,14 @@ import { toast } from "sonner"
 import type { AppComboboxLoadParams } from "@/components/app-combobox"
 
 import { ActiveSalaryStructureSection } from "./component/active-salary-structure-section"
+import { DeletedSalaryStructureSection } from "./component/deleted-salary-structure-section"
 import { SalaryStructureDialog } from "./component/salary-structure-dialog"
 import {
+  day,
   emptyStructureValues,
   newVersionValues,
   structurePayload,
+  structureValuesOf,
   type StructureFormValues,
   type StructureRow,
 } from "./salary-structure.types"
@@ -18,6 +21,7 @@ import { hrRequest } from "../shared/hr-api"
 import { HrConfirmDialog } from "../shared/hr-confirm-dialog"
 import { loadSalaryComponentOptions } from "../shared/hr-options"
 import { HrPageHeader } from "../shared/hr-page-header"
+import { HrRecentlyDeleted } from "../shared/hr-recently-deleted"
 import { HrWorkspaceLayout } from "../shared/hr-workspace-layout"
 import { useHrLoad } from "../shared/use-hr-load"
 import { useHrWorkspace } from "../shared/use-hr-workspace"
@@ -43,16 +47,25 @@ export function SalaryStructureWorkspace({ apiUrl }: { apiUrl: string }) {
     NO_STRUCTURES,
     (caught) => handleError(caught, "Unable to load the salary structures."),
   )
+  const { data: deletedStructures, loading: deletedLoading } = useHrLoad<StructureRow[]>(
+    structureKey,
+    () => hrRequest<StructureRow[]>(context(), BASE, { query: { deletedOnly: true } }),
+    NO_STRUCTURES,
+    (caught) => handleError(caught, "Unable to load the deleted salary structures."),
+  )
+  const [deletedPage, setDeletedPage] = useState(1)
+  const [deletedLimit, setDeletedLimit] = useState(5)
   const filtered = useMemo(() => {
     const term = search.trim().toLowerCase()
     return term ? structures.filter((item) => `${item.code} ${item.name}`.toLowerCase().includes(term)) : structures
   }, [search, structures])
   const activeCount = useMemo(() => structures.filter((item) => item.isActive).length, [structures])
 
-  // --- structure dialog: create (or a new version), then (R32) the saved structure; View opens one the same way ---
+  // --- structure dialog: create (or a new version) or edit, then (R32) the saved one as the edit form; View is read only ---
   const [structureOpen, setStructureOpen] = useState(false)
   const [structureValues, setStructureValues] = useState<StructureFormValues>(emptyStructureValues)
   const [viewed, setViewed] = useState<StructureRow | null>(null)
+  const [editing, setEditing] = useState<StructureRow | null>(null)
   const [structureLoading, setStructureLoading] = useState(false)
   const [structureSubmitting, setStructureSubmitting] = useState(false)
   const [structureError, setStructureError] = useState("")
@@ -73,26 +86,40 @@ export function SalaryStructureWorkspace({ apiUrl }: { apiUrl: string }) {
 
   function openNewStructure() {
     setStructureValues(emptyStructureValues())
+    setEditing(null)
     setViewed(null)
     setStructureError("")
     setStructureOpen(true)
   }
 
+  // The dialog opens read only while the structure loads (so a failure shows in it), then turns into the form.
   async function openView(row: StructureRow) {
+    setEditing(null)
     setViewed(row)
     setStructureError("")
     setStructureOpen(true)
     const full = await loadStructure(row.id)
     if (full) setViewed(full)
+    return full
+  }
+
+  async function openEdit(row: StructureRow) {
+    const full = await openView(row)
+    if (!full) return
+    if (full.paidUntil) {
+      setStructureError(`The payroll until ${day(full.paidUntil)} was made with this structure, so it cannot be edited. Use New version from the row menu.`)
+      return
+    }
+    setStructureValues(structureValuesOf(full))
+    setEditing(full)
+    setViewed(null)
   }
 
   async function openNewVersion(row: StructureRow) {
-    const full = await loadStructure(row.id)
+    const full = await openView(row)
     if (!full) return
     setStructureValues(newVersionValues(full))
     setViewed(null)
-    setStructureError("")
-    setStructureOpen(true)
   }
 
   async function submitStructure() {
@@ -104,12 +131,14 @@ export function SalaryStructureWorkspace({ apiUrl }: { apiUrl: string }) {
     setStructureSubmitting(true)
     setStructureError("")
     try {
-      const saved = await hrRequest<StructureRow>(context(), BASE, { method: "POST", body: JSON.stringify(body) })
-      toast.success(`Salary structure ${saved.code} v${saved.version} saved. Activate it to use it in payroll.`)
+      const saved = await hrRequest<StructureRow>(context(), editing ? `${BASE}/${editing.id}` : BASE, {
+        method: editing ? "PUT" : "POST",
+        body: JSON.stringify(body),
+      })
+      toast.success(`Salary structure ${saved.code} v${saved.version} saved.${saved.isActive ? "" : " Activate it to use it in payroll."}`)
       triggerRefresh()
-      setViewed(saved)
-      const full = await loadStructure(saved.id)
-      if (full) setViewed(full)
+      setStructureValues(structureValuesOf(saved))
+      setEditing(saved)
     } catch (caught) {
       setStructureError(handleError(caught, "Unable to save the salary structure.", false))
     } finally {
@@ -135,15 +164,17 @@ export function SalaryStructureWorkspace({ apiUrl }: { apiUrl: string }) {
     }
   }
 
-  // --- delete: a version no payroll used and no assignment refers to (the API answers 409 otherwise) ---
+  // --- soft delete: a version no submitted payroll was made with and no assignment refers to (the API answers 409 otherwise) ---
   const [deleteTarget, setDeleteTarget] = useState<StructureRow | null>(null)
   const [deleting, setDeleting] = useState(false)
+  const [recentlyDeleted, setRecentlyDeleted] = useState<StructureRow | null>(null)
   async function remove() {
     if (!deleteTarget) return
     setDeleting(true)
     try {
-      await hrRequest(context(), `${BASE}/${deleteTarget.id}`, { method: "DELETE" })
+      await hrRequest(context(), `${BASE}/${deleteTarget.id}`, { method: "DELETE", allowEmpty: true })
       toast.success(`Salary structure ${deleteTarget.code} v${deleteTarget.version} deleted.`)
+      setRecentlyDeleted(deleteTarget)
       setDeleteTarget(null)
       triggerRefresh()
     } catch (caught) {
@@ -153,7 +184,29 @@ export function SalaryStructureWorkspace({ apiUrl }: { apiUrl: string }) {
     }
   }
 
+  // --- a deleted structure: restore it, or remove it for good ---
+  const [pending, setPending] = useState<{ mode: "restore" | "permanent"; row: StructureRow } | null>(null)
+  const [pendingWorking, setPendingWorking] = useState(false)
+  async function confirmPending() {
+    if (!pending) return
+    const { mode, row } = pending
+    setPendingWorking(true)
+    try {
+      if (mode === "restore") await hrRequest(context(), `${BASE}/${row.id}/restore`, { method: "POST", allowEmpty: true })
+      else await hrRequest(context(), `${BASE}/${row.id}/permanent`, { method: "DELETE", allowEmpty: true })
+      toast.success(`Salary structure ${row.code} v${row.version} ${mode === "restore" ? "restored" : "permanently deleted"}.`)
+      if (recentlyDeleted?.id === row.id) setRecentlyDeleted(null)
+      setPending(null)
+      triggerRefresh()
+    } catch (caught) {
+      handleError(caught, mode === "restore" ? "Unable to restore the salary structure." : "Unable to delete the salary structure permanently.")
+    } finally {
+      setPendingWorking(false)
+    }
+  }
+
   const totalPages = Math.max(1, Math.ceil(filtered.length / limit))
+  const deletedTotalPages = Math.max(1, Math.ceil(deletedStructures.length / deletedLimit))
   return (
     <HrWorkspaceLayout>
       <HrPageHeader
@@ -162,11 +215,21 @@ export function SalaryStructureWorkspace({ apiUrl }: { apiUrl: string }) {
         badges={[
           { label: `${structures.length} structures`, variant: "secondary" },
           { label: `${activeCount} active` },
+          { label: `${deletedStructures.length} deleted` },
+          ...(recentlyDeleted ? [{ label: "Recently deleted", variant: "destructive" as const }] : []),
         ]}
         onRefresh={triggerRefresh}
         onCreate={openNewStructure}
         createLabel="New structure"
       />
+      {recentlyDeleted ? (
+        <HrRecentlyDeleted
+          title="Recently deleted salary structure"
+          label={`${recentlyDeleted.name} (${recentlyDeleted.code} v${recentlyDeleted.version})`}
+          onRestore={() => setPending({ mode: "restore", row: recentlyDeleted })}
+          onDeletePermanently={() => setPending({ mode: "permanent", row: recentlyDeleted })}
+        />
+      ) : null}
       <ActiveSalaryStructureSection
         data={pageOf(filtered, Math.min(page, totalPages), limit)}
         loading={loading}
@@ -184,14 +247,31 @@ export function SalaryStructureWorkspace({ apiUrl }: { apiUrl: string }) {
           setPage(1)
         }}
         onView={(row) => void openView(row)}
+        onEdit={(row) => void openEdit(row)}
         onNewVersion={(row) => void openNewVersion(row)}
         onActivate={setActivationTarget}
         onDelete={setDeleteTarget}
+      />
+      <DeletedSalaryStructureSection
+        data={pageOf(deletedStructures, Math.min(deletedPage, deletedTotalPages), deletedLimit)}
+        total={deletedStructures.length}
+        loading={deletedLoading}
+        page={Math.min(deletedPage, deletedTotalPages)}
+        totalPages={deletedTotalPages}
+        limit={deletedLimit}
+        onPageChange={setDeletedPage}
+        onLimitChange={(next) => {
+          setDeletedLimit(next)
+          setDeletedPage(1)
+        }}
+        onRestore={(row) => setPending({ mode: "restore", row })}
+        onDeletePermanently={(row) => setPending({ mode: "permanent", row })}
       />
       <SalaryStructureDialog
         open={structureOpen}
         values={structureValues}
         structure={viewed}
+        editing={editing}
         loading={structureLoading}
         submitting={structureSubmitting}
         error={structureError}
@@ -203,7 +283,7 @@ export function SalaryStructureWorkspace({ apiUrl }: { apiUrl: string }) {
       <HrConfirmDialog
         open={Boolean(activationTarget)}
         title="Activate salary structure?"
-        description={`${activationTarget?.code ?? ""} v${activationTarget?.version ?? ""} লক হবে আর পেরোলে ব্যবহার করা যাবে। এরপর এই ভার্সন বদলানো যাবে না।`}
+        description={`${activationTarget?.code ?? ""} v${activationTarget?.version ?? ""} সক্রিয় হবে আর পেরোলে ব্যবহার করা যাবে।`}
         confirmLabel="Activate"
         working={activating}
         onOpenChange={(next) => (next ? null : setActivationTarget(null))}
@@ -212,12 +292,26 @@ export function SalaryStructureWorkspace({ apiUrl }: { apiUrl: string }) {
       <HrConfirmDialog
         open={Boolean(deleteTarget)}
         title="Delete salary structure?"
-        description={`${deleteTarget?.code ?? ""} v${deleteTarget?.version ?? ""} তার উপাদানসহ স্থায়ীভাবে মুছে যাবে। কোনো পে-রোলে ব্যবহার হলে বা কোনো অ্যাসাইনমেন্ট থাকলে মোছা যাবে না।`}
+        description={`${deleteTarget?.code ?? ""} v${deleteTarget?.version ?? ""} মুছে ফেলা হবে; পরে "Deleted salary structures" থেকে ফিরিয়ে আনা যাবে। জমা, অনুমোদিত বা লক হওয়া পেরোলে ব্যবহার হলে বা কোনো অ্যাসাইনমেন্ট থাকলে মোছা যাবে না।`}
         confirmLabel="Delete"
         destructive
         working={deleting}
         onOpenChange={(next) => (next ? null : setDeleteTarget(null))}
         onConfirm={remove}
+      />
+      <HrConfirmDialog
+        open={Boolean(pending)}
+        title={pending?.mode === "restore" ? "Restore salary structure?" : "Delete salary structure permanently?"}
+        description={
+          pending?.mode === "restore"
+            ? `${pending.row.code} v${pending.row.version} আবার তালিকায় ফিরবে।`
+            : `${pending?.row.code ?? ""} v${pending?.row.version ?? ""} তার উপাদানসহ চিরতরে মুছে যাবে, আর ফিরিয়ে আনা যাবে না।`
+        }
+        confirmLabel={pending?.mode === "restore" ? "Restore" : "Delete permanently"}
+        destructive={pending?.mode === "permanent"}
+        working={pendingWorking}
+        onOpenChange={(next) => (next ? null : setPending(null))}
+        onConfirm={confirmPending}
       />
     </HrWorkspaceLayout>
   )

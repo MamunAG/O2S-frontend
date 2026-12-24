@@ -1,7 +1,8 @@
 import type { AppComboboxOption } from "@/components/app-combobox"
 
 // Salary Structure (HR step 4): versioned salary structures whose components are formulas, and effective-dated salary
-// assignments. A structure is never edited: a change is a new version (same code), activated once checked.
+// assignments. A structure can be edited until a submitted, approved or locked payroll was made with it;
+// after that a change is a new version (same code), activated once checked.
 
 export type StructureComponent = {
   id?: string
@@ -23,9 +24,14 @@ export type StructureRow = {
   effectiveTo?: string | null
   isActive: boolean
   lockedDate?: string | null
+  /** GET by id only: the end of the last payroll (under review, approved or locked) made with it; set = not editable. */
+  paidUntil?: string | null
   components?: StructureComponent[] | null
   createdByName?: string | null
   createdDate?: string | null
+  updatedByName?: string | null
+  updatedDate?: string | null
+  deletedDate?: string | null
 }
 
 export type AssignmentRow = {
@@ -75,6 +81,11 @@ export function emptyStructureValues(): StructureFormValues {
     effectiveTo: "",
     components: [newComponentRow({ formula: "BASE" })],
   }
+}
+
+/** A saved structure in the form, to edit it. */
+export function structureValuesOf(structure: StructureRow): StructureFormValues {
+  return { ...newVersionValues(structure), effectiveFrom: day(structure.effectiveFrom), effectiveTo: day(structure.effectiveTo) }
 }
 
 /** A new version of a saved structure: the same code, its components, new dates. */

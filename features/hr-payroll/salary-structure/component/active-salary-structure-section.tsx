@@ -5,37 +5,9 @@ import { HrRecordsSection, type HrDisplayColumn } from "../../shared/hr-records-
 import { HrRowActions } from "../../shared/hr-row-actions"
 import { period, type StructureRow } from "../salary-structure.types"
 
-/** The organization's salary structures, every version, by code then newest version first. */
-export function ActiveSalaryStructureSection({
-  data,
-  loading,
-  page,
-  totalPages,
-  limit,
-  search,
-  onSearchChange,
-  onPageChange,
-  onLimitChange,
-  onView,
-  onNewVersion,
-  onActivate,
-  onDelete,
-}: {
-  data: StructureRow[]
-  loading: boolean
-  page: number
-  totalPages: number
-  limit: number
-  search: string
-  onSearchChange: (value: string) => void
-  onPageChange: (page: number) => void
-  onLimitChange: (limit: number) => void
-  onView: (row: StructureRow) => void
-  onNewVersion: (row: StructureRow) => void
-  onActivate: (row: StructureRow) => void
-  onDelete: (row: StructureRow) => void
-}) {
-  const columns: HrDisplayColumn<StructureRow>[] = [
+/** The columns the active and the deleted list share. */
+export function salaryStructureColumns(): HrDisplayColumn<StructureRow>[] {
+  return [
     {
       id: "structure",
       header: "Structure",
@@ -56,6 +28,43 @@ export function ActiveSalaryStructureSection({
         </Badge>
       ),
     },
+  ]
+}
+
+/** The organization's salary structures, every version, by code then newest version first. */
+export function ActiveSalaryStructureSection({
+  data,
+  loading,
+  page,
+  totalPages,
+  limit,
+  search,
+  onSearchChange,
+  onPageChange,
+  onLimitChange,
+  onView,
+  onEdit,
+  onNewVersion,
+  onActivate,
+  onDelete,
+}: {
+  data: StructureRow[]
+  loading: boolean
+  page: number
+  totalPages: number
+  limit: number
+  search: string
+  onSearchChange: (value: string) => void
+  onPageChange: (page: number) => void
+  onLimitChange: (limit: number) => void
+  onView: (row: StructureRow) => void
+  onEdit: (row: StructureRow) => void
+  onNewVersion: (row: StructureRow) => void
+  onActivate: (row: StructureRow) => void
+  onDelete: (row: StructureRow) => void
+}) {
+  const columns: HrDisplayColumn<StructureRow>[] = [
+    ...salaryStructureColumns(),
     {
       id: "actions",
       header: "Actions",
@@ -63,9 +72,10 @@ export function ActiveSalaryStructureSection({
         <HrRowActions
           actions={[
             { label: "View structure", onSelect: () => onView(item) },
+            { label: "Edit", onSelect: () => onEdit(item) },
             { label: "New version", onSelect: () => onNewVersion(item) },
             !item.isActive && { label: "Activate", onSelect: () => onActivate(item), separated: true },
-            !item.lockedDate && { label: "Delete", onSelect: () => onDelete(item), destructive: true, separated: true },
+            { label: "Delete", onSelect: () => onDelete(item), destructive: true, separated: true },
           ]}
         />
       ),
