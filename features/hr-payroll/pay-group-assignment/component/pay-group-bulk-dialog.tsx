@@ -13,6 +13,7 @@ import {
   EMPTY_BULK_FILTERS,
   HrBulkEmployeeFilters,
   HrBulkEmployeeGrid,
+  HrBulkEmployeePanel,
   useBulkTicks,
   type HrBulkEmployee,
   type HrBulkList,
@@ -100,6 +101,7 @@ export function PayGroupBulkDialog({
       title="Bulk assign pay group"
       description="একসাথে অনেক কর্মীকে একটি পে গ্রুপে দিন: Department, Designation, Grade বা এখনকার Pay group দিয়ে বেছে নিন।"
       contentClassName="sm:max-w-6xl"
+      fillHeight
       values={{}}
       submitting={submitting}
       error={error}
@@ -129,50 +131,44 @@ export function PayGroupBulkDialog({
       <div className="min-w-0 sm:col-span-2">
         <HrBulkEmployeeFilters apiUrl={apiUrl} organizationId={organizationId} filters={filters} disabled={submitting} onChange={setFilters} />
       </div>
-      <div className="min-w-0 sm:col-span-2">
-        {effectiveFrom ? (
-          <HrBulkEmployeeGrid
-            gridId="hr-pay-group-bulk"
-            list={list}
-            loading={loading}
-            disabled={submitting}
-            ticks={ticks}
-            columns={[
-              {
-                id: "current",
-                header: "Pay group on that day",
-                width: 190,
-                render: (row) =>
-                  row.currentPayGroupId ? (
-                    <>
-                      <p>{row.currentPayGroupName}</p>
-                      <p className="text-[11px] text-slate-500 dark:text-slate-400">{row.currentFrom ? `From ${row.currentFrom.slice(0, 10)}` : "Since joining"}</p>
-                    </>
-                  ) : (
-                    <span className="text-slate-500 dark:text-slate-400">None</span>
-                  ),
-              },
-              {
-                id: "result",
-                header: "On save",
-                width: 240,
-                render: (row) =>
-                  row.problem ? (
-                    <span className="text-amber-700 dark:text-amber-300">{row.problem}</span>
-                  ) : ticks.isTicked(row) ? (
-                    `${payGroup?.label ?? "New pay group"} from ${effectiveFrom}`
-                  ) : (
-                    <span className="text-slate-500 dark:text-slate-400">No change</span>
-                  ),
-              },
-            ]}
-          />
-        ) : (
-          <p className="rounded-lg border border-dashed p-6 text-center text-xs text-slate-500 dark:text-slate-400">
-            Effective from তারিখ দিলে এখানে কর্মীদের তালিকা আসবে। কোনো ফিল্টার না দিলে সব সক্রিয় কর্মী দেখাবে।
-          </p>
-        )}
-      </div>
+      <HrBulkEmployeePanel effectiveFrom={effectiveFrom}>
+        <HrBulkEmployeeGrid
+          gridId="hr-pay-group-bulk"
+          list={list}
+          loading={loading}
+          disabled={submitting}
+          ticks={ticks}
+          columns={[
+            {
+              id: "current",
+              header: "Pay group on that day",
+              width: 190,
+              render: (row) =>
+                row.currentPayGroupId ? (
+                  <>
+                    <p>{row.currentPayGroupName}</p>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400">{row.currentFrom ? `From ${row.currentFrom.slice(0, 10)}` : "Since joining"}</p>
+                  </>
+                ) : (
+                  <span className="text-slate-500 dark:text-slate-400">None</span>
+                ),
+            },
+            {
+              id: "result",
+              header: "On save",
+              width: 240,
+              render: (row) =>
+                row.problem ? (
+                  <span className="text-amber-700 dark:text-amber-300">{row.problem}</span>
+                ) : ticks.isTicked(row) ? (
+                  `${payGroup?.label ?? "New pay group"} from ${effectiveFrom}`
+                ) : (
+                  <span className="text-slate-500 dark:text-slate-400">No change</span>
+                ),
+            },
+          ]}
+        />
+      </HrBulkEmployeePanel>
     </HrFormDialog>
   )
 }

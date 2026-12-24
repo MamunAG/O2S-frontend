@@ -16,6 +16,7 @@ import {
   EMPTY_BULK_FILTERS,
   HrBulkEmployeeFilters,
   HrBulkEmployeeGrid,
+  HrBulkEmployeePanel,
   useBulkTicks,
   type HrBulkEmployee,
   type HrBulkList,
@@ -146,6 +147,7 @@ export function SalaryBulkDialog({
       title="Bulk assign salary"
       description="একসাথে অনেক কর্মীকে একই বেতন কাঠামো দিন: Department, Designation, Grade বা Pay group দিয়ে বেছে নিয়ে প্রত্যেকের মূল বেতন লিখুন।"
       contentClassName="sm:max-w-6xl"
+      fillHeight
       values={{}}
       submitting={submitting}
       error={error}
@@ -194,93 +196,87 @@ export function SalaryBulkDialog({
           <Switch checked={keepOverrides} onCheckedChange={setKeepOverrides} disabled={submitting} aria-label="Keep component overrides" />
         </div>
       ) : null}
-      <div className="min-w-0 sm:col-span-2">
-        {effectiveFrom ? (
-          <HrBulkEmployeeGrid
-            gridId={GRID}
-            list={list}
-            loading={loading}
-            disabled={submitting}
-            ticks={ticks}
-            actions={
-              <div className="flex items-center gap-1.5">
-                <Input
-                  type="number"
-                  inputMode="decimal"
-                  min={0}
-                  step="0.01"
-                  value={fill}
-                  placeholder="Same amount"
-                  aria-label="Base amount for every ticked employee"
-                  disabled={submitting}
-                  className="h-6 w-32 text-right text-xs"
-                  onChange={(event) => setFill(event.target.value)}
-                  onKeyDown={(event) => {
-                    if (event.key !== "Enter") return
-                    event.preventDefault() // fills, never saves the form
-                    fillTicked()
-                  }}
-                />
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  className={APP_FORM_SECTION_BUTTON_CLASS}
-                  disabled={submitting || loading || !fill || !ticks.ticked.length}
-                  onClick={fillTicked}
-                >
-                  Fill ticked
-                </Button>
-              </div>
-            }
-            columns={[
-              { id: "current", header: "Current salary", width: 210, render: (row) => <CurrentSalary row={row} /> },
-              {
-                id: "amount",
-                header: "New base amount",
-                width: 140,
-                align: "right",
-                render: (row, index) =>
-                  row.problem ? (
-                    "-"
-                  ) : (
-                    <Input
-                      type="number"
-                      inputMode="decimal"
-                      min={0}
-                      step="0.01"
-                      value={amountOf(row)}
-                      aria-label={`Base amount of ${row.employeeName}`}
-                      disabled={submitting}
-                      className="h-7 text-right text-xs"
-                      onChange={(event) => setAmounts((current) => ({ ...current, [row.employeeId]: event.target.value }))}
-                      {...appGridCell(GRID, index, 0)}
-                    />
-                  ),
-              },
-              {
-                id: "result",
-                header: "On save",
-                width: 210,
-                render: (row) =>
-                  row.problem ? (
-                    <span className="text-amber-700 dark:text-amber-300">{row.problem}</span>
-                  ) : !ticks.isTicked(row) ? (
-                    <span className="text-slate-500 dark:text-slate-400">No change</span>
-                  ) : row.currentAssignmentId ? (
-                    `Revised: the current one ends ${addDays(effectiveFrom, -1)}`
-                  ) : (
-                    "First salary"
-                  ),
-              },
-            ]}
-          />
-        ) : (
-          <p className="rounded-lg border border-dashed p-6 text-center text-xs text-slate-500 dark:text-slate-400">
-            Effective from তারিখ দিলে এখানে কর্মীদের তালিকা আসবে। কোনো ফিল্টার না দিলে সব সক্রিয় কর্মী দেখাবে।
-          </p>
-        )}
-      </div>
+      <HrBulkEmployeePanel effectiveFrom={effectiveFrom}>
+        <HrBulkEmployeeGrid
+          gridId={GRID}
+          list={list}
+          loading={loading}
+          disabled={submitting}
+          ticks={ticks}
+          actions={
+            <div className="flex items-center gap-1.5">
+              <Input
+                type="number"
+                inputMode="decimal"
+                min={0}
+                step="0.01"
+                value={fill}
+                placeholder="Same amount"
+                aria-label="Base amount for every ticked employee"
+                disabled={submitting}
+                className="h-6 w-32 text-right text-xs"
+                onChange={(event) => setFill(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key !== "Enter") return
+                  event.preventDefault() // fills, never saves the form
+                  fillTicked()
+                }}
+              />
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className={APP_FORM_SECTION_BUTTON_CLASS}
+                disabled={submitting || loading || !fill || !ticks.ticked.length}
+                onClick={fillTicked}
+              >
+                Fill ticked
+              </Button>
+            </div>
+          }
+          columns={[
+            { id: "current", header: "Current salary", width: 210, render: (row) => <CurrentSalary row={row} /> },
+            {
+              id: "amount",
+              header: "New base amount",
+              width: 140,
+              align: "right",
+              render: (row, index) =>
+                row.problem ? (
+                  "-"
+                ) : (
+                  <Input
+                    type="number"
+                    inputMode="decimal"
+                    min={0}
+                    step="0.01"
+                    value={amountOf(row)}
+                    aria-label={`Base amount of ${row.employeeName}`}
+                    disabled={submitting}
+                    className="h-7 text-right text-xs"
+                    onChange={(event) => setAmounts((current) => ({ ...current, [row.employeeId]: event.target.value }))}
+                    {...appGridCell(GRID, index, 0)}
+                  />
+                ),
+            },
+            {
+              id: "result",
+              header: "On save",
+              width: 210,
+              render: (row) =>
+                row.problem ? (
+                  <span className="text-amber-700 dark:text-amber-300">{row.problem}</span>
+                ) : !ticks.isTicked(row) ? (
+                  <span className="text-slate-500 dark:text-slate-400">No change</span>
+                ) : row.currentAssignmentId ? (
+                  `Revised: the current one ends ${addDays(effectiveFrom, -1)}`
+                ) : (
+                  "First salary"
+                ),
+            },
+          ]}
+        />
+      </HrBulkEmployeePanel>
     </HrFormDialog>
   )
 }

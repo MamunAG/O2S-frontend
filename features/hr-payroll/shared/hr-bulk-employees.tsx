@@ -139,8 +139,23 @@ export type HrBulkColumn<T> = {
   render: (row: T, index: number) => ReactNode
 }
 
+/** The rest of a `fillHeight` dialog: the employees once the day is known, until then what to do first. */
+export function HrBulkEmployeePanel({ effectiveFrom, children }: { effectiveFrom: string; children: ReactNode }) {
+  return (
+    <div className="min-w-0 sm:flex sm:min-h-80 sm:flex-1 sm:flex-col">
+      {effectiveFrom ? (
+        children
+      ) : (
+        <p className="flex items-center justify-center rounded-lg border border-dashed p-6 text-center text-xs text-slate-500 sm:flex-1 dark:text-slate-400">
+          Effective from তারিখ দিলে এখানে কর্মীদের তালিকা আসবে। কোনো ফিল্টার না দিলে সব সক্রিয় কর্মী দেখাবে।
+        </p>
+      )}
+    </div>
+  )
+}
+
 const PAGE_SIZE = 50
-const TH = "border-b border-slate-200/70 bg-slate-50 px-2 py-1.5 text-left text-[11px] font-semibold dark:border-white/10 dark:bg-slate-900"
+const TH = "sticky top-0 z-10 border-b border-slate-200/70 bg-slate-50 px-2 py-1.5 text-left text-[11px] font-semibold dark:border-white/10 dark:bg-slate-900"
 const TD = "border-b border-slate-200/70 px-2 py-1 align-middle text-xs dark:border-white/10"
 const MUTED = "text-[11px] text-slate-500 dark:text-slate-400"
 
@@ -177,7 +192,7 @@ export function HrBulkEmployeeGrid<T extends HrBulkEmployee>({
     ...columns.map((column) => ({ id: column.id, width: column.width })),
   ]
   return (
-    <div className="min-w-0 space-y-1.5">
+    <div className="flex min-w-0 flex-col gap-1.5 sm:min-h-0 sm:flex-1">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-xs">
           <span className="font-medium tabular-nums">{ticks.ticked.length}</span> of {rows.length} employees ticked
@@ -190,7 +205,7 @@ export function HrBulkEmployeeGrid<T extends HrBulkEmployee>({
           মোট {list.total} জনের মধ্যে প্রথম {rows.length} জন দেখানো হচ্ছে। বাকিদের জন্য Department বা অন্য ফিল্টার দিন।
         </p>
       ) : null}
-      <div className="max-w-full overflow-x-auto rounded-lg border border-slate-200/70 [contain:inline-size] dark:border-white/10">
+      <div className="max-w-full overflow-auto rounded-lg border border-slate-200/70 [contain:inline-size] sm:min-h-0 sm:flex-1 dark:border-white/10">
         <AppGridTable gridId={gridId} columns={gridColumns} className="w-full">
           <thead>
             <tr>
