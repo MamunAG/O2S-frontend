@@ -128,7 +128,8 @@ export function MasterDataForm({ form, config, apiUrl, organizationId }: { form:
   }
 
   return (
-    <HrMasterDataDialog form={form} label={config.singular} description={config.description} wide={config.fields.some((item) => item.kind === "holidays")}>
+    <HrMasterDataDialog
+      translateNameBn={config.translateNameBn ? { apiUrl, organizationId } : undefined} form={form} label={config.singular} description={config.description} wide={config.fields.some((item) => item.kind === "holidays")}>
       {config.hasSortOrder ? (
         <ConfigField label="Sorting number" htmlFor="md-sort-order">
           <Input

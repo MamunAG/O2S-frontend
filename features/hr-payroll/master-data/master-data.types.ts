@@ -62,6 +62,8 @@ export type MasterDataConfig = {
   hasSortOrder?: boolean
   /** The Bangla name as a list column. */
   showNameBn?: boolean
+  /** The form fills the Bangla name from the name (Google Translate, through the API). */
+  translateNameBn?: boolean
   fields: MasterDataField[]
   /** The settings shown as list columns, in order. */
   columns: string[]
