@@ -9,11 +9,12 @@ import { readSelectedCompanyId } from "@/lib/company-selection"
 import { PayrollActionDialog, type PayrollActionValues } from "./component/payroll-action-dialog"
 import { PayrollDetailsDialog } from "./component/payroll-details-dialog"
 import { PayrollEntryForm } from "./component/payroll-entry-form"
-import { PayrollRunsSection, ReversedRunsSection } from "./component/payroll-runs-section"
+import { ClosedRunsSection, PayrollRunsSection } from "./component/payroll-runs-section"
 import {
   ACTION_LABELS,
   EMPTY_PAYROLL_FILTERS,
   EMPTY_PAYROLL_VALUES,
+  REASON_ACTIONS,
   payrollPayload,
   type PayrollAction,
   type PayrollFilters,
@@ -32,7 +33,8 @@ type Page<T> = HrPaginatedResponse<T>
 type Lookups = { payGroups: HrOption[]; rulePacks: HrOption[] }
 const EMPTY_PAGE: Page<PayrollRunRecord> = { items: [], meta: { total: 0, page: 1, limit: 10, totalPages: 1, hasNextPage: false, hasPreviousPage: false } }
 const EMPTY_LOOKUPS: Lookups = { payGroups: [], rulePacks: [] }
-const REVERSED_PAGE_SIZE = 5
+const CLOSED_PAGE_SIZE = 5
+const DETAIL_PAGE_SIZE = 100
 
 export function PayrollWorkspace({ apiUrl }: { apiUrl: string }) {
   const { organizationId, context, handleError, refreshVersion, triggerRefresh } = useHrWorkspace(apiUrl)
@@ -41,7 +43,7 @@ export function PayrollWorkspace({ apiUrl }: { apiUrl: string }) {
   const [filters, setFilters] = useState<PayrollFilters>(EMPTY_PAYROLL_FILTERS)
   const [page, setPage] = useState(1)
   const [limit, setLimit] = useState(10)
-  const [reversedPage, setReversedPage] = useState(1)
+  const [closedPage, setClosedPage] = useState(1)
   const listQuery = { page, limit, search: filters.search, status: filters.status, excludeReversed: "true" }
   const { data: runs, loading } = useHrLoad<Page<PayrollRunRecord>>(
     organizationId ? JSON.stringify(["runs", organizationId, listQuery, refreshVersion]) : null,
@@ -49,14 +51,14 @@ export function PayrollWorkspace({ apiUrl }: { apiUrl: string }) {
     EMPTY_PAGE,
     (caught) => handleError(caught, "Unable to load payroll runs."),
   )
-  const { data: reversed, loading: reversedLoading } = useHrLoad<Page<PayrollRunRecord>>(
-    organizationId ? JSON.stringify(["reversed", organizationId, reversedPage, refreshVersion]) : null,
+  const { data: closed, loading: closedLoading } = useHrLoad<Page<PayrollRunRecord>>(
+    organizationId ? JSON.stringify(["closed", organizationId, closedPage, refreshVersion]) : null,
     () =>
       hrRequest<Page<PayrollRunRecord>>(context(), "/api/v1/hr/payroll-runs", {
-        query: { page: reversedPage, limit: REVERSED_PAGE_SIZE, status: "REVERSED" },
+        query: { page: closedPage, limit: CLOSED_PAGE_SIZE, closedOnly: "true" },
       }),
     EMPTY_PAGE,
-    (caught) => handleError(caught, "Unable to load reversed payroll runs."),
+    (caught) => handleError(caught, "Unable to load the reversed and cancelled payroll runs."),
   )
 
   // --- lookups for the create dialog: active pay groups and approved statutory rule packs ---
@@ -111,13 +113,21 @@ export function PayrollWorkspace({ apiUrl }: { apiUrl: string }) {
     }
   }
 
-  const scopeKey =
-    dialogOpen && !created && values.company && values.payGroupId ? JSON.stringify(["scope", values.company.value, values.payGroupId]) : null
+  // Who can be paid depends on the period and the run type too: someone who left stays until their last day, a final
+  // settlement pays only them, and a bonus may go to anyone.
+  const scopeQuery = {
+    companyId: values.company?.value ?? "",
+    payGroupId: values.payGroupId,
+    runType: values.runType,
+    periodStart: values.periodStart && values.periodEnd ? values.periodStart : undefined,
+    periodEnd: values.periodStart && values.periodEnd ? values.periodEnd : undefined,
+  }
+  const scopeKey = dialogOpen && !created && scopeQuery.companyId && scopeQuery.payGroupId ? JSON.stringify(["scope", scopeQuery]) : null
   const { data: scopeOptions, loading: scopeLoading } = useHrLoad<PayrollScopeOptions | null>(
     scopeKey,
     () =>
       hrRequest<PayrollScopeOptions>(context(), "/api/v1/hr/payroll-runs/scope-options", {
-        query: { companyId: values.company?.value ?? "", payGroupId: values.payGroupId },
+        query: scopeQuery,
       }),
     null,
     (caught) => handleError(caught, "Unable to load the employees of this company and pay group."),
@@ -136,7 +146,7 @@ export function PayrollWorkspace({ apiUrl }: { apiUrl: string }) {
   }
 
   async function submit() {
-    const body = payrollPayload(values)
+    const body = payrollPayload(values, scopeKey ? (scopeOptions?.employees ?? []) : [])
     if (typeof body === "string") {
       setError(body)
       return
@@ -174,23 +184,28 @@ export function PayrollWorkspace({ apiUrl }: { apiUrl: string }) {
 
   async function runAction() {
     if (!target) return
-    if (action === "reject" && !actionValues.comment.trim()) {
-      setActionError("Give the reason for sending the run back.")
+    if (REASON_ACTIONS.includes(action) && !actionValues.comment.trim()) {
+      setActionError(action === "cancel" ? "Give the reason for cancelling the run." : "Give the reason for sending the run back.")
       return
     }
     setActing(true)
     setActionError("")
     try {
+      let result: PayrollRunRecord | null = null
       if (action === "paid") {
         await hrRequest(context(), `/api/v1/hr/payroll-runs/${target.id}/paid-status/${actionValues.paidStatus}`, { method: "POST" })
       } else {
-        await hrRequest(context(), `/api/v1/hr/payroll-runs/${target.id}/${action}`, {
+        result = await hrRequest<PayrollRunRecord>(context(), `/api/v1/hr/payroll-runs/${target.id}/${action}`, {
           method: "POST",
           headers: action === "calculate" || action === "reverse" ? { "Idempotency-Key": crypto.randomUUID() } : undefined,
           body: JSON.stringify({ rowVersion: target.rowVersion ?? 1, comment: actionValues.comment.trim() || undefined }),
         })
       }
-      toast.success(action === "paid" ? "Paid status saved." : `${ACTION_LABELS[action]}: done.`)
+      const failed = action === "calculate" ? (result?.totals?.failed ?? 0) : 0
+      const skipped = action === "calculate" ? (result?.snapshotMetadata?.skipped?.length ?? 0) : 0
+      if (failed) toast.error(`${failed} employee(s) could not be calculated. Open the salary details for the reasons, correct them, then calculate again.`)
+      else toast.success(action === "paid" ? "Paid status saved." : `${ACTION_LABELS[action]}: done.`)
+      if (skipped) toast.warning(`${skipped} employee(s) are left out of this run. The salary details name them and why.`)
       setTarget(null)
       triggerRefresh()
     } catch (caught) {
@@ -205,6 +220,12 @@ export function PayrollWorkspace({ apiUrl }: { apiUrl: string }) {
   const [detailEmployees, setDetailEmployees] = useState<PayrollEmployeeRecord[]>([])
   const [detailLoading, setDetailLoading] = useState(false)
   const [detailError, setDetailError] = useState("")
+  const [detailPage, setDetailPage] = useState({ page: 1, total: 0, hasNextPage: false, loading: false })
+  const loadDetailPage = useCallback(
+    (id: string, next: number) =>
+      hrRequest<Page<PayrollEmployeeRecord>>(context(), `/api/v1/hr/payroll-runs/${id}/details`, { query: { page: next, limit: DETAIL_PAGE_SIZE } }),
+    [context],
+  )
   const showDetails = useCallback(
     async (run: PayrollRunRecord) => {
       setDetailRun(run)
@@ -214,18 +235,32 @@ export function PayrollWorkspace({ apiUrl }: { apiUrl: string }) {
       try {
         const [fresh, details] = await Promise.all([
           hrRequest<PayrollRunRecord>(context(), `/api/v1/hr/payroll-runs/${run.id}`),
-          hrRequest<Page<PayrollEmployeeRecord>>(context(), `/api/v1/hr/payroll-runs/${run.id}/details`, { query: { page: 1, limit: 200 } }),
+          loadDetailPage(run.id, 1),
         ])
         setDetailRun(fresh)
         setDetailEmployees(details.items)
+        setDetailPage({ page: 1, total: details.meta.total, hasNextPage: details.meta.hasNextPage, loading: false })
       } catch (caught) {
         setDetailError(handleError(caught, "Unable to load the salary details.", false))
       } finally {
         setDetailLoading(false)
       }
     },
-    [context, handleError],
+    [context, handleError, loadDetailPage],
   )
+  async function showMoreEmployees() {
+    if (!detailRun) return
+    const next = detailPage.page + 1
+    setDetailPage((current) => ({ ...current, loading: true }))
+    try {
+      const details = await loadDetailPage(detailRun.id, next)
+      setDetailEmployees((current) => [...current, ...details.items])
+      setDetailPage({ page: next, total: details.meta.total, hasNextPage: details.meta.hasNextPage, loading: false })
+    } catch (caught) {
+      setDetailError(handleError(caught, "Unable to load more employees.", false))
+      setDetailPage((current) => ({ ...current, loading: false }))
+    }
+  }
 
   const lockedOnPage = useMemo(() => runs.items.filter((run) => run.status === "LOCKED").length, [runs])
 
@@ -237,7 +272,7 @@ export function PayrollWorkspace({ apiUrl }: { apiUrl: string }) {
         badges={[
           { label: `${runs.meta.total} run${runs.meta.total === 1 ? "" : "s"}`, variant: "secondary" },
           { label: `${lockedOnPage} locked` },
-          { label: `${reversed.meta.total} reversed` },
+          { label: `${closed.meta.total} reversed or cancelled` },
         ]}
         onRefresh={triggerRefresh}
         onCreate={() => void openCreate()}
@@ -262,13 +297,13 @@ export function PayrollWorkspace({ apiUrl }: { apiUrl: string }) {
         onView={showDetails}
         onAction={openAction}
       />
-      <ReversedRunsSection
-        data={reversed.items}
-        total={reversed.meta.total}
-        loading={reversedLoading}
-        page={reversedPage}
-        totalPages={Math.max(1, reversed.meta.totalPages)}
-        onPageChange={setReversedPage}
+      <ClosedRunsSection
+        data={closed.items}
+        total={closed.meta.total}
+        loading={closedLoading}
+        page={closedPage}
+        totalPages={Math.max(1, closed.meta.totalPages)}
+        onPageChange={setClosedPage}
         onView={showDetails}
       />
       <PayrollEntryForm
@@ -305,6 +340,10 @@ export function PayrollWorkspace({ apiUrl }: { apiUrl: string }) {
         employees={detailEmployees}
         loading={detailLoading}
         error={detailError}
+        total={detailPage.total}
+        hasMore={detailPage.hasNextPage}
+        loadingMore={detailPage.loading}
+        onShowMore={() => void showMoreEmployees()}
         onOpenChange={(next) => {
           if (!next) setDetailRun(null)
         }}

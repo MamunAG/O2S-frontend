@@ -8,8 +8,10 @@ import { SalaryAssignmentDialog } from "./component/salary-assignment-dialog"
 import { SalaryAssignmentsSection } from "./component/salary-assignments-section"
 import {
   assignmentPayload,
+  assignmentValuesOf,
   emptyAssignmentValues,
   type AssignmentFormValues,
+  type AssignmentMode,
   type AssignmentRow,
   type StructureRow,
 } from "../compensation/compensation.types"
@@ -58,18 +60,34 @@ export function SalaryAssignmentWorkspace({ apiUrl }: { apiUrl: string }) {
     [apiUrl, organizationId],
   )
 
-  // --- dialog: assign, then (R32) the saved assignment ---
+  // --- dialog: assign, edit or revise; after Save it is the edit form of the saved one (R32) ---
   const [open, setOpen] = useState(false)
+  const [mode, setMode] = useState<AssignmentMode>("assign")
+  const [current, setCurrent] = useState<AssignmentRow | null>(null)
   const [values, setValues] = useState<AssignmentFormValues>(emptyAssignmentValues)
-  const [saved, setSaved] = useState<AssignmentRow | null>(null)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState("")
 
   function openAssign() {
+    setMode("assign")
+    setCurrent(null)
     setValues(emptyAssignmentValues())
-    setSaved(null)
     setError("")
     setOpen(true)
+  }
+
+  // The record by id says until when a payroll paid it (`paidUntil`): what may change, and when a raise can start.
+  async function openRow(row: AssignmentRow, next: "edit" | "revise") {
+    try {
+      const fresh = await hrRequest<AssignmentRow>(context(), `${BASE}/${row.id}`)
+      setMode(next)
+      setCurrent(fresh)
+      setValues(assignmentValuesOf(fresh, next))
+      setError("")
+      setOpen(true)
+    } catch (caught) {
+      handleError(caught, "Unable to load the salary assignment.")
+    }
   }
 
   async function submit() {
@@ -81,12 +99,15 @@ export function SalaryAssignmentWorkspace({ apiUrl }: { apiUrl: string }) {
     setSubmitting(true)
     setError("")
     try {
-      const row = await hrRequest<AssignmentRow>(context(), BASE, { method: "POST", body: JSON.stringify(body) })
-      toast.success("Salary assigned successfully.")
+      const path = mode === "assign" || !current ? BASE : mode === "revise" ? `${BASE}/${current.id}/revise` : `${BASE}/${current.id}`
+      const row = await hrRequest<AssignmentRow>(context(), path, { method: mode === "edit" ? "PUT" : "POST", body: JSON.stringify(body) })
+      toast.success(mode === "assign" ? "Salary assigned successfully." : mode === "revise" ? "Salary revised. The previous one ends the day before." : "Salary assignment updated.")
       triggerRefresh()
-      setSaved(row)
+      setMode("edit")
+      setCurrent(row)
+      setValues(assignmentValuesOf(row, "edit"))
     } catch (caught) {
-      setError(handleError(caught, "Unable to assign the salary.", false))
+      setError(handleError(caught, "Unable to save the salary.", false))
     } finally {
       setSubmitting(false)
     }
@@ -115,7 +136,7 @@ export function SalaryAssignmentWorkspace({ apiUrl }: { apiUrl: string }) {
     <HrWorkspaceLayout>
       <HrPageHeader
         title="Salary Assignment"
-        description="কর্মীকে তারিখ অনুযায়ী বেতন কাঠামো আর মূল বেতন দিন; বদলাতে নতুন তারিখ থেকে নতুন অ্যাসাইনমেন্ট দিন।"
+        description="কর্মীকে তারিখ অনুযায়ী বেতন কাঠামো আর মূল বেতন দিন; বেতন বাড়লে সারির মেনু থেকে Revise salary দিন।"
         badges={[
           { label: `${assignments.length} assignments`, variant: "secondary" },
           { label: `${structures.length} active structures` },
@@ -141,12 +162,15 @@ export function SalaryAssignmentWorkspace({ apiUrl }: { apiUrl: string }) {
           setLimit(next)
           setPage(1)
         }}
+        onRevise={(row) => void openRow(row, "revise")}
+        onEdit={(row) => void openRow(row, "edit")}
         onDelete={setDeleteTarget}
       />
       <SalaryAssignmentDialog
         open={open}
+        mode={mode}
+        current={current}
         values={values}
-        saved={saved}
         structures={structures}
         submitting={submitting}
         error={error}
@@ -158,7 +182,7 @@ export function SalaryAssignmentWorkspace({ apiUrl }: { apiUrl: string }) {
       <HrConfirmDialog
         open={Boolean(deleteTarget)}
         title="Delete salary assignment?"
-        description={`${deleteTarget?.employeeName || deleteTarget?.employeeCode || "এই কর্মী"}-এর ${deleteTarget?.structureCode ?? ""} v${deleteTarget?.structureVersion ?? ""} অ্যাসাইনমেন্ট স্থায়ীভাবে মুছে যাবে। কোনো হিসাব করা পে-রোল এটি ব্যবহার করলে মোছা যাবে না।`}
+        description={`${deleteTarget?.employeeName || deleteTarget?.employeeCode || "এই কর্মী"}-এর ${deleteTarget?.structureCode ?? ""} v${deleteTarget?.structureVersion ?? ""} অ্যাসাইনমেন্ট স্থায়ীভাবে মুছে যাবে। পর্যালোচনায় থাকা, অনুমোদিত বা লক করা পে-রোল এটি ব্যবহার করলে মোছা যাবে না।`}
         confirmLabel="Delete"
         destructive
         working={deleting}

@@ -2,6 +2,7 @@
 
 import { AlertTriangle, CalendarDays, Clock3, Landmark, Loader2, ReceiptText, Users } from "lucide-react"
 
+import { formatAuditDateTime } from "@/components/app-audit-columns"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
@@ -17,7 +18,7 @@ import {
   HR_SCROLL_AREA_CLASS,
   HR_SCROLL_VIEWPORT_CLASS,
 } from "../../shared/hr-form-dialog"
-import { day, label, money, scopeLabel } from "../payroll.types"
+import { STEP_LABELS, WARNING_LABELS, day, label, money, scopeLabel } from "../payroll.types"
 
 function numberOf(value: unknown) {
   const parsed = Number(value)
@@ -29,9 +30,53 @@ function textOf(snapshot: Record<string, unknown> | null | undefined, key: strin
   return typeof value === "string" && value.trim() ? value : ""
 }
 
+/** What a salary was worked out from; null for a bonus, arrears or adjustment (an amount, not a salary) and a reversal's failed rows. */
 function calculationOf(record: PayrollEmployeeRecord) {
   const value = record.inputSnapshot?.calculationContext
-  return value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : {}
+  return value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : null
+}
+
+const SECTION_TITLE_CLASS = "text-[11px] font-semibold tracking-wide text-slate-500 uppercase"
+
+/** The employees the calculation left out, each with why, and every step of the run with its comment. */
+function RunNotes({ run }: { run: PayrollRunRecord }) {
+  const skipped = run.snapshotMetadata?.skipped ?? []
+  const history = run.history ?? []
+  return (
+    <>
+      {skipped.length ? (
+        <section className="space-y-1 rounded-xl border border-amber-300 bg-amber-50 p-3 text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
+          <h3 className="font-semibold">{skipped.length} employee(s) not in this run</h3>
+          <ul className="space-y-0.5">
+            {skipped.map((item) => (
+              <li key={item.employeeId} className="wrap-break-word">
+                <span className="font-medium">{[item.employeeCode, item.employeeName].filter(Boolean).join(" · ")}</span>: {item.message}
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+      {history.length ? (
+        <section className="rounded-xl border p-3">
+          <h3 className={SECTION_TITLE_CLASS}>History</h3>
+          <ol className="mt-2 space-y-1.5">
+            {history.map((step) => (
+              <li key={step.id} className="min-w-0">
+                <p>
+                  <span className="font-medium">{STEP_LABELS[step.action] ?? label(step.action)}</span>
+                  {step.fromStatus && step.fromStatus !== step.toStatus ? ` (${label(step.fromStatus)} → ${label(step.toStatus)})` : ""}
+                  <span className="text-slate-500 dark:text-slate-400">
+                    {" "}· {step.actorName || "-"} · {formatAuditDateTime(step.actionDate)}
+                  </span>
+                </p>
+                {step.comment ? <p className="wrap-break-word text-slate-600 dark:text-slate-300">{step.comment}</p> : null}
+              </li>
+            ))}
+          </ol>
+        </section>
+      ) : null}
+    </>
+  )
 }
 
 /** A run's totals and each employee's pay with its components and formulas, read only. */
@@ -41,6 +86,10 @@ export function PayrollDetailsDialog({
   employees,
   loading,
   error,
+  total,
+  hasMore,
+  loadingMore,
+  onShowMore,
   onOpenChange,
 }: {
   open: boolean
@@ -48,6 +97,11 @@ export function PayrollDetailsDialog({
   employees: PayrollEmployeeRecord[]
   loading: boolean
   error: string
+  /** The run's employees; the dialog has the first ones until "Show more". */
+  total: number
+  hasMore: boolean
+  loadingMore: boolean
+  onShowMore: () => void
   onOpenChange: (open: boolean) => void
 }) {
   const totals = run?.totals
@@ -89,6 +143,7 @@ export function PayrollDetailsDialog({
                       </div>
                     ))}
                   </div>
+                  <RunNotes run={run} />
                 </>
               ) : null}
               {loading ? (
@@ -138,37 +193,41 @@ export function PayrollDetailsDialog({
                         ) : null}
                         <div className="grid gap-4 border-t p-3 lg:grid-cols-[0.8fr_1.2fr]">
                           <div className="min-w-0">
-                            <h4 className="text-[11px] font-semibold tracking-wide text-slate-500 uppercase">Attendance, leave and loans</h4>
-                            <div className="mt-2 grid grid-cols-2 gap-2">
-                              {[
-                                { label: "Payable days", value: String(numberOf(calculation.PAYABLE_DAYS)), icon: CalendarDays },
-                                { label: "Unpaid leave", value: String(numberOf(calculation.UNPAID_LEAVE_DAYS)), icon: CalendarDays },
-                                { label: "OT hours", value: numberOf(calculation.OVERTIME_HOURS).toFixed(2), icon: Clock3 },
-                                { label: "Late minutes", value: String(numberOf(calculation.LATE_MINUTES)), icon: Clock3 },
-                                { label: "Loan deduction", value: money(calculation.LOAN_DEDUCTION, currency), icon: Landmark },
-                                { label: "Loan outstanding", value: money(calculation.LOAN_OUTSTANDING, currency), icon: Landmark },
-                              ].map((item) => (
-                                <div key={item.label} className="min-w-0 rounded-lg bg-slate-100/70 p-2 dark:bg-white/5">
-                                  <p className="flex items-center gap-1 text-[11px] text-slate-500">
-                                    <item.icon className="size-3" />
-                                    {item.label}
-                                  </p>
-                                  <p className="mt-0.5 truncate font-semibold tabular-nums">{item.value}</p>
-                                </div>
-                              ))}
-                            </div>
+                            <h4 className={SECTION_TITLE_CLASS}>{calculation ? "Attendance, leave and loans" : "Note"}</h4>
+                            {calculation ? null : <p className="mt-2 wrap-break-word">{textOf(record.inputSnapshot, "note") || "-"}</p>}
+                            {calculation ? (
+                              <div className="mt-2 grid grid-cols-2 gap-2">
+                                {[
+                                  { label: "Employed / calendar days", value: `${numberOf(calculation.EMPLOYED_DAYS ?? calculation.CALENDAR_DAYS)} / ${numberOf(calculation.CALENDAR_DAYS)}`, icon: CalendarDays },
+                                  { label: "Payable days", value: String(numberOf(calculation.PAYABLE_DAYS)), icon: CalendarDays },
+                                  { label: "Unpaid leave", value: String(numberOf(calculation.UNPAID_LEAVE_DAYS)), icon: CalendarDays },
+                                  { label: "OT hours", value: numberOf(calculation.OVERTIME_HOURS).toFixed(2), icon: Clock3 },
+                                  { label: "Late minutes", value: String(numberOf(calculation.LATE_MINUTES)), icon: Clock3 },
+                                  { label: "Loan deduction", value: money(record.inputSnapshot?.loanDeducted ?? calculation.LOAN_DEDUCTION, currency), icon: Landmark },
+                                  { label: "Loan outstanding", value: money(calculation.LOAN_OUTSTANDING, currency), icon: Landmark },
+                                ].map((item) => (
+                                  <div key={item.label} className="min-w-0 rounded-lg bg-slate-100/70 p-2 dark:bg-white/5">
+                                    <p className="flex items-center gap-1 text-[11px] text-slate-500">
+                                      <item.icon className="size-3" />
+                                      {item.label}
+                                    </p>
+                                    <p className="mt-0.5 truncate font-semibold tabular-nums">{item.value}</p>
+                                  </div>
+                                ))}
+                              </div>
+                            ) : null}
                             {record.warnings?.length ? (
                               <div className="mt-2 flex flex-wrap gap-1">
                                 {record.warnings.map((warning) => (
                                   <Badge key={warning} variant="outline" className="border-amber-300 bg-amber-50 text-[10px] text-amber-800 dark:bg-amber-500/10 dark:text-amber-200">
-                                    {label(warning)}
+                                    {WARNING_LABELS[warning] ?? label(warning)}
                                   </Badge>
                                 ))}
                               </div>
                             ) : null}
                           </div>
                           <div className="min-w-0">
-                            <h4 className="text-[11px] font-semibold tracking-wide text-slate-500 uppercase">Salary components and formulas</h4>
+                            <h4 className={SECTION_TITLE_CLASS}>Salary components and formulas</h4>
                             <div className="mt-2 grid gap-2 sm:grid-cols-2">
                               {(record.lines ?? []).map((line) => (
                                 <div key={line.id} className="min-w-0 rounded-lg border p-2">
@@ -196,6 +255,17 @@ export function PayrollDetailsDialog({
                     )
                   })
                 : null}
+              {!loading && hasMore ? (
+                <div className="flex flex-wrap items-center justify-center gap-2">
+                  <span className="text-slate-500">
+                    {employees.length} of {total} employees
+                  </span>
+                  <Button type="button" variant="outline" size="sm" className="rounded-lg" disabled={loadingMore} onClick={onShowMore}>
+                    {loadingMore ? <Loader2 className="size-3 animate-spin" /> : null}
+                    Show more
+                  </Button>
+                </div>
+              ) : null}
             </div>
           </ScrollArea>
           <div className={HR_DIALOG_FOOTER_CLASS}>

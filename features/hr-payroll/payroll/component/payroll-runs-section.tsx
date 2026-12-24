@@ -68,7 +68,8 @@ function runColumns(onView: (run: PayrollRunRecord) => void, onAction?: (run: Pa
           <Badge variant={statusVariant(run.status)} className="rounded-full text-[11px]">
             {label(run.status)}
           </Badge>
-          <span className="text-[11px] text-slate-500 dark:text-slate-400">{label(run.paidStatus)}</span>
+          {run.status === "LOCKED" ? <span className="text-[11px] text-slate-500 dark:text-slate-400">{label(run.paidStatus)}</span> : null}
+          {run.statusReason ? <span className="text-[11px] wrap-break-word text-slate-500 dark:text-slate-400">{run.statusReason}</span> : null}
         </div>
       ),
     },
@@ -80,10 +81,10 @@ function runColumns(onView: (run: PayrollRunRecord) => void, onAction?: (run: Pa
           actions={[
             { label: "View salary details", onSelect: () => onView(run) },
             ...(onAction
-              ? payrollActions(run.status).map((action, index) => ({
-                  label: ACTION_LABELS[action],
+              ? payrollActions(run).map((action, index) => ({
+                  label: action === "calculate" && run.status !== "DRAFT" ? "Calculate again" : ACTION_LABELS[action],
                   onSelect: () => onAction(run, action),
-                  destructive: action === "reject" || action === "reverse",
+                  destructive: action === "reject" || action === "cancel" || action === "reverse",
                   separated: index === 0,
                 }))
               : []),
@@ -94,7 +95,7 @@ function runColumns(onView: (run: PayrollRunRecord) => void, onAction?: (run: Pa
   ]
 }
 
-/** The page's main table (R15): every run but the reversed ones, of the company selected in the top bar. */
+/** The page's main table (R15): every run but the reversed and cancelled ones, of the company selected in the top bar. */
 export function PayrollRunsSection({
   data,
   loading,
@@ -153,8 +154,8 @@ export function PayrollRunsSection({
   )
 }
 
-/** Reversed runs (R14): kept for the audit, never deleted; a REVERSAL run of negative amounts stands beside each. */
-export function ReversedRunsSection({
+/** Reversed and cancelled runs (R14): kept for the audit, never deleted; a REVERSAL run of negative amounts stands beside each reversed one. */
+export function ClosedRunsSection({
   data,
   total,
   loading,
@@ -175,9 +176,9 @@ export function ReversedRunsSection({
   return (
     <HrRecordsSection
       kind="secondary"
-      title="Reversed runs"
-      description="উল্টানো রান অডিটের জন্য থেকে যায়; প্রতিটির পাশে ঋণাত্মক অঙ্কের একটি REVERSAL রান থাকে।"
-      countLabel="reversed"
+      title="Reversed and cancelled runs"
+      description="উল্টানো আর বাতিল রান অডিটের জন্য থেকে যায়; উল্টানোটির পাশে ঋণাত্মক অঙ্কের একটি REVERSAL রান থাকে।"
+      countLabel="closed"
       count={total}
       data={data}
       loading={loading}
@@ -186,7 +187,7 @@ export function ReversedRunsSection({
       page={page}
       totalPages={totalPages}
       onPageChange={onPageChange}
-      emptyMessage="No reversed payroll runs."
+      emptyMessage="No reversed or cancelled payroll runs."
     />
   )
 }

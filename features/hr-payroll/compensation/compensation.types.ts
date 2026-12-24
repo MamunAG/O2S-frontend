@@ -41,8 +41,12 @@ export type AssignmentRow = {
   baseAmount: number
   currency?: string | null
   componentOverrides?: Record<string, number> | null
+  /** GET by id only: the end of the last payroll (under review, approved or locked) that paid this salary. */
+  paidUntil?: string | null
   createdByName?: string | null
   createdDate?: string | null
+  updatedByName?: string | null
+  updatedDate?: string | null
 }
 
 export const COMPONENT_TYPES = [
@@ -139,6 +143,35 @@ export function newOverrideRow(): OverrideFormRow {
 
 export function emptyAssignmentValues(): AssignmentFormValues {
   return { employee: null, salaryStructureId: "", effectiveFrom: "", effectiveTo: "", baseAmount: "", currency: "BDT", overrides: [] }
+}
+
+/** assign: a first salary. edit: correct one. revise: a raise — ends the current one the day before the new one starts. */
+export type AssignmentMode = "assign" | "edit" | "revise"
+
+/** `yyyy-MM-dd` some days later. */
+export function addDays(value: string, days: number) {
+  const date = new Date(`${value.slice(0, 10)}T00:00:00Z`)
+  date.setUTCDate(date.getUTCDate() + days)
+  return date.toISOString().slice(0, 10)
+}
+
+/** The first day a revision may start: after the last payroll that paid this salary, and after the salary's own start. */
+export function firstRevisionDay(row: AssignmentRow) {
+  const paid = day(row.paidUntil)
+  const start = day(row.effectiveFrom)
+  return addDays(paid && paid > start ? paid : start, 1)
+}
+
+export function assignmentValuesOf(row: AssignmentRow, mode: AssignmentMode): AssignmentFormValues {
+  return {
+    employee: { value: row.employeeId, label: [row.employeeCode, row.employeeName].filter(Boolean).join(" · ") || row.employeeId },
+    salaryStructureId: row.salaryStructureId,
+    effectiveFrom: mode === "revise" ? (row.paidUntil ? firstRevisionDay(row) : "") : day(row.effectiveFrom),
+    effectiveTo: mode === "revise" ? "" : day(row.effectiveTo),
+    baseAmount: String(row.baseAmount),
+    currency: row.currency ?? "BDT",
+    overrides: Object.entries(row.componentOverrides ?? {}).map(([code, amount]) => ({ ...newOverrideRow(), code, amount: String(amount) })),
+  }
 }
 
 export function assignmentPayload(values: AssignmentFormValues): Record<string, unknown> | string {

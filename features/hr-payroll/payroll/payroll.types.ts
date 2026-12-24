@@ -1,13 +1,17 @@
 import type { AppComboboxOption } from "@/components/app-combobox"
 
-import type { PayrollRunRecord } from "../operations/operations.types"
+import type { PayrollRunRecord, PayrollScopeEmployee } from "../operations/operations.types"
 
-export type PayrollAction = "calculate" | "submit-review" | "approve" | "lock" | "reject" | "reverse" | "paid"
+export type PayrollAction = "calculate" | "submit-review" | "approve" | "lock" | "reject" | "cancel" | "reverse" | "paid"
 
 export const PAYROLL_STATUSES = ["DRAFT", "PREPARED", "UNDER_REVIEW", "APPROVED", "LOCKED", "FAILED"]
 export const PAID_STATUSES = ["UNPAID", "PROCESSING", "PARTIALLY_PAID", "PAID", "FAILED"]
 export const FREQUENCIES = ["WEEKLY", "BIWEEKLY", "SEMIMONTHLY", "MONTHLY"]
 export const RUN_TYPES = ["REGULAR", "BONUS", "ARREARS", "ADJUSTMENT", "FINAL_SETTLEMENT"]
+/** These pay only the amount typed for each employee, never the salary. */
+export const AMOUNT_RUN_TYPES = ["BONUS", "ARREARS", "ADJUSTMENT"]
+/** These steps need a reason. */
+export const REASON_ACTIONS: PayrollAction[] = ["reject", "cancel"]
 export const FORMULA_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/
 
 /** PayrollParams' run filters (R3): search (company, pay group, run type, frequency, currency) and status. */
@@ -15,19 +19,19 @@ export type PayrollFilters = { search: string; status: string }
 export const EMPTY_PAYROLL_FILTERS: PayrollFilters = { search: "", status: "" }
 
 /** The moves a run's status allows (preparer, reviewer and approver are three different users: the API checks). */
-export function payrollActions(status: string): PayrollAction[] {
+export function payrollActions({ status, runType }: Pick<PayrollRunRecord, "status" | "runType">): PayrollAction[] {
   switch (status) {
     case "DRAFT":
     case "FAILED":
-      return ["calculate"]
+      return ["calculate", "cancel"]
     case "PREPARED":
-      return ["submit-review"]
+      return ["submit-review", "calculate", "cancel"]
     case "UNDER_REVIEW":
-      return ["approve", "reject"]
+      return ["approve", "reject", "cancel"]
     case "APPROVED":
-      return ["lock"]
+      return ["lock", "reject", "cancel"]
     case "LOCKED":
-      return ["paid", "reverse"]
+      return runType === "REVERSAL" ? ["paid"] : ["paid", "reverse"]
     default:
       return []
   }
@@ -39,9 +43,39 @@ export const ACTION_LABELS: Record<PayrollAction, string> = {
   approve: "Approve",
   lock: "Lock",
   reject: "Reject",
+  cancel: "Cancel run",
   reverse: "Reverse",
   paid: "Update paid status",
 }
+
+/** The run's steps as its history names them. */
+export const STEP_LABELS: Record<string, string> = {
+  create: "Created",
+  calculate: "Calculated",
+  "submit-review": "Submitted for review",
+  approve: "Approved",
+  lock: "Locked",
+  reject: "Rejected",
+  cancel: "Cancelled",
+  reverse: "Reversal",
+  "paid-status": "Paid status",
+}
+
+/** The calculation's warnings in words. */
+export const WARNING_LABELS: Record<string, string> = {
+  NO_ATTENDANCE_DATA: "No attendance processed",
+  INCOMPLETE_ATTENDANCE: "Attendance not processed for every day",
+  PARTIAL_PERIOD: "Joined or left within the period",
+  SALARY_CHANGED_IN_PERIOD: "Salary changed within the period (averaged by days)",
+  SALARY_PART_OF_PERIOD: "Salary assignment covers only part of the period",
+  LOAN_PARTLY_DEDUCTED: "Loan installment not fully deducted",
+  LOAN_LEFT_AT_SEPARATION: "Left with a loan still outstanding",
+  LEAVE_WITHOUT_APPROVED_POLICY: "Leave without an approved request",
+  MISSING_PUNCH: "Missing punch",
+  NEGATIVE_NET_PAY: "Net pay below zero",
+}
+
+export type AmountRow = { amount: string; note: string }
 
 export type FormulaInputRow = { key: string; name: string; value: string }
 
@@ -61,8 +95,11 @@ export type PayrollFormValues = {
   paymentDate: string
   rulePackId: string
   currency: string
+  /** Empty = the next free number. */
   sequence: string
   formulaInputs: FormulaInputRow[]
+  /** BONUS / ARREARS / ADJUSTMENT: by employee id; only the employees in the scope are sent. */
+  amounts: Record<string, AmountRow>
 }
 
 export const NO_RULE_PACK = "__default__"
@@ -83,12 +120,44 @@ export const EMPTY_PAYROLL_VALUES: PayrollFormValues = {
   paymentDate: "",
   rulePackId: NO_RULE_PACK,
   currency: "BDT",
-  sequence: "1",
+  sequence: "",
   formulaInputs: [],
+  amounts: {},
+}
+
+/** The employees of the company and pay group that the form's selection covers. */
+export function selectedEmployees(values: PayrollFormValues, employees: PayrollScopeEmployee[]) {
+  return employees.filter((employee) => {
+    if (values.processingMode === "INDIVIDUAL") return employee.id === values.employeeId
+    if (values.includeAllEligible) return true
+    if (!values.departmentId && !values.designationId && !values.sectionName) return false
+    return (
+      (!values.departmentId || employee.departmentId === values.departmentId) &&
+      (!values.designationId || employee.designationId === values.designationId) &&
+      (!values.sectionName || employee.sectionName === values.sectionName)
+    )
+  })
+}
+
+/** The amount rows to send: the filled ones of the employees in the scope, or the first problem. */
+function employeeAmounts(values: PayrollFormValues, employees: PayrollScopeEmployee[]) {
+  const rows: Array<{ employeeId: string; amount: number; note: string | null }> = []
+  for (const employee of selectedEmployees(values, employees)) {
+    const row = values.amounts[employee.id]
+    if (!row?.amount.trim()) {
+      if (row?.note.trim()) return `Give ${employee.employeeCode} an amount, or clear the note.`
+      continue
+    }
+    const amount = Number(row.amount)
+    if (!Number.isFinite(amount) || amount === 0) return `${employee.employeeCode}: enter an amount other than zero, or leave it empty.`
+    if (amount < 0 && values.runType !== "ADJUSTMENT") return `${employee.employeeCode}: only an adjustment can take money back (an amount below zero).`
+    rows.push({ employeeId: employee.id, amount, note: row.note.trim() || null })
+  }
+  return rows.length ? rows : `Enter the amount of at least one employee: a ${label(values.runType).toLowerCase()} run pays only the amounts given.`
 }
 
 /** The create body, or the first problem as a sentence. */
-export function payrollPayload(values: PayrollFormValues) {
+export function payrollPayload(values: PayrollFormValues, employees: PayrollScopeEmployee[]) {
   if (!values.company || !values.payGroupId || !values.periodStart || !values.periodEnd || !values.paymentDate)
     return "Company, pay group, period and payment date are required."
   if (values.periodEnd < values.periodStart) return "The period cannot end before it starts."
@@ -96,12 +165,15 @@ export function payrollPayload(values: PayrollFormValues) {
   const bulk = values.processingMode === "BULK"
   if (bulk && !values.includeAllEligible && !values.departmentId && !values.sectionName && !values.designationId)
     return "Select a department, section or designation, or include every eligible employee."
-  const sequence = Number(values.sequence)
-  if (!Number.isInteger(sequence) || sequence < 1) return "The sequence must be a whole number from 1."
+  const sequence = values.sequence.trim() ? Number(values.sequence) : null
+  if (sequence !== null && (!Number.isInteger(sequence) || sequence < 1)) return "The sequence must be a whole number from 1, or empty for the next free one."
   const currency = values.currency.trim().toUpperCase()
   if (!/^[A-Z]{3}$/.test(currency)) return "The currency is a 3-letter code (BDT, USD …)."
+  const amountRun = AMOUNT_RUN_TYPES.includes(values.runType)
+  const amounts = amountRun ? employeeAmounts(values, employees) : null
+  if (typeof amounts === "string") return amounts
   const formulaInputs: Record<string, number> = {}
-  for (const row of values.formulaInputs) {
+  for (const row of amountRun ? [] : values.formulaInputs) {
     const name = row.name.trim().toUpperCase()
     if (!name && !row.value.trim()) continue
     if (!FORMULA_NAME.test(name)) return `"${row.name}" is not a formula variable name (letters, digits and _, not starting with a digit).`
@@ -125,10 +197,11 @@ export function payrollPayload(values: PayrollFormValues) {
     periodStart: values.periodStart,
     periodEnd: values.periodEnd,
     paymentDate: values.paymentDate,
-    rulePackId: values.rulePackId === NO_RULE_PACK ? null : values.rulePackId,
+    rulePackId: amountRun || values.rulePackId === NO_RULE_PACK ? null : values.rulePackId,
     currency,
     sequence,
     formulaInputs,
+    employeeAmounts: amounts,
   }
 }
 
@@ -153,4 +226,4 @@ export function scopeLabel(run: PayrollRunRecord) {
 }
 
 export const statusVariant = (status: string) =>
-  status === "LOCKED" ? ("secondary" as const) : status === "FAILED" || status === "REVERSED" ? ("destructive" as const) : ("outline" as const)
+  status === "LOCKED" ? ("secondary" as const) : ["FAILED", "REVERSED", "CANCELLED"].includes(status) ? ("destructive" as const) : ("outline" as const)
