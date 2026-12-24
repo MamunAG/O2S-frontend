@@ -28,6 +28,8 @@ import { EmployeeFilters, type EmployeeOptionLoader } from "./employee-filters"
 type RowActionHandlers = {
   access: EmployeeAccessRules
   onEdit: (id: string) => void
+  /** Transfer, promote, resign, rehire ... and the history. */
+  onStatus: (employee: EmployeeRecord) => void
   onDelete: (employee: EmployeeRecord) => void
 }
 
@@ -86,7 +88,9 @@ export function employeeDepartmentLabel(employee: EmployeeRecord) {
 
 function getStatusLabel(employee: EmployeeRecord) {
   if (employee.deleted_at) return "Deleted"
-  return employee.isActive === false ? "Inactive" : "Active"
+  if (employee.isActive === false) return employee.separationDate ? "Left" : "Inactive"
+  // a resignation is recorded and the last working day has not passed yet
+  return employee.separationDate ? `Leaving ${formatEmployeeDate(employee.separationDate)}` : "Active"
 }
 
 function getStatusTone(employee: EmployeeRecord) {
@@ -122,7 +126,7 @@ export function EmptyState({
   )
 }
 
-function RowActions({ employee, access, onEdit, onDelete }: RowActionHandlers & { employee: EmployeeRecord }) {
+function RowActions({ employee, access, onEdit, onStatus, onDelete }: RowActionHandlers & { employee: EmployeeRecord }) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -133,7 +137,8 @@ function RowActions({ employee, access, onEdit, onDelete }: RowActionHandlers & 
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-44">
         {access.canUpdate ? <DropdownMenuItem onSelect={() => onEdit(employee.id)}>Edit employee</DropdownMenuItem> : null}
-        {access.canUpdate && access.canDelete ? <DropdownMenuSeparator /> : null}
+        <DropdownMenuItem onSelect={() => onStatus(employee)}>Status & history</DropdownMenuItem>
+        {access.canDelete ? <DropdownMenuSeparator /> : null}
         {access.canDelete ? (
           <DropdownMenuItem variant="destructive" onSelect={() => onDelete(employee)}>
             Delete employee
@@ -158,6 +163,7 @@ export function ActiveEmployeesSection({
   onPageChange,
   onLimitChange,
   onEdit,
+  onStatus,
   onDelete,
 }: ActiveEmployeesSectionProps) {
   const filtersActive = Object.values(filters).some((value) => value.trim())
@@ -244,16 +250,13 @@ export function ActiveEmployeesSection({
     {
       id: "actions",
       header: () => <span className="pr-4">Actions</span>,
-      cell: ({ row }) =>
-        access.canUpdate || access.canDelete ? (
-          <div className="pr-4 text-right">
-            <RowActions employee={row.original} access={access} onEdit={onEdit} onDelete={onDelete} />
-          </div>
-        ) : (
-          <div className="pr-4 text-right text-xs text-slate-400 dark:text-slate-500">No actions</div>
-        ),
+      cell: ({ row }) => (
+        <div className="pr-4 text-right">
+          <RowActions employee={row.original} access={access} onEdit={onEdit} onStatus={onStatus} onDelete={onDelete} />
+        </div>
+      ),
     },
-  ], [access, onDelete, onEdit])
+  ], [access, onDelete, onEdit, onStatus])
 
   const clearFilters = () => {
     onFilterChange(EMPTY_FILTERS)
@@ -326,9 +329,7 @@ export function ActiveEmployeesSection({
                 <p className="truncate text-xs text-slate-500 dark:text-slate-400">{employee.employeeCode}</p>
               </div>
             </div>
-            {access.canUpdate || access.canDelete ? (
-              <RowActions employee={employee} access={access} onEdit={onEdit} onDelete={onDelete} />
-            ) : null}
+            <RowActions employee={employee} access={access} onEdit={onEdit} onStatus={onStatus} onDelete={onDelete} />
           </div>
 
           <div className="mt-3 flex flex-wrap gap-2">

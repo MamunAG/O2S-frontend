@@ -44,6 +44,7 @@ export const MENU_NAME_TO_O2S: Record<string, string> = {
   Booking: "Create Fabric Booking",
   "GMT Budget": "Create Budget",
   "Budget Approval": "Create Budget",
+  "HR Settings": "HR Master Data",
   "HR Audit Log": "Audit Log",
   "Merchandising Audit Log": "Audit Log",
   "IAM Audit Log": "Audit Log",

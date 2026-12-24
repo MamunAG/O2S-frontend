@@ -60,6 +60,10 @@ type EmployeeFormDialogProps = {
   user: UserOption | null
   onUserChange: (user: UserOption | null) => void
   loadUserOptions: (params: AppComboboxLoadParams) => Promise<AppComboboxLoadResult<UserOption>>
+  /** The supervisor: an active employee. */
+  supervisor: AppComboboxOption | null
+  onSupervisorChange: (supervisor: AppComboboxOption | null) => void
+  loadSupervisorOptions: (params: AppComboboxLoadParams) => Promise<AppComboboxLoadResult<AppComboboxOption>>
   imagePreviewUrl: string
   imageUploading: boolean
   onOpenChange: (open: boolean) => void
@@ -109,6 +113,9 @@ export function EmployeeFormDialog({
   user: selectedUser,
   onUserChange,
   loadUserOptions,
+  supervisor,
+  onSupervisorChange,
+  loadSupervisorOptions,
   imagePreviewUrl,
   imageUploading,
   onOpenChange,
@@ -125,8 +132,8 @@ export function EmployeeFormDialog({
   const title = mode === "create" ? "Create employee" : "Edit employee"
   const description =
     mode === "create"
-      ? "Add an employee record for the selected organization."
-      : "Update the selected employee record."
+      ? "নতুন কর্মীর রেকর্ড যোগ করুন।"
+      : "কর্মীর তথ্য হালনাগাদ করুন। বদলি, চাকরি ছাড়া বা পুনর্নিয়োগ লিখতে তালিকার Status & history ব্যবহার করুন।"
 
   function update<K extends keyof EmployeeFormValues>(key: K, value: EmployeeFormValues[K]) {
     onValuesChange({ ...draft, [key]: value })
@@ -254,7 +261,7 @@ export function EmployeeFormDialog({
                     />
                   )}
                   {mode === "edit" ? (
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400">কর্মী তার কোম্পানিতেই থাকে; কোম্পানি বদলানো যায় না।</p>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400">কোম্পানি বদলাতে তালিকার Status & history থেকে Transfer করুন।</p>
                   ) : null}
                 </div>
 
@@ -483,7 +490,7 @@ export function EmployeeFormDialog({
                   <div className="space-y-1">
                     <FieldLabel>Active</FieldLabel>
                     <p className="text-xs text-slate-500 dark:text-slate-400">
-                      Active employees can be selected in downstream HR workflows.
+                      সক্রিয় কর্মীকে HR-এর অন্য কাজে বাছা যায়। চাকরি ছাড়লে এটি বন্ধ না করে Status & history থেকে লিখুন।
                     </p>
                   </div>
                   <Switch
@@ -497,6 +504,9 @@ export function EmployeeFormDialog({
               <EmployeeExtendedProfileSections
                 value={draft}
                 setupOptions={setupOptions}
+                supervisor={supervisor}
+                onSupervisorChange={onSupervisorChange}
+                loadSupervisorOptions={loadSupervisorOptions}
                 disabled={loading || submitting}
                 onChange={onValuesChange}
               />
