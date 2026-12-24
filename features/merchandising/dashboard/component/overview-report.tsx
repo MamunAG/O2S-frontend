@@ -6,26 +6,18 @@ import type { ModuleHeroHeadline } from "@/components/module-hero"
 
 import {
   EMPTY_DASHBOARD_FILTERS,
-  formatDay,
   formatQty,
   type DashboardFilterValues,
 } from "../dashboard.types"
 import { useDashboardSections } from "../use-dashboard-sections"
 import { DashboardFilters } from "./dashboard-filters"
 import { DashboardOverview, type DashboardTab } from "./dashboard-overview"
-import { ReportFrame, useReportExport, type ReportProps } from "./report-common"
-
-function periodOf(from?: string | null, to?: string | null) {
-  if (!from && !to) return "every delivery date"
-  if (from && to) return `delivery ${formatDay(from)} – ${formatDay(to)}`
-  return from
-    ? `delivery from ${formatDay(from)}`
-    : `delivery until ${formatDay(to)}`
-}
+import { ReportFrame, type ReportProps } from "./report-common"
 
 /**
  * The dashboard's first tab: tiles, charts and lists (filters company, buyer, team, season and the delivery period).
  * Every card loads from its own call (GET /summary/{section}), so each shows as soon as it is ready.
+ * The module's home page, so no Export / Print bar (the user's request, 2026-12-24); the report tabs have it.
  */
 export function OverviewReport({
   ctx,
@@ -66,12 +58,7 @@ export function OverviewReport({
     requestKey,
     onAuthFailure
   )
-  const exporter = useReportExport(ctx, "summary", query, onAuthFailure)
 
-  const loadingCount = Object.values(sections).filter(
-    (section) => section.loading
-  ).length
-  const first = Object.values(sections).find((section) => section.data)?.data
   const orders = sections.orders.data
   const tna = sections.tna.data
   const headlines: ModuleHeroHeadline[] = [
@@ -111,14 +98,6 @@ export function OverviewReport({
     <ReportFrame
       header={header(headlines)}
       title="Merchandising Dashboard"
-      summary={
-        first
-          ? `As of ${formatDay(first.today)} · ${periodOf(query.fromDeliveryDate, query.toDeliveryDate)}${loadingCount ? ` · loading ${loadingCount} more…` : ""}`
-          : "Loading..."
-      }
-      disabled={!first}
-      exporting={exporter.exporting}
-      onExportExcel={() => void exporter.run("merchandising-dashboard")}
       onRetry={() => undefined}
       filters={
         <DashboardFilters

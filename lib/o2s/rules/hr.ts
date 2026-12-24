@@ -66,6 +66,9 @@ export const hrRules: O2sRule[] = [
     },
   }),
 
+  // --- pay group assignments: the list paged with its meta; the bulk routes pass through below ---
+  ...crudRules("hr/pay-group-assignment", "/hr/pay-group-assignment", { label: "This pay group assignment" }),
+
   // --- HR master data (employment types, grades, ..., leave policies) ---
   {
     // Not in O2S: salary components are part of the salary structure there.

@@ -3,7 +3,7 @@
 import { AppCombobox, type AppComboboxLoadParams, type AppComboboxLoadResult, type AppComboboxOption } from "@/components/app-combobox"
 import { HrRecordsSection, type HrDisplayColumn } from "../../shared/hr-records-section"
 import { HrRowActions } from "../../shared/hr-row-actions"
-import { money, period, type AssignmentRow } from "../../compensation/compensation.types"
+import { money, period, type AssignmentRow } from "../../salary-structure/salary-structure.types"
 
 type Loader = (params: AppComboboxLoadParams) => Promise<AppComboboxLoadResult<AppComboboxOption>>
 

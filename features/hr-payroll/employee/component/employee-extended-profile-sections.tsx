@@ -40,6 +40,19 @@ type Field = {
   required?: boolean
 }
 
+const TAX_STATUSES = [
+  { value: "", label: "General" },
+  { value: "DISABLED", label: "Disabled" },
+  { value: "THIRD_GENDER", label: "Third gender" },
+  { value: "WAR_WOUNDED", label: "War-wounded" },
+  { value: "GUARDIAN_OF_DISABLED", label: "Guardian of a disabled person" },
+]
+
+/** The statuses payroll knows, plus an older typed-in one the record still holds (payroll takes it as General). */
+function taxStatusOptions(value: string) {
+  return !value || TAX_STATUSES.some((item) => item.value === value) ? TAX_STATUSES : [...TAX_STATUSES, { value, label: `${value} (not used by payroll)` }]
+}
+
 type CollectionKey =
   | "emergencyContacts"
   | "educationRecords"
@@ -482,7 +495,18 @@ export function EmployeeExtendedProfileSections({
 
       {activeTab === "rules" ? (
         <div className="grid min-w-0 gap-3 sm:grid-cols-2">
-          <FormField field={{ key: "taxStatus", label: "Tax status" }} value={value.taxStatus} disabled={disabled} onChange={(next) => onChange({ ...value, taxStatus: String(next) })} />
+          <div className="min-w-0 space-y-0.5">
+            <label htmlFor="employee-tax-status" className="block text-sm font-medium">Tax status</label>
+            <AppSelect
+              triggerId="employee-tax-status"
+              value={value.taxStatus}
+              onValueChange={(taxStatus) => onChange({ ...value, taxStatus })}
+              options={taxStatusOptions(value.taxStatus)}
+              disabled={disabled}
+              triggerClassName="h-7 w-full"
+            />
+            <p className="text-xs text-muted-foreground">করমুক্ত সীমা ঠিক করে। নারী আর ৬৫+ বয়স Gender আর Date of birth থেকেই ধরা হয়, এখানে কিছু দিতে হয় না।</p>
+          </div>
           <FormField field={{ key: "bankDetails", label: "Additional bank details", type: "textarea" }} value={value.bankDetails} disabled={disabled} onChange={(next) => onChange({ ...value, bankDetails: String(next) })} />
           {ruleFields.map((field) => <FormField key={field.key} field={field} value={profile.rules?.[field.key]} disabled={disabled} onChange={(next) => updateSection("rules", field.key, next)} />)}
         </div>

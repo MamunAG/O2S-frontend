@@ -75,6 +75,10 @@ export const WARNING_LABELS: Record<string, string> = {
   OVERTIME_NOT_APPROVED: "Some worked-out overtime is not approved, so it is not paid",
   MISSING_PUNCH: "Missing punch",
   NEGATIVE_NET_PAY: "Net pay below zero",
+  NO_TAXABLE_EARNING: "No earning is ticked Taxable in the salary structure, so no tax",
+  TAX_NOT_DEDUCTED: "Tax worked out but not deducted: the salary structure has no TAX_DEDUCTION deduction",
+  TAX_STATUS_UNKNOWN: "Tax status is not one of the list: the general tax-free limit was used",
+  PROVIDENT_FUND_NOT_IN_STRUCTURE: "Provident fund worked out but missing from the salary structure (PF_EMPLOYEE / PF_EMPLOYER)",
 }
 
 export type AmountRow = { amount: string; note: string }

@@ -124,7 +124,7 @@ export function ImportFormDialog({
       onChange={onChange}
       onSubmit={onSubmit}
       fields={[
-        { name: "type", label: "Import type", kind: "select", required: true, options: IMPORT_TYPES, className: "sm:col-span-2" },
+        { name: "type", label: "Import type", kind: "select", required: true, options: IMPORT_TYPES, className: "sm:col-span-2", description: values.type === "payroll-ytd" ? "taxYear = আয়বর্ষ শুরুর সাল: জুলাই ২০২৬ – জুন ২০২৭ হলে 2026। O2S-এ পেরোল শুরুর আগে ওই বছরে দেওয়া করযোগ্য আয় আর কাটা কর লিখুন।" : undefined },
         {
           name: "file",
           label: "File",

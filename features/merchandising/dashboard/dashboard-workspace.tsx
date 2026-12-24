@@ -113,8 +113,8 @@ function isAuthFailure(message: string) {
 }
 
 /**
- * M-22 Merchandising Dashboard: the overview (tiles, charts and lists) and six reports, each a tab with its own filters,
- * Export Excel and Print (R20). Organization-wide; orders, shipments, TNA and placements only of the caller's companies
+ * M-22 Merchandising Dashboard: the overview (tiles, charts and lists) and six reports, each a tab with its own filters;
+ * the reports have Export Excel and Print (R20), the overview, a home page, does not. Organization-wide; orders, shipments, TNA and placements only of the caller's companies
  * (the API narrows them), the company a filter. One menu, "Merchandising Dashboard", for every tab.
  * `deniedFallback`: what a user without the menu sees instead of "Access denied" (the module's home page shows its pages).
  */

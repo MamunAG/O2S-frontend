@@ -29,7 +29,7 @@ export { loadMerchandiserTeamOptions } from "@/features/merchandising/merchandis
 
 const ROOT = "/merchandising/dashboard"
 
-export type DashboardReport = "summary" | "order-book" | "shipment-pending" | "tna-delay" | "tna-tasks" | "sample-status" | "company-capacity"
+export type DashboardReport = "order-book" | "shipment-pending" | "tna-delay" | "tna-tasks" | "sample-status" | "company-capacity"
 
 const FLAGS = ["openOnly", "unplannedOnly", "delayedOnly", "includeShipped", "placedOnly"] as const
 

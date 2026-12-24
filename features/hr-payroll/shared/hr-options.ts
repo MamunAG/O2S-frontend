@@ -51,3 +51,18 @@ export const loadCompanyOptions = (ctx: ApiContext, p: LoadParams) =>
     pageNumber: p.page,
     pageSize: p.limit,
   })
+
+export const GRADE_LIST_PAGE = { href: "/hr-payroll/core/grade", label: "grade" }
+export const PAY_GROUP_LIST_PAGE = { href: "/hr-payroll/core/pay-group", label: "pay group" }
+
+/** An HR master data list (grade, pay group, separation reason): its active records, no menu needed. */
+export const loadMasterOptions = (kind: "grade" | "pay-group" | "separation-reason") => (ctx: ApiContext, p: LoadParams) =>
+  selectOptions(ctx, `/hr/${kind}`, (row) => String(row.name ?? row.code ?? ""), {
+    name: p.query,
+    isActive: true,
+    pageNumber: p.page,
+    pageSize: p.limit,
+  })
+
+export const loadGradeOptions = loadMasterOptions("grade")
+export const loadPayGroupOptions = loadMasterOptions("pay-group")

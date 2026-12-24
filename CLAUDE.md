@@ -18,6 +18,9 @@ Guidance for Claude Code when working in this repository.
   `.../sourcing/company-quotations`; the old paths redirect in `next.config.mjs`), API path, JSON name (`companyId`, ...),
   the `x-company-id` header and the menus "Company", "User Company Permission", "Company Quotation". Kept: the trade term
   "ex-factory" (`plannedExFactoryDate`, "Ex-Factory") and lucide's `Factory` icon (imported as `CompanyIcon`).
+- **"Compensation Setup" is "Salary Structure"** (2026-12-24, the user's request, with the backend's migration
+  RenameCompensationToSalaryStructure): menu, page `/hr-payroll/salary-structure` (the old path redirects in `next.config.mjs`),
+  feature folder and the API's `/hr/salary-structure` and `/hr/salary-assignment`.
 - **Merchandising backlog**: `docs/merchandising-todo.md` lists what the merchandising module still lacks for a garments
   buying house (stable ids M-01 … M-22, with status). Compare against it when asked what is pending, and update an
   item's status when it ships.

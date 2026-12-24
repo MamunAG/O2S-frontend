@@ -19,7 +19,7 @@ import {
   type ComponentFormRow,
   type StructureFormValues,
   type StructureRow,
-} from "../compensation.types"
+} from "../salary-structure.types"
 
 const GRID = "hr-salary-components"
 const EDIT_COLUMNS: AppGridColumn[] = [
@@ -243,6 +243,10 @@ export function SalaryStructureDialog({
         </div>
         <p className="text-[11px] text-slate-500 dark:text-slate-400">
           ফর্মুলা: + - * / %, তুলনা, MIN MAX ROUND FLOOR CEIL ABS COALESCE IF; অজানা ভেরিয়েবল বা চক্র থাকলে সেভ হবে না।
+        </p>
+        <p className="text-[11px] text-slate-500 dark:text-slate-400">
+          Taxable টিক দেওয়া Earning-এর ওপর আয়কর হিসাব হয়; অনুপস্থিতি বা বিনা বেতনের ছুটির Deduction-এ টিক থাকলে তা আয় থেকে বাদ যায়। কর কাটতে TAX_DEDUCTION, প্রভিডেন্ট ফান্ডে
+          PF_EMPLOYEE (Deduction) আর PF_EMPLOYER (Employer contribution) ফর্মুলার উপাদান যোগ করুন।
         </p>
       </div>
     </HrFormDialog>

@@ -325,16 +325,22 @@ export const MODULE_NAVIGATION: ModuleNavigationItem[] = [
             ],
           },
           {
-            label: "Compensation Setup",
-            href: "/hr-payroll/compensation",
+            label: "Salary Structure",
+            href: "/hr-payroll/salary-structure",
             description: "Configure versioned salary structures and their formulas.",
-            permissionMenuName: "Compensation Setup",
+            permissionMenuName: "Salary Structure",
           },
           {
             label: "Salary Assignment",
             href: "/hr-payroll/salary-assignment",
             description: "Assign salary structures and base pay to employees by date.",
             permissionMenuName: "Salary Assignment",
+          },
+          {
+            label: "Pay Group Assignment",
+            href: "/hr-payroll/pay-group-assignment",
+            description: "Put employees in a pay group by date, one by one or in bulk.",
+            permissionMenuName: "Pay Group Assignment",
           },
           {
             label: "Loan Management",
