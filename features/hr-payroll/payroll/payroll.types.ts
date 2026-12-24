@@ -87,7 +87,7 @@ export type FormulaInputRow = { key: string; name: string; value: string }
 
 export type PayrollFormValues = {
   company: AppComboboxOption | null
-  payGroupId: string
+  payGroup: AppComboboxOption | null
   processingMode: "INDIVIDUAL" | "BULK"
   employeeId: string
   departmentId: string
@@ -112,7 +112,7 @@ export const NO_RULE_PACK = "__default__"
 
 export const EMPTY_PAYROLL_VALUES: PayrollFormValues = {
   company: null,
-  payGroupId: "",
+  payGroup: null,
   processingMode: "BULK",
   employeeId: "",
   departmentId: "",
@@ -164,7 +164,7 @@ function employeeAmounts(values: PayrollFormValues, employees: PayrollScopeEmplo
 
 /** The create body, or the first problem as a sentence. */
 export function payrollPayload(values: PayrollFormValues, employees: PayrollScopeEmployee[]) {
-  if (!values.company || !values.payGroupId || !values.periodStart || !values.periodEnd || !values.paymentDate)
+  if (!values.company || !values.payGroup || !values.periodStart || !values.periodEnd || !values.paymentDate)
     return "Company, pay group, period and payment date are required."
   if (values.periodEnd < values.periodStart) return "The period cannot end before it starts."
   if (values.processingMode === "INDIVIDUAL" && !values.employeeId) return "Select the employee to process."
@@ -191,7 +191,7 @@ export function payrollPayload(values: PayrollFormValues, employees: PayrollScop
   const filtered = bulk && !values.includeAllEligible
   return {
     companyId: values.company.value,
-    payGroupId: values.payGroupId,
+    payGroupId: values.payGroup.value,
     processingMode: values.processingMode,
     employeeId: bulk ? null : values.employeeId,
     departmentId: filtered ? values.departmentId || null : null,

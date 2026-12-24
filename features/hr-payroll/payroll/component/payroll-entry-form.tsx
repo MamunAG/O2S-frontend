@@ -17,7 +17,7 @@ import { Switch } from "@/components/ui/switch"
 
 import type { PayrollRunRecord, PayrollScopeEmployee, PayrollScopeOptions } from "../../operations/operations.types"
 import { HR_FIELD_LABEL_CLASS, HrFormDialog } from "../../shared/hr-form-dialog"
-import { COMPANY_LIST_PAGE } from "../../shared/hr-options"
+import { COMPANY_LIST_PAGE, PAY_GROUP_LIST_PAGE } from "../../shared/hr-options"
 import type { HrOption } from "../../shared/hr.types"
 import {
   AMOUNT_RUN_TYPES,
@@ -165,13 +165,13 @@ export function PayrollEntryForm({
   values,
   created,
   companyLocked,
-  payGroups,
   rulePacks,
   scopeOptions,
   scopeLoading,
   submitting,
   error,
   loadCompanies,
+  loadPayGroups,
   onOpenChange,
   onChange,
   onSubmit,
@@ -182,13 +182,13 @@ export function PayrollEntryForm({
   created: PayrollRunRecord | null
   /** The top bar has a company: a run is made in it (the API refuses another). */
   companyLocked: boolean
-  payGroups: HrOption[]
   rulePacks: HrOption[]
   scopeOptions: PayrollScopeOptions | null
   scopeLoading: boolean
   submitting: boolean
   error: string
   loadCompanies: Loader
+  loadPayGroups: Loader
   onOpenChange: (open: boolean) => void
   onChange: <K extends keyof PayrollFormValues>(name: K, value: PayrollFormValues[K]) => void
   onSubmit: () => void
@@ -196,7 +196,7 @@ export function PayrollEntryForm({
   const readOnly = Boolean(created)
   const disabled = readOnly || submitting
   const employees = scopeOptions?.employees ?? []
-  const scopeReady = Boolean(values.company && values.payGroupId)
+  const scopeReady = Boolean(values.company && values.payGroup)
   const bulk = values.processingMode === "BULK"
   const filtered = bulk && !values.includeAllEligible
   const matches = selectedEmployees(values, employees)
@@ -275,14 +275,14 @@ export function PayrollEntryForm({
           inputClassName="h-7 text-xs"
         />
       </Field>
-      <Field label="Pay group *" link={<AppListPageLink href="/hr-payroll/core/pay-group" label="pay group" />}>
-        <AppSelect
-          value={values.payGroupId}
-          onValueChange={(value) => onChange("payGroupId", value)}
-          options={payGroups}
+      <Field label="Pay group *" link={<AppListPageLink href={PAY_GROUP_LIST_PAGE.href} label={PAY_GROUP_LIST_PAGE.label} />}>
+        <AppCombobox
+          value={values.payGroup}
+          onValueChange={(payGroup) => onChange("payGroup", payGroup)}
+          loadItems={loadPayGroups}
           placeholder="Select pay group"
           disabled={disabled}
-          triggerClassName="h-7 w-full"
+          inputClassName="h-7 text-xs"
         />
       </Field>
 

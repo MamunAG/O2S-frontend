@@ -14,6 +14,7 @@ import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
 import { cn } from "@/lib/utils"
 
+import { PAY_GROUP_LIST_PAGE } from "../../shared/hr-options"
 import type { EmployeeFormValues, EmployeeProfileData } from "../employee.types"
 
 type Props = {
@@ -21,12 +22,14 @@ type Props = {
   setupOptions: {
     employmentTypes: Array<{ value: string; label: string }>
     grades: Array<{ value: string; label: string }>
-    payGroups: Array<{ value: string; label: string }>
     workLocations: Array<{ value: string; label: string }>
   }
   supervisor: AppComboboxOption | null
   onSupervisorChange: (supervisor: AppComboboxOption | null) => void
   loadSupervisorOptions: (params: AppComboboxLoadParams) => Promise<AppComboboxLoadResult<AppComboboxOption>>
+  payGroup: AppComboboxOption | null
+  onPayGroupChange: (payGroup: AppComboboxOption | null) => void
+  loadPayGroupOptions: (params: AppComboboxLoadParams) => Promise<AppComboboxLoadResult<AppComboboxOption>>
   disabled: boolean
   onChange: (value: EmployeeFormValues) => void
 }
@@ -312,6 +315,9 @@ export function EmployeeExtendedProfileSections({
   supervisor,
   onSupervisorChange,
   loadSupervisorOptions,
+  payGroup,
+  onPayGroupChange,
+  loadPayGroupOptions,
   disabled,
   onChange,
 }: Props) {
@@ -460,16 +466,36 @@ export function EmployeeExtendedProfileSections({
       {activeTab === "official" ? (
         <div className="grid min-w-0 gap-3 sm:grid-cols-2">
           {([
-            ["employmentTypeId", "Employment type", setupOptions.employmentTypes],
-            ["gradeId", "Grade", setupOptions.grades],
-            ["payGroupId", "Pay group", setupOptions.payGroups],
-            ["workLocationId", "Work location", setupOptions.workLocations],
-          ] as const).map(([key, label, options]) => (
-            <label key={key} className="block min-w-0 space-y-0.5">
-              <span className="block text-sm font-medium">{label}</span>
-              <AppSelect value={String(value[key] ?? "")} onValueChange={(next) => onChange({ ...value, [key]: next })} options={options} placeholder={`Select ${label.toLowerCase()}`} disabled={disabled} triggerClassName="h-10 rounded-xl px-3 text-sm" />
-            </label>
+            ["employmentTypeId", "Employment type", setupOptions.employmentTypes, "/hr-payroll/core/employment-type"],
+            ["gradeId", "Grade", setupOptions.grades, "/hr-payroll/core/grade"],
+            ["workLocationId", "Work location", setupOptions.workLocations, "/hr-payroll/core/work-location"],
+          ] as const).map(([key, label, options, listPage]) => (
+            <div key={key} className="min-w-0 space-y-0.5">
+              <div className="flex items-center gap-1">
+                <label htmlFor={`employee-${key}`} className="block text-sm font-medium">{label}</label>
+                <AppListPageLink href={listPage} label={label.toLowerCase()} />
+              </div>
+              <AppSelect triggerId={`employee-${key}`} value={String(value[key] ?? "")} onValueChange={(next) => onChange({ ...value, [key]: next })} options={options} placeholder={`Select ${label.toLowerCase()}`} disabled={disabled} triggerClassName="h-10 rounded-xl px-3 text-sm" />
+            </div>
           ))}
+          <div className="min-w-0 space-y-0.5">
+            <div className="flex items-center gap-1">
+              <label htmlFor="employee-pay-group" className="block text-sm font-medium">Pay group</label>
+              <AppListPageLink href={PAY_GROUP_LIST_PAGE.href} label={PAY_GROUP_LIST_PAGE.label} />
+            </div>
+            <AppCombobox
+              value={payGroup}
+              onValueChange={(next) => {
+                onPayGroupChange(next)
+                onChange({ ...value, payGroupId: next?.value ?? "" })
+              }}
+              loadItems={loadPayGroupOptions}
+              placeholder="Pick pay group"
+              showClear={Boolean(value.payGroupId)}
+              disabled={disabled}
+              inputProps={{ id: "employee-pay-group" }}
+            />
+          </div>
           <div className="min-w-0 space-y-0.5">
             <div className="flex items-center gap-1">
               <label htmlFor="employee-supervisor" className="block text-sm font-medium">Supervisor</label>

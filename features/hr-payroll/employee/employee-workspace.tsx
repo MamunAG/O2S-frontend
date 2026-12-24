@@ -48,7 +48,7 @@ import { EmployeeFormDialog } from "./component/employee-form-dialog"
 import { EmployeeLifecycleDialog } from "./component/employee-lifecycle-dialog"
 import { EmployeeUploadDialog } from "./component/employee-upload-dialog"
 import { HR_CANCEL_BUTTON_CLASS, HR_DIALOG_BUTTONS_CLASS, HR_SAVE_BUTTON_CLASS } from "../shared/hr-form-dialog"
-import { loadEmployeeOptions } from "../shared/hr-options"
+import { loadEmployeeOptions, loadPayGroupOptions as loadPayGroups } from "../shared/hr-options"
 import {
   createEmployee,
   downloadEmployeeUploadTemplate,
@@ -317,6 +317,7 @@ export function EmployeeWorkspace({ apiUrl }: { apiUrl: string }) {
   const [editorDepartment, setEditorDepartment] = useState<AppComboboxOption | null>(null)
   const [editorUser, setEditorUser] = useState<AppComboboxOption | null>(null)
   const [editorSupervisor, setEditorSupervisor] = useState<AppComboboxOption | null>(null)
+  const [editorPayGroup, setEditorPayGroup] = useState<AppComboboxOption | null>(null)
   const [imagePreviewUrl, setImagePreviewUrl] = useState("")
   const [imageUploading, setImageUploading] = useState(false)
   const [editingId, setEditingId] = useState<string | null>(null)
@@ -349,6 +350,7 @@ export function EmployeeWorkspace({ apiUrl }: { apiUrl: string }) {
   const access = loadedAccess?.rules ?? null
   // The form's HR master data choices, read with the access of the same organization.
   const [loadedSetup, setLoadedSetup] = useState<{ key: string; options: EmployeeSetupOptions } | null>(null)
+  const [setupVersion, setSetupVersion] = useState(0)
   const setupOptions = loadedSetup?.key === accessKey ? loadedSetup.options : EMPTY_SETUP_OPTIONS
 
   const requestKey = JSON.stringify([
@@ -380,6 +382,7 @@ export function EmployeeWorkspace({ apiUrl }: { apiUrl: string }) {
     setEditorDepartment(null)
     setEditorUser(null)
     setEditorSupervisor(null)
+    setEditorPayGroup(null)
     setImagePreviewUrl("")
     setImageUploading(false)
     setEditorError("")
@@ -451,7 +454,17 @@ export function EmployeeWorkspace({ apiUrl }: { apiUrl: string }) {
   const canLoad = loadedAccess?.key === accessKey && loadedAccess.rules.canView
   const canSeeDeleted = Boolean(access?.canView)
 
-  // The form's employment types, grades, pay groups and work locations (active HR master data).
+  // Back from a list page opened by a link in the form: load its lists again, so what was added there can be picked.
+  useEffect(() => {
+    if (!editorOpen) return
+    const reload = () => {
+      if (document.visibilityState === "visible") setSetupVersion((current) => current + 1)
+    }
+    document.addEventListener("visibilitychange", reload)
+    return () => document.removeEventListener("visibilitychange", reload)
+  }, [editorOpen])
+
+  // The form's employment types, grades and work locations (active HR master data).
   useEffect(() => {
     if (!canLoad) return
 
@@ -467,17 +480,15 @@ export function EmployeeWorkspace({ apiUrl }: { apiUrl: string }) {
     Promise.all([
       list(MASTER_DATA_CONFIGS.employmentType),
       list(MASTER_DATA_CONFIGS.grade),
-      list(MASTER_DATA_CONFIGS.payGroup),
       list(MASTER_DATA_CONFIGS.workLocation),
     ])
-      .then(([employmentTypes, grades, payGroups, workLocations]) => {
+      .then(([employmentTypes, grades, workLocations]) => {
         if (cancelled) return
         setLoadedSetup({
           key: accessKey,
           options: {
             employmentTypes: toOptions(employmentTypes.items),
             grades: toOptions(grades.items),
-            payGroups: toOptions(payGroups.items),
             workLocations: toOptions(workLocations.items),
           },
         })
@@ -491,7 +502,7 @@ export function EmployeeWorkspace({ apiUrl }: { apiUrl: string }) {
     return () => {
       cancelled = true
     }
-  }, [accessKey, apiUrl, canLoad, handleAuthFailure, organizationId, readToken])
+  }, [accessKey, apiUrl, canLoad, handleAuthFailure, organizationId, readToken, setupVersion])
 
   // Loads the active and the deleted page together; a newer request cancels the older one's result.
   useEffect(() => {
@@ -552,6 +563,7 @@ export function EmployeeWorkspace({ apiUrl }: { apiUrl: string }) {
     setEditorDepartment(null)
     setEditorUser(null)
     setEditorSupervisor(null)
+    setEditorPayGroup(null)
     setImagePreviewUrl("")
     setImageUploading(false)
     setEditorOpen(true)
@@ -617,6 +629,7 @@ export function EmployeeWorkspace({ apiUrl }: { apiUrl: string }) {
           : null,
       )
       setEditorUser(record.userId ? { value: record.userId, label: userLabel(record) } : null)
+      setEditorPayGroup(record.payGroupId ? { value: record.payGroupId, label: record.payGroup?.name?.trim() || "Selected pay group" } : null)
       setEditorSupervisor(
         record.supervisorId ? { value: record.supervisorId, label: record.supervisorName?.trim() || "Selected supervisor" } : null,
       )
@@ -643,6 +656,7 @@ export function EmployeeWorkspace({ apiUrl }: { apiUrl: string }) {
     setEditorDepartment(null)
     setEditorUser(null)
     setEditorSupervisor(null)
+    setEditorPayGroup(null)
     setImagePreviewUrl("")
     setImageUploading(false)
     setEditorOpen(true)
@@ -656,6 +670,11 @@ export function EmployeeWorkspace({ apiUrl }: { apiUrl: string }) {
       return { ...page, items: page.items.filter((item) => item.value !== editingId) }
     },
     [apiUrl, editingId, organizationId],
+  )
+
+  const loadPayGroupOptions = useCallback<ComboboxLoader>(
+    (params) => loadPayGroups({ apiUrl, organizationId }, params),
+    [apiUrl, organizationId],
   )
 
   const loadDesignationOptions = useCallback<ComboboxLoader>(
@@ -796,6 +815,10 @@ export function EmployeeWorkspace({ apiUrl }: { apiUrl: string }) {
         await updateEmployee({ apiUrl, accessToken: token, id: editingId, payload: values, organizationId })
         toast.success("Employee updated successfully.")
         if (isCurrent()) void loadEditor(editingId)
+      }
+      // Saved all the same, but no payroll finds an employee without a pay group.
+      if (!values.payGroupId.trim()) {
+        toast.warning("Pay group is not assigned. Pick it in the Official tab, or payroll will leave this employee out.")
       }
 
       triggerRefresh()
@@ -1177,6 +1200,9 @@ export function EmployeeWorkspace({ apiUrl }: { apiUrl: string }) {
         supervisor={editorSupervisor}
         onSupervisorChange={setEditorSupervisor}
         loadSupervisorOptions={loadSupervisorOptions}
+        payGroup={editorPayGroup}
+        onPayGroupChange={setEditorPayGroup}
+        loadPayGroupOptions={loadPayGroupOptions}
         imagePreviewUrl={imagePreviewUrl}
         imageUploading={imageUploading}
         onImageUpload={(file) => void uploadEmployeeImage(file)}

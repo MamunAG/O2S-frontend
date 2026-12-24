@@ -201,6 +201,7 @@ export function HrFormDialog({
   children,
   readOnly,
   contentClassName,
+  fillHeight,
 }: {
   open: boolean
   title: string
@@ -218,12 +219,17 @@ export function HrFormDialog({
   readOnly?: boolean
   /** Sizing only, for a dialog that holds a grid (e.g. `sm:max-w-5xl`). */
   contentClassName?: string
+  /**
+   * The dialog opens at its full height and stays there, so it never jumps while a list in it loads. From `sm` up the
+   * body is a column: a child with `sm:min-h-* sm:flex-1` takes the rest of it.
+   */
+  fillHeight?: boolean
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className={cn("overflow-hidden p-0 sm:max-w-3xl", contentClassName)}>
         <form
-          className={HR_DIALOG_FORM_CLASS}
+          className={cn(HR_DIALOG_FORM_CLASS, fillHeight && "h-[95dvh] sm:h-[calc(100vh-2rem)]")}
           onSubmit={(event) => {
             event.preventDefault()
             onSubmit()
@@ -236,8 +242,16 @@ export function HrFormDialog({
             </DialogHeader>
             {error ? <p className={HR_DIALOG_ERROR_CLASS}>{error}</p> : null}
           </div>
-          <ScrollArea className={HR_SCROLL_AREA_CLASS} viewportClassName={HR_SCROLL_VIEWPORT_CLASS}>
-            <div className="grid gap-x-3 gap-y-2 px-6 py-4 sm:grid-cols-2">
+          <ScrollArea
+            className={HR_SCROLL_AREA_CLASS}
+            viewportClassName={cn(HR_SCROLL_VIEWPORT_CLASS, fillHeight && "sm:[&>div]:!h-full")}
+          >
+            <div
+              className={cn(
+                "grid gap-x-3 gap-y-2 px-6 py-4 sm:grid-cols-2",
+                fillHeight && "sm:flex sm:h-full sm:flex-col sm:[&>*]:shrink-0"
+              )}
+            >
               <HrFormFields fields={fields ?? []} values={values} disabled={submitting || readOnly} onChange={onChange} />
               {children}
             </div>

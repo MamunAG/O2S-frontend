@@ -121,9 +121,9 @@ function appendFilterParams(url: URL, filters: Partial<EmployeeFilterValues>) {
   if (filters.hasUser?.trim()) url.searchParams.set("hasUser", filters.hasUser.trim())
 }
 
+/** null (not undefined, which the update's merge would drop and keep the old value) so a cleared field is cleared (R7). */
 function optionalString(value: string) {
-  const trimmedValue = value.trim()
-  return trimmedValue || undefined
+  return value.trim() || null
 }
 
 function buildEmployeePayload(payload: EmployeeFormValues) {
