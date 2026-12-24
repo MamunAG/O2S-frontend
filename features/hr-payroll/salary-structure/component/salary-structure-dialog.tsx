@@ -1,6 +1,7 @@
 "use client"
 
-import { Plus, Trash2 } from "lucide-react"
+import { useState } from "react"
+import { Plus, Trash2, X } from "lucide-react"
 
 import { AppCombobox, type AppComboboxLoadParams, type AppComboboxLoadResult } from "@/components/app-combobox"
 import { AppDatePicker } from "@/components/app-date-picker"
@@ -13,6 +14,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
+import { cn } from "@/lib/utils"
 import { HR_FIELD_LABEL_CLASS, HrFormDialog } from "../../shared/hr-form-dialog"
 import { SALARY_COMPONENT_LIST_PAGE, type SalaryComponentOption } from "../../shared/hr-options"
 import {
@@ -23,6 +25,7 @@ import {
   type StructureFormValues,
   type StructureRow,
 } from "../salary-structure.types"
+import { SalaryFormulaDialog } from "./salary-formula-dialog"
 
 const GRID = "hr-salary-components"
 const EDIT_COLUMNS: AppGridColumn[] = [
@@ -43,7 +46,6 @@ const VIEW_COLUMNS: AppGridColumn[] = [
 ]
 const TH = "border-b border-slate-200/70 bg-slate-50 px-2 py-1.5 text-left text-[11px] font-semibold dark:border-white/10 dark:bg-white/5"
 const TD = "border-b border-slate-200/70 px-1 py-1 align-top text-xs dark:border-white/10"
-const CELL_INPUT = "h-7 text-xs"
 const typeLabel = (value: string) => COMPONENT_TYPES.find((item) => item.value === value)?.label ?? value
 
 function Field({ label, children, wide }: { label: string; children: React.ReactNode; wide?: boolean }) {
@@ -51,6 +53,45 @@ function Field({ label, children, wide }: { label: string; children: React.React
     <div className={wide ? "min-w-0 space-y-0.5 sm:col-span-2" : "min-w-0 space-y-0.5"}>
       <p className={HR_FIELD_LABEL_CLASS}>{label}</p>
       {children}
+    </div>
+  )
+}
+
+/** A row's formula: a button that opens the formula dialog, and a clear. */
+function FormulaCell({ row, disabled, onOpen, onClear }: { row: ComponentFormRow; disabled: boolean; onOpen: () => void; onClear: () => void }) {
+  const formula = row.formula.trim()
+  const component = row.code || "this row"
+  return (
+    <div className="relative">
+      <Button
+        type="button"
+        variant="outline"
+        className={cn(
+          "h-7 w-full justify-start rounded-md py-0 pr-8 pl-2 text-left text-xs",
+          formula
+            ? "border-emerald-200 bg-emerald-50 font-mono text-emerald-800 hover:bg-emerald-100 hover:text-emerald-900 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-200 dark:hover:bg-emerald-500/15 dark:hover:text-emerald-100"
+            : "border-dashed border-slate-300 bg-transparent text-slate-500 dark:border-white/15 dark:text-slate-400",
+        )}
+        disabled={disabled}
+        title={formula || undefined}
+        aria-label={formula ? `Edit the formula of ${component}: ${formula}` : `Add the formula of ${component}`}
+        onClick={onOpen}
+      >
+        <span className="truncate">{formula || "Add formula"}</span>
+      </Button>
+      {formula && !disabled ? (
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          className="absolute top-1/2 right-1 size-5 -translate-y-1/2 rounded-md text-slate-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-500/10 dark:hover:text-red-300"
+          aria-label={`Clear the formula of ${component}`}
+          title="Clear formula"
+          onClick={onClear}
+        >
+          <X className="size-3.5" />
+        </Button>
+      ) : null}
     </div>
   )
 }
@@ -84,6 +125,7 @@ export function SalaryStructureDialog({
   onSubmit: () => void
   loadComponents: (params: AppComboboxLoadParams) => Promise<AppComboboxLoadResult<SalaryComponentOption>>
 }) {
+  const [formulaKey, setFormulaKey] = useState("")
   if (structure) {
     const components = structure.components ?? []
     return (
@@ -155,7 +197,7 @@ export function SalaryStructureDialog({
     <HrFormDialog
       open={open}
       title={editing ? `Edit ${editing.code} · v${editing.version}` : "New salary structure"}
-      description={editing ? "এই কাঠামোয় থাকা সব কর্মীর পরের পেরোলে বদলটি কাজ করবে। হিসাব করা কিন্তু জমা না দেওয়া পেরোল আবার Calculate করতে হবে।" : "একই কোড দিলে নতুন ভার্সন হয়। ফর্মুলায় BASE, অন্য উপাদানের কোড আর পেরোলের ভেরিয়েবল ব্যবহার করা যায়; সেভের পর Activate করলে পেরোলে পাওয়া যাবে।"}
+      description={editing ? "এই কাঠামোয় থাকা সব কর্মীর পরের পেরোলে বদলটি কাজ করবে। হিসাব করা কিন্তু জমা না দেওয়া পেরোল আবার Calculate করতে হবে।" : "একই কোড দিলে নতুন ভার্সন হয়। সেভের পর Activate করলে পেরোলে পাওয়া যাবে।"}
       values={{}}
       submitting={submitting}
       error={error}
@@ -237,7 +279,7 @@ export function SalaryStructureDialog({
                     <AppSelect value={row.type} onValueChange={(type) => setRow(row.key, { type })} options={COMPONENT_TYPES} disabled={submitting} triggerClassName="h-7 w-full text-xs" />
                   </td>
                   <td className={TD}>
-                    <Input value={row.formula} placeholder="BASE * 0.5" disabled={submitting} className={`${CELL_INPUT} font-mono`} onChange={(event) => setRow(row.key, { formula: event.target.value })} {...appGridCell(GRID, index, 1)} />
+                    <FormulaCell row={row} disabled={submitting} onOpen={() => setFormulaKey(row.key)} onClear={() => setRow(row.key, { formula: "" })} />
                   </td>
                   <td className={`${TD} text-center`}>
                     <Checkbox checked={row.isTaxable} disabled={submitting} aria-label="Taxable" className="mt-1.5" onCheckedChange={(checked) => setRow(row.key, { isTaxable: checked === true })} />
@@ -264,13 +306,24 @@ export function SalaryStructureDialog({
           উপাদান Salary Component Setup-এর তালিকা থেকে বেছে নিন; সেভ হলে সেগুলো তালিকার Sorting number অনুযায়ী সাজানো থাকে।
         </p>
         <p className="text-[11px] text-slate-500 dark:text-slate-400">
-          ফর্মুলা: + - * / %, তুলনা, MIN MAX ROUND FLOOR CEIL ABS COALESCE IF; অজানা ভেরিয়েবল বা চক্র থাকলে সেভ হবে না।
+          ফর্মুলা বানাতে বা বদলাতে Formula ঘরের বাটনে ক্লিক করুন; সেখানে উদাহরণ দিয়ে ফলাফলও দেখা যায়।
         </p>
         <p className="text-[11px] text-slate-500 dark:text-slate-400">
           Taxable টিক দেওয়া Earning-এর ওপর আয়কর হিসাব হয়; অনুপস্থিতি বা বিনা বেতনের ছুটির Deduction-এ টিক থাকলে তা আয় থেকে বাদ যায়। কর কাটতে TAX_DEDUCTION, প্রভিডেন্ট ফান্ডে
           PF_EMPLOYEE (Deduction) আর PF_EMPLOYER (Employer contribution) ফর্মুলার উপাদান যোগ করুন।
         </p>
       </div>
+      <SalaryFormulaDialog
+        row={values.components.find((item) => item.key === formulaKey) ?? null}
+        rows={values.components}
+        onOpenChange={(next) => {
+          if (!next) setFormulaKey("")
+        }}
+        onSave={(formula) => {
+          setRow(formulaKey, { formula })
+          setFormulaKey("")
+        }}
+      />
     </HrFormDialog>
   )
 }
