@@ -14,6 +14,7 @@ import {
   DAY_STATUSES,
   EMPTY_ATTENDANCE_FILTERS,
   correctionSummary,
+  canRequestOvertime,
   day,
   employeeOf,
   label,
@@ -165,7 +166,10 @@ export function AttendanceDaysSection({
         render: (item) => (
           <div className="space-y-0.5">
             <StatusBadge status={item.status} />
-            <p className="text-[11px] text-slate-500 dark:text-slate-400">{item.isFinalized ? "Finalized" : "Open"}</p>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+              {item.isFinalized ? "Finalized" : "Open"}
+              {item.leaveDays > 0 && item.leaveDays < 1 ? ` · ${Number(item.leaveDays.toFixed(2))} day on leave` : ""}
+            </p>
           </div>
         ),
       },
@@ -191,7 +195,16 @@ export function AttendanceDaysSection({
           </div>
         ),
       },
-      { id: "overtime", header: "Overtime", render: (item) => small(minutes(item.overtimeMinutes)) },
+      {
+        id: "overtime",
+        header: "Overtime",
+        render: (item) => (
+          <div className="text-xs">
+            <p>{minutes(item.overtimeMinutes)}</p>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400">Approved {minutes(item.approvedOvertimeMinutes)}</p>
+          </div>
+        ),
+      },
       {
         id: "actions",
         header: "Actions",
@@ -199,7 +212,7 @@ export function AttendanceDaysSection({
           <HrRowActions
             actions={[
               item.isFinalized && { label: "Request correction", onSelect: () => onCorrection(item) },
-              item.status === "PRESENT" && { label: "Request overtime", onSelect: () => onOvertime(item) },
+              canRequestOvertime(item) && { label: "Request overtime", onSelect: () => onOvertime(item) },
             ]}
           />
         ),
@@ -320,7 +333,7 @@ export function AttendanceCorrectionsSection({
   )
 }
 
-/** Overtime requests on present days. */
+/** Overtime requests: payroll pays the approved minutes only. */
 export function AttendanceOvertimeSection({
   data,
   onDecide,
@@ -376,7 +389,7 @@ export function AttendanceOvertimeSection({
       pageSize={props.limit}
       onPageChange={props.onPageChange}
       onPageSizeChange={props.onLimitChange}
-      emptyMessage="No overtime requests match these filters."
+      emptyMessage="No overtime requests match these filters. Request the worked-out overtime to have it approved and paid."
     />
   )
 }

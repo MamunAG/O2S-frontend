@@ -2,8 +2,10 @@
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { useCallback, useMemo, useState, type MouseEvent } from "react"
+import { ListChecks, ListPlus } from "lucide-react"
 import { toast } from "sonner"
 
+import { AppActionButton } from "@/components/app-action-button"
 import type { AppComboboxLoadParams, AppComboboxOption } from "@/components/app-combobox"
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area"
 import { cn } from "@/lib/utils"
@@ -108,6 +110,11 @@ const CLOSED_PULL: PullState = { open: false, editing: null, draft: emptyPullDra
 
 type Confirm = { kind: "revoke"; record: DeviceKeyRecord } | { kind: "delete-api"; record: AttendancePullIntegration } | null
 
+/** What is wrong with the dialog's dates ("" = nothing): the API works on at most 31 days at a time. */
+function rangeProblem(values: AttendanceFormValues) {
+  if (!values.dateFrom || !values.dateTo) return "Choose the first and the last date."
+  return daysBetween(values.dateFrom, values.dateTo) > 31 ? "Choose at most 31 days at a time." : ""
+}
 const daysBetween = (from: string, to: string) => Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000) + 1
 
 export function AttendanceWorkspace({ apiUrl }: { apiUrl: string }) {
@@ -182,8 +189,7 @@ export function AttendanceWorkspace({ apiUrl }: { apiUrl: string }) {
     const { mode, values, target } = state
     switch (mode) {
       case "derive":
-        if (!values.dateFrom || !values.dateTo) return "Choose the first and the last date."
-        if (daysBetween(values.dateFrom, values.dateTo) > 31) return "Derive at most 31 days at a time."
+        if (rangeProblem(values)) return rangeProblem(values)
         return {
           path: "derive",
           body: { dateFrom: values.dateFrom, dateTo: values.dateTo, employeeId: values.employee?.value ?? null, finalize: values.finalize },
@@ -223,6 +229,14 @@ export function AttendanceWorkspace({ apiUrl }: { apiUrl: string }) {
           path: "overtime",
           body: { employeeId: values.employee.value, workDate: values.workDate, requestedMinutes: requested, reason: values.reason.trim() || null },
         }
+      }
+      case "overtime-range":
+      case "overtime-range-decision": {
+        if (rangeProblem(values)) return rangeProblem(values)
+        const range = { dateFrom: values.dateFrom, dateTo: values.dateTo, employeeId: values.employee?.value ?? null }
+        return mode === "overtime-range"
+          ? { path: "overtime/worked-out", body: { ...range, reason: values.reason.trim() || null } }
+          : { path: "overtime/decisions", body: { ...range, decision: values.decision, comment: values.comment.trim() || null } }
       }
       case "correction-decision":
       case "overtime-decision": {
@@ -375,6 +389,18 @@ export function AttendanceWorkspace({ apiUrl }: { apiUrl: string }) {
             : undefined
         }
         createLabel={create?.label}
+        actions={
+          view === "overtime" ? (
+            <>
+              <AppActionButton icon={<ListPlus />} onClick={() => openAction("overtime-range")}>
+                Request worked-out
+              </AppActionButton>
+              <AppActionButton icon={<ListChecks />} onClick={() => openAction("overtime-range-decision")}>
+                Decide pending
+              </AppActionButton>
+            </>
+          ) : undefined
+        }
       />
 
       <ScrollArea type="auto" className="w-full">

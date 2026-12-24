@@ -18,7 +18,7 @@ import {
   HR_SCROLL_AREA_CLASS,
   HR_SCROLL_VIEWPORT_CLASS,
 } from "../../shared/hr-form-dialog"
-import { day, employeeOf, quantity, statusLabel, statusVariant } from "../leave.types"
+import { day, durationLabel, employeeOf, quantity, statusLabel, statusVariant } from "../leave.types"
 
 // R28: every column resizes; default widths in px.
 const DAY_BREAKDOWN_COLUMNS: AppGridColumn[] = [
@@ -55,7 +55,7 @@ export function LeaveDetailsBody({
         <Fact label="Dates">
           {day(record.startDate)} – {day(record.endDate)}
           <p className="font-normal text-slate-500 dark:text-slate-400">
-            {quantity(record.days)} day(s) · {statusLabel(record.durationType ?? "FULL_DAY").toLowerCase()}
+            {quantity(record.days)} day(s) · {durationLabel(record)}
           </p>
         </Fact>
         <Fact label="Status">
@@ -101,7 +101,7 @@ export function LeaveDetailsBody({
                       {statusLabel(entry.dayType)}
                       {entry.label ? ` · ${entry.label}` : ""}
                     </TableCell>
-                    <TableCell className="h-8 py-1">{entry.duration ? statusLabel(entry.duration) : "-"}</TableCell>
+                    <TableCell className="h-8 py-1">{entry.duration ? `${statusLabel(entry.duration)}${entry.hours ? ` (${quantity(entry.hours)} h)` : ""}` : "-"}</TableCell>
                     <TableCell className="h-8 py-1">{quantity(entry.chargedDays)}</TableCell>
                   </TableRow>
                 ))}

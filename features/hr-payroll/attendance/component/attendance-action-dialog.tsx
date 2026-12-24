@@ -42,7 +42,21 @@ const COPY: Record<AttendanceMode, { title: string; description: string; submit:
     description: "চূড়ান্ত করা দিনের যে মান বদলাতে চান শুধু সেটি বদলান; অন্য কেউ অনুমোদন করবেন।",
     submit: "Save",
   },
-  overtime: { title: "Request overtime", description: "উপস্থিত দিনের ওভারটাইম অনুমোদনের জন্য পাঠান।", submit: "Save" },
+  overtime: {
+    title: "Request overtime",
+    description: "কাজ করা দিনের (ছুটির দিন বা সাপ্তাহিক ছুটির দিনেও) ওভারটাইম অনুমোদনের জন্য পাঠান; অনুমোদিত ওভারটাইমই বেতনে যায়।",
+    submit: "Save",
+  },
+  "overtime-range": {
+    title: "Request worked-out overtime",
+    description: "পাঞ্চ থেকে বের হওয়া সব ওভারটাইমের অনুরোধ একসাথে পাঠান; যে দিনের অনুরোধ আগে থেকেই আছে তা বাদ যায় (একবারে সর্বোচ্চ ৩১ দিন)।",
+    submit: "Send requests",
+  },
+  "overtime-range-decision": {
+    title: "Decide pending overtime",
+    description: "এই তারিখগুলোর সব অপেক্ষমাণ ওভারটাইম একসাথে অনুমোদন বা বাতিল করুন; নিজের পাঠানো বা নিজের ওভারটাইম বাদ যায়।",
+    submit: "Save",
+  },
   "correction-decision": {
     title: "Decide correction",
     description: "সংশোধনের অনুরোধ অনুমোদন বা বাতিল করুন; অনুমোদন করলে দিনের মান বদলে যাবে।",
@@ -59,6 +73,11 @@ const COPY: Record<AttendanceMode, { title: string; description: string; submit:
     submit: "Create key",
   },
 }
+
+const DECISIONS = [
+  { value: "APPROVED", label: "Approve" },
+  { value: "REJECTED", label: "Reject" },
+]
 
 export function AttendanceActionDialog({
   open,
@@ -170,6 +189,7 @@ export function AttendanceActionDialog({
               ["Work date", day(target.record.workDate)],
               ["Status now", label(target.record.status)],
               ["Worked now", minutes(target.record.workedMinutes)],
+              ["Approved overtime now", minutes(target.record.approvedOvertimeMinutes)],
             ]}
           />
           <Field label="Status">
@@ -187,7 +207,12 @@ export function AttendanceActionDialog({
           <MinutesField label="Worked minutes" value={values.workedMinutes} disabled={busy} onChange={(workedMinutes) => set({ workedMinutes })} />
           <MinutesField label="Late minutes" value={values.lateMinutes} disabled={busy} onChange={(lateMinutes) => set({ lateMinutes })} />
           <MinutesField label="Early exit minutes" value={values.earlyExitMinutes} disabled={busy} onChange={(earlyExitMinutes) => set({ earlyExitMinutes })} />
-          <MinutesField label="Overtime minutes" value={values.overtimeMinutes} disabled={busy} onChange={(overtimeMinutes) => set({ overtimeMinutes })} />
+          <MinutesField label="Overtime minutes" value={values.overtimeMinutes} disabled={busy} onChange={(overtimeMinutes) => set({ overtimeMinutes })} hint="সংশোধন অনুমোদিত হলে এটিই অনুমোদিত ওভারটাইম।" />
+          {["PRESENT", "ABSENT", "MISSING_PUNCH"].includes(values.status) ? (
+            <Field label="Part of the day on leave" hint="০.৫ মানে অর্ধেক দিন; পুরো দিনের জন্য স্ট্যাটাস Leave দিন।">
+              <Input type="number" inputMode="decimal" min={0} max={0.99} step="any" value={values.leaveDays} onChange={(event) => set({ leaveDays: event.target.value })} disabled={busy} className="h-7" />
+            </Field>
+          ) : null}
           <Field label="Reason" required wide>
             <Textarea rows={3} value={values.reason} onChange={(event) => set({ reason: event.target.value })} disabled={busy} maxLength={1000} />
           </Field>
@@ -204,6 +229,34 @@ export function AttendanceActionDialog({
           <MinutesField label="Requested minutes" required value={values.requestedMinutes} disabled={busy} onChange={(requestedMinutes) => set({ requestedMinutes })} />
           <Field label="Reason" wide>
             <Textarea rows={3} value={values.reason} onChange={(event) => set({ reason: event.target.value })} disabled={busy} maxLength={1000} />
+          </Field>
+        </>
+      )
+      break
+    case "overtime-range":
+    case "overtime-range-decision":
+      body = (
+        <>
+          <Field label="Date from" required>
+            <AppDatePicker value={values.dateFrom} max={values.dateTo || undefined} onValueChange={(dateFrom) => set({ dateFrom })} disabled={busy} required className="h-7 w-full" />
+          </Field>
+          <Field label="Date to" required>
+            <AppDatePicker value={values.dateTo} min={values.dateFrom || undefined} onValueChange={(dateTo) => set({ dateTo })} disabled={busy} required className="h-7 w-full" />
+          </Field>
+          {employee(false, false)}
+          {mode === "overtime-range-decision" ? (
+            <Field label="Decision" required wide>
+              <AppSelect value={values.decision} onValueChange={(decision) => set({ decision })} options={DECISIONS} disabled={busy} triggerClassName="h-7" />
+            </Field>
+          ) : null}
+          <Field label={mode === "overtime-range" ? "Reason" : "Comment"} wide>
+            <Textarea
+              rows={3}
+              value={mode === "overtime-range" ? values.reason : values.comment}
+              onChange={(event) => set(mode === "overtime-range" ? { reason: event.target.value } : { comment: event.target.value })}
+              disabled={busy}
+              maxLength={1000}
+            />
           </Field>
         </>
       )
@@ -237,10 +290,7 @@ export function AttendanceActionDialog({
             <AppSelect
               value={values.decision}
               onValueChange={(decision) => set({ decision })}
-              options={[
-                { value: "APPROVED", label: "Approve" },
-                { value: "REJECTED", label: "Reject" },
-              ]}
+              options={DECISIONS}
               disabled={busy}
               triggerClassName="h-7"
             />
@@ -325,16 +375,18 @@ function MinutesField({
   value,
   required,
   disabled,
+  hint,
   onChange,
 }: {
   label: string
   value: string
   required?: boolean
   disabled?: boolean
+  hint?: string
   onChange: (value: string) => void
 }) {
   return (
-    <Field label={text} required={required}>
+    <Field label={text} required={required} hint={hint}>
       <Input type="number" inputMode="numeric" min={0} step={1} value={value} onChange={(event) => onChange(event.target.value)} disabled={disabled} className="h-7" />
     </Field>
   )
@@ -377,6 +429,8 @@ function ResultPanel({ result }: { result: AttendanceResult }) {
         ["Finalized days skipped", String(result.data.skippedFinalized)],
         ["Employees", String(result.data.employees)],
         ["Dates", String(result.data.dates)],
+        ["Not employed on the day (left out)", String(result.data.skippedNotEmployed)],
+        ["Days still to come (left out)", String(result.data.skippedFuture)],
       ]
       break
     case "punch":
@@ -409,6 +463,18 @@ function ResultPanel({ result }: { result: AttendanceResult }) {
         ["Status", label(result.data.status)],
       ]
       break
+    case "overtime-range":
+    case "overtime-range-decision": {
+      const asked = result.mode === "overtime-range"
+      title = result.data.requests ? (asked ? "Overtime requests sent." : "Overtime decided.") : "Nothing to request: every day already has a request."
+      items = [
+        [asked ? "Requests sent" : "Requests decided", String(result.data.requests)],
+        ["Employees", String(result.data.employees)],
+        ["Overtime", minutes(result.data.minutes)],
+        [asked ? "Days that already have a request" : "Left for someone else to decide", String(result.data.skipped)],
+      ]
+      break
+    }
     case "device-key":
       title = "Device key created."
       items = [

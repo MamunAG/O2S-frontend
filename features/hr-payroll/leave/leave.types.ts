@@ -40,6 +40,8 @@ export type LeaveFormValues = {
   startDate: string
   endDate: string
   durationType: string
+  /** Only sent with HOURLY. */
+  hours: string
   reason: string
   contactDuringLeave: string
   file: { id: string; name: string } | null
@@ -51,9 +53,28 @@ export const EMPTY_LEAVE_FORM: LeaveFormValues = {
   startDate: "",
   endDate: "",
   durationType: "FULL_DAY",
+  hours: "",
   reason: "",
   contactDuringLeave: "",
   file: null,
+}
+
+/** Half a day or some hours: for one working day only. */
+export const isPartialDay = (durationType: string) => durationType !== "FULL_DAY"
+
+/** A returned application as the form's values, to correct and send again. */
+export function leaveFormOf(record: LeaveRequestRecord): LeaveFormValues {
+  return {
+    employee: { value: record.employeeId, label: employeeOf(record) },
+    leaveTypeId: record.leaveTypeId,
+    startDate: record.startDate.slice(0, 10),
+    endDate: record.endDate.slice(0, 10),
+    durationType: record.durationType || "FULL_DAY",
+    hours: record.hours != null ? String(record.hours) : "",
+    reason: record.reason ?? "",
+    contactDuringLeave: record.contactDuringLeave ?? "",
+    file: record.fileAttachmentId ? { id: record.fileAttachmentId, name: record.fileName || "Attachment" } : null,
+  }
 }
 
 export function leavePayload(values: LeaveFormValues) {
@@ -64,6 +85,7 @@ export function leavePayload(values: LeaveFormValues) {
     endDate: values.endDate,
     durationType: values.durationType,
     isHalfDay: values.durationType === "FIRST_HALF" || values.durationType === "SECOND_HALF",
+    hours: values.durationType === "HOURLY" ? Number(values.hours) || null : null,
     reason: values.reason.trim() || null,
     contactDuringLeave: values.contactDuringLeave.trim() || null,
     fileAttachmentId: values.file?.id ?? null,
@@ -96,6 +118,10 @@ export const statusVariant = (status: string) =>
   status === "APPROVED" ? ("secondary" as const) : status === "REJECTED" ? ("destructive" as const) : ("outline" as const)
 
 export const statusLabel = (status: string | null | undefined) => (status ?? "").replaceAll("_", " ")
+
+/** "first half", "hourly (2 h)". */
+export const durationLabel = (record: Pick<LeaveRequestRecord, "durationType" | "hours">) =>
+  statusLabel(record.durationType ?? "FULL_DAY").toLowerCase() + (record.hours ? ` (${quantity(record.hours)} h)` : "")
 
 export const quantity = (value: string | number | null | undefined) =>
   Number(value ?? 0).toLocaleString(undefined, { maximumFractionDigits: 2 })
