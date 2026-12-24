@@ -129,7 +129,7 @@ export function PayGroupBulkDialog({
         <p className="text-[11px] text-slate-500 sm:col-span-2 lg:col-span-4 dark:text-slate-400">পে-রোল হয় পিরিয়ডের শেষ দিনের পে গ্রুপ ধরে, তাই মাসের প্রথম দিন থেকে দেওয়া ভালো।</p>
       </div>
       <div className="min-w-0 sm:col-span-2">
-        <HrBulkEmployeeFilters apiUrl={apiUrl} organizationId={organizationId} filters={filters} disabled={submitting} onChange={setFilters} />
+        <HrBulkEmployeeFilters apiUrl={apiUrl} organizationId={organizationId} filters={filters} payGroupLabel="Current Pay Group" disabled={submitting} onChange={setFilters} />
       </div>
       <HrBulkEmployeePanel effectiveFrom={effectiveFrom}>
         <HrBulkEmployeeGrid

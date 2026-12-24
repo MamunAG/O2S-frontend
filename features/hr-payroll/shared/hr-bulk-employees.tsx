@@ -62,12 +62,15 @@ export function HrBulkEmployeeFilters({
   apiUrl,
   organizationId,
   filters,
+  payGroupLabel = "Pay group",
   disabled,
   onChange,
 }: {
   apiUrl: string
   organizationId: string
   filters: HrBulkFilters
+  /** Where the form also asks for a new pay group, the filter says it is the present one. */
+  payGroupLabel?: string
   disabled?: boolean
   onChange: (filters: HrBulkFilters) => void
 }) {
@@ -76,7 +79,7 @@ export function HrBulkEmployeeFilters({
       {FILTERS.map((filter) => (
         <BulkFilter
           key={filter.key}
-          label={filter.label}
+          label={filter.key === "payGroup" ? payGroupLabel : filter.label}
           placeholder={filter.all}
           value={filters[filter.key]}
           load={filter.load}
