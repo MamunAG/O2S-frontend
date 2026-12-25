@@ -408,6 +408,7 @@ export function DeviceKeysSection({ data, onRevoke, ...props }: ListProps & { da
           </div>
         ),
       },
+      { id: "company", header: "Company", render: (item) => small(item.companyName || "Any company") },
       { id: "ips", header: "Allowed IPs", render: (item) => small(item.allowedIps.length ? item.allowedIps.join(", ") : "Any address") },
       { id: "lastUsed", header: "Last used", render: (item) => small(item.lastUsedDate ? time(item.lastUsedDate) : "Never") },
       {

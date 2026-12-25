@@ -14,7 +14,7 @@ import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
 
 import { HR_FIELD_LABEL_CLASS, HrFormDialog } from "../../shared/hr-form-dialog"
-import { EMPLOYEE_LIST_PAGE } from "../../shared/hr-options"
+import { COMPANY_LIST_PAGE, EMPLOYEE_LIST_PAGE } from "../../shared/hr-options"
 import {
   DAY_STATUSES,
   DIRECTIONS,
@@ -34,7 +34,7 @@ const COPY: Record<AttendanceMode, { title: string; description: string; submit:
   derive: {
     title: "Derive attendance",
     description:
-      "বাছাই করা তারিখগুলোতে প্রত্যেক কর্মীর দিনের হাজিরা তৈরি হবে: পাঞ্চ, শিফট রোস্টার, অনুমোদিত ছুটি ও হলিডে দেখে উপস্থিত, অনুপস্থিত, লেট ও ওভারটাইম হিসাব হয়। একবারে সর্বোচ্চ ৩১ দিন, আজ পর্যন্ত।",
+      "বাছাই করা তারিখগুলোতে প্রত্যেক কর্মীর দিনের হাজিরা তৈরি হবে: পাঞ্চ, শিফট রোস্টার, অনুমোদিত ছুটি ও হলিডে দেখে উপস্থিত, অনুপস্থিত, লেট ও ওভারটাইম হিসাব হয়। একবারে সর্বোচ্চ ৩১ দিন, আজ পর্যন্ত। গত ৩ দিনের হিসাব প্রতি রাতে নিজে থেকেও হয়।",
     submit: "Derive",
   },
   punch: { title: "Manual punch", description: "একজন কর্মীর একটি পাঞ্চ হাতে লিখে যোগ করুন।", submit: "Save" },
@@ -89,6 +89,7 @@ export function AttendanceActionDialog({
   error,
   result,
   loadEmployees,
+  loadCompanies,
   onValuesChange,
   onOpenChange,
   onSubmit,
@@ -102,6 +103,7 @@ export function AttendanceActionDialog({
   /** The answer of the save (R32): the dialog then shows it, read only. */
   result: AttendanceResult | null
   loadEmployees: (params: AppComboboxLoadParams) => Promise<AppComboboxLoadResult<AppComboboxOption>>
+  loadCompanies: (params: AppComboboxLoadParams) => Promise<AppComboboxLoadResult<AppComboboxOption>>
   onValuesChange: (patch: Partial<AttendanceFormValues>) => void
   onOpenChange: (open: boolean) => void
   onSubmit: () => void
@@ -315,6 +317,21 @@ export function AttendanceActionDialog({
           <Field label="Source" required hint="ডিভাইস বা মিডলওয়্যারের নাম, যেমন GATE_1; পাঞ্চের Source হিসেবে দেখা যাবে।">
             <Input value={values.source} onChange={(event) => set({ source: event.target.value.toUpperCase() })} disabled={busy} className="h-7" />
           </Field>
+          <Field
+            label="Company"
+            hint="কোন কোম্পানির কর্মী কোড ডিভাইসটি পাঠায়। একই কোড দুই কোম্পানিতে থাকলে এটি দিতেই হবে, না হলে সেই পাঞ্চ নেওয়া হয় না।"
+            link={<AppListPageLink href={COMPANY_LIST_PAGE.href} label={COMPANY_LIST_PAGE.label} />}
+          >
+            <AppCombobox
+              value={values.company}
+              onValueChange={(company) => set({ company })}
+              loadItems={loadCompanies}
+              placeholder="Any company"
+              showClear
+              disabled={busy}
+              inputClassName="h-7"
+            />
+          </Field>
           <Field label="Allowed IPs" hint="কমা দিয়ে আলাদা; খালি রাখলে: যেকোনো ঠিকানা।">
             <Input value={values.allowedIps} onChange={(event) => set({ allowedIps: event.target.value })} disabled={busy} placeholder="10.0.0.10, 10.0.0.11" className="h-7" />
           </Field>
@@ -442,7 +459,7 @@ function ResultPanel({ result }: { result: AttendanceResult }) {
         ["Added", String(result.data.inserted)],
         ["Already there", String(result.data.duplicates)],
         ["Refused", String(result.data.rejected)],
-        ["Unknown employees", result.data.missingEmployees.join(", ") || "-"],
+        ["Refused because", result.data.missingEmployees.join(", ") || "-"],
       ]
       break
     case "correction":
@@ -482,6 +499,7 @@ function ResultPanel({ result }: { result: AttendanceResult }) {
       title = "Device key created."
       items = [
         ["Source", result.data.source],
+        ["Company", result.data.companyName || "Any company"],
         ["Allowed IPs", result.data.allowedIps.join(", ") || "Any address"],
         ["Created", time(result.data.createdDate)],
       ]

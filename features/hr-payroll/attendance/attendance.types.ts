@@ -120,6 +120,9 @@ export type DeviceKeyRecord = {
   id: string
   source: string
   keyPrefix: string
+  /** Whose employee codes the device sends; none = any company. */
+  companyId?: string | null
+  companyName?: string | null
   allowedIps: string[]
   revokedDate?: string | null
   lastUsedDate?: string | null
@@ -207,6 +210,7 @@ export type AttendanceFormValues = {
   decision: string
   approvedMinutes: string
   comment: string
+  company: AppComboboxOption | null
   source: string
   allowedIps: string
 }
@@ -235,6 +239,7 @@ export const EMPTY_ATTENDANCE_FORM: AttendanceFormValues = {
   decision: "APPROVED",
   approvedMinutes: "",
   comment: "",
+  company: null,
   source: "",
   allowedIps: "",
 }

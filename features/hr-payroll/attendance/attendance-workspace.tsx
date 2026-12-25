@@ -52,7 +52,7 @@ import {
 } from "./attendance.types"
 import { hrRequest } from "../shared/hr-api"
 import { HrConfirmDialog } from "../shared/hr-confirm-dialog"
-import { loadEmployeeOptions } from "../shared/hr-options"
+import { loadCompanyOptions, loadEmployeeOptions } from "../shared/hr-options"
 import { HrPageHeader } from "../shared/hr-page-header"
 import type { HrPaginatedResponse } from "../shared/hr.types"
 import { HrWorkspaceLayout } from "../shared/hr-workspace-layout"
@@ -102,11 +102,12 @@ type PullState = {
   saving: boolean
   testing: boolean
   error: string
-  savedNote: string
+  /** R32: the saved integration, read only. */
+  viewing: boolean
   /** Counts the saves, so the dialog starts again from the saved integration. */
   version: number
 }
-const CLOSED_PULL: PullState = { open: false, editing: null, draft: emptyPullDraft(), saving: false, testing: false, error: "", savedNote: "", version: 0 }
+const CLOSED_PULL: PullState = { open: false, editing: null, draft: emptyPullDraft(), saving: false, testing: false, error: "", viewing: false, version: 0 }
 
 type Confirm = { kind: "revoke"; record: DeviceKeyRecord } | { kind: "delete-api"; record: AttendancePullIntegration } | null
 
@@ -133,6 +134,10 @@ export function AttendanceWorkspace({ apiUrl }: { apiUrl: string }) {
 
   const loadEmployees = useCallback(
     (params: AppComboboxLoadParams) => loadEmployeeOptions({ apiUrl, organizationId }, params),
+    [apiUrl, organizationId],
+  )
+  const loadCompanies = useCallback(
+    (params: AppComboboxLoadParams) => loadCompanyOptions({ apiUrl, organizationId }, params),
     [apiUrl, organizationId],
   )
 
@@ -260,6 +265,7 @@ export function AttendanceWorkspace({ apiUrl }: { apiUrl: string }) {
           path: "integration-credentials",
           body: {
             source: values.source.trim(),
+            companyId: values.company?.value ?? null,
             allowedIps: values.allowedIps
               .split(",")
               .map((item) => item.trim())
@@ -324,9 +330,9 @@ export function AttendanceWorkspace({ apiUrl }: { apiUrl: string }) {
       setSyncingId(record.id)
       try {
         const result = await syncAttendancePullIntegration(context(), record.id)
-        toast.success(
-          `Sync finished: fetched ${result.fetched ?? 0}, added ${result.inserted ?? 0}, already there ${result.duplicates ?? 0}, refused ${result.rejected ?? 0}.`,
-        )
+        const summary = `Sync finished: fetched ${result.fetched ?? 0}, added ${result.inserted ?? 0}, already there ${result.duplicates ?? 0}, refused ${result.rejected ?? 0}.`
+        if (result.rejected) toast.warning(summary)
+        else toast.success(summary)
       } catch (caught) {
         handleError(caught, "Unable to sync the vendor API.")
       } finally {
@@ -346,7 +352,7 @@ export function AttendanceWorkspace({ apiUrl }: { apiUrl: string }) {
         saving: false,
         editing: saved,
         draft: draftFromIntegration(saved),
-        savedNote: current.editing ? "Vendor API saved." : "Vendor API added.",
+        viewing: true,
         version: current.version + 1,
       }))
       toast.success("Vendor API saved.")
@@ -462,6 +468,7 @@ export function AttendanceWorkspace({ apiUrl }: { apiUrl: string }) {
         error={action.error}
         result={action.result}
         loadEmployees={loadEmployees}
+        loadCompanies={loadCompanies}
         onValuesChange={(patch) => setAction((current) => ({ ...current, values: { ...current.values, ...patch } }))}
         onOpenChange={(open) => setAction((current) => (open ? current : { ...current, open: false }))}
         onSubmit={() => void submitAction()}
@@ -476,7 +483,10 @@ export function AttendanceWorkspace({ apiUrl }: { apiUrl: string }) {
           saving={pull.saving}
           testing={pull.testing}
           error={pull.error}
-          savedNote={pull.savedNote}
+          viewing={pull.viewing}
+          onAddNew={() => setPull({ ...CLOSED_PULL, open: true, draft: emptyPullDraft() })}
+          onEdit={() => setPull((current) => ({ ...current, viewing: false }))}
+          loadCompanies={loadCompanies}
           onOpenChange={(open) => setPull((current) => (open ? current : CLOSED_PULL))}
           onSave={(draft) => void savePull(draft)}
           onTest={testPull}

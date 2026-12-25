@@ -6,11 +6,33 @@ import { Badge } from "@/components/ui/badge"
 
 import { HrRecordsSection, type HrDisplayColumn } from "../../shared/hr-records-section"
 import { HrRowActions } from "../../shared/hr-row-actions"
-import type { AttendancePullIntegration } from "../attendance-pull.service"
+import type { AttendancePullIntegration, AttendancePullRunResult } from "../attendance-pull.service"
 import { time } from "../attendance.types"
+
+const MAX_REASONS = 20
 
 const schedule = (record: AttendancePullIntegration) =>
   record.isActive && record.scheduleIntervalMinutes ? `Every ${record.scheduleIntervalMinutes} min` : "Manual only"
+
+/** What the last run (scheduled or by hand) did; the refused ones' reasons show on hover. */
+function LastResult({ result }: { result: AttendancePullRunResult }) {
+  const reasons = result.missingEmployees ?? []
+  return (
+    <>
+      <p className="text-[11px] text-slate-500 dark:text-slate-400">
+        {result.fetched ?? 0} fetched · {result.inserted ?? 0} new · {result.duplicates ?? 0} already there
+      </p>
+      {result.rejected ? (
+        <div className="text-[11px] text-destructive" title={reasons.slice(0, MAX_REASONS).join("\n")}>
+          <p>
+            {result.rejected} refused{result.waiting ? ` · ${result.waiting} will be tried again` : ""}
+          </p>
+          {reasons.length ? <p className="truncate">{reasons.join(", ")}</p> : null}
+        </div>
+      ) : null}
+    </>
+  )
+}
 
 /** The vendor APIs O2S polls for punches: the view's main list (R15). The API answers every one, not paged. */
 export function AttendancePullIntegrationsSection({
@@ -39,6 +61,7 @@ export function AttendancePullIntegrationsSection({
               {record.name}
             </button>
             <p className="text-[11px] break-all text-slate-500 dark:text-slate-400">{record.source}</p>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400">{record.companyName || "Any company"}</p>
           </div>
         ),
       },
@@ -80,6 +103,7 @@ export function AttendancePullIntegrationsSection({
               {syncingId === record.id ? "Syncing…" : (record.lastStatus ?? "Never")}
             </Badge>
             <p className="text-[11px] text-slate-500 dark:text-slate-400">{record.lastRunAt ? time(record.lastRunAt) : "Not run"}</p>
+            {record.lastStatus === "SUCCESS" && record.lastResult ? <LastResult result={record.lastResult} /> : null}
             {record.lastError ? (
               <p className="truncate text-[11px] text-destructive" title={record.lastError}>
                 {record.lastError}
