@@ -922,11 +922,14 @@ Group fields as Company does: required identity fields full-width first, short o
 The dialog is **controlled**: the workspace owns the values (`values` / `onValuesChange`). Never copy
 `initialValues` into a local draft in a `useEffect`: it fails the `react-hooks/set-state-in-effect` lint rule.
 
+Three modes (R32): `create`, `edit`, and `view`, where a save lands: every field read only, and the footer is
+Close | Add New | Edit instead of Cancel | Save.
+
 ```tsx
 "use client"
 
 import type { ReactNode } from "react"
-import { FileText, Loader2 } from "lucide-react"
+import { FileText, Loader2, Pencil, Plus } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import {
@@ -949,12 +952,22 @@ type __Thing__FormDialogProps = {
   loading: boolean
   submitting: boolean
   error: string
-  mode: "create" | "edit"
+  mode: "create" | "edit" | "view"
   values: __Thing__FormValues
   onValuesChange: (values: __Thing__FormValues) => void
   onOpenChange: (open: boolean) => void
   onSubmit: (values: __Thing__FormValues) => void
+  /** View mode (R32): an empty create form in this dialog. Leave out where the user has no Create. */
+  onAddNew?: () => void
+  /** View mode (R32): this record's edit form. */
+  onEdit: () => void
+  /** Why Edit is off in view mode (locked, approved, no Update); empty = it is on. */
+  editBlockedReason?: string
 }
+
+// R16 sizes on a phone, R30's one width on desktop (sm:w-20 fits "Add New" and the icons).
+const CANCEL_BUTTON_CLASS = "h-9 min-w-24 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed sm:w-20"
+const SAVE_BUTTON_CLASS = "h-9 min-w-28 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed sm:w-20"
 
 function FieldLabel({ children, required = false }: { children: ReactNode; required?: boolean }) {
   return (
@@ -975,10 +988,17 @@ export function __Thing__FormDialog({
   onValuesChange,
   onOpenChange,
   onSubmit,
+  onAddNew,
+  onEdit,
+  editBlockedReason = "",
 }: __Thing__FormDialogProps) {
-  const disabled = loading || submitting
-  const title = mode === "create" ? "Create __label__" : "Edit __label__"
-  const description = mode === "create" ? "Add a __label__ record." : "Update the selected __label__ record."
+  const viewing = mode === "view"
+  // View mode: every field read only (R32).
+  const disabled = loading || submitting || viewing
+  const title = mode === "create" ? "Create __label__" : mode === "edit" ? "Edit __label__" : "__Label__ details"
+  // R34: descriptions in Bangla.
+  const description =
+    mode === "create" ? "নতুন __label__ যোগ করুন।" : mode === "edit" ? "বেছে নেওয়া __label__ বদলান।" : "সেভ করা __label__; বদলাতে Edit চাপুন।"
 
   function update<K extends keyof __Thing__FormValues>(key: K, value: __Thing__FormValues[K]) {
     onValuesChange({ ...draft, [key]: value })
@@ -1063,13 +1083,35 @@ export function __Thing__FormDialog({
 
           <div className="border-t border-slate-200/70 px-6 py-2 dark:border-white/10">
             <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => onOpenChange(false)} className="h-9 min-w-24 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed">
-                Cancel
+              <Button type="button" variant="outline" onClick={() => onOpenChange(false)} className={CANCEL_BUTTON_CLASS}>
+                {viewing ? "Close" : "Cancel"}
               </Button>
-              <Button type="submit" disabled={disabled} className="h-9 min-w-28 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed">
-                {submitting ? <Loader2 className="size-4 animate-spin sm:size-3.5" /> : <FileText className="size-4 sm:size-3.5" />}
-                {mode === "create" ? "Save __label__" : "Save changes"}
-              </Button>
+              {viewing ? (
+                <>
+                  {/* R32: after a save the record shows read only, with Add New and Edit beside Close. */}
+                  {onAddNew ? (
+                    <Button type="button" variant="outline" disabled={loading} onClick={onAddNew} className={CANCEL_BUTTON_CLASS}>
+                      <Plus className="size-4 sm:size-3.5" />
+                      Add New
+                    </Button>
+                  ) : null}
+                  <Button
+                    type="button"
+                    disabled={loading || Boolean(editBlockedReason)}
+                    title={editBlockedReason || undefined}
+                    onClick={onEdit}
+                    className={SAVE_BUTTON_CLASS}
+                  >
+                    <Pencil className="size-4 sm:size-3.5" />
+                    Edit
+                  </Button>
+                </>
+              ) : (
+                <Button type="submit" disabled={disabled} className={SAVE_BUTTON_CLASS}>
+                  {submitting ? <Loader2 className="size-4 animate-spin sm:size-3.5" /> : <FileText className="size-4 sm:size-3.5" />}
+                  {mode === "create" ? "Save __label__" : "Save changes"}
+                </Button>
+              )}
             </DialogFooter>
           </div>
         </form>
@@ -1128,7 +1170,8 @@ import {
   type __Thing__Record,
 } from "./__file__.types"
 
-type EditorMode = "create" | "edit"
+// "view": where a save lands (R32): the saved record read only, with Add New and Edit beside Close.
+type EditorMode = "create" | "edit" | "view"
 
 const CARD_CLASS =
   "overflow-hidden border-white/60 bg-white/85 shadow-[0_20px_80px_rgba(15,23,42,0.08)] backdrop-blur dark:border-white/10 dark:bg-slate-950/75"
@@ -1418,7 +1461,7 @@ export function __Thing__Workspace({ apiUrl }: { apiUrl: string }) {
     setEditorOpen(true)
   }
 
-  // R32: reads the record from the API into the open dialog: on Edit, and again after every save
+  // R32: reads the record from the API into the open dialog: on Edit, and again after every save (into the view)
   const loadEditor = useCallback(async (id: string) => {
     setEditorLoading(true)
 
@@ -1479,11 +1522,11 @@ export function __Thing__Workspace({ apiUrl }: { apiUrl: string }) {
         toast.success("__Label__ updated successfully.")
       }
 
-      // R32: the dialog stays open: a new record turns into its edit form, and either way the form is read back
-      // from the API (what the server stored: codes, defaults, audit fields)
+      // R32: the dialog stays open on the saved record in view mode (Close | Add New | Edit), read back from the API
+      // (what the server stored: codes, defaults, audit fields)
       triggerRefresh()
       if (savedId) {
-        setEditorMode("edit")
+        setEditorMode("view")
         setEditingId(savedId)
         await loadEditor(savedId)
       }
@@ -1690,6 +1733,12 @@ export function __Thing__Workspace({ apiUrl }: { apiUrl: string }) {
           }
         }}
         onSubmit={submitEditor}
+        // R32: the view's Add New and Edit (the view's values are the record just read, so Edit only switches mode)
+        onAddNew={openCreateDialog}
+        onEdit={() => {
+          setEditorError("")
+          setEditorMode("edit")
+        }}
       />
 
       <DeleteConfirmDialog

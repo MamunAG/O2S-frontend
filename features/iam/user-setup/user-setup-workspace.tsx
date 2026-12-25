@@ -77,6 +77,19 @@ function WorkspaceSkeleton() {
   )
 }
 
+// A member as the edit form shows it.
+function formValuesOf(user: UserSetupRecord): UserSetupFormValues {
+  return {
+    ...EMPTY_FORM_VALUES,
+    userName: user.userName,
+    firstName: user.firstName ?? "",
+    lastName: user.lastName ?? "",
+    email: user.email ?? "",
+    phoneNumber: user.phoneNumber ?? "",
+    role: user.role,
+  }
+}
+
 export function UserSetupWorkspace({ apiUrl }: { apiUrl: string }) {
   const [refreshVersion, setRefreshVersion] = useState(0)
   const [selectedOrganizationId, setSelectedOrganizationId] = useState(() =>
@@ -92,7 +105,8 @@ export function UserSetupWorkspace({ apiUrl }: { apiUrl: string }) {
   const [limit, setLimit] = useState(10)
   const [filters, setFilters] = useState<UserSetupFilterValues>(EMPTY_FILTERS)
 
-  const [editorMode, setEditorMode] = useState<"create" | "edit" | null>(null)
+  // "view": where an update lands (R32): the saved member read only, with Add New and Edit beside Close.
+  const [editorMode, setEditorMode] = useState<"create" | "edit" | "view" | null>(null)
   const [editorKey, setEditorKey] = useState(0)
   const [editingId, setEditingId] = useState<string | null>(null)
   const [editorValues, setEditorValues] = useState<UserSetupFormValues>(EMPTY_FORM_VALUES)
@@ -180,15 +194,7 @@ export function UserSetupWorkspace({ apiUrl }: { apiUrl: string }) {
     setEditorMode("edit")
     setEditorKey((current) => current + 1)
     setEditingId(user.userId)
-    setEditorValues({
-      ...EMPTY_FORM_VALUES,
-      userName: user.userName,
-      firstName: user.firstName ?? "",
-      lastName: user.lastName ?? "",
-      email: user.email ?? "",
-      phoneNumber: user.phoneNumber ?? "",
-      role: user.role,
-    })
+    setEditorValues(formValuesOf(user))
     setEditorError("")
   }, [])
 
@@ -209,9 +215,11 @@ export function UserSetupWorkspace({ apiUrl }: { apiUrl: string }) {
         setPasswordKey((current) => current + 1)
         setPasswordResult(result)
       } else if (editingId) {
-        await updateUserSetup({ apiUrl, accessToken: token, organizationId, userId: editingId, values: editorValues })
+        const saved = await updateUserSetup({ apiUrl, accessToken: token, organizationId, userId: editingId, values: editorValues })
         toast.success("User updated.")
-        setEditorMode(null)
+        // R32: the dialog stays open on what the API stored, read only (Close | Add New | Edit)
+        if (saved) setEditorValues(formValuesOf(saved))
+        setEditorMode("view")
       }
       triggerRefresh()
     } catch (caught) {
@@ -350,6 +358,11 @@ export function UserSetupWorkspace({ apiUrl }: { apiUrl: string }) {
           if (!open) setEditorMode(null)
         }}
         onSubmit={() => void submitEditor()}
+        onAddNew={openCreate}
+        onEdit={() => {
+          setEditorError("")
+          setEditorMode("edit")
+        }}
       />
 
       <OneTimePasswordDialog

@@ -34,7 +34,8 @@ import {
 } from "./company.types"
 import { endSession } from "@/lib/auth-session"
 
-type CompanyEditorMode = "create" | "edit"
+// "view": where a save lands (R32): the saved company read only, with Add New and Edit beside Close.
+type CompanyEditorMode = "create" | "edit" | "view"
 
 const CARD_CLASS =
     "overflow-hidden border-white/60 bg-white/85 shadow-[0_20px_80px_rgba(15,23,42,0.08)] backdrop-blur dark:border-white/10 dark:bg-slate-950/75"
@@ -338,8 +339,9 @@ export function CompanyWorkspace({ apiUrl }: { apiUrl: string }) {
         setEditorOpen(true)
     }
 
-    const openEditDialog = useCallback(async (id: string) => {
-        setEditorMode("edit")
+    // R32: loads a company into the open dialog, as its edit form or (after a save) its read-only view
+    const openRecord = useCallback(async (id: string, mode: CompanyEditorMode) => {
+        setEditorMode(mode)
         setEditingId(id)
         setEditorValues(EMPTY_FORM_VALUES)
         setImagePreviewUrl("")
@@ -375,6 +377,8 @@ export function CompanyWorkspace({ apiUrl }: { apiUrl: string }) {
         }
     }, [apiUrl, handleAuthFailure, organizationId, readToken])
 
+    const openEditDialog = useCallback((id: string) => openRecord(id, "edit"), [openRecord])
+
     const submitEditor = useCallback(async (values: CompanyFormValues) => {
         if (!values.name.trim()) {
             setEditorError("Company name is required.")
@@ -393,19 +397,23 @@ export function CompanyWorkspace({ apiUrl }: { apiUrl: string }) {
             const token = readToken()
             if (!token) return
 
+            let savedId: string | null = null
             if (editorMode === "create") {
-                await createCompany({ apiUrl, accessToken: token, payload: values, organizationId })
+                const created = await createCompany({ apiUrl, accessToken: token, payload: values, organizationId })
                 toast.success("Company created successfully.")
+                savedId = String(created.id)
             } else if (editingId != null) {
                 await updateCompany({ apiUrl, accessToken: token, id: editingId, payload: values, organizationId })
                 toast.success("Company updated successfully.")
+                savedId = editingId
             }
 
-            setEditorOpen(false)
-            setEditorValues(EMPTY_FORM_VALUES)
-            setImagePreviewUrl("")
-            setEditingId(null)
             triggerRefresh()
+            // R32: the dialog stays open on the saved company, read only (Close | Add New | Edit), read back from the API
+            if (savedId) {
+                setEditorSubmitting(false)
+                void openRecord(savedId, "view")
+            }
         } catch (caught) {
             const message = errorMessage(caught, "Unable to save the company right now.")
             if (!handleAuthFailure(message)) {
@@ -415,7 +423,7 @@ export function CompanyWorkspace({ apiUrl }: { apiUrl: string }) {
         } finally {
             setEditorSubmitting(false)
         }
-    }, [apiUrl, editingId, editorMode, handleAuthFailure, organizationId, readToken, triggerRefresh])
+    }, [apiUrl, editingId, editorMode, handleAuthFailure, openRecord, organizationId, readToken, triggerRefresh])
 
     const uploadCompanyImage = useCallback(async (file: File | null | undefined) => {
         if (!file) return
@@ -640,6 +648,11 @@ export function CompanyWorkspace({ apiUrl }: { apiUrl: string }) {
                 }}
                 onImageUpload={uploadCompanyImage}
                 onSubmit={submitEditor}
+                onAddNew={openCreateDialog}
+                onEdit={() => {
+                    setEditorError("")
+                    setEditorMode("edit")
+                }}
             />
 
             <DeleteConfirmDialog

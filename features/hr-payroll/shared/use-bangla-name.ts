@@ -103,7 +103,8 @@ export function useBanglaName(form: HrMasterDataFormProps, ctx: ApiContext | und
   )
 
   // A record opened (or read back after a save): its Bangla belongs to its name; an empty one is filled in on opening.
-  const enabled = Boolean(ctx)
+  // Never while it is only viewed (R32): a view changes nothing.
+  const enabled = Boolean(ctx) && form.mode !== "view"
   const { open, loading } = form
   useEffect(() => {
     const state = work.current

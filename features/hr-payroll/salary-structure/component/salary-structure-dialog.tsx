@@ -19,6 +19,7 @@ import { HR_FIELD_LABEL_CLASS, HrFormDialog } from "../../shared/hr-form-dialog"
 import { SALARY_COMPONENT_LIST_PAGE, type SalaryComponentOption } from "../../shared/hr-options"
 import {
   COMPONENT_TYPES,
+  day,
   newComponentRow,
   period,
   type ComponentFormRow,
@@ -98,7 +99,7 @@ function FormulaCell({ row, disabled, onOpen, onClear }: { row: ComponentFormRow
 
 /**
  * Create a salary structure (a new code, or a new version of one), edit a saved one (`editing`), or (`structure` given)
- * view one with its components.
+ * view one with its components. A save lands in the view, whose footer has Add new and Edit beside Close.
  */
 export function SalaryStructureDialog({
   open,
@@ -111,6 +112,8 @@ export function SalaryStructureDialog({
   onOpenChange,
   onValuesChange,
   onSubmit,
+  onAddNew,
+  onEdit,
   loadComponents,
 }: {
   open: boolean
@@ -123,6 +126,10 @@ export function SalaryStructureDialog({
   onOpenChange: (open: boolean) => void
   onValuesChange: (values: StructureFormValues) => void
   onSubmit: () => void
+  /** The view's Add new: an empty form for another structure. */
+  onAddNew: () => void
+  /** The view's Edit: the viewed structure as the edit form. */
+  onEdit: (structure: StructureRow) => void
   loadComponents: (params: AppComboboxLoadParams) => Promise<AppComboboxLoadResult<SalaryComponentOption>>
 }) {
   const [formulaKey, setFormulaKey] = useState("")
@@ -141,6 +148,11 @@ export function SalaryStructureDialog({
         onOpenChange={onOpenChange}
         onChange={() => undefined}
         onSubmit={() => undefined}
+        view={{
+          onAddNew,
+          onEdit: () => onEdit(structure),
+          editBlockedReason: structure.paidUntil ? `The payroll until ${day(structure.paidUntil)} was made with it: use New version from the row menu.` : "",
+        }}
       >
         <Field label="Name">
           <p className="text-sm">{structure.name}</p>
@@ -302,16 +314,19 @@ export function SalaryStructureDialog({
             </tbody>
           </AppGridTable>
         </div>
-        <p className="text-[11px] text-slate-500 dark:text-slate-400">
-          উপাদান Salary Component Setup-এর তালিকা থেকে বেছে নিন; সেভ হলে সেগুলো তালিকার Sorting number অনুযায়ী সাজানো থাকে।
-        </p>
-        <p className="text-[11px] text-slate-500 dark:text-slate-400">
-          ফর্মুলা বানাতে বা বদলাতে Formula ঘরের বাটনে ক্লিক করুন; সেখানে উদাহরণ দিয়ে ফলাফলও দেখা যায়।
-        </p>
-        <p className="text-[11px] text-slate-500 dark:text-slate-400">
-          Taxable টিক দেওয়া Earning-এর ওপর আয়কর হিসাব হয়; অনুপস্থিতি বা বিনা বেতনের ছুটির Deduction-এ টিক থাকলে তা আয় থেকে বাদ যায়। কর কাটতে TAX_DEDUCTION, প্রভিডেন্ট ফান্ডে
-          PF_EMPLOYEE (Deduction) আর PF_EMPLOYER (Employer contribution) ফর্মুলার উপাদান যোগ করুন।
-        </p>
+        {/* The notes keep a gap from the grid above them; a dotted border marks them as help, as the formula dialog's examples. */}
+        <div className="mt-3 space-y-1 rounded-lg border-2 border-dotted border-slate-300 px-2.5 py-2 dark:border-white/20">
+          <p className="text-[11px] text-slate-500 dark:text-slate-400">
+            উপাদান Salary Component Setup-এর তালিকা থেকে বেছে নিন; সেভ হলে সেগুলো তালিকার Sorting number অনুযায়ী সাজানো থাকে।
+          </p>
+          <p className="text-[11px] text-slate-500 dark:text-slate-400">
+            ফর্মুলা বানাতে বা বদলাতে Formula ঘরের বাটনে ক্লিক করুন; সেখানে উদাহরণ দিয়ে ফলাফলও দেখা যায়।
+          </p>
+          <p className="text-[11px] text-slate-500 dark:text-slate-400">
+            Taxable টিক দেওয়া Earning-এর ওপর আয়কর হিসাব হয়; অনুপস্থিতি বা বিনা বেতনের ছুটির Deduction-এ টিক থাকলে তা আয় থেকে বাদ যায়। কর কাটতে TAX_DEDUCTION, প্রভিডেন্ট
+            ফান্ডে PF_EMPLOYEE (Deduction) আর PF_EMPLOYER (Employer contribution) ফর্মুলার উপাদান যোগ করুন।
+          </p>
+        </div>
       </div>
       <SalaryFormulaDialog
         row={values.components.find((item) => item.key === formulaKey) ?? null}

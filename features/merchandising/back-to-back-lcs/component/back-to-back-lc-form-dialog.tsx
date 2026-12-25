@@ -3,6 +3,7 @@
 import type { ReactNode } from "react"
 import { Ban, CircleCheck, FileLock2, FileText, Loader2, Plus, RotateCcw, Trash2 } from "lucide-react"
 
+import { APP_RECORD_VIEW_DESCRIPTION, AppRecordViewActions } from "@/components/app-record-view-actions"
 import { AppCombobox, type AppComboboxOption, type AppComboboxLoadParams, type AppComboboxLoadResult } from "@/components/app-combobox"
 import { AppDatePicker } from "@/components/app-date-picker"
 import { DocumentNumberFormatPopover } from "@/components/app-document-number-format"
@@ -62,7 +63,9 @@ export type BackToBackLcActions = {
 
 export type BackToBackLcFormDialogProps = {
   open: boolean
-  mode: "create" | "edit"
+  mode: "create" | "edit" | "view"
+  /** R32: the stored record after a save, read only, with Add New and Edit beside Close. */
+  view?: { onAddNew?: () => void; onEdit: () => void }
   /** A closed / cancelled L/C, or a user without Update: everything is text, no Save. */
   /** The bank pickers: the organization's active banks. */
   bankLoader: (params: AppComboboxLoadParams) => Promise<AppComboboxLoadResult<AppComboboxOption>>
@@ -148,7 +151,8 @@ export function BackToBackLcFormDialog({
   open,
   mode,
   bankLoader,
-  readOnly,
+  readOnly: lockedByRecord,
+  view,
   loading,
   submitting,
   values,
@@ -167,7 +171,9 @@ export function BackToBackLcFormDialog({
   onUploadFile,
   onDownloadFile,
 }: BackToBackLcFormDialogProps) {
-  const isEdit = mode === "edit"
+  const isEdit = mode !== "create"
+  // R32: view mode (after a save) shows the stored record as the read-only state does.
+  const readOnly = lockedByRecord || Boolean(view)
   const amending = isEdit && info?.status === "OPENED" && !readOnly
   const correcting = amending && values.entryType === "CORRECTION"
   // An opened L/C keeps its export L/C, supplier, L/C no. and date (an amendment changes the rest).
@@ -285,7 +291,7 @@ export function BackToBackLcFormDialog({
                   />
                 ) : null}
               </div>
-              <DialogDescription>{description}</DialogDescription>
+              <DialogDescription>{view && !lockedByRecord ? APP_RECORD_VIEW_DESCRIPTION : description}</DialogDescription>
             </DialogHeader>
             {errors.length > 0 ? (
               <div className="mt-2 mb-1 max-h-28 overflow-y-auto rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs leading-5 text-red-800 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-200">
@@ -628,7 +634,16 @@ export function BackToBackLcFormDialog({
                 <Button type="button" variant="outline" onClick={() => onOpenChange(false)} className={CANCEL_BUTTON_CLASS}>
                   {readOnly ? "Close" : "Cancel"}
                 </Button>
-                {readOnly ? null : (
+                {view ? (
+                  <AppRecordViewActions
+                    onAddNew={view.onAddNew}
+                    onEdit={view.onEdit}
+                    editBlockedReason={lockedByRecord ? description : ""}
+                    disabled={loading}
+                    addNewClassName={CANCEL_BUTTON_CLASS}
+                    editClassName={SAVE_BUTTON_CLASS}
+                  />
+                ) : readOnly ? null : (
                   <Button type="submit" disabled={loading || submitting} className={SAVE_BUTTON_CLASS}>
                     {submitting ? <Loader2 className="size-4 animate-spin sm:size-3.5" /> : <FileText className="size-4 sm:size-3.5" />}
                     {isEdit ? (correcting ? "Correct" : amending ? "Amend" : "Update") : "Save"}

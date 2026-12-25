@@ -113,7 +113,9 @@ function ExpiryCell({ row }: { row: Pick<VendorAuditValues, "id" | "isCurrent" |
 export function VendorProfileFormDialog({
   open,
   mode,
-  readOnly,
+  readOnly: lockedByRecord,
+  onAddNew,
+  onEdit,
   loading,
   submitting,
   values,
@@ -126,7 +128,10 @@ export function VendorProfileFormDialog({
   onSubmit,
 }: {
   open: boolean
-  mode: "create" | "edit"
+  /** "view": the stored record read only, with Add New and Edit beside Close (R32). */
+  mode: "create" | "edit" | "view"
+  onAddNew?: () => void
+  onEdit?: () => void
   /** A user without Update: everything is text, no Save. */
   readOnly: boolean
   loading: boolean
@@ -140,7 +145,10 @@ export function VendorProfileFormDialog({
   onOpenChange: (open: boolean) => void
   onSubmit: () => void
 }) {
-  const isEdit = mode === "edit"
+  const isEdit = mode !== "create"
+  // R32: view mode shows the record as when it is locked; Edit opens it, unless it is locked (then its reason shows).
+  const viewing = mode === "view"
+  const readOnly = lockedByRecord || viewing
   const datalistId = useId()
   const { certificateNames } = lookups
 
@@ -256,6 +264,7 @@ export function VendorProfileFormDialog({
       }
       onOpenChange={onOpenChange}
       onSubmit={onSubmit}
+      view={viewing && onEdit ? { onAddNew, onEdit, editBlockedReason: lockedByRecord ? description : "" } : undefined}
     >
       <Card className={APP_FORM_SECTION_CARD_CLASS}>
         <CardHeader className={APP_FORM_SECTION_HEADER_CLASS}>

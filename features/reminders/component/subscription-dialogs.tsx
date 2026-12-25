@@ -15,15 +15,18 @@ import {
   emptyFollowForm,
   emptyReminderForm,
   followFormProblem,
+  followToForm,
   reminderFormProblem,
+  reminderToForm,
 } from "../reminders.utils"
 import { endSessionOnAuthFailure, errorMessage, REMINDERS_QUERY_KEY, useRecordTypes } from "../use-reminders"
 import { FollowFormDialog } from "./follow-form-dialog"
 import { ReminderFormDialog } from "./reminder-form-dialog"
 
+// viewing: where a save lands (R32): the saved reminder / follow read only, with Add New and Edit beside Close.
 type Editor =
-  | { kind: "reminder"; id: string | null; values: ReminderFormValues }
-  | { kind: "follow"; id: string | null; values: FollowFormValues }
+  | { kind: "reminder"; id: string | null; values: ReminderFormValues; viewing?: boolean }
+  | { kind: "follow"; id: string | null; values: FollowFormValues; viewing?: boolean }
 
 export function useSubscriptionDialogs(ctx: ApiContext) {
   const client = useQueryClient()
@@ -46,13 +49,14 @@ export function useSubscriptionDialogs(ctx: ApiContext) {
     if (!submitting) setEditor(null)
   }, [submitting])
 
-  async function save(run: () => Promise<unknown>, success: string) {
+  async function save<T>(run: () => Promise<T>, success: string, viewOf: (saved: T) => Editor) {
     setSubmitting(true)
     setError("")
     try {
-      await run()
+      const saved = await run()
       toast.success(success)
-      setEditor(null)
+      // R32: the dialog stays open on what the API stored, read only (Close | Add New | Edit)
+      setEditor(saved ? viewOf(saved) : null)
       await client.invalidateQueries({ queryKey: [REMINDERS_QUERY_KEY] })
     } catch (failure) {
       if (endSessionOnAuthFailure(failure)) return
@@ -74,6 +78,7 @@ export function useSubscriptionDialogs(ctx: ApiContext) {
     void save(
       () => (id ? updateReminder(ctx, id, body) : createReminder(ctx, body)),
       id ? "Reminder saved." : "Reminder set.",
+      (saved) => ({ kind: "reminder", id: String(saved.id), values: reminderToForm(saved), viewing: true }),
     )
   }
 
@@ -87,6 +92,7 @@ export function useSubscriptionDialogs(ctx: ApiContext) {
     void save(
       () => (id ? updateFollow(ctx, id, body) : followRecord(ctx, body)),
       id ? "Follow saved." : `You follow ${values.entity?.label ?? "the record"} now.`,
+      (saved) => ({ kind: "follow", id: String(saved.id), values: followToForm(saved), viewing: true }),
     )
   }
 
@@ -97,7 +103,9 @@ export function useSubscriptionDialogs(ctx: ApiContext) {
     <>
       <ReminderFormDialog
         open={editor?.kind === "reminder"}
-        mode={editor?.kind === "reminder" && editor.id ? "edit" : "create"}
+        mode={editor?.kind === "reminder" && editor.id ? (editor.viewing ? "view" : "edit") : "create"}
+        onAddNew={() => openReminder()}
+        onEdit={() => setEditor((current) => (current ? { ...current, viewing: false } : current))}
         values={editor?.kind === "reminder" ? editor.values : emptyReminderForm()}
         onValuesChange={(values) => setEditor((current) => (current?.kind === "reminder" ? { ...current, values } : current))}
         submitting={submitting}
@@ -110,7 +118,9 @@ export function useSubscriptionDialogs(ctx: ApiContext) {
       />
       <FollowFormDialog
         open={editor?.kind === "follow"}
-        mode={editor?.kind === "follow" && editor.id ? "edit" : "create"}
+        mode={editor?.kind === "follow" && editor.id ? (editor.viewing ? "view" : "edit") : "create"}
+        onAddNew={() => openFollow()}
+        onEdit={() => setEditor((current) => (current ? { ...current, viewing: false } : current))}
         values={editor?.kind === "follow" ? editor.values : emptyFollowForm()}
         onValuesChange={(values) => setEditor((current) => (current?.kind === "follow" ? { ...current, values } : current))}
         submitting={submitting}

@@ -3,6 +3,7 @@
 import { useState, type FormEvent, type ReactNode } from "react"
 import { FileText, Loader2 } from "lucide-react"
 
+import { APP_RECORD_VIEW_DESCRIPTION, AppRecordViewActions } from "@/components/app-record-view-actions"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -23,7 +24,12 @@ type SpecialTreatmentFormProps = {
   loading: boolean
   submitting: boolean
   error: string
-  mode: "create" | "edit"
+  /** "view": the saved record read only, with Add New and Edit beside Close (R32). */
+  mode: "create" | "edit" | "view"
+  onAddNew?: () => void
+  onEdit?: () => void
+  /** Why Edit is off in view mode (no Update); empty = on. */
+  editBlockedReason?: string
   values: SpecialTreatmentFormValues
   onValuesChange: (values: SpecialTreatmentFormValues) => void
   onOpenChange: (open: boolean) => void
@@ -103,6 +109,9 @@ function SpecialTreatmentForm({
   submitting,
   error,
   mode,
+  onAddNew,
+  onEdit,
+  editBlockedReason,
   values: draft,
   onValuesChange,
   onOpenChange,
@@ -111,8 +120,10 @@ function SpecialTreatmentForm({
   // Problems show once a save was tried, and then follow what is typed.
   const [saveTried, setSaveTried] = useState(false)
 
-  const disabled = loading || submitting
-  const title = mode === "create" ? "Create special treatment" : "Edit special treatment"
+  // R32: view mode is read only.
+  const viewing = mode === "view"
+  const disabled = loading || submitting || viewing
+  const title = mode === "create" ? "Create special treatment" : mode === "edit" ? "Edit special treatment" : "Special treatment details"
   const description =
     mode === "create"
       ? "GMT বাজেটে বেছে নেওয়ার জন্য একটি স্পেশাল ট্রিটমেন্ট (ওয়াশ, প্রিন্ট …) যোগ করুন।"
@@ -144,7 +155,7 @@ function SpecialTreatmentForm({
       <div className="border-b border-slate-200/70 py-1 pl-6 pr-10 dark:border-white/10">
         <DialogHeader className="gap-0.5">
           <DialogTitle>{title}</DialogTitle>
-          <DialogDescription>{description}</DialogDescription>
+          <DialogDescription>{viewing ? APP_RECORD_VIEW_DESCRIPTION : description}</DialogDescription>
         </DialogHeader>
 
         {!loading && error ? (
@@ -154,95 +165,109 @@ function SpecialTreatmentForm({
         ) : null}
       </div>
 
-      <ScrollArea
-        className="min-h-0 w-full min-w-0 max-w-full flex-1"
-        viewportClassName="overflow-x-hidden [&>div]:!block [&>div]:!w-full [&>div]:!min-w-0 [&>div]:!max-w-full"
-      >
-        <div className="space-y-4 px-6 py-5">
-          {loading ? (
-            <div className="space-y-4 py-2">
-              <Skeleton className="h-11 w-full rounded-xl" />
-              <Skeleton className="h-11 w-full rounded-xl" />
-              <Skeleton className="h-16 w-full rounded-2xl" />
-            </div>
-          ) : (
-            <>
-              <div className="min-w-0 space-y-0.5">
-                <FieldLabel htmlFor={fieldId("treatment")} required>Treatment</FieldLabel>
-                <Input
-                  id={fieldId("treatment")}
-                  value={draft.treatment}
-                  onChange={(event) => update("treatment", event.target.value)}
-                  placeholder="e.g. Enzyme wash, Peach finish"
-                  maxLength={TREATMENT_MAX_LENGTH}
-                  disabled={disabled}
-                  aria-invalid={Boolean(errorOf("treatment"))}
-                />
-                <FieldErrorMessage message={errorOf("treatment")} />
+      {/* R32: view mode disables every control in the body. */}
+      <fieldset disabled={viewing} className="contents">
+        <ScrollArea
+          className="min-h-0 w-full min-w-0 max-w-full flex-1"
+          viewportClassName="overflow-x-hidden [&>div]:!block [&>div]:!w-full [&>div]:!min-w-0 [&>div]:!max-w-full"
+        >
+          <div className="space-y-4 px-6 py-5">
+            {loading ? (
+              <div className="space-y-4 py-2">
+                <Skeleton className="h-11 w-full rounded-xl" />
+                <Skeleton className="h-11 w-full rounded-xl" />
+                <Skeleton className="h-16 w-full rounded-2xl" />
               </div>
-
-              <div className="grid gap-4 sm:grid-cols-2">
+            ) : (
+              <>
                 <div className="min-w-0 space-y-0.5">
-                  <FieldLabel htmlFor={fieldId("code")}>Code</FieldLabel>
+                  <FieldLabel htmlFor={fieldId("treatment")} required>Treatment</FieldLabel>
                   <Input
-                    id={fieldId("code")}
-                    value={draft.code}
-                    onChange={(event) => update("code", event.target.value)}
-                    placeholder="Input code"
-                    maxLength={CODE_MAX_LENGTH}
+                    id={fieldId("treatment")}
+                    value={draft.treatment}
+                    onChange={(event) => update("treatment", event.target.value)}
+                    placeholder="e.g. Enzyme wash, Peach finish"
+                    maxLength={TREATMENT_MAX_LENGTH}
                     disabled={disabled}
-                    aria-invalid={Boolean(errorOf("code"))}
+                    aria-invalid={Boolean(errorOf("treatment"))}
                   />
-                  <FieldErrorMessage message={errorOf("code")} />
+                  <FieldErrorMessage message={errorOf("treatment")} />
                 </div>
-
-                <div className="min-w-0 space-y-0.5">
-                  <FieldLabel htmlFor={fieldId("sortOrder")}>Sort order</FieldLabel>
-                  <Input
-                    id={fieldId("sortOrder")}
-                    type="number"
-                    inputMode="numeric"
-                    min={0}
-                    step={1}
-                    value={draft.sortOrder}
-                    onChange={(event) => update("sortOrder", event.target.value)}
-                    placeholder="0"
+  
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div className="min-w-0 space-y-0.5">
+                    <FieldLabel htmlFor={fieldId("code")}>Code</FieldLabel>
+                    <Input
+                      id={fieldId("code")}
+                      value={draft.code}
+                      onChange={(event) => update("code", event.target.value)}
+                      placeholder="Input code"
+                      maxLength={CODE_MAX_LENGTH}
+                      disabled={disabled}
+                      aria-invalid={Boolean(errorOf("code"))}
+                    />
+                    <FieldErrorMessage message={errorOf("code")} />
+                  </div>
+  
+                  <div className="min-w-0 space-y-0.5">
+                    <FieldLabel htmlFor={fieldId("sortOrder")}>Sort order</FieldLabel>
+                    <Input
+                      id={fieldId("sortOrder")}
+                      type="number"
+                      inputMode="numeric"
+                      min={0}
+                      step={1}
+                      value={draft.sortOrder}
+                      onChange={(event) => update("sortOrder", event.target.value)}
+                      placeholder="0"
+                      disabled={disabled}
+                      aria-invalid={Boolean(errorOf("sortOrder"))}
+                    />
+                    <FieldErrorMessage message={errorOf("sortOrder")} />
+                  </div>
+                </div>
+  
+                <div className="flex items-center justify-between gap-4 rounded-xl border border-slate-200 bg-slate-50/80 p-4 dark:border-white/10 dark:bg-white/3">
+                  <div className="min-w-0 space-y-0.5">
+                    <FieldLabel htmlFor={fieldId("isActive")}>Active</FieldLabel>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                      সক্রিয় স্পেশাল ট্রিটমেন্টই GMT বাজেটে বেছে নেওয়া যায়।
+                    </p>
+                  </div>
+                  <Switch
+                    id={fieldId("isActive")}
+                    className="shrink-0"
+                    checked={draft.isActive}
+                    onCheckedChange={(checked) => update("isActive", checked)}
                     disabled={disabled}
-                    aria-invalid={Boolean(errorOf("sortOrder"))}
                   />
-                  <FieldErrorMessage message={errorOf("sortOrder")} />
                 </div>
-              </div>
-
-              <div className="flex items-center justify-between gap-4 rounded-xl border border-slate-200 bg-slate-50/80 p-4 dark:border-white/10 dark:bg-white/3">
-                <div className="min-w-0 space-y-0.5">
-                  <FieldLabel htmlFor={fieldId("isActive")}>Active</FieldLabel>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">
-                    সক্রিয় স্পেশাল ট্রিটমেন্টই GMT বাজেটে বেছে নেওয়া যায়।
-                  </p>
-                </div>
-                <Switch
-                  id={fieldId("isActive")}
-                  className="shrink-0"
-                  checked={draft.isActive}
-                  onCheckedChange={(checked) => update("isActive", checked)}
-                  disabled={disabled}
-                />
-              </div>
-            </>
-          )}
-        </div>
-      </ScrollArea>
+              </>
+            )}
+          </div>
+        </ScrollArea>
+      </fieldset>
 
       <div className="border-t border-slate-200/70 px-6 py-2 dark:border-white/10">
         <DialogFooter>
           <Button type="button" variant="outline" onClick={() => onOpenChange(false)} className={CANCEL_BUTTON_CLASS}>
-            Cancel
+            {viewing ? "Close" : "Cancel"}
           </Button>
-          <Button type="submit" disabled={disabled} className={SAVE_BUTTON_CLASS}>
-            {submitting ? <Loader2 className="size-4 animate-spin sm:size-3.5" /> : <FileText className="size-4 sm:size-3.5" />}
-            {mode === "create" ? "Save" : "Update"}
-          </Button>
+          {viewing && onEdit ? (
+            <AppRecordViewActions
+              onAddNew={onAddNew}
+              onEdit={onEdit}
+              editBlockedReason={editBlockedReason}
+              disabled={loading}
+              addNewClassName="size-4 animate-spin sm:size-3.5 sm:w-20"
+              editClassName="size-4 animate-spin sm:size-3.5 sm:w-20"
+            />
+          ) : (
+            <Button type="submit" disabled={disabled} className={SAVE_BUTTON_CLASS}>
+              {submitting ? <Loader2 className="size-4 animate-spin sm:size-3.5 sm:w-20" /> : <FileText className="size-4 sm:size-3.5" />}
+              {mode === "create" ? "Save" : "Update"}
+            </Button>
+          )}
         </DialogFooter>
       </div>
     </form>

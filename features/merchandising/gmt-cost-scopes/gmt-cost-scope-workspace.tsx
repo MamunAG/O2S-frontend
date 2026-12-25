@@ -44,7 +44,8 @@ import {
   type PaginationMeta,
 } from "./gmt-cost-scope.types"
 
-type EditorMode = "create" | "edit"
+// "view": where a save lands (R32): the saved record read only, with Add New and Edit beside Close.
+type EditorMode = "create" | "edit" | "view"
 
 const GMT_COST_SCOPE_MENU_NAME = "GMT Cost Scope Setup"
 
@@ -373,11 +374,12 @@ export function GmtCostScopeWorkspace({ apiUrl }: { apiUrl: string }) {
     setEditorOpen(true)
   }
 
-  const openEditDialog = useCallback(async (id: string) => {
+  // R32: loads a record into the open dialog, as its edit form or (after a save) its read-only view
+  const openRecord = useCallback(async (id: string, mode: EditorMode) => {
     const session = ++editorSessionRef.current
     const isCurrent = () => editorSessionRef.current === session
 
-    setEditorMode("edit")
+    setEditorMode(mode)
     setEditingId(id)
     setEditorValues(EMPTY_FORM_VALUES)
     setEditorOpen(true)
@@ -414,6 +416,8 @@ export function GmtCostScopeWorkspace({ apiUrl }: { apiUrl: string }) {
     }
   }, [apiUrl, handleAuthFailure, organizationId, readToken])
 
+  const openEditDialog = useCallback((id: string) => openRecord(id, "edit"), [openRecord])
+
   // The dialog calls this only with values that pass its checks.
   const submitEditor = useCallback(async (values: GmtCostScopeFormValues) => {
     const session = editorSessionRef.current
@@ -426,15 +430,22 @@ export function GmtCostScopeWorkspace({ apiUrl }: { apiUrl: string }) {
       const token = readToken()
       if (!token) return
 
+      let savedId: string | null = null
       if (editorMode === "create") {
-        await createGmtCostScope({ apiUrl, accessToken: token, payload: values, organizationId })
+        const created = await createGmtCostScope({ apiUrl, accessToken: token, payload: values, organizationId })
         toast.success("GMT cost scope created successfully.")
+        savedId = String(created.id)
       } else if (editingId != null) {
         await updateGmtCostScope({ apiUrl, accessToken: token, id: editingId, payload: values, organizationId })
         toast.success("GMT cost scope updated successfully.")
+        savedId = editingId
       }
 
-      if (isCurrent()) closeEditor()
+      // R32: the dialog stays open on the saved record, read only (Close | Add New | Edit), read back from the API
+      if (isCurrent() && savedId) {
+        setEditorSubmitting(false)
+        void openRecord(savedId, "view")
+      }
       triggerRefresh()
     } catch (caught) {
       const message = errorMessage(caught, "Unable to save the GMT cost scope right now.")
@@ -445,7 +456,7 @@ export function GmtCostScopeWorkspace({ apiUrl }: { apiUrl: string }) {
     } finally {
       if (isCurrent()) setEditorSubmitting(false)
     }
-  }, [apiUrl, closeEditor, editingId, editorMode, handleAuthFailure, organizationId, readToken, triggerRefresh])
+  }, [apiUrl, openRecord, editingId, editorMode, handleAuthFailure, organizationId, readToken, triggerRefresh])
 
   const confirmSoftDelete = useCallback(async () => {
     if (!deleteTarget || deleteWorking) return
@@ -652,6 +663,12 @@ export function GmtCostScopeWorkspace({ apiUrl }: { apiUrl: string }) {
           if (!open) closeEditor()
         }}
         onSubmit={submitEditor}
+        onAddNew={access?.canCreate ? openCreateDialog : undefined}
+        onEdit={() => {
+          setEditorError("")
+          setEditorMode("edit")
+        }}
+        editBlockedReason={access?.canUpdate === false ? "You do not have permission to update this record." : ""}
       />
 
       <DeleteConfirmDialog

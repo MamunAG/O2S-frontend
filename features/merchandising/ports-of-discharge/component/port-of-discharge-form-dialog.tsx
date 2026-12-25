@@ -9,6 +9,7 @@ import {
   type AppComboboxLoadResult,
   type AppComboboxOption,
 } from "@/components/app-combobox"
+import { APP_RECORD_VIEW_DESCRIPTION, AppRecordViewActions } from "@/components/app-record-view-actions"
 import { AppListPageLink } from "@/components/app-list-page-link"
 import { Button } from "@/components/ui/button"
 import {
@@ -31,7 +32,12 @@ type PortOfDischargeFormDialogProps = {
   loading: boolean
   submitting: boolean
   error: string
-  mode: "create" | "edit"
+  /** "view": the saved record read only, with Add New and Edit beside Close (R32). */
+  mode: "create" | "edit" | "view"
+  onAddNew?: () => void
+  onEdit?: () => void
+  /** Why Edit is off in view mode (no Update); empty = on. */
+  editBlockedReason?: string
   values: PortOfDischargeFormValues
   onValuesChange: (values: PortOfDischargeFormValues) => void
   /** The Country picker's pages. */
@@ -55,14 +61,19 @@ export function PortOfDischargeFormDialog({
   submitting,
   error,
   mode,
+  onAddNew,
+  onEdit,
+  editBlockedReason,
   values: draft,
   onValuesChange,
   loadCountryOptions,
   onOpenChange,
   onSubmit,
 }: PortOfDischargeFormDialogProps) {
-  const disabled = loading || submitting
-  const title = mode === "create" ? "Create port of discharge" : "Edit port of discharge"
+  // R32: view mode is read only.
+  const viewing = mode === "view"
+  const disabled = loading || submitting || viewing
+  const title = mode === "create" ? "Create port of discharge" : mode === "edit" ? "Edit port of discharge" : "Port of discharge details"
   const description = mode === "create" ? "নতুন পোর্ট অব ডিসচার্জ যোগ করুন; একই নাম প্রতিষ্ঠানে একবারই রাখা যায়।" : "নির্বাচিত পোর্ট অব ডিসচার্জ পরিবর্তন করুন।"
 
   function update<K extends keyof PortOfDischargeFormValues>(key: K, value: PortOfDischargeFormValues[K]) {
@@ -82,7 +93,7 @@ export function PortOfDischargeFormDialog({
           <div className="border-b border-slate-200/70 py-1 pl-6 pr-10 dark:border-white/10">
             <DialogHeader className="gap-0.5">
               <DialogTitle>{title}</DialogTitle>
-              <DialogDescription>{description}</DialogDescription>
+              <DialogDescription>{viewing ? APP_RECORD_VIEW_DESCRIPTION : description}</DialogDescription>
             </DialogHeader>
 
             {!loading && error ? (
@@ -92,76 +103,90 @@ export function PortOfDischargeFormDialog({
             ) : null}
           </div>
 
-          <ScrollArea className="min-h-0 flex-1">
-            <div className="space-y-4 px-6 py-5">
-              <div className="space-y-2">
-                <FieldLabel required>Name</FieldLabel>
-                <Input
-                  value={draft.name}
-                  onChange={(event) => update("name", event.target.value)}
-                  placeholder="Input port of discharge name"
-                  maxLength={100}
-                  disabled={disabled}
-                />
-              </div>
-
-              <div className="min-w-0 space-y-2">
-                <div className="flex items-center gap-1">
-                  <FieldLabel>Country</FieldLabel>
-                  <AppListPageLink href="/app-config/data/countries" label="country" />
-                </div>
-                <AppCombobox
-                  value={draft.country}
-                  onValueChange={(country) => update("country", country)}
-                  loadItems={loadCountryOptions}
-                  initialLimit={20}
-                  searchLimit={20}
-                  placeholder="Search country"
-                  emptyMessage="No countries found."
-                  showClear={Boolean(draft.country)}
-                  disabled={disabled}
-                />
-              </div>
-
-              <div className="space-y-2">
-                <FieldLabel>Description</FieldLabel>
-                <Textarea
-                  value={draft.description}
-                  onChange={(event) => update("description", event.target.value)}
-                  placeholder="Optional description"
-                  maxLength={500}
-                  rows={4}
-                  disabled={disabled}
-                />
-              </div>
-
-              <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-4 dark:border-white/10 dark:bg-white/3">
-                <div className="flex items-center justify-between gap-4">
-                  <div className="space-y-1">
-                    <FieldLabel>Active</FieldLabel>
-                    <p className="text-xs text-slate-500 dark:text-slate-400">
-                      শুধু সক্রিয় পোর্ট অব ডিসচার্জ শিপমেন্টের ড্রপডাউনে দেখা যায়।
-                    </p>
-                  </div>
-                  <Switch
-                    checked={draft.isActive}
-                    onCheckedChange={(checked) => update("isActive", checked)}
+          {/* R32: view mode disables every control in the body. */}
+          <fieldset disabled={viewing} className="contents">
+            <ScrollArea className="min-h-0 flex-1">
+              <div className="space-y-4 px-6 py-5">
+                <div className="space-y-2">
+                  <FieldLabel required>Name</FieldLabel>
+                  <Input
+                    value={draft.name}
+                    onChange={(event) => update("name", event.target.value)}
+                    placeholder="Input port of discharge name"
+                    maxLength={100}
                     disabled={disabled}
                   />
                 </div>
+  
+                <div className="min-w-0 space-y-2">
+                  <div className="flex items-center gap-1">
+                    <FieldLabel>Country</FieldLabel>
+                    <AppListPageLink href="/app-config/data/countries" label="country" />
+                  </div>
+                  <AppCombobox
+                    value={draft.country}
+                    onValueChange={(country) => update("country", country)}
+                    loadItems={loadCountryOptions}
+                    initialLimit={20}
+                    searchLimit={20}
+                    placeholder="Search country"
+                    emptyMessage="No countries found."
+                    showClear={Boolean(draft.country)}
+                    disabled={disabled}
+                  />
+                </div>
+  
+                <div className="space-y-2">
+                  <FieldLabel>Description</FieldLabel>
+                  <Textarea
+                    value={draft.description}
+                    onChange={(event) => update("description", event.target.value)}
+                    placeholder="Optional description"
+                    maxLength={500}
+                    rows={4}
+                    disabled={disabled}
+                  />
+                </div>
+  
+                <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-4 dark:border-white/10 dark:bg-white/3">
+                  <div className="flex items-center justify-between gap-4">
+                    <div className="space-y-1">
+                      <FieldLabel>Active</FieldLabel>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                        শুধু সক্রিয় পোর্ট অব ডিসচার্জ শিপমেন্টের ড্রপডাউনে দেখা যায়।
+                      </p>
+                    </div>
+                    <Switch
+                      checked={draft.isActive}
+                      onCheckedChange={(checked) => update("isActive", checked)}
+                      disabled={disabled}
+                    />
+                  </div>
+                </div>
               </div>
-            </div>
-          </ScrollArea>
+            </ScrollArea>
+          </fieldset>
 
           <div className="border-t border-slate-200/70 px-6 py-2 dark:border-white/10">
             <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => onOpenChange(false)} className="h-9 min-w-24 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed">
-                Cancel
+              <Button type="button" variant="outline" onClick={() => onOpenChange(false)} className="h-9 min-w-24 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed sm:w-20">
+                {viewing ? "Close" : "Cancel"}
               </Button>
-              <Button type="submit" disabled={disabled} className="h-9 min-w-28 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed">
-                {submitting ? <Loader2 className="size-4 animate-spin sm:size-3.5" /> : <FileText className="size-4 sm:size-3.5" />}
-                {mode === "create" ? "Save port of discharge" : "Save changes"}
-              </Button>
+              {viewing && onEdit ? (
+                <AppRecordViewActions
+                  onAddNew={onAddNew}
+                  onEdit={onEdit}
+                  editBlockedReason={editBlockedReason}
+                  disabled={loading}
+                  addNewClassName="h-9 min-w-24 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed sm:w-20"
+                  editClassName="h-9 min-w-28 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed sm:w-20"
+                />
+              ) : (
+                <Button type="submit" disabled={disabled} className="h-9 min-w-28 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed">
+                  {submitting ? <Loader2 className="size-4 animate-spin sm:size-3.5" /> : <FileText className="size-4 sm:size-3.5" />}
+                  {mode === "create" ? "Save port of discharge" : "Save changes"}
+                </Button>
+              )}
             </DialogFooter>
           </div>
         </form>

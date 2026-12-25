@@ -84,7 +84,8 @@ import {
   type WorkOrderType,
 } from "./work-order.const"
 
-type EditorMode = "create" | "edit"
+// "view": where a save lands (R32): the stored record read only, with Add New and Edit beside Close.
+type EditorMode = "create" | "edit" | "view"
 
 const MENU_NAME = "Work Order"
 
@@ -449,7 +450,7 @@ export function WorkOrderWorkspace({ apiUrl }: { apiUrl: string }) {
   )
 
   async function submitEditor() {
-    const isRevision = editorMode === "edit" && (editorInfo?.status === "ISSUED" || editorInfo?.status === "ACKNOWLEDGED")
+    const isRevision = editorMode !== "create" && (editorInfo?.status === "ISSUED" || editorInfo?.status === "ACKNOWLEDGED")
     const validationErrors = formErrors(editorType, editorValues, isRevision)
     if (validationErrors.length) {
       setEditorErrors(validationErrors)
@@ -474,8 +475,8 @@ export function WorkOrderWorkspace({ apiUrl }: { apiUrl: string }) {
       }
       triggerRefresh()
       if (editorSessionRef.current !== session || !id) return
-      // R32: the dialog stays open on the stored record.
-      setEditorMode("edit")
+      // R32: the dialog stays open on the stored record, read only (Close | Add New | Edit).
+      setEditorMode("view")
       setEditingId(id)
       setEditorSubmitting(false)
       await loadEditor(id)
@@ -637,7 +638,7 @@ export function WorkOrderWorkspace({ apiUrl }: { apiUrl: string }) {
 
   const activeTotal = meta?.total ?? records.length
   const deletedTotal = deletedMeta?.total ?? deletedRecords.length
-  const editorReadOnly = editorMode === "edit" && (!access?.canUpdate || editorInfo?.status === "CANCELLED")
+  const editorReadOnly = editorMode !== "create" && (!access?.canUpdate || editorInfo?.status === "CANCELLED")
   const editorRecord = editingId && editorInfo ? { id: editingId, woNo: editorInfo.woNo } : null
 
   const problem =
@@ -779,6 +780,18 @@ export function WorkOrderWorkspace({ apiUrl }: { apiUrl: string }) {
         open={editorOpen}
         mode={editorMode}
         readOnly={editorReadOnly}
+        view={
+          editorMode === "view"
+            ? {
+                // a new work order of the type on screen
+                onAddNew: access?.canCreate ? () => openCreateDialog(editorType) : undefined,
+                onEdit: () => {
+                  setEditorErrors([])
+                  setEditorMode("edit")
+                },
+              }
+            : undefined
+        }
         loading={editorLoading}
         submitting={editorSubmitting}
         values={editorValues}

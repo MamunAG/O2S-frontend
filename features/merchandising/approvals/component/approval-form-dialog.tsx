@@ -3,6 +3,7 @@
 import { useMemo, type ReactNode } from "react"
 import { Download, FileText, Loader2, MoreHorizontal, Send } from "lucide-react"
 
+import { APP_RECORD_VIEW_DESCRIPTION, AppRecordViewActions } from "@/components/app-record-view-actions"
 import { AppCombobox, type AppComboboxLoadParams, type AppComboboxLoadResult, type AppComboboxOption } from "@/components/app-combobox"
 import { AppDatePicker } from "@/components/app-date-picker"
 import { DocumentNumberFormatPopover } from "@/components/app-document-number-format"
@@ -72,7 +73,9 @@ type ValuesUpdate = ApprovalFormValues | ((current: ApprovalFormValues) => Appro
 
 export type ApprovalFormDialogProps = {
   open: boolean
-  mode: "create" | "edit"
+  mode: "create" | "edit" | "view"
+  /** R32: the stored record after a save, read only, with Add New and Edit beside Close. */
+  view?: { onAddNew?: () => void; onEdit: () => void }
   /** A cancelled request, or a user without Update: everything is text, no Save. */
   readOnly: boolean
   loading: boolean
@@ -117,7 +120,8 @@ function FieldLabel({ children, required = false }: { children: ReactNode; requi
 export function ApprovalFormDialog({
   open,
   mode,
-  readOnly,
+  readOnly: lockedByRecord,
+  view,
   loading,
   submitting,
   values,
@@ -130,7 +134,9 @@ export function ApprovalFormDialog({
   onOpenChange,
   onSubmit,
 }: ApprovalFormDialogProps) {
-  const isEdit = mode === "edit"
+  const isEdit = mode !== "create"
+  // R32: view mode (after a save) shows the stored record as the read-only state does.
+  const readOnly = lockedByRecord || Boolean(view)
   const submissions = useMemo(() => info?.submissions ?? [], [info])
   // Once a round was sent the buyer, the style and the type stay (the API refuses a change).
   const sent = submissions.length > 0
@@ -301,7 +307,7 @@ export function ApprovalFormDialog({
                   />
                 ) : null}
               </div>
-              <DialogDescription>{description}</DialogDescription>
+              <DialogDescription>{view && !lockedByRecord ? APP_RECORD_VIEW_DESCRIPTION : description}</DialogDescription>
             </DialogHeader>
             {errors.length > 0 ? (
               <div className="mt-2 mb-1 max-h-28 overflow-y-auto rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs leading-5 text-red-800 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-200">
@@ -605,7 +611,16 @@ export function ApprovalFormDialog({
                 <Button type="button" variant="outline" onClick={() => onOpenChange(false)} className={CANCEL_BUTTON_CLASS}>
                   {readOnly ? "Close" : "Cancel"}
                 </Button>
-                {readOnly ? null : (
+                {view ? (
+                  <AppRecordViewActions
+                    onAddNew={view.onAddNew}
+                    onEdit={view.onEdit}
+                    editBlockedReason={lockedByRecord ? description : ""}
+                    disabled={loading}
+                    addNewClassName={CANCEL_BUTTON_CLASS}
+                    editClassName={SAVE_BUTTON_CLASS}
+                  />
+                ) : readOnly ? null : (
                   <Button type="submit" disabled={loading || submitting} className={SAVE_BUTTON_CLASS}>
                     {submitting ? <Loader2 className="size-4 animate-spin sm:size-3.5" /> : <FileText className="size-4 sm:size-3.5" />}
                     {isEdit ? "Update" : "Save"}

@@ -181,6 +181,7 @@ export function StatutoryRulesWorkspace({ apiUrl }: { apiUrl: string }) {
         onOpenChange={setOpen}
         onChange={setForm}
         onSubmit={submit}
+        onAddNew={() => create()}
       />
       <HrConfirmDialog
         open={Boolean(target)}

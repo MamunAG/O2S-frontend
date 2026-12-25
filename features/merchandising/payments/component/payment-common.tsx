@@ -13,6 +13,7 @@ import { AppConfirmDialog } from "@/components/app-confirm-dialog"
 import { AppDataSection } from "@/components/app-data-section"
 import { DocumentNumberFormatPopover } from "@/components/app-document-number-format"
 import { AppGridTable, AppGridTh, type AppGridColumn } from "@/components/app-grid-column-resize"
+import { APP_RECORD_VIEW_DESCRIPTION, AppRecordViewActions } from "@/components/app-record-view-actions"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
@@ -228,6 +229,7 @@ export function PaymentEditorShell({
   footerNote,
   onOpenChange,
   onSubmit,
+  view,
   children,
 }: {
   open: boolean
@@ -235,6 +237,7 @@ export function PaymentEditorShell({
   description: string
   errors: string[]
   loading: boolean
+  /** Pass true in view mode too: the page then shows the record as text (R31). */
   readOnly: boolean
   submitting: boolean
   isEdit: boolean
@@ -243,6 +246,8 @@ export function PaymentEditorShell({
   footerNote?: ReactNode
   onOpenChange: (open: boolean) => void
   onSubmit: () => void
+  /** R32's view mode (after a save): Add New and Edit beside Close. */
+  view?: { onAddNew?: () => void; onEdit: () => void; editBlockedReason?: string }
   children: ReactNode
 }) {
   return (
@@ -252,7 +257,7 @@ export function PaymentEditorShell({
           className="grid h-full max-h-[95dvh] min-h-0 w-full max-w-full min-w-0 grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden sm:max-h-[calc(100vh-2rem)]"
           onSubmit={(event) => {
             event.preventDefault()
-            if (!readOnly) onSubmit()
+            if (!readOnly && !view) onSubmit()
           }}
         >
           {/* Header bar: stays put while the body scrolls (R16). */}
@@ -271,7 +276,8 @@ export function PaymentEditorShell({
                   />
                 ) : null}
               </div>
-              <DialogDescription>{description}</DialogDescription>
+              {/* R32: a view of a record that can be edited says it is saved; a locked one keeps its own reason. */}
+              <DialogDescription>{view && !view.editBlockedReason ? APP_RECORD_VIEW_DESCRIPTION : description}</DialogDescription>
             </DialogHeader>
             {errors.length > 0 ? (
               <div className="mt-2 mb-1 max-h-28 overflow-y-auto rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs leading-5 text-red-800 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-200">
@@ -316,9 +322,18 @@ export function PaymentEditorShell({
               </div>
               <div className="flex flex-col-reverse gap-2 sm:flex-row sm:gap-2">
                 <Button type="button" variant="outline" onClick={() => onOpenChange(false)} className={CANCEL_BUTTON_CLASS}>
-                  {readOnly ? "Close" : "Cancel"}
+                  {readOnly || view ? "Close" : "Cancel"}
                 </Button>
-                {readOnly ? null : (
+                {view ? (
+                  <AppRecordViewActions
+                    onAddNew={view.onAddNew}
+                    onEdit={view.onEdit}
+                    editBlockedReason={view.editBlockedReason}
+                    disabled={loading}
+                    addNewClassName={CANCEL_BUTTON_CLASS}
+                    editClassName={SAVE_BUTTON_CLASS}
+                  />
+                ) : readOnly ? null : (
                   <Button type="submit" disabled={loading || submitting} className={SAVE_BUTTON_CLASS}>
                     {submitting ? <Loader2 className="size-4 animate-spin sm:size-3.5" /> : <FileText className="size-4 sm:size-3.5" />}
                     {isEdit ? "Update" : "Save"}

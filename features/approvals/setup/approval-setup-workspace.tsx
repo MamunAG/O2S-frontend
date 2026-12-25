@@ -27,7 +27,8 @@ const PAGE_CLASS = "min-w-0 space-y-4 p-2 [contain:inline-size] sm:p-3 lg:p-4"
 type Access = { canView: boolean; canCreate: boolean; canUpdate: boolean; canDelete: boolean }
 const FULL_ACCESS: Access = { canView: true, canCreate: true, canUpdate: true, canDelete: true }
 
-type Editor = { mode: "create" | "edit"; id: string; draft: SetupDraft | null; error: string }
+// "view": where a save lands (R32): the saved setup read only, with Add New and Edit beside Close.
+type Editor = { mode: "create" | "edit" | "view"; id: string; draft: SetupDraft | null; error: string }
 
 export function ApprovalSetupWorkspace({ apiUrl }: { apiUrl: string }) {
   const client = useQueryClient()
@@ -70,7 +71,7 @@ export function ApprovalSetupWorkspace({ apiUrl }: { apiUrl: string }) {
     placeholderData: keepPreviousData,
   })
   // The row opened for editing, read fresh (its levels as saved now).
-  const editingId = editor?.mode === "edit" ? editor.id : ""
+  const editingId = editor && editor.mode !== "create" ? editor.id : ""
   const opened = useQuery({
     queryKey: [APPROVALS_QUERY_KEY, "setup", organizationId, editingId],
     queryFn: () => fetchApprovalSetup(ctx, editingId),
@@ -93,16 +94,22 @@ export function ApprovalSetupWorkspace({ apiUrl }: { apiUrl: string }) {
   const askDelete = useCallback((setup: ApprovalSetup) => setDeleting(setup), [])
 
   // Until the user changes something, the edit form shows the row as read (no draft copied in an effect).
-  const draft = editor?.draft ?? (opened.data && editor?.mode === "edit" ? setupDraftOf(opened.data) : null)
-  const readOnly = editor?.mode === "edit" ? !canUpdate : !canCreate
+  const draft = editor?.draft ?? (opened.data && editor && editor.mode !== "create" ? setupDraftOf(opened.data) : null)
+  const readOnly = editor && editor.mode !== "create" ? !canUpdate : !canCreate
 
   async function save() {
     if (!editor || !draft) return
     setSaving(true)
     try {
-      await saveApprovalSetup(ctx, editor.mode === "edit" ? editor.id : null, setupPayloadOf(draft))
+      const saved = await saveApprovalSetup(ctx, editor.mode === "edit" ? editor.id : null, setupPayloadOf(draft))
       toast.success(editor.mode === "create" ? "Approval setup saved." : "Approval setup updated.")
-      setEditor(null)
+      // R32: the dialog stays open on the saved setup, read only (Close | Add New | Edit), read back from the API
+      // (no draft: the form shows the fresh read; the old read is dropped so it never shows for a moment)
+      const savedId = editor.mode === "edit" ? editor.id : String(saved?.id ?? "")
+      if (savedId) {
+        client.removeQueries({ queryKey: [APPROVALS_QUERY_KEY, "setup", organizationId, savedId] })
+        setEditor({ mode: "view", id: savedId, draft: null, error: "" })
+      } else setEditor(null)
       refresh()
     } catch (error) {
       if (!endSessionOnAuthFailure(error)) {
@@ -204,10 +211,18 @@ export function ApprovalSetupWorkspace({ apiUrl }: { apiUrl: string }) {
           ctx={ctx}
           types={types.data ?? []}
           draft={draft ?? emptySetupDraft("")}
-          loading={editor.mode === "edit" && !draft}
+          loading={editor.mode !== "create" && !draft}
           submitting={saving}
           error={editor.error}
           readOnly={readOnly}
+          view={
+            editor.mode === "view"
+              ? {
+                  onAddNew: canCreate ? openCreate : undefined,
+                  onEdit: () => setEditor((current) => (current ? { ...current, mode: "edit", error: "" } : current)),
+                }
+              : undefined
+          }
           onDraftChange={(next) => setEditor((current) => (current ? { ...current, draft: next } : current))}
           onOpenChange={(open) => !open && !saving && setEditor(null)}
           onSubmit={() => void save()}

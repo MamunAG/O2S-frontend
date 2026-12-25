@@ -15,6 +15,7 @@ import { AppGridTable, AppGridTh, type AppGridColumn } from "@/components/app-gr
 import { AppListPageLink } from "@/components/app-list-page-link"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
+import { APP_RECORD_VIEW_DESCRIPTION, AppRecordViewActions } from "@/components/app-record-view-actions"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { ScrollArea } from "@/components/ui/scroll-area"
@@ -178,13 +179,16 @@ export function ApprovalSetupFormDialog({
   loading,
   submitting,
   error,
-  readOnly,
+  readOnly: lockedByRecord,
+  view,
   onDraftChange,
   onOpenChange,
   onSubmit,
 }: {
   open: boolean
-  mode: "create" | "edit"
+  mode: "create" | "edit" | "view"
+  /** R32: the saved setup, read only, with Add New and Edit beside Close. */
+  view?: { onAddNew?: () => void; onEdit: () => void }
   ctx: ApiContext
   types: ApprovalDocumentType[]
   draft: SetupDraft
@@ -214,6 +218,8 @@ export function ApprovalSetupFormDialog({
       ]
     })
 
+  // R32: view mode (after a save) is read only, as a setup the user may not change.
+  const readOnly = lockedByRecord || Boolean(view)
   const title = readOnly ? "Approval setup" : mode === "create" ? "New approval setup" : "Edit approval setup"
 
   return (
@@ -229,7 +235,7 @@ export function ApprovalSetupFormDialog({
           <div className="border-b border-slate-200/70 py-1 pr-10 pl-6 dark:border-white/10">
             <DialogHeader className="gap-0.5">
               <DialogTitle>{title}</DialogTitle>
-              <DialogDescription>ডকুমেন্টের ধরন আর যার ডকুমেন্ট (খালি = সবার), তারপর লেভেল অনুযায়ী অনুমোদনকারী।</DialogDescription>
+              <DialogDescription>{view && !lockedByRecord ? APP_RECORD_VIEW_DESCRIPTION : <>ডকুমেন্টের ধরন আর যার ডকুমেন্ট (খালি = সবার), তারপর লেভেল অনুযায়ী অনুমোদনকারী।</>}</DialogDescription>
             </DialogHeader>
             {error ? (
               <div className="mt-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs leading-5 text-red-800 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-200">
@@ -253,7 +259,7 @@ export function ApprovalSetupFormDialog({
                 <div className="grid gap-x-3 gap-y-1.5 sm:grid-cols-2">
                   <div className="min-w-0 space-y-0.5">
                     <FieldLabel required>Document type</FieldLabel>
-                    <Select value={draft.documentType} onValueChange={(documentType) => set({ documentType })} disabled={readOnly || mode === "edit"}>
+                    <Select value={draft.documentType} onValueChange={(documentType) => set({ documentType })} disabled={readOnly || mode !== "create"}>
                       <SelectTrigger className={cn(FIELD_INPUT, "w-full")} aria-label="Document type">
                         <SelectValue placeholder="Choose a document type" />
                       </SelectTrigger>
@@ -460,7 +466,16 @@ export function ApprovalSetupFormDialog({
               <Button type="button" variant="outline" onClick={() => onOpenChange(false)} className={CANCEL_BUTTON_CLASS}>
                 {readOnly ? "Close" : "Cancel"}
               </Button>
-              {!readOnly ? (
+              {view ? (
+                <AppRecordViewActions
+                  onAddNew={view.onAddNew}
+                  onEdit={view.onEdit}
+                  editBlockedReason={lockedByRecord ? "You do not have permission to update approval setups." : ""}
+                  disabled={loading}
+                  addNewClassName={CANCEL_BUTTON_CLASS}
+                  editClassName={SAVE_BUTTON_CLASS}
+                />
+              ) : !readOnly ? (
                 <Button type="submit" disabled={loading || submitting || problems.length > 0} className={SAVE_BUTTON_CLASS}>
                   {submitting ? <Loader2 className="size-4 animate-spin sm:size-3.5" /> : <FileText className="size-4 sm:size-3.5" />}
                   {mode === "create" ? "Save setup" : "Save changes"}

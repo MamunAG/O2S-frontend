@@ -3,6 +3,7 @@
 import { useState, type FormEvent, type ReactNode } from "react"
 import { Loader2, FileText } from "lucide-react"
 
+import { APP_RECORD_VIEW_DESCRIPTION, AppRecordViewActions } from "@/components/app-record-view-actions"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -24,7 +25,12 @@ type EmbellishmentFormProps = {
   loading: boolean
   submitting: boolean
   error: string
-  mode: "create" | "edit"
+  /** "view": the saved record read only, with Add New and Edit beside Close (R32). */
+  mode: "create" | "edit" | "view"
+  onAddNew?: () => void
+  onEdit?: () => void
+  /** Why Edit is off in view mode (no Update); empty = on. */
+  editBlockedReason?: string
   values: EmbellishmentFormValues
   onValuesChange: (values: EmbellishmentFormValues) => void
   onOpenChange: (open: boolean) => void
@@ -93,6 +99,9 @@ function EmbellishmentForm({
   submitting,
   error,
   mode,
+  onAddNew,
+  onEdit,
+  editBlockedReason,
   values: draft,
   onValuesChange,
   onOpenChange,
@@ -101,8 +110,10 @@ function EmbellishmentForm({
   // Problems show once a save was tried, and then follow what is typed.
   const [saveTried, setSaveTried] = useState(false)
 
-  const disabled = loading || submitting
-  const title = mode === "create" ? "Create embellishment" : "Edit embellishment"
+  // R32: view mode is read only.
+  const viewing = mode === "view"
+  const disabled = loading || submitting || viewing
+  const title = mode === "create" ? "Create embellishment" : mode === "edit" ? "Edit embellishment" : "Embellishment details"
   const description =
     mode === "create"
       ? "Add a merchandising embellishment master record."
@@ -136,7 +147,7 @@ function EmbellishmentForm({
       <div className="border-b border-slate-200/70 py-1 pl-6 pr-10 dark:border-white/10">
         <DialogHeader className="gap-0.5">
           <DialogTitle>{title}</DialogTitle>
-          <DialogDescription>{description}</DialogDescription>
+          <DialogDescription>{viewing ? APP_RECORD_VIEW_DESCRIPTION : description}</DialogDescription>
         </DialogHeader>
 
         {!loading && error ? (
@@ -160,63 +171,66 @@ function EmbellishmentForm({
         ) : null}
       </div>
 
-      <ScrollArea className="min-h-0 flex-1">
-        <div className="space-y-4 px-6 py-5">
-          {loading ? (
-            <div className="space-y-4 py-2">
-              <Skeleton className="h-11 w-full rounded-xl" />
-              <Skeleton className="h-11 w-full rounded-xl" />
-              <Skeleton className="h-28 w-full rounded-2xl" />
-            </div>
-          ) : (
-            <>
-              <div className="space-y-2">
-                <FieldLabel htmlFor={fieldId("name")} required>Embellishment name</FieldLabel>
-                <Input
-                  id={fieldId("name")}
-                  value={draft.name}
-                  onChange={(event) => update("name", event.target.value)}
-                  placeholder="Input embellishment name"
-                  disabled={disabled}
-                  aria-invalid={Boolean(errorOf("name"))}
-                />
-                <FieldErrorMessage message={errorOf("name")} />
+      {/* R32: view mode disables every control in the body. */}
+      <fieldset disabled={viewing} className="contents">
+        <ScrollArea className="min-h-0 flex-1">
+          <div className="space-y-4 px-6 py-5">
+            {loading ? (
+              <div className="space-y-4 py-2">
+                <Skeleton className="h-11 w-full rounded-xl" />
+                <Skeleton className="h-11 w-full rounded-xl" />
+                <Skeleton className="h-28 w-full rounded-2xl" />
               </div>
-
-              <div className="space-y-2">
-                <FieldLabel htmlFor={fieldId("remarks")}>Remarks</FieldLabel>
-                <Textarea
-                  id={fieldId("remarks")}
-                  value={draft.remarks}
-                  onChange={(event) => update("remarks", event.target.value)}
-                  placeholder="Input remarks"
-                  rows={4}
-                  disabled={disabled}
-                  aria-invalid={Boolean(errorOf("remarks"))}
-                />
-                <FieldErrorMessage message={errorOf("remarks")} />
-              </div>
-
-              <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-4 dark:border-white/10 dark:bg-white/3">
-                <div className="flex items-center justify-between gap-4">
-                  <div className="space-y-1">
-                    <FieldLabel htmlFor={fieldId("isActive")}>Active</FieldLabel>
-                    <p className="text-xs text-slate-500 dark:text-slate-400">
-                      Active embellishments are available for use in merchandising flows.
-                    </p>
-                  </div>
-                  <Switch
-                    id={fieldId("isActive")}
-                    checked={draft.isActive}
-                    onCheckedChange={(checked) => update("isActive", checked)}
+            ) : (
+              <>
+                <div className="space-y-2">
+                  <FieldLabel htmlFor={fieldId("name")} required>Embellishment name</FieldLabel>
+                  <Input
+                    id={fieldId("name")}
+                    value={draft.name}
+                    onChange={(event) => update("name", event.target.value)}
+                    placeholder="Input embellishment name"
                     disabled={disabled}
+                    aria-invalid={Boolean(errorOf("name"))}
                   />
+                  <FieldErrorMessage message={errorOf("name")} />
                 </div>
-              </div>
-            </>
-          )}
-        </div>
-      </ScrollArea>
+  
+                <div className="space-y-2">
+                  <FieldLabel htmlFor={fieldId("remarks")}>Remarks</FieldLabel>
+                  <Textarea
+                    id={fieldId("remarks")}
+                    value={draft.remarks}
+                    onChange={(event) => update("remarks", event.target.value)}
+                    placeholder="Input remarks"
+                    rows={4}
+                    disabled={disabled}
+                    aria-invalid={Boolean(errorOf("remarks"))}
+                  />
+                  <FieldErrorMessage message={errorOf("remarks")} />
+                </div>
+  
+                <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-4 dark:border-white/10 dark:bg-white/3">
+                  <div className="flex items-center justify-between gap-4">
+                    <div className="space-y-1">
+                      <FieldLabel htmlFor={fieldId("isActive")}>Active</FieldLabel>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                        Active embellishments are available for use in merchandising flows.
+                      </p>
+                    </div>
+                    <Switch
+                      id={fieldId("isActive")}
+                      checked={draft.isActive}
+                      onCheckedChange={(checked) => update("isActive", checked)}
+                      disabled={disabled}
+                    />
+                  </div>
+                </div>
+              </>
+            )}
+          </div>
+        </ScrollArea>
+      </fieldset>
 
       <div className="border-t border-slate-200/70 px-6 py-2 dark:border-white/10">
         <DialogFooter>
@@ -224,18 +238,29 @@ function EmbellishmentForm({
             type="button"
             variant="outline"
             onClick={() => onOpenChange(false)}
-            className="h-9 min-w-24 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed"
+            className="h-9 min-w-24 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed sm:w-20"
           >
-            Cancel
+            {viewing ? "Close" : "Cancel"}
           </Button>
-          <Button
-            type="submit"
-            disabled={disabled}
-            className="h-9 min-w-28 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed"
-          >
-            {submitting ? <Loader2 className="size-4 animate-spin sm:size-3.5" /> : <FileText className="size-4 sm:size-3.5" />}
-            {mode === "create" ? "Save embellishment" : "Save changes"}
-          </Button>
+          {viewing && onEdit ? (
+            <AppRecordViewActions
+              onAddNew={onAddNew}
+              onEdit={onEdit}
+              editBlockedReason={editBlockedReason}
+              disabled={loading}
+              addNewClassName="h-9 min-w-24 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed sm:w-20"
+              editClassName="h-9 min-w-28 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed sm:w-20"
+            />
+          ) : (
+            <Button
+              type="submit"
+              disabled={disabled}
+              className="h-9 min-w-28 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed"
+            >
+              {submitting ? <Loader2 className="size-4 animate-spin sm:size-3.5" /> : <FileText className="size-4 sm:size-3.5" />}
+              {mode === "create" ? "Save embellishment" : "Save changes"}
+            </Button>
+          )}
         </DialogFooter>
       </div>
     </form>

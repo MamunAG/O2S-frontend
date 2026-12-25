@@ -1,17 +1,19 @@
 "use client"
 
 import { useMemo, useState } from "react"
-import { CheckCircle2, FileText, Loader2, TestTube2, Trash2 } from "lucide-react"
+import { CheckCircle2, FileText, Loader2, TestTube2 } from "lucide-react"
 import {
   AppCombobox,
   type AppComboboxLoadParams,
   type AppComboboxLoadResult,
   type AppComboboxOption,
 } from "@/components/app-combobox"
+import { APP_FORM_SECTION_BUTTON_CLASS } from "@/components/app-form-section"
+import { AppGridTable, AppGridTh, type AppGridColumn } from "@/components/app-grid-column-resize"
+import { appGridCell } from "@/components/app-grid-keyboard"
 import { AppListPageLink } from "@/components/app-list-page-link"
 import { AppSelect } from "@/components/app-select"
 import { Button } from "@/components/ui/button"
-import { Checkbox } from "@/components/ui/checkbox"
 import {
   Dialog,
   DialogContent,
@@ -25,6 +27,7 @@ import { Label } from "@/components/ui/label"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
+import { cn } from "@/lib/utils"
 import type {
   AttendancePullIntegration,
   AttendancePullMapping,
@@ -67,15 +70,73 @@ export type AttendancePullDraft = {
   isActive: boolean
 }
 
-const TARGETS: Array<{ value: AttendancePullTargetField; label: string }> = [
-  { value: "externalEventId", label: "External event ID" },
-  { value: "employeeId", label: "Employee UUID" },
-  { value: "employeeCode", label: "Employee code" },
-  { value: "punchedAt", label: "Punch date/time" },
-  { value: "direction", label: "Direction" },
-  { value: "deviceIdentifier", label: "Device identifier" },
-  { value: "metadata", label: "Metadata" },
+// The punch fields O2S reads from each vendor item (the API's AttendancePullTargetFields), the required ones first.
+// `required`: "always" = needed to activate; "employee" = one of Employee code / Employee UUID is.
+const TARGETS: Array<{
+  value: AttendancePullTargetField
+  label: string
+  required?: "always" | "employee"
+  placeholder: string
+  hint: string
+}> = [
+  {
+    value: "punchedAt",
+    label: "Punch date/time",
+    required: "always",
+    placeholder: "e.g. check_time",
+    hint: "পাঞ্চের তারিখ ও সময়, yyyy-MM-dd বা dd/MM/yyyy (দিন আগে); অফসেট ছাড়া সময় সংস্থার এইচআর টাইমজোনে পড়া হয়।",
+  },
+  {
+    value: "employeeCode",
+    label: "Employee code",
+    required: "employee",
+    placeholder: "e.g. emp_no",
+    hint: "O2S-এর Employee code-এর সাথে হুবহু মিলতে হবে (ছোট-বড় অক্ষর যেকোনো)।",
+  },
+  {
+    value: "employeeId",
+    label: "Employee UUID",
+    required: "employee",
+    placeholder: "e.g. employee.id",
+    hint: "O2S-এর কর্মীর আইডি; ভেন্ডর তা না রাখলে Employee code দিন।",
+  },
+  {
+    value: "externalEventId",
+    label: "External event ID",
+    placeholder: "e.g. log_id",
+    hint: "একই পাঞ্চ দুবার যোগ হওয়া আটকায়; খালি রাখলে আইটেমের পুরো লেখা থেকে একটি আইডি বানানো হয়।",
+  },
+  {
+    value: "direction",
+    label: "Direction",
+    placeholder: "e.g. state",
+    hint: "নিচের Direction value map দিয়ে IN / OUT হয়; না মিললে UNKNOWN।",
+  },
+  {
+    value: "deviceIdentifier",
+    label: "Device identifier",
+    placeholder: "e.g. terminal_sn",
+    hint: "কোন ডিভাইস থেকে পাঞ্চটি এসেছে (ঐচ্ছিক)।",
+  },
+  {
+    value: "metadata",
+    label: "Metadata",
+    placeholder: "e.g. extra",
+    hint: "ভেন্ডরের যে অবজেক্টটি পাঞ্চের সাথে রেখে দিতে চান (ঐচ্ছিক)।",
+  },
 ]
+
+const MAPPING_GRID_ID = "attendance-pull-mapping"
+const MAPPING_PATHS_LIST_ID = "attendance-pull-mapping-paths"
+const MAPPING_COLUMNS: AppGridColumn[] = [
+  { id: "field", width: 240 },
+  { id: "path", width: 220 },
+  { id: "sample", width: 220, fill: true },
+]
+const HEAD_CLASS =
+  "bg-slate-50 text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:bg-white/5 dark:text-slate-400"
+const TD_CLASS = "px-1.5 py-1 align-top"
+const DIRECTION_VALUES = ["IN", "OUT", "UNKNOWN"]
 
 export function emptyPullDraft(): AttendancePullDraft {
   return {
@@ -189,7 +250,10 @@ export function pullDraftPayload(
           }
         : undefined,
     responseItemsPath: draft.responseItemsPath.trim() || null,
-    mappings: draft.mappings,
+    // A row typed and then cleared to blanks maps nothing.
+    mappings: draft.mappings
+      .map((mapping) => ({ ...mapping, sourcePath: mapping.sourcePath.trim() }))
+      .filter((mapping) => mapping.sourcePath),
     directionMap,
     cursorResponsePath: draft.cursorResponsePath.trim() || null,
     scheduleIntervalMinutes: draft.scheduleIntervalMinutes
@@ -199,14 +263,46 @@ export function pullDraftPayload(
   }
 }
 
-function suggestedTarget(path: string): AttendancePullTargetField {
-  const key = path.toLowerCase().replaceAll("_", "")
-  if (key.includes("employee") && key.includes("code")) return "employeeCode"
-  if (key.endsWith("employeeid")) return "employeeId"
-  if (key.includes("time") || key.includes("date")) return "punchedAt"
-  if (key.includes("direction") || key.endsWith("type")) return "direction"
-  if (key.includes("device")) return "deviceIdentifier"
-  return "externalEventId"
+/**
+ * The value at a vendor path in one item, read as the API reads it (AttendancePull.ReadPath): keys split by dots,
+ * an array's item by its index (`logs.0.time` or `logs[0].time`). undefined = not there; null counts as not there too.
+ */
+function readVendorPath(item: unknown, path: string): unknown {
+  const keys = path.trim().replace(/\[(\d+)\]/g, ".$1").split(".").filter(Boolean)
+  if (!keys.length) return undefined
+  let current: unknown = item
+  for (const key of keys) {
+    if (Array.isArray(current)) {
+      current = /^\d+$/.test(key) ? current[Number(key)] : undefined
+    } else if (current && typeof current === "object" && Object.hasOwn(current, key)) {
+      current = (current as Record<string, unknown>)[key]
+    } else {
+      return undefined
+    }
+    if (current == null) return undefined
+  }
+  return current
+}
+
+function sampleText(value: unknown) {
+  return typeof value === "string" ? value : typeof value === "object" ? JSON.stringify(value) : String(value)
+}
+
+/** The Direction value map as typed, or {} while it is not a JSON object yet (Save reports that). */
+function readDirectionMap(json: string): Record<string, unknown> {
+  try {
+    const parsed: unknown = JSON.parse(json)
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? (parsed as Record<string, unknown>) : {}
+  } catch {
+    return {}
+  }
+}
+
+/** What a vendor direction becomes (AttendancePull.TryMapPunch): the map's value, else the value itself, else UNKNOWN. */
+function mappedDirection(raw: string, map: Record<string, unknown>) {
+  const mapped = map[raw]
+  const direction = (typeof mapped === "string" ? mapped : raw).trim().toUpperCase()
+  return DIRECTION_VALUES.includes(direction) ? direction : "UNKNOWN"
 }
 
 export function AttendancePullIntegrationDialog({
@@ -248,43 +344,22 @@ export function AttendancePullIntegrationDialog({
     key: K,
     value: AttendancePullDraft[K]
   ) => setDraft((current) => ({ ...current, [key]: value }))
-  const mappedByPath = useMemo(
-    () =>
-      new Map(draft.mappings.map((mapping) => [mapping.sourcePath, mapping])),
+  // One vendor path per O2S field (the API maps each field once); an empty box maps nothing.
+  const pathByTarget = useMemo(
+    () => new Map(draft.mappings.map((mapping) => [mapping.targetField, mapping.sourcePath])),
     [draft.mappings]
   )
-  const togglePath = (path: string, checked: boolean) => {
-    if (!checked) {
-      update(
-        "mappings",
-        draft.mappings.filter((mapping) => mapping.sourcePath !== path)
-      )
-      return
-    }
-    const used = new Set(draft.mappings.map((mapping) => mapping.targetField))
-    const suggested = suggestedTarget(path)
-    const targetField = !used.has(suggested)
-      ? suggested
-      : TARGETS.find((target) => !used.has(target.value))?.value
-    if (!targetField) {
-      setLocalError("All available attendance fields are already mapped.")
-      return
-    }
-    setLocalError("")
-    update("mappings", [...draft.mappings, { sourcePath: path, targetField }])
+  const setPath = (targetField: AttendancePullTargetField, sourcePath: string) => {
+    const others = draft.mappings.filter((mapping) => mapping.targetField !== targetField)
+    update("mappings", sourcePath ? [...others, { sourcePath, targetField }] : others)
   }
-  const mapTarget = (path: string, targetField: AttendancePullTargetField) =>
-    update(
-      "mappings",
-      draft.mappings
-        .filter(
-          (mapping) =>
-            mapping.sourcePath === path || mapping.targetField !== targetField
-        )
-        .map((mapping) =>
-          mapping.sourcePath === path ? { ...mapping, targetField } : mapping
-        )
-    )
+  const mapped = (targetField: AttendancePullTargetField) => Boolean(pathByTarget.get(targetField)?.trim())
+  const missing = [
+    mapped("punchedAt") ? null : "Punch date/time",
+    mapped("employeeCode") || mapped("employeeId") ? null : "Employee code or Employee UUID",
+  ].filter((item): item is string => item !== null)
+  const sampleItem = testResult?.sample[0]
+  const directionMap = useMemo(() => readDirectionMap(draft.directionMapJson), [draft.directionMapJson])
   const test = async () => {
     setLocalError("")
     try {
@@ -335,8 +410,8 @@ export function AttendancePullIntegrationDialog({
               <div>
                 <h3 className="font-semibold">Endpoint and schedule</h3>
                 <p className="text-xs text-muted-foreground">
-                  পাবলিক ভেন্ডর API-এর জন্য HTTPS ব্যবহার করুন। প্রাইভেট
-                  নেটওয়ার্কের URL চালাতে সার্ভারে আলাদা সেটিং লাগে।
+                  পাবলিক ভেন্ডর API-র জন্য HTTPS ঠিকানা দিন; প্রাইভেট নেটওয়ার্কের ঠিকানা চালাতে সার্ভারে আলাদা সেটিং
+                  লাগে।
                 </p>
               </div>
               <div className="grid gap-x-3 gap-y-2 sm:grid-cols-2">
@@ -399,7 +474,6 @@ export function AttendancePullIntegrationDialog({
                       { value: "GET", label: "GET" },
                       { value: "POST", label: "POST" },
                     ]}
-                    triggerClassName="h-7"
                   />
                 </Field>
                 <Field label="Repeat every (minutes)">
@@ -420,8 +494,8 @@ export function AttendancePullIntegrationDialog({
                       Active recurring sync
                     </span>
                     <span className="text-xs text-muted-foreground">
-                      চালু থাকলে সার্ভার Repeat every (minutes) অনুযায়ী নিজে
-                      থেকেই এই API থেকে পাঞ্চ আনে।
+                      চালু থাকলে সার্ভার Repeat every-তে দেওয়া বিরতিতে নিজে থেকেই এই ইন্টিগ্রেশন চালাবে; চালু করতে
+                      Punch date/time আর Employee code বা Employee UUID ম্যাপ করা লাগবে।
                     </span>
                   </span>
                   <Switch
@@ -435,9 +509,9 @@ export function AttendancePullIntegrationDialog({
               <div>
                 <h3 className="font-semibold">Request configuration</h3>
                 <p className="text-xs text-muted-foreground">
-                  JSON-এর মানে {"{{now}}"}, {"{{lastSuccessAt}}"} (সর্বশেষ সফল
-                  সিঙ্ক শুরুর সময়; {"{{lastRunAt}}"} একই মান দেয়),{" "}
-                  {"{{cursor}}"} ও {"{{organizationId}}"} ব্যবহার করা যায়।
+                  ভেন্ডরের নিজের প্যারামিটার নামগুলোই লিখুন। JSON-এর মানে {"{{now}}"}, {"{{lastSuccessAt}}"},{" "}
+                  {"{{cursor}}"} ও {"{{organizationId}}"} লেখা যায়; প্রতিবার চালানোর সময় এগুলোর জায়গায় আসল মান
+                  বসে। {"{{lastSuccessAt}}"} হলো সর্বশেষ সফল সিঙ্ক শুরুর সময় ({"{{lastRunAt}}"} একই মান দেয়)।
                 </p>
               </div>
               <div className="grid gap-x-3 gap-y-2 sm:grid-cols-2">
@@ -473,7 +547,6 @@ export function AttendancePullIntegrationDialog({
                       { value: "QUERY", label: "Request parameter" },
                       { value: "BODY", label: "Request body" },
                     ]}
-                    triggerClassName="h-7"
                   />
                 </Field>
                 <Field label="Secret key">
@@ -505,8 +578,8 @@ export function AttendancePullIntegrationDialog({
               <div>
                 <h3 className="font-semibold">Response and cursor</h3>
                 <p className="text-xs text-muted-foreground">
-                  উত্তরের কোথায় ইভেন্টের তালিকা আছে তার ডট পাথ দিন। পুরো উত্তরটিই
-                  তালিকা হলে খালি রাখুন।
+                  উত্তরের যেখানে পাঞ্চের তালিকা আছে তার ডট পাথ লিখুন (যেমন data.records); পুরো উত্তরটাই তালিকা হলে
+                  খালি রাখুন।
                 </p>
               </div>
               <div className="grid gap-x-3 gap-y-2 sm:grid-cols-2">
@@ -528,124 +601,131 @@ export function AttendancePullIntegrationDialog({
                     placeholder="data.nextCursor"
                   />
                 </Field>
-                <JsonField
-                  label="Direction value map"
-                  value={draft.directionMapJson}
-                  onChange={(value) => update("directionMapJson", value)}
-                  className="sm:col-span-2"
-                />
               </div>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => void test()}
-                disabled={testing || saving}
-              >
-                <TestTube2 />
-                {testing
-                  ? "Testing vendor API..."
-                  : "Test request and inspect response"}
-              </Button>
-              {testResult ? (
-                <div className="space-y-4 rounded-xl border p-3 sm:p-4">
-                  <div>
-                    <h4 className="font-medium">Response mapper</h4>
-                    <p className="text-xs text-muted-foreground">
-                      {testResult.itemCount}টি ইভেন্ট পাওয়া গেছে। বাঁ পাশে ভেন্ডরের
-                      ফিল্ডে টিক দিন, ডান পাশে হাজিরার কোন ফিল্ড সেটি বেছে নিন।
-                      সময় yyyy-MM-dd বা dd/MM/yyyy (দিন আগে) হতে হবে।
-                    </p>
-                  </div>
-                  {testResult.mappingErrors?.length ? (
-                    <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs break-words text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-100">
-                      <p className="font-medium">
-                        These sample events would be refused:
-                      </p>
-                      {testResult.mappingErrors.map((problem) => (
-                        <p key={problem}>{problem}</p>
-                      ))}
-                    </div>
-                  ) : null}
-                  <div className="max-h-80 space-y-2 overflow-y-auto">
-                    {testResult.availablePaths.map((path) => {
-                      const mapping = mappedByPath.get(path)
-                      return (
-                        <div
-                          key={path}
-                          className="grid items-center gap-2 rounded-lg border p-2 sm:grid-cols-[minmax(0,1fr)_minmax(12rem,1fr)]"
-                        >
-                          <label className="flex min-w-0 items-center gap-2">
-                            <Checkbox
-                              checked={Boolean(mapping)}
-                              onCheckedChange={(checked) =>
-                                togglePath(path, checked === true)
-                              }
-                            />
-                            <code className="min-w-0 text-xs break-all">
-                              {path}
-                            </code>
-                          </label>
-                          <AppSelect
-                            value={mapping?.targetField ?? "__none__"}
-                            onValueChange={(value) =>
-                              mapTarget(
-                                path,
-                                value as AttendancePullTargetField
-                              )
-                            }
-                            disabled={!mapping}
-                            options={[
-                              {
-                                value: "__none__",
-                                label: "Select internal field",
-                                disabled: true,
-                              },
-                              ...TARGETS,
-                            ]}
-                            triggerClassName="h-7"
-                          />
-                        </div>
-                      )
-                    })}
-                  </div>
-                  <details>
-                    <summary className="cursor-pointer text-xs font-medium">
-                      View vendor sample
-                    </summary>
-                    <pre className="mt-2 max-h-64 overflow-auto rounded-lg bg-muted p-3 text-[11px]">
-                      {JSON.stringify(testResult.sample, null, 2)}
-                    </pre>
-                  </details>
+            </section>
+            <section className="space-y-3 border-t pt-4">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <h3 className="font-semibold">Field mapping</h3>
+                  <p className="text-xs text-muted-foreground">
+                    প্রতিটি O2S ঘরের পাশে ভেন্ডরের প্রপার্টির নাম লিখুন, যেমন emp_no বা employee.code (তালিকার ভেতরে
+                    logs.0.time)। Test request চালালে ভেন্ডরের প্রপার্টিগুলো বাছাইয়ের জন্য আসবে আর পাশে প্রথম আইটেমের
+                    মান দেখা যাবে।
+                  </p>
                 </div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className={APP_FORM_SECTION_BUTTON_CLASS}
+                  onClick={() => void test()}
+                  disabled={testing || saving}
+                >
+                  {testing ? <Loader2 className="size-3 animate-spin" /> : <TestTube2 className="size-3" />}
+                  {testing ? "Testing..." : "Test request"}
+                </Button>
+              </div>
+              {testResult ? (
+                <p className="text-xs text-muted-foreground">
+                  {testResult.itemCount
+                    ? `${testResult.itemCount}টি আইটেম পাওয়া গেছে, ${testResult.availablePaths.length}টি প্রপার্টি; Sample value প্রথম আইটেম থেকে।`
+                    : "ভেন্ডরের উত্তরে কোনো আইটেম পাওয়া যায়নি; Response items path ঠিক আছে কিনা দেখুন।"}
+                </p>
               ) : null}
-              {draft.mappings.length ? (
-                <div className="space-y-2">
-                  <h4 className="text-sm font-medium">Saved mappings</h4>
-                  {draft.mappings.map((mapping) => (
-                    <div
-                      key={`${mapping.sourcePath}-${mapping.targetField}`}
-                      className="flex items-center justify-between gap-3 rounded-lg border px-3 py-2 text-xs"
-                    >
-                      <code className="min-w-0 break-all">
-                        {mapping.sourcePath} → {mapping.targetField}
-                      </code>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon-sm"
-                        onClick={() =>
-                          update(
-                            "mappings",
-                            draft.mappings.filter((item) => item !== mapping)
-                          )
-                        }
-                      >
-                        <Trash2 />
-                        <span className="sr-only">Remove mapping</span>
-                      </Button>
-                    </div>
+              {testResult?.mappingErrors?.length ? (
+                <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs break-words text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-100">
+                  <p className="font-medium">These sample events would be refused:</p>
+                  {testResult.mappingErrors.map((problem) => (
+                    <p key={problem}>{problem}</p>
                   ))}
                 </div>
+              ) : null}
+              {missing.length ? (
+                <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-100">
+                  এখনো ম্যাপ করা হয়নি: {missing.join(", ")}। এগুলো ছাড়া সেভ করা যায়, কিন্তু Active recurring sync
+                  চালু করা যায় না।
+                </p>
+              ) : null}
+              <div className="max-w-full min-w-0 overflow-x-auto rounded-lg border border-slate-200/70 [contain:inline-size] dark:border-white/10">
+                <AppGridTable gridId={MAPPING_GRID_ID} columns={MAPPING_COLUMNS} className="text-left text-xs">
+                  <thead className={HEAD_CLASS}>
+                    <tr>
+                      <AppGridTh column="field" className="px-1.5 py-1.5">O2S field</AppGridTh>
+                      <AppGridTh column="path" className="px-1.5 py-1.5">Vendor property</AppGridTh>
+                      <AppGridTh column="sample" className="px-1.5 py-1.5">Sample value</AppGridTh>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-200/70 dark:divide-white/10">
+                    {TARGETS.map((target, index) => {
+                      const path = pathByTarget.get(target.value) ?? ""
+                      const value = sampleItem !== undefined && path.trim() ? readVendorPath(sampleItem, path) : undefined
+                      const text = value === undefined ? "" : sampleText(value)
+                      const shown = target.value === "direction" && text ? `${text} → ${mappedDirection(text, directionMap)}` : text
+                      return (
+                        <tr key={target.value} className="bg-white dark:bg-transparent">
+                          <td className={TD_CLASS}>
+                            <span className="block font-medium text-slate-900 dark:text-slate-100">
+                              {target.label}
+                              {target.required === "always" ? <span className="text-destructive"> *</span> : null}
+                              {target.required === "employee" ? (
+                                <span className="font-normal text-destructive" title="Employee code or Employee UUID is required">
+                                  {" "}* (either)
+                                </span>
+                              ) : null}
+                            </span>
+                            <span className="block text-[11px] text-muted-foreground">{target.hint}</span>
+                          </td>
+                          <td className={TD_CLASS}>
+                            <Input
+                              value={path}
+                              maxLength={500}
+                              list={testResult?.availablePaths.length ? MAPPING_PATHS_LIST_ID : undefined}
+                              onChange={(event) => setPath(target.value, event.target.value)}
+                              placeholder={target.placeholder}
+                              aria-label={`Vendor property for ${target.label}`}
+                              className="h-7 w-full font-mono text-xs"
+                              {...appGridCell(MAPPING_GRID_ID, index, 0)}
+                            />
+                          </td>
+                          <td className={cn(TD_CLASS, "pt-2")}>
+                            {!testResult || !path.trim() ? (
+                              <span className="text-muted-foreground">-</span>
+                            ) : value === undefined ? (
+                              <span className="text-amber-700 dark:text-amber-300">Not in the sample</span>
+                            ) : (
+                              <span className="block truncate font-mono" title={shown}>
+                                {shown}
+                              </span>
+                            )}
+                          </td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </AppGridTable>
+              </div>
+              {testResult?.availablePaths.length ? (
+                <datalist id={MAPPING_PATHS_LIST_ID}>
+                  {testResult.availablePaths.map((path) => (
+                    <option key={path} value={path} />
+                  ))}
+                </datalist>
+              ) : null}
+              <JsonField
+                label="Direction value map"
+                value={draft.directionMapJson}
+                onChange={(value) => update("directionMapJson", value)}
+                hint='ভেন্ডর ঢোকা / বের হওয়া যে মানে পাঠায় তাকে IN বা OUT-এ বদলানোর তালিকা: বাঁয়ে ভেন্ডরের মান, ডানে IN / OUT, যেমন {"0":"IN","1":"OUT"}। তালিকায় না থাকা মান নিজেই IN বা OUT হলে সেটিই নেওয়া হয়, নইলে UNKNOWN। Direction ম্যাপ করা না থাকলে এটি কাজে লাগে না।'
+              />
+              {testResult ? (
+                <details>
+                  <summary className="cursor-pointer text-xs font-medium">
+                    View vendor sample
+                  </summary>
+                  <pre className="mt-2 max-h-64 overflow-auto rounded-lg bg-muted p-3 text-[11px]">
+                    {JSON.stringify(testResult.sample, null, 2)}
+                  </pre>
+                </details>
               ) : null}
             </section>
           </div>
@@ -692,9 +772,7 @@ function Field({
         {link}
       </div>
       {children}
-      {hint ? (
-        <p className="text-[11px] text-muted-foreground">{hint}</p>
-      ) : null}
+      {hint ? <p className="text-[11px] text-muted-foreground">{hint}</p> : null}
     </div>
   )
 }
@@ -703,15 +781,17 @@ function JsonField({
   label,
   value,
   onChange,
+  hint,
   className,
 }: {
   label: string
   value: string
   onChange: (value: string) => void
+  hint?: string
   className?: string
 }) {
   return (
-    <Field label={label} className={className}>
+    <Field label={label} className={className} hint={hint}>
       <Textarea
         className="min-h-28 font-mono text-xs"
         value={value}

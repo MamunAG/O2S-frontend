@@ -93,7 +93,9 @@ const RECOVERY_COLUMNS: AppGridColumn[] = [
 export function ClaimFormDialog({
   open,
   mode,
-  readOnly,
+  readOnly: lockedByRecord,
+  onAddNew,
+  onEdit,
   loading,
   submitting,
   values,
@@ -109,7 +111,10 @@ export function ClaimFormDialog({
   onSubmit,
 }: {
   open: boolean
-  mode: "create" | "edit"
+  /** "view": the stored record read only, with Add New and Edit beside Close (R32). */
+  mode: "create" | "edit" | "view"
+  onAddNew?: () => void
+  onEdit?: () => void
   /** An agreed or rejected claim, or a user without Update: everything is text, no Save. */
   readOnly: boolean
   loading: boolean
@@ -126,7 +131,10 @@ export function ClaimFormDialog({
   onOpenChange: (open: boolean) => void
   onSubmit: () => void
 }) {
-  const isEdit = mode === "edit"
+  const isEdit = mode !== "create"
+  // R32: view mode shows the record as when it is locked; Edit opens it, unless it is locked (then its reason shows).
+  const viewing = mode === "view"
+  const readOnly = lockedByRecord || viewing
   const fileInputRef = useRef<HTMLInputElement>(null)
   const [uploading, setUploading] = useState(false)
   const [uploadError, setUploadError] = useState("")
@@ -263,6 +271,7 @@ export function ClaimFormDialog({
       configuration={configurationCtx ? { ctx: configurationCtx, pageName: "Claim", title: "Claim", defaultFormat: "CLM-{{GrossSerial}}" } : undefined}
       onOpenChange={onOpenChange}
       onSubmit={onSubmit}
+      view={viewing && onEdit ? { onAddNew, onEdit, editBlockedReason: lockedByRecord ? description : "" } : undefined}
     >
       <Card className={APP_FORM_SECTION_CARD_CLASS}>
         <CardHeader className={APP_FORM_SECTION_HEADER_CLASS}>

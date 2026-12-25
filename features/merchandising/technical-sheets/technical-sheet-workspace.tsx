@@ -33,7 +33,8 @@ import {
   type PaginationMeta,
 } from "./technical-sheet.types"
 
-type EditorMode = "create" | "edit"
+// "view": where a save lands (R32): the saved record read only, with Add New and Edit beside Close.
+type EditorMode = "create" | "edit" | "view"
 
 const TECHNICAL_SHEET_MENU_NAME = "Technical Sheet Entry"
 
@@ -326,10 +327,10 @@ export function TechnicalSheetWorkspace({ apiUrl }: { apiUrl: string }) {
 
       triggerRefresh()
 
-      // R32: the dialog stays open: a new record turns into its edit form, and either way the form is read back
-      // from the API.
+      // R32: the dialog stays open on the saved record in view mode (Close | Add New | Edit), read back from the API
+      // (what the server stored: codes, defaults, audit fields)
       if (savedId && isCurrent()) {
-        setEditorMode("edit")
+        setEditorMode("view")
         setEditingId(savedId)
         await loadEditor(savedId)
       }
@@ -456,6 +457,12 @@ export function TechnicalSheetWorkspace({ apiUrl }: { apiUrl: string }) {
           if (!open) closeEditor()
         }}
         onSubmit={submitEditor}
+        onAddNew={access?.canCreate ? openCreateDialog : undefined}
+        onEdit={() => {
+          setEditorError("")
+          setEditorMode("edit")
+        }}
+        editBlockedReason={access?.canUpdate === false ? "You do not have permission to update this record." : ""}
       />
 
       <AppConfirmDialog

@@ -27,8 +27,8 @@ const EMPTY_PAGE = { items: [], meta: null }
 
 /**
  * A standard HR CRUD page (R2, R8, R32): the active page and the deleted page loaded together per request key, an
- * editor that stays open after Save (a new record reopens as its edit form, an edit is read back from the API), soft
- * delete with the recently-deleted banner, restore and permanent delete.
+ * editor that stays open after Save on the saved record in view mode (read back from the API; `openCreate` is its Add
+ * New, `startEdit` its Edit), soft delete with the recently-deleted banner, restore and permanent delete.
  */
 export function useHrCrud<TRecord extends { id: string }, TValues>(options: HrCrudOptions<TRecord, TValues>) {
   const { apiUrl, resource, label, filters, emptyValues, valuesFrom, payload } = options
@@ -58,7 +58,8 @@ export function useHrCrud<TRecord extends { id: string }, TValues>(options: HrCr
 
   // --- editor ---
   const [editorOpen, setEditorOpen] = useState(false)
-  const [editorMode, setEditorMode] = useState<"create" | "edit">("create")
+  // "view": where a save lands (R32): the saved record read only, with Add New and Edit beside Close.
+  const [editorMode, setEditorMode] = useState<"create" | "edit" | "view">("create")
   const [editingId, setEditingId] = useState("")
   const [values, setValues] = useState<TValues>(emptyValues)
   const [editorLoading, setEditorLoading] = useState(false)
@@ -96,6 +97,12 @@ export function useHrCrud<TRecord extends { id: string }, TValues>(options: HrCr
     void loadEditor(id)
   }
 
+  /** The view's Edit (R32): the record just read, as its edit form. */
+  function startEdit() {
+    setEditorError("")
+    setEditorMode("edit")
+  }
+
   function update<K extends keyof TValues>(name: K, value: TValues[K]) {
     setValues((current) => ({ ...current, [name]: value }))
   }
@@ -113,13 +120,14 @@ export function useHrCrud<TRecord extends { id: string }, TValues>(options: HrCr
         const created = await hrRequest<TRecord>(context(), resource, { method: "POST", body: JSON.stringify(body) })
         if (!created?.id) throw new Error(`The ${label} was saved but the server did not return it.`)
         toast.success(`${capitalize(label)} created successfully.`)
-        // R32: stay open, as the new record's edit form
-        setEditorMode("edit")
+        // R32: stay open on the new record, read only (Add New / Edit), as the server stored it
+        setEditorMode("view")
         setEditingId(String(created.id))
         await loadEditor(String(created.id))
       } else {
         await hrRequest<TRecord>(context(), `${resource}/${editingId}`, { method: "PATCH", body: JSON.stringify(body) })
         toast.success(`${capitalize(label)} updated successfully.`)
+        setEditorMode("view")
         await loadEditor(editingId)
       }
       triggerRefresh()
@@ -197,6 +205,8 @@ export function useHrCrud<TRecord extends { id: string }, TValues>(options: HrCr
       setOpen: setEditorOpen,
       openCreate,
       openEdit,
+      /** The view's Edit (R32). */
+      startEdit,
       update,
       /** Replaces every value at once (forms that edit a nested settings object). */
       replace: setValues,

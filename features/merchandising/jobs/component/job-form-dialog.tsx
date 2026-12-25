@@ -33,6 +33,7 @@ import {
   APP_FORM_SECTION_HEADER_CLASS,
 } from "@/components/app-form-section"
 import { AppBulkUploadMenu } from "@/components/app-bulk-upload-menu"
+import { APP_RECORD_VIEW_DESCRIPTION, AppRecordViewActions } from "@/components/app-record-view-actions"
 import { AppListPageLink } from "@/components/app-list-page-link"
 import { AppSelect } from "@/components/app-select"
 import { Badge } from "@/components/ui/badge"
@@ -110,7 +111,12 @@ const JOB_DETAIL_COLUMNS: AppGridColumn[] = [
 type SelectOption = AppComboboxOption
 type JobFormDialogProps = {
   open: boolean
-  mode: "create" | "edit"
+  /** "view": the saved job read only, with Add New and Edit beside Close (R32). */
+  mode: "create" | "edit" | "view"
+  onAddNew?: () => void
+  onEdit?: () => void
+  /** Why Edit is off in view mode (no Update); empty = on. */
+  editBlockedReason?: string
   loading: boolean
   submitting: boolean
   values: JobFormValues
@@ -444,6 +450,9 @@ function RailItem({
 export function JobFormDialog({
   open,
   mode,
+  onAddNew,
+  onEdit,
+  editBlockedReason,
   loading,
   submitting,
   values,
@@ -1042,6 +1051,8 @@ export function JobFormDialog({
   const totalQuantitySummary = formatSummaryValue(
     sumJobQuantities(values.jobDetails)
   )
+  // R32: view mode is read only.
+  const viewing = mode === "view"
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="h-[95dvh] max-h-[95dvh] w-[calc(100vw-1rem)] max-w-[calc(100vw-1rem)] gap-0 overflow-hidden rounded-xl border-slate-200/70 bg-slate-50 p-0 shadow-2xl sm:top-1/2 sm:left-1/2 sm:h-auto sm:max-h-[calc(100vh-2rem)] sm:w-[calc(100vw-2rem)] sm:max-w-[calc(100vw-2rem)] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-lg 2xl:w-[min(1600px,calc(100vw-2rem))] 2xl:max-w-[min(1600px,calc(100vw-2rem))] dark:border-white/10 dark:bg-[#080a14]">
@@ -1049,18 +1060,18 @@ export function JobFormDialog({
           className="grid h-full max-h-[95dvh] min-h-0 w-full max-w-full min-w-0 grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden sm:max-h-[calc(100vh-2rem)] sm:min-h-[78vh]"
           onSubmit={(event) => {
             event.preventDefault()
-            onSubmit()
+            if (!viewing) onSubmit()
           }}
         >
           {/* Header bar: stays put while the body scrolls (R16). */}
           <div className="border-b border-slate-200/70 bg-white/80 py-1 pr-10 pl-6 dark:border-white/10 dark:bg-[#0a0d19]/95">
             <DialogHeader className="gap-0.5">
               <div className="flex min-w-0 items-center gap-1.5">
-                <DialogTitle className="min-w-0">{mode === "create" ? "Create job entry" : "Edit job entry"}</DialogTitle>
+                <DialogTitle className="min-w-0">{mode === "create" ? "Create job entry" : mode === "edit" ? "Edit job entry" : `Job ${values.jobNo}`.trim()}</DialogTitle>
                 {titleEnd}
               </div>
               <DialogDescription>
-                অর্ডারের মূল তথ্য আর PO-র লাইনগুলো এখানে লিখুন। PO নম্বর সার্ভার নিজেই মিলিয়ে নেয়।
+                {viewing ? APP_RECORD_VIEW_DESCRIPTION : "অর্ডারের মূল তথ্য আর PO-র লাইনগুলো এখানে লিখুন। PO নম্বর সার্ভার নিজেই মিলিয়ে নেয়।"}
               </DialogDescription>
             </DialogHeader>
             {errors.length > 0 ? (
@@ -1095,6 +1106,8 @@ export function JobFormDialog({
               </nav>
             </aside>
 
+            {/* R32: view mode disables every control in the body (the section list beside it still scrolls). */}
+            <fieldset disabled={viewing} className="contents">
             <div className="min-h-0 w-full max-w-full min-w-0 overflow-hidden">
               <ScrollArea
                 className="h-full min-h-0 w-full max-w-full min-w-0 overflow-hidden"
@@ -1124,7 +1137,7 @@ export function JobFormDialog({
                               recordsLabel="PO details"
                               downloadLabel="Download PO details template"
                               actions={
-                                mode === "edit" && onExport
+                                mode !== "create" && onExport
                                   ? [
                                       {
                                         key: "export",
@@ -2446,6 +2459,7 @@ export function JobFormDialog({
                 </div>
               </ScrollArea>
             </div>
+            </fieldset>
           </div>
 
           <div className="border-t border-slate-200/70 bg-white/80 px-6 py-2 dark:border-white/10 dark:bg-[#0a0d19]/95">
@@ -2461,16 +2475,27 @@ export function JobFormDialog({
                 onClick={() => onOpenChange(false)}
                 className="h-9 min-w-24 rounded-xl px-4 text-sm sm:h-7 sm:w-32 sm:min-w-0 sm:px-2 sm:text-xs/relaxed"
               >
-                Cancel
+                {viewing ? "Close" : "Cancel"}
               </Button>
-              <Button
-                type="submit"
-                disabled={loading || submitting}
-                className="h-9 min-w-28 rounded-xl px-4 text-sm sm:h-7 sm:w-32 sm:min-w-0 sm:px-2 sm:text-xs/relaxed"
-              >
-                {submitting ? <Loader2 className="size-4 animate-spin sm:size-3.5" /> : <FileText className="size-4 sm:size-3.5" />}
-                {mode === "create" ? "Save Job Entry" : "Save Changes"}
-              </Button>
+              {viewing && onEdit ? (
+                <AppRecordViewActions
+                  onAddNew={onAddNew}
+                  onEdit={onEdit}
+                  editBlockedReason={editBlockedReason}
+                  disabled={loading}
+                  addNewClassName="h-9 min-w-24 rounded-xl px-4 text-sm sm:h-7 sm:w-32 sm:min-w-0 sm:px-2 sm:text-xs/relaxed"
+                  editClassName="h-9 min-w-28 rounded-xl px-4 text-sm sm:h-7 sm:w-32 sm:min-w-0 sm:px-2 sm:text-xs/relaxed"
+                />
+              ) : (
+                <Button
+                  type="submit"
+                  disabled={loading || submitting}
+                  className="h-9 min-w-28 rounded-xl px-4 text-sm sm:h-7 sm:w-32 sm:min-w-0 sm:px-2 sm:text-xs/relaxed"
+                >
+                  {submitting ? <Loader2 className="size-4 animate-spin sm:size-3.5" /> : <FileText className="size-4 sm:size-3.5" />}
+                  {mode === "create" ? "Save Job Entry" : "Save Changes"}
+                </Button>
+              )}
             </DialogFooter>
           </div>
         </form>

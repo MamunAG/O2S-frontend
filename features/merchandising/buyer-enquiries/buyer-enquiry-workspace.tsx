@@ -230,11 +230,11 @@ export function BuyerEnquiryWorkspace({ apiUrl }: { apiUrl: string }) {
 
   const info = editor.info
   const editorEnquiry: EnquirySnapshot | null =
-    editor.mode === "edit" && editor.id && info
+    editor.mode !== "create" && editor.id && info
       ? { id: editor.id, enquiryNo: info.enquiryNo, enquiryDate: editor.values.enquiryDate, status: info.status, quotationCount: info.quotationCount }
       : null
   const steps = enquirySteps(editorEnquiry, access ?? NO_ACCESS)
-  const readOnly = editor.mode === "edit" && !steps.edit
+  const readOnly = editor.mode !== "create" && !steps.edit
   const editorActions: BuyerEnquiryActions =
     editorEnquiry && !editor.loading
       ? {
@@ -346,6 +346,8 @@ export function BuyerEnquiryWorkspace({ apiUrl }: { apiUrl: string }) {
       <BuyerEnquiryFormDialog
         open={editor.open}
         mode={editor.mode}
+        onAddNew={access?.canCreate ? editor.openCreate : undefined}
+        onEdit={editor.startEdit}
         readOnly={readOnly}
         loading={editor.loading}
         submitting={editor.submitting}

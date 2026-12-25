@@ -113,7 +113,7 @@ export function BuyerReceiptWorkspace({ apiUrl }: { apiUrl: string }) {
   )
   const existingKeys = useMemo(() => new Set(editor.values.lines.map((line) => line.key)), [editor.values.lines])
 
-  const readOnly = editor.mode === "edit" && !access?.canUpdate
+  const readOnly = editor.mode !== "create" && !access?.canUpdate
   const { openEdit } = editor
   const { setTarget } = removal
   const handleRowAction = useCallback(
@@ -222,6 +222,8 @@ export function BuyerReceiptWorkspace({ apiUrl }: { apiUrl: string }) {
         bankLoader={bankLoader}
         open={editor.open}
         mode={editor.mode}
+        onAddNew={access?.canCreate ? editor.openCreate : undefined}
+        onEdit={editor.startEdit}
         readOnly={readOnly}
         loading={editor.loading}
         submitting={editor.submitting}
@@ -234,7 +236,7 @@ export function BuyerReceiptWorkspace({ apiUrl }: { apiUrl: string }) {
         onValuesChange={editor.setValues}
         onAddInvoices={() => setPickerOpen(true)}
         onDelete={
-          editor.mode === "edit" && access?.canDelete && editor.id
+          editor.mode !== "create" && access?.canDelete && editor.id
             ? () => {
                 const id = editor.id
                 const shown = list.records.find((record) => record.id === id)

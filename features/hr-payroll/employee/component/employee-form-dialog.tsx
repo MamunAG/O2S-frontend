@@ -10,6 +10,7 @@ import {
   type AppComboboxOption,
 } from "@/components/app-combobox"
 import { AppListPageLink } from "@/components/app-list-page-link"
+import { APP_RECORD_VIEW_DESCRIPTION, AppRecordViewActions } from "@/components/app-record-view-actions"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -40,7 +41,10 @@ type EmployeeFormDialogProps = {
   loading: boolean
   submitting: boolean
   error: string
-  mode: "create" | "edit"
+  /** "view": the saved employee read only, with Add New and Edit beside Close (R32). */
+  mode: "create" | "edit" | "view"
+  onAddNew?: () => void
+  onEdit?: () => void
   /** Controlled: the workspace holds the values and the picked options. */
   values: EmployeeFormValues
   onValuesChange: (values: EmployeeFormValues) => void
@@ -102,6 +106,8 @@ export function EmployeeFormDialog({
   submitting,
   error,
   mode,
+  onAddNew,
+  onEdit,
   values: draft,
   onValuesChange,
   setupOptions,
@@ -136,11 +142,15 @@ export function EmployeeFormDialog({
   const [userComboboxOpen, setUserComboboxOpen] = useState(false)
   const selectedGender = GENDER_OPTIONS.find((option) => option.value === draft.gender) ?? null
   const imageInputRef = useRef<HTMLInputElement | null>(null)
-  const title = mode === "create" ? "Create employee" : "Edit employee"
+  // R32: view mode is read only (the profile tabs still switch).
+  const viewing = mode === "view"
+  const title = mode === "create" ? "Create employee" : mode === "edit" ? "Edit employee" : "Employee details"
   const description =
     mode === "create"
       ? "নতুন কর্মীর রেকর্ড যোগ করুন।"
-      : "কর্মীর তথ্য হালনাগাদ করুন। বদলি, চাকরি ছাড়া বা পুনর্নিয়োগ লিখতে তালিকার Status & history ব্যবহার করুন।"
+      : mode === "edit"
+        ? "কর্মীর তথ্য হালনাগাদ করুন। বদলি, চাকরি ছাড়া বা পুনর্নিয়োগ লিখতে তালিকার Status & history ব্যবহার করুন।"
+        : APP_RECORD_VIEW_DESCRIPTION
 
   function update<K extends keyof EmployeeFormValues>(key: K, value: EmployeeFormValues[K]) {
     onValuesChange({ ...draft, [key]: value })
@@ -153,7 +163,7 @@ export function EmployeeFormDialog({
           className="flex h-full max-h-[95dvh] min-h-0 min-w-0 flex-col sm:max-h-[calc(100vh-2rem)]"
           onSubmit={(event) => {
             event.preventDefault()
-            onSubmit(draft)
+            if (!viewing) onSubmit(draft)
           }}
         >
           <div className="shrink-0 border-b border-slate-200/70 py-1 pl-6 pr-10 dark:border-white/10">
@@ -176,6 +186,8 @@ export function EmployeeFormDialog({
             viewportClassName="overflow-x-hidden [&>div]:!block [&>div]:!w-full [&>div]:!min-w-0 [&>div]:!max-w-full"
           >
             <div className="w-full min-w-0 max-w-full space-y-4 px-4 py-4 sm:px-6 sm:py-5">
+              {/* R32: view mode disables the fields above the profile tabs; the tabs' fields go by `disabled`. */}
+              <fieldset disabled={viewing} className="m-0 min-w-0 space-y-4 border-0 p-0">
               <div className="min-w-0 space-y-0.5">
                 <FieldLabel>Employee image</FieldLabel>
                 <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-3 dark:border-white/10 dark:bg-white/[0.03] sm:p-4">
@@ -508,6 +520,8 @@ export function EmployeeFormDialog({
                 </div>
               </div>
 
+              </fieldset>
+
               <EmployeeExtendedProfileSections
                 value={draft}
                 setupOptions={setupOptions}
@@ -517,7 +531,7 @@ export function EmployeeFormDialog({
                 payGroup={payGroup}
                 onPayGroupChange={onPayGroupChange}
                 loadPayGroupOptions={loadPayGroupOptions}
-                disabled={loading || submitting}
+                disabled={loading || submitting || viewing}
                 onChange={onValuesChange}
               />
             </div>
@@ -531,16 +545,26 @@ export function EmployeeFormDialog({
                 onClick={() => onOpenChange(false)}
                 className={HR_CANCEL_BUTTON_CLASS}
               >
-                Cancel
+                {viewing ? "Close" : "Cancel"}
               </Button>
-              <Button
-                type="submit"
-                disabled={loading || submitting || imageUploading}
-                className={HR_SAVE_BUTTON_CLASS}
-              >
-                {submitting ? <Loader2 className="size-4 animate-spin sm:size-3.5" /> : <FileText className="size-4 sm:size-3.5" />}
-                {mode === "create" ? "Save employee" : "Save changes"}
-              </Button>
+              {viewing && onEdit ? (
+                <AppRecordViewActions
+                  onAddNew={onAddNew}
+                  onEdit={onEdit}
+                  disabled={loading}
+                  addNewClassName={HR_CANCEL_BUTTON_CLASS}
+                  editClassName={HR_SAVE_BUTTON_CLASS}
+                />
+              ) : (
+                <Button
+                  type="submit"
+                  disabled={loading || submitting || imageUploading}
+                  className={HR_SAVE_BUTTON_CLASS}
+                >
+                  {submitting ? <Loader2 className="size-4 animate-spin sm:size-3.5" /> : <FileText className="size-4 sm:size-3.5" />}
+                  {mode === "create" ? "Save employee" : "Save changes"}
+                </Button>
+              )}
             </DialogFooter>
           </div>
         </form>

@@ -4,6 +4,7 @@ import Link from "next/link"
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react"
 import { ArrowRight, Building2, LayoutGrid } from "lucide-react"
 
+import { ScrollArea } from "@/components/ui/scroll-area"
 import { Skeleton } from "@/components/ui/skeleton"
 import { EmptyNote, HomeCard } from "@/features/home/component/home-ui"
 import { useSectionLoads, type SectionLoad } from "@/features/home/use-section-loads"
@@ -171,124 +172,128 @@ export function HrHomeWorkspace({ apiUrl }: { apiUrl: string }) {
   const showEvents = !arrivedEmpty(s.events, (x) => x.events)
   const pageGroups = groups.filter((group) => leaves(group.items).length)
 
+  // The module's panel clips what overflows: the page scrolls on its own, as the other module home pages do.
   return (
-    <div className="min-w-0 space-y-3 p-2 [contain:inline-size] sm:space-y-4 sm:p-3 lg:p-4">
-      <HrHomeHero
-        userName={userName}
-        companyName={first?.companyName}
-        today={first?.today}
-        headlines={headlines}
-        quickActions={quickActions}
-        canOpen={canOpen}
-        refreshing={refreshing}
-        onRefresh={refresh}
-      />
-
-      {knownOrganizationId === "" ? (
-        <HomeCard title="Choose an organization" icon={Building2}>
-          <EmptyNote text="Pick an organization from the top bar to see its HR overview." />
-        </HomeCard>
-      ) : null}
-
-      {knownOrganizationId !== "" ? (
-        <>
-          <div className="grid min-w-0 gap-3 sm:gap-4 xl:grid-cols-3">
-            <div className="min-w-0 xl:col-span-1">
-              <HrHomeTodo
-                items={todo ?? null}
-                loading={s.todo.loading}
-                error={s.todo.error}
-                onRetry={() => sections.retry("todo")}
-                canOpen={canOpen}
-              />
+    <ScrollArea className="h-full" viewportClassName="overflow-x-hidden [&>div]:!block [&>div]:!w-full [&>div]:!min-w-0 [&>div]:!max-w-full">
+      <div className="min-w-0 space-y-3 p-2 [contain:inline-size] sm:space-y-4 sm:p-3 lg:p-4">
+        <HrHomeHero
+          userName={userName}
+          companyName={first?.companyName}
+          today={first?.today}
+          headlines={headlines}
+          quickActions={quickActions}
+          canOpen={canOpen}
+          refreshing={refreshing}
+          onRefresh={refresh}
+        />
+  
+        {knownOrganizationId === "" ? (
+          <HomeCard title="Choose an organization" icon={Building2}>
+            <EmptyNote text="Pick an organization from the top bar to see its HR overview." />
+          </HomeCard>
+        ) : null}
+  
+        {knownOrganizationId !== "" ? (
+          <>
+            <div className="grid min-w-0 gap-3 sm:gap-4 xl:grid-cols-3">
+              <div className="min-w-0 xl:col-span-1">
+                <HrHomeTodo
+                  items={todo ?? null}
+                  loading={s.todo.loading}
+                  error={s.todo.error}
+                  onRetry={() => sections.retry("todo")}
+                  canOpen={canOpen}
+                />
+              </div>
+              {showWorkforce ? (
+                <div className="min-w-0 xl:col-span-2">
+                  <HrWorkforceCard state={part(s.workforce, (x) => x.workforce)} onRetry={() => sections.retry("workforce")} canOpen={canOpen} />
+                </div>
+              ) : null}
             </div>
-            {showWorkforce ? (
-              <div className="min-w-0 xl:col-span-2">
-                <HrWorkforceCard state={part(s.workforce, (x) => x.workforce)} onRetry={() => sections.retry("workforce")} canOpen={canOpen} />
+  
+            {showAttendance || showLeave ? (
+              <div className="grid min-w-0 gap-3 sm:gap-4 xl:grid-cols-3">
+                {showAttendance ? (
+                  <div className={showLeave ? "min-w-0 xl:col-span-2" : "min-w-0 xl:col-span-3"}>
+                    <HrAttendanceCard state={part(s.attendance, (x) => x.attendance)} onRetry={() => sections.retry("attendance")} canOpen={canOpen} />
+                  </div>
+                ) : null}
+                {showLeave ? (
+                  <div className={showAttendance ? "min-w-0" : "min-w-0 xl:col-span-3"}>
+                    <HrLeaveCard state={part(s.leave, (x) => x.leave)} onRetry={() => sections.retry("leave")} canOpen={canOpen} />
+                  </div>
+                ) : null}
               </div>
             ) : null}
-          </div>
-
-          {showAttendance || showLeave ? (
-            <div className="grid min-w-0 gap-3 sm:gap-4 xl:grid-cols-3">
-              {showAttendance ? (
-                <div className={showLeave ? "min-w-0 xl:col-span-2" : "min-w-0 xl:col-span-3"}>
-                  <HrAttendanceCard state={part(s.attendance, (x) => x.attendance)} onRetry={() => sections.retry("attendance")} canOpen={canOpen} />
-                </div>
-              ) : null}
-              {showLeave ? (
-                <div className={showAttendance ? "min-w-0" : "min-w-0 xl:col-span-3"}>
-                  <HrLeaveCard state={part(s.leave, (x) => x.leave)} onRetry={() => sections.retry("leave")} canOpen={canOpen} />
-                </div>
-              ) : null}
-            </div>
-          ) : null}
-
-          {showPayroll || showEvents ? (
-            <div className="grid min-w-0 gap-3 sm:gap-4 xl:grid-cols-3">
-              {showPayroll ? (
-                <div className={showEvents ? "min-w-0 xl:col-span-2" : "min-w-0 xl:col-span-3"}>
-                  <HrPayrollCard state={part(s.payroll, (x) => x.payroll)} onRetry={() => sections.retry("payroll")} canOpen={canOpen} />
-                </div>
-              ) : null}
-              {showEvents ? (
-                <div className={showPayroll ? "min-w-0" : "min-w-0 xl:col-span-3"}>
-                  <HrEventsCard
-                    state={part(s.events, (x) => x.events)}
-                    onRetry={() => sections.retry("events")}
-                    canOpen={canOpen}
-                    filter={eventFilter}
-                    onFilter={setEventFilter}
-                  />
-                </div>
-              ) : null}
-            </div>
-          ) : null}
-
-          <HomeCard
-            title="All HR & Payroll pages"
-            note="Every page of the module you can open, as in the left menu."
-            icon={LayoutGrid}
-            iconClassName="bg-slate-100 text-slate-700 ring-slate-200 dark:bg-white/10 dark:text-slate-200 dark:ring-white/15"
-          >
-            {accessLoading ? (
-              <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-                {Array.from({ length: 4 }, (_, index) => (
-                  <Skeleton key={index} className="h-28 rounded-lg" />
-                ))}
-              </div>
-            ) : access?.error ? (
-              <EmptyNote text={access.error} />
-            ) : pageGroups.length ? (
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                {pageGroups.map((group) => (
-                  <div key={group.label} className="min-w-0 rounded-lg border border-slate-200/70 p-2.5 dark:border-white/10">
-                    <p className="text-xs font-semibold text-slate-900 dark:text-slate-50">{group.label}</p>
-                    {group.description ? (
-                      <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">{group.description}</p>
-                    ) : null}
-                    <ul className="mt-1.5 space-y-0.5">
-                      {leaves(group.items).map((page) => (
-                        <li key={page.href}>
-                          <Link
-                            href={page.href}
-                            className="group flex min-w-0 items-center justify-between gap-2 rounded-md px-1.5 py-1 text-xs text-slate-700 transition hover:bg-amber-50 hover:text-slate-950 dark:text-slate-200 dark:hover:bg-white/5 dark:hover:text-white"
-                          >
-                            <span className="truncate">{page.label}</span>
-                            <ArrowRight className="size-3 shrink-0 text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-amber-600 dark:text-slate-600 dark:group-hover:text-amber-300" />
-                          </Link>
-                        </li>
-                      ))}
-                    </ul>
+  
+            {showPayroll || showEvents ? (
+              <div className="grid min-w-0 gap-3 sm:gap-4 xl:grid-cols-3">
+                {showPayroll ? (
+                  <div className={showEvents ? "min-w-0 xl:col-span-2" : "min-w-0 xl:col-span-3"}>
+                    <HrPayrollCard state={part(s.payroll, (x) => x.payroll)} onRetry={() => sections.retry("payroll")} canOpen={canOpen} />
                   </div>
-                ))}
+                ) : null}
+                {showEvents ? (
+                  <div className={showPayroll ? "min-w-0" : "min-w-0 xl:col-span-3"}>
+                    <HrEventsCard
+                      state={part(s.events, (x) => x.events)}
+                      onRetry={() => sections.retry("events")}
+                      canOpen={canOpen}
+                      filter={eventFilter}
+                      onFilter={setEventFilter}
+                    />
+                  </div>
+                ) : null}
               </div>
-            ) : (
-              <EmptyNote text="No HR & Payroll page is open to you yet. Ask an organization admin for menu permission." />
-            )}
-          </HomeCard>
-        </>
-      ) : null}
-    </div>
+            ) : null}
+  
+            <HomeCard
+              title="All HR & Payroll pages"
+              note="Every page of the module you can open, as in the left menu."
+              icon={LayoutGrid}
+              iconClassName="bg-slate-100 text-slate-700 ring-slate-200 dark:bg-white/10 dark:text-slate-200 dark:ring-white/15"
+            >
+              {accessLoading ? (
+                <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+                  {Array.from({ length: 4 }, (_, index) => (
+                    <Skeleton key={index} className="h-28 rounded-lg" />
+                  ))}
+                </div>
+              ) : access?.error ? (
+                <EmptyNote text={access.error} />
+              ) : pageGroups.length ? (
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                  {pageGroups.map((group) => (
+                    <div key={group.label} className="min-w-0 rounded-lg border border-slate-200/70 p-2.5 dark:border-white/10">
+                      <p className="text-xs font-semibold text-slate-900 dark:text-slate-50">{group.label}</p>
+                      {group.description ? (
+                        <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">{group.description}</p>
+                      ) : null}
+                      <ul className="mt-1.5 space-y-0.5">
+                        {leaves(group.items).map((page) => (
+                          // Label too: a submenu may link a page the group lists as well (Leave → Leave Reports, HR Reports).
+                          <li key={`${page.label}|${page.href}`}>
+                            <Link
+                              href={page.href}
+                              className="group flex min-w-0 items-center justify-between gap-2 rounded-md px-1.5 py-1 text-xs text-slate-700 transition hover:bg-amber-50 hover:text-slate-950 dark:text-slate-200 dark:hover:bg-white/5 dark:hover:text-white"
+                            >
+                              <span className="truncate">{page.label}</span>
+                              <ArrowRight className="size-3 shrink-0 text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-amber-600 dark:text-slate-600 dark:group-hover:text-amber-300" />
+                            </Link>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <EmptyNote text="No HR & Payroll page is open to you yet. Ask an organization admin for menu permission." />
+              )}
+            </HomeCard>
+          </>
+        ) : null}
+      </div>
+    </ScrollArea>
   )
 }

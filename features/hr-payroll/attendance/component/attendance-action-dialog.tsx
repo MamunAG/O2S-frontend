@@ -33,7 +33,8 @@ import {
 const COPY: Record<AttendanceMode, { title: string; description: string; submit: string }> = {
   derive: {
     title: "Derive attendance",
-    description: "পাঞ্চ, রোস্টার, ছুটি ও হলিডে থেকে দিনের হাজিরা হিসাব করুন (একবারে সর্বোচ্চ ৩১ দিন); গত ৩ দিনের হিসাব প্রতি রাতে নিজে থেকেও হয়।",
+    description:
+      "বাছাই করা তারিখগুলোতে প্রত্যেক কর্মীর দিনের হাজিরা তৈরি হবে: পাঞ্চ, শিফট রোস্টার, অনুমোদিত ছুটি ও হলিডে দেখে উপস্থিত, অনুপস্থিত, লেট ও ওভারটাইম হিসাব হয়। একবারে সর্বোচ্চ ৩১ দিন, আজ পর্যন্ত। গত ৩ দিনের হিসাব প্রতি রাতে নিজে থেকেও হয়।",
     submit: "Derive",
   },
   punch: { title: "Manual punch", description: "একজন কর্মীর একটি পাঞ্চ হাতে লিখে যোগ করুন।", submit: "Save" },
@@ -146,7 +147,9 @@ export function AttendanceActionDialog({
             <span className="min-w-0">
               <span className={HR_FIELD_LABEL_CLASS}>Finalize the days</span>
               <span className="block text-xs text-muted-foreground">
-                চূড়ান্ত দিন পরে শুধু অনুমোদিত সংশোধন বা ওভারটাইমে বদলায়; আগে থেকে চূড়ান্ত দিন বাদ যায়।
+                চালু করলে এই দিনগুলোর হাজিরা লক হয়ে যাবে: আবার Derive করলেও আর বদলাবে না, শুধু অনুমোদিত সংশোধন বা
+                ওভারটাইমের অনুরোধে বদলানো যাবে। বন্ধ রাখলে পাঞ্চ বা ছুটি বদলালে আবার Derive করে হিসাব ঠিক করা যায়। আগে
+                থেকে লক করা দিনগুলো এবার বাদ থাকবে।
               </span>
             </span>
             <Switch checked={values.finalize} onCheckedChange={(finalize) => set({ finalize })} disabled={busy} />

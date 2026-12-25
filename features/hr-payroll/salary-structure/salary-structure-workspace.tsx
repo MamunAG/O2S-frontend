@@ -61,7 +61,7 @@ export function SalaryStructureWorkspace({ apiUrl }: { apiUrl: string }) {
   }, [search, structures])
   const activeCount = useMemo(() => structures.filter((item) => item.isActive).length, [structures])
 
-  // --- structure dialog: create (or a new version) or edit, then (R32) the saved one as the edit form; View is read only ---
+  // --- structure dialog: create (or a new version) or edit, then the saved one read only (View, with Add New and Edit) ---
   const [structureOpen, setStructureOpen] = useState(false)
   const [structureValues, setStructureValues] = useState<StructureFormValues>(emptyStructureValues)
   const [viewed, setViewed] = useState<StructureRow | null>(null)
@@ -137,8 +137,13 @@ export function SalaryStructureWorkspace({ apiUrl }: { apiUrl: string }) {
       })
       toast.success(`Salary structure ${saved.code} v${saved.version} saved.${saved.isActive ? "" : " Activate it to use it in payroll."}`)
       triggerRefresh()
-      setStructureValues(structureValuesOf(saved))
-      setEditing(saved)
+      // The dialog stays open on the saved structure, read only (the user's choice, 2026-12-25), read back from the API
+      // so it shows what was stored; its footer offers Add New and Edit.
+      setEditing(null)
+      setViewed(saved)
+      setStructureSubmitting(false)
+      const full = await loadStructure(saved.id)
+      if (full) setViewed(full)
     } catch (caught) {
       setStructureError(handleError(caught, "Unable to save the salary structure.", false))
     } finally {
@@ -278,6 +283,8 @@ export function SalaryStructureWorkspace({ apiUrl }: { apiUrl: string }) {
         onOpenChange={setStructureOpen}
         onValuesChange={setStructureValues}
         onSubmit={submitStructure}
+        onAddNew={openNewStructure}
+        onEdit={(row) => void openEdit(row)}
         loadComponents={loadComponents}
       />
       <HrConfirmDialog

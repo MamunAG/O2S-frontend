@@ -8,6 +8,7 @@ import { APP_FORM_SECTION_BUTTON_CLASS } from "@/components/app-form-section"
 import { AppGridTable, AppGridTh, type AppGridColumn } from "@/components/app-grid-column-resize"
 import { appGridCell } from "@/components/app-grid-keyboard"
 import { AppListPageLink } from "@/components/app-list-page-link"
+import { APP_RECORD_VIEW_DESCRIPTION } from "@/components/app-record-view-actions"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { HR_FIELD_LABEL_CLASS, HrFormDialog } from "../../shared/hr-form-dialog"
@@ -53,7 +54,7 @@ const TITLES: Record<AssignmentMode, { form: string; submit: string; description
   },
 }
 
-/** Assign, revise or edit a salary; after Save it stays open as the saved assignment's edit form (R32). */
+/** Assign, revise or edit a salary; after Save it stays open on the saved assignment, read only (R32's view). */
 export function SalaryAssignmentDialog({
   open,
   mode,
@@ -66,6 +67,7 @@ export function SalaryAssignmentDialog({
   onOpenChange,
   onValuesChange,
   onSubmit,
+  view,
 }: {
   open: boolean
   mode: AssignmentMode
@@ -79,6 +81,8 @@ export function SalaryAssignmentDialog({
   onOpenChange: (open: boolean) => void
   onValuesChange: (values: AssignmentFormValues) => void
   onSubmit: () => void
+  /** R32: the saved assignment, read only, with Add New and Edit beside Close. */
+  view?: { onAddNew?: () => void; onEdit: () => void }
 }) {
   const set = <K extends keyof AssignmentFormValues>(name: K, value: AssignmentFormValues[K]) => onValuesChange({ ...values, [name]: value })
   const setRow = (key: string, patch: Partial<OverrideFormRow>) =>
@@ -90,8 +94,9 @@ export function SalaryAssignmentDialog({
   return (
     <HrFormDialog
       open={open}
-      title={TITLES[mode].form}
-      description={TITLES[mode].description}
+      title={view ? "Salary assignment" : TITLES[mode].form}
+      description={view ? APP_RECORD_VIEW_DESCRIPTION : TITLES[mode].description}
+      view={view}
       values={{}}
       submitting={submitting}
       error={error}

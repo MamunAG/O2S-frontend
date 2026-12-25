@@ -12,6 +12,7 @@ import {
 } from "@/components/app-form-section"
 import { AppCombobox, type AppComboboxLoadParams, type AppComboboxLoadResult, type AppComboboxOption } from "@/components/app-combobox"
 import { AppDatePicker } from "@/components/app-date-picker"
+import { APP_RECORD_VIEW_DESCRIPTION, AppRecordViewActions } from "@/components/app-record-view-actions"
 import { appGridCell, handleAppGridKeyDown } from "@/components/app-grid-keyboard"
 import { AppListPageLink } from "@/components/app-list-page-link"
 import { Badge } from "@/components/ui/badge"
@@ -51,7 +52,10 @@ type CompanyEditableField = "companyCmPerDzn" | "companyFob" | "companyShipmentD
 
 type OrderPlacementFormDialogProps = {
   open: boolean
-  mode: "create" | "edit"
+  /** "view": the saved placement read only, with Add New and Edit beside Close (R32). */
+  mode: "create" | "edit" | "view"
+  onAddNew?: () => void
+  onEdit?: () => void
   loading: boolean
   submitting: boolean
   loadingJobDetails: boolean
@@ -193,6 +197,8 @@ function isFillDownShortcut(event: KeyboardEvent<HTMLElement>) {
 export function OrderPlacementFormDialog({
   open,
   mode,
+  onAddNew,
+  onEdit,
   loading,
   submitting,
   loadingJobDetails,
@@ -222,7 +228,9 @@ export function OrderPlacementFormDialog({
   const [activeFillDownField, setActiveFillDownField] = useState<CompanyEditableField | null>(null)
   const [jobDetailsError, setJobDetailsError] = useState("")
   const sectionRefs = useRef<Record<OrderPlacementDialogSectionId, HTMLDivElement | null>>({ "basic-info": null, details: null, status: null })
-  const isEditMode = mode === "edit"
+  const isEditMode = mode !== "create"
+  // R32: view mode is read only.
+  const viewing = mode === "view"
   // The linked quotation as the combobox shows it; only its id and label are kept in the form.
   const selectedQuotation: PlacementQuotationOption | null = values.companyQuotationId
     ? { value: values.companyQuotationId, label: values.companyQuotationLabel || values.companyQuotationId, styleId: "", styleNo: "", supplierId: "", supplierName: "", fobPrice: null, cmPerDzn: null }
@@ -409,14 +417,14 @@ export function OrderPlacementFormDialog({
           className="grid h-full max-h-[95dvh] min-h-0 w-full max-w-full min-w-0 grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden sm:max-h-[calc(100vh-2rem)]"
           onSubmit={(event) => {
             event.preventDefault()
-            onSubmit()
+            if (!viewing) onSubmit()
           }}
         >
           {/* Header bar: stays put while the body scrolls (R16). */}
           <div className="border-b border-slate-200/70 bg-white/80 py-1 pr-10 pl-6 dark:border-white/10 dark:bg-[#0a0d19]/95">
             <DialogHeader className="gap-0.5">
-              <DialogTitle>{mode === "create" ? "New order placement" : "Edit order placement"}</DialogTitle>
-              <DialogDescription>জবের PO লাইনে সাপ্লায়ার কোম্পানির দাম ও শিপমেন্টের তারিখ দিন।</DialogDescription>
+              <DialogTitle>{mode === "create" ? "New order placement" : mode === "edit" ? "Edit order placement" : "Order placement"}</DialogTitle>
+              <DialogDescription>{viewing ? APP_RECORD_VIEW_DESCRIPTION : "জবের PO লাইনে সাপ্লায়ার কোম্পানির দাম ও শিপমেন্টের তারিখ দিন।"}</DialogDescription>
             </DialogHeader>
             {errors.length > 0 ? (
               <div className="mt-2 mb-1 max-h-28 overflow-y-auto rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs leading-5 text-red-800 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-200">
@@ -439,6 +447,8 @@ export function OrderPlacementFormDialog({
               </div>
             </aside>
 
+            {/* R32: view mode disables every control in the body (the section list beside it still scrolls). */}
+            <fieldset disabled={viewing} className="contents">
             <div className="min-h-0 min-w-0 overflow-hidden">
               <ScrollArea
                 className="h-full min-h-0 min-w-0 max-w-full overflow-hidden"
@@ -635,6 +645,7 @@ export function OrderPlacementFormDialog({
                 </div>
               </ScrollArea>
             </div>
+            </fieldset>
           </div>
 
           <div className="border-t border-slate-200/70 bg-white/80 px-6 py-2 dark:border-white/10 dark:bg-[#0a0d19]/95">
@@ -645,16 +656,20 @@ export function OrderPlacementFormDialog({
                 onClick={() => onOpenChange(false)}
                 className="h-9 min-w-24 rounded-xl px-4 text-sm sm:h-7 sm:w-32 sm:min-w-0 sm:px-2 sm:text-xs/relaxed"
               >
-                Cancel
+                {viewing ? "Close" : "Cancel"}
               </Button>
-              <Button
-                type="submit"
-                disabled={loading || submitting || loadingJobDetails}
-                className="h-9 min-w-28 rounded-xl px-4 text-sm sm:h-7 sm:w-32 sm:min-w-0 sm:px-2 sm:text-xs/relaxed"
-              >
-                {submitting ? <Loader2 className="size-4 animate-spin sm:size-3.5" /> : <FileText className="size-4 sm:size-3.5" />}
-                {mode === "create" ? "Save placement" : "Save changes"}
-              </Button>
+              {viewing && onEdit ? (
+                <AppRecordViewActions onAddNew={onAddNew} onEdit={onEdit} disabled={loading} addNewClassName="h-9 min-w-24 rounded-xl px-4 text-sm sm:h-7 sm:w-32 sm:min-w-0 sm:px-2 sm:text-xs/relaxed" editClassName="h-9 min-w-28 rounded-xl px-4 text-sm sm:h-7 sm:w-32 sm:min-w-0 sm:px-2 sm:text-xs/relaxed" />
+              ) : (
+                <Button
+                  type="submit"
+                  disabled={loading || submitting || loadingJobDetails}
+                  className="h-9 min-w-28 rounded-xl px-4 text-sm sm:h-7 sm:w-32 sm:min-w-0 sm:px-2 sm:text-xs/relaxed"
+                >
+                  {submitting ? <Loader2 className="size-4 animate-spin sm:size-3.5" /> : <FileText className="size-4 sm:size-3.5" />}
+                  {mode === "create" ? "Save placement" : "Save changes"}
+                </Button>
+              )}
             </DialogFooter>
           </div>
         </form>

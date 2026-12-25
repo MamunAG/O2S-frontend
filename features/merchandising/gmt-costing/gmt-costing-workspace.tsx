@@ -322,10 +322,12 @@ export function GmtCostingWorkspace({ apiUrl }: { apiUrl: string }) {
           access={access ?? NO_ACCESS}
           onAuthFailure={handleAuthFailure}
           onOpenChange={setEditorOpen}
-          onSaved={() => {
+          onSaved={(id) => {
             triggerRefresh()
-            setEditor(CLOSED_EDITOR)
+            // R32: the saved costing, read only (a new key: the dialog reads it back from the API)
+            setEditor(id ? { open: true, mode: "view", id } : CLOSED_EDITOR)
           }}
+          onAddNew={access?.canCreate ? () => openEditor("create", null) : undefined}
           onApprovalChanged={triggerRefresh}
         />
       ) : null}

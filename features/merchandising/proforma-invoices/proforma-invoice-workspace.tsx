@@ -65,7 +65,8 @@ import {
   type ProformaInvoiceWoLine,
 } from "./proforma-invoice.types"
 
-type EditorMode = "create" | "edit"
+// "view": where a save lands (R32): the stored record read only, with Add New and Edit beside Close.
+type EditorMode = "create" | "edit" | "view"
 
 type Target = Pick<ProformaInvoiceRecord, "id" | "supplierPiNo" | "piNo">
 
@@ -410,8 +411,8 @@ export function ProformaInvoiceWorkspace({ apiUrl }: { apiUrl: string }) {
       }
       triggerRefresh()
       if (editorSessionRef.current !== session || !id) return
-      // R32: the dialog stays open on the stored record.
-      setEditorMode("edit")
+      // R32: the dialog stays open on the stored record, read only (Close | Add New | Edit).
+      setEditorMode("view")
       setEditingId(id)
       setEditorSubmitting(false)
       await loadEditor(id)
@@ -494,8 +495,8 @@ export function ProformaInvoiceWorkspace({ apiUrl }: { apiUrl: string }) {
 
   const activeTotal = meta?.total ?? records.length
   const deletedTotal = deletedMeta?.total ?? deletedRecords.length
-  const editorLocked = editorMode === "edit" && Boolean(editorInfo && isLocked(editorInfo))
-  const editorReadOnly = editorMode === "edit" && (!access?.canUpdate || editorLocked)
+  const editorLocked = editorMode !== "create" && Boolean(editorInfo && isLocked(editorInfo))
+  const editorReadOnly = editorMode !== "create" && (!access?.canUpdate || editorLocked)
   const editorTarget: Target | null = editingId && editorInfo ? { id: editingId, supplierPiNo: editorValues.supplierPiNo, piNo: editorInfo.piNo } : null
   const editorDelete =
     editorTarget && access?.canDelete && !editorLocked && !editorLoading ? () => setDeleteTarget(editorTarget) : undefined
@@ -623,6 +624,17 @@ export function ProformaInvoiceWorkspace({ apiUrl }: { apiUrl: string }) {
         open={editorOpen}
         mode={editorMode}
         readOnly={editorReadOnly}
+        view={
+          editorMode === "view"
+            ? {
+                onAddNew: access?.canCreate ? openCreateDialog : undefined,
+                onEdit: () => {
+                  setEditorErrors([])
+                  setEditorMode("edit")
+                },
+              }
+            : undefined
+        }
         loading={editorLoading}
         submitting={editorSubmitting}
         values={editorValues}

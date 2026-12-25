@@ -3,6 +3,7 @@
 import { AppCombobox, type AppComboboxLoadParams, type AppComboboxLoadResult, type AppComboboxOption } from "@/components/app-combobox"
 import { AppDatePicker } from "@/components/app-date-picker"
 import { AppListPageLink } from "@/components/app-list-page-link"
+import { APP_RECORD_VIEW_DESCRIPTION } from "@/components/app-record-view-actions"
 import { Textarea } from "@/components/ui/textarea"
 import { HR_FIELD_LABEL_CLASS, HrFormDialog } from "../../shared/hr-form-dialog"
 import { EMPLOYEE_LIST_PAGE, PAY_GROUP_LIST_PAGE } from "../../shared/hr-options"
@@ -23,7 +24,7 @@ const TITLES: Record<PayGroupAssignmentMode, { title: string; submit: string; de
   },
 }
 
-/** A first pay group, a change from a day, or a correction; after Save it stays open as the saved row's edit form (R32). */
+/** A first pay group, a change from a day, or a correction; after Save it stays open on the saved row, read only (R32's view). */
 export function PayGroupAssignmentDialog({
   open,
   mode,
@@ -36,6 +37,7 @@ export function PayGroupAssignmentDialog({
   onOpenChange,
   onValuesChange,
   onSubmit,
+  view,
 }: {
   open: boolean
   mode: PayGroupAssignmentMode
@@ -49,6 +51,8 @@ export function PayGroupAssignmentDialog({
   onOpenChange: (open: boolean) => void
   onValuesChange: (values: PayGroupAssignmentValues) => void
   onSubmit: () => void
+  /** R32: the saved row, read only, with Add New and Edit beside Close. */
+  view?: { onAddNew?: () => void; onEdit: () => void }
 }) {
   const set = <K extends keyof PayGroupAssignmentValues>(name: K, value: PayGroupAssignmentValues[K]) => onValuesChange({ ...values, [name]: value })
   const paidUntil = mode === "edit" ? (current?.paidUntil ?? "").slice(0, 10) : ""
@@ -57,8 +61,9 @@ export function PayGroupAssignmentDialog({
   return (
     <HrFormDialog
       open={open}
-      title={TITLES[mode].title}
-      description={TITLES[mode].description}
+      title={view ? "Pay group assignment" : TITLES[mode].title}
+      description={view ? APP_RECORD_VIEW_DESCRIPTION : TITLES[mode].description}
+      view={view}
       values={{}}
       submitting={submitting}
       error={error}

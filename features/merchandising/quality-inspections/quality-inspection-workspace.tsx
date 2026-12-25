@@ -207,9 +207,9 @@ export function QualityInspectionWorkspace({ apiUrl }: { apiUrl: string }) {
 
   const info = editor.info
   const steps = inspectionSteps(info?.status, access ?? NO_ACCESS)
-  const readOnly = editor.mode === "edit" && (!access?.canUpdate || info?.status === "COMPLETED")
+  const readOnly = editor.mode !== "create" && (!access?.canUpdate || info?.status === "COMPLETED")
   const editorTarget: StepTarget | null =
-    editor.mode === "edit" && editor.id && info
+    editor.mode !== "create" && editor.id && info
       ? {
           id: editor.id,
           inspectionNo: info.inspectionNo,
@@ -335,6 +335,8 @@ export function QualityInspectionWorkspace({ apiUrl }: { apiUrl: string }) {
       <QualityInspectionFormDialog
         open={editor.open}
         mode={editor.mode}
+        onAddNew={access?.canCreate ? editor.openCreate : undefined}
+        onEdit={editor.startEdit}
         readOnly={readOnly}
         loading={editor.loading}
         submitting={editor.submitting}

@@ -9,6 +9,7 @@ import {
   type AppComboboxLoadResult,
   type AppComboboxOption,
 } from "@/components/app-combobox"
+import { APP_RECORD_VIEW_DESCRIPTION, AppRecordViewActions } from "@/components/app-record-view-actions"
 import { AppListPageLink } from "@/components/app-list-page-link"
 import { Button } from "@/components/ui/button"
 import {
@@ -37,7 +38,12 @@ type BuyerFormProps = {
   loading: boolean
   submitting: boolean
   error: string
-  mode: "create" | "edit"
+  /** "view": the saved record read only, with Add New and Edit beside Close (R32). */
+  mode: "create" | "edit" | "view"
+  onAddNew?: () => void
+  onEdit?: () => void
+  /** Why Edit is off in view mode (no Update); empty = on. */
+  editBlockedReason?: string
   values: BuyerFormValues
   onValuesChange: (values: BuyerFormValues) => void
   country: AppComboboxOption | null
@@ -121,6 +127,9 @@ function BuyerForm({
   submitting,
   error,
   mode,
+  onAddNew,
+  onEdit,
+  editBlockedReason,
   values: draft,
   onValuesChange,
   country,
@@ -134,8 +143,10 @@ function BuyerForm({
   // Problems show once a save was tried, and then follow what is typed.
   const [saveTried, setSaveTried] = useState(false)
 
-  const disabled = loading || submitting
-  const title = mode === "create" ? "Create buyer" : "Edit buyer"
+  // R32: view mode is read only.
+  const viewing = mode === "view"
+  const disabled = loading || submitting || viewing
+  const title = mode === "create" ? "Create buyer" : mode === "edit" ? "Edit buyer" : "Buyer details"
   const description = mode === "create" ? "Add a buyer master record." : "Update the selected buyer master record."
 
   const errors = saveTried && !loading ? validateBuyer(draft) : []
@@ -168,7 +179,7 @@ function BuyerForm({
       <div className="border-b border-slate-200/70 py-1 pl-6 pr-10 dark:border-white/10">
         <DialogHeader className="gap-0.5">
           <DialogTitle>{title}</DialogTitle>
-          <DialogDescription>{description}</DialogDescription>
+          <DialogDescription>{viewing ? APP_RECORD_VIEW_DESCRIPTION : description}</DialogDescription>
         </DialogHeader>
 
         {!loading && error ? (
@@ -193,175 +204,178 @@ function BuyerForm({
         ) : null}
       </div>
 
-      <ScrollArea className="min-h-0 flex-1">
-        <div className="space-y-4 px-6 py-5">
-          {loading ? (
-            <div className="space-y-4 py-2">
-              <Skeleton className="h-11 w-full rounded-xl" />
-              <Skeleton className="h-11 w-full rounded-xl" />
-              <Skeleton className="h-11 w-full rounded-xl" />
-              <Skeleton className="h-11 w-full rounded-xl" />
-              <Skeleton className="h-28 w-full rounded-2xl" />
-              <Skeleton className="h-28 w-full rounded-2xl" />
-              <Skeleton className="h-28 w-full rounded-2xl" />
-            </div>
-          ) : (
-            <>
-              <div className="space-y-2">
-                <FieldLabel htmlFor={fieldId("name")} required>Buyer name</FieldLabel>
-                <Input
-                  id={fieldId("name")}
-                  value={draft.name}
-                  onChange={(event) => update("name", event.target.value)}
-                  placeholder="Input buyer name"
-                  disabled={disabled}
-                  aria-invalid={Boolean(errorOf("name"))}
-                />
-                <FieldErrorMessage message={errorOf("name")} />
+      {/* R32: view mode disables every control in the body. */}
+      <fieldset disabled={viewing} className="contents">
+        <ScrollArea className="min-h-0 flex-1">
+          <div className="space-y-4 px-6 py-5">
+            {loading ? (
+              <div className="space-y-4 py-2">
+                <Skeleton className="h-11 w-full rounded-xl" />
+                <Skeleton className="h-11 w-full rounded-xl" />
+                <Skeleton className="h-11 w-full rounded-xl" />
+                <Skeleton className="h-11 w-full rounded-xl" />
+                <Skeleton className="h-28 w-full rounded-2xl" />
+                <Skeleton className="h-28 w-full rounded-2xl" />
+                <Skeleton className="h-28 w-full rounded-2xl" />
               </div>
-
-              <div className="space-y-2">
-                <FieldLabel htmlFor={fieldId("displayName")} required>Buyer display name</FieldLabel>
-                <Input
-                  id={fieldId("displayName")}
-                  value={draft.displayName}
-                  onChange={(event) => update("displayName", event.target.value)}
-                  placeholder="Input buyer display name"
-                  disabled={disabled}
-                  aria-invalid={Boolean(errorOf("displayName"))}
-                />
-                <FieldErrorMessage message={errorOf("displayName")} />
-              </div>
-
-              <div className="grid gap-4 md:grid-cols-2">
+            ) : (
+              <>
                 <div className="space-y-2">
-                  <FieldLabel htmlFor={fieldId("contact")}>Buyer contact</FieldLabel>
+                  <FieldLabel htmlFor={fieldId("name")} required>Buyer name</FieldLabel>
                   <Input
-                    id={fieldId("contact")}
-                    value={draft.contact}
-                    onChange={(event) => update("contact", event.target.value)}
-                    placeholder="Input buyer contact"
+                    id={fieldId("name")}
+                    value={draft.name}
+                    onChange={(event) => update("name", event.target.value)}
+                    placeholder="Input buyer name"
                     disabled={disabled}
-                    aria-invalid={Boolean(errorOf("contact"))}
+                    aria-invalid={Boolean(errorOf("name"))}
                   />
-                  <FieldErrorMessage message={errorOf("contact")} />
+                  <FieldErrorMessage message={errorOf("name")} />
                 </div>
-
+  
                 <div className="space-y-2">
-                  <FieldLabel htmlFor={fieldId("email")}>Buyer email</FieldLabel>
+                  <FieldLabel htmlFor={fieldId("displayName")} required>Buyer display name</FieldLabel>
                   <Input
-                    id={fieldId("email")}
-                    value={draft.email}
-                    onChange={(event) => update("email", event.target.value)}
-                    type="email"
-                    placeholder="buyer@example.com"
+                    id={fieldId("displayName")}
+                    value={draft.displayName}
+                    onChange={(event) => update("displayName", event.target.value)}
+                    placeholder="Input buyer display name"
                     disabled={disabled}
-                    aria-invalid={Boolean(errorOf("email"))}
+                    aria-invalid={Boolean(errorOf("displayName"))}
                   />
-                  <FieldErrorMessage message={errorOf("email")} />
+                  <FieldErrorMessage message={errorOf("displayName")} />
                 </div>
-              </div>
-
-              <div className="space-y-2">
-                <div className="flex items-center gap-1">
-                  <FieldLabel htmlFor={fieldId("countryId")}>Country</FieldLabel>
-                  <AppListPageLink href="/app-config/data/countries" label="country" />
+  
+                <div className="grid gap-4 md:grid-cols-2">
+                  <div className="space-y-2">
+                    <FieldLabel htmlFor={fieldId("contact")}>Buyer contact</FieldLabel>
+                    <Input
+                      id={fieldId("contact")}
+                      value={draft.contact}
+                      onChange={(event) => update("contact", event.target.value)}
+                      placeholder="Input buyer contact"
+                      disabled={disabled}
+                      aria-invalid={Boolean(errorOf("contact"))}
+                    />
+                    <FieldErrorMessage message={errorOf("contact")} />
+                  </div>
+  
+                  <div className="space-y-2">
+                    <FieldLabel htmlFor={fieldId("email")}>Buyer email</FieldLabel>
+                    <Input
+                      id={fieldId("email")}
+                      value={draft.email}
+                      onChange={(event) => update("email", event.target.value)}
+                      type="email"
+                      placeholder="buyer@example.com"
+                      disabled={disabled}
+                      aria-invalid={Boolean(errorOf("email"))}
+                    />
+                    <FieldErrorMessage message={errorOf("email")} />
+                  </div>
                 </div>
-                <AppCombobox
-                  open={countryOpen}
-                  onOpenChange={setCountryOpen}
-                  value={country}
-                  onValueChange={(option) => {
-                    onCountryChange(option)
-                    update("countryId", option?.value ?? "")
-                    setCountryOpen(false)
-                  }}
-                  loadItems={loadCountryOptions}
-                  initialLimit={10}
-                  searchLimit={10}
-                  inputProps={{ id: fieldId("countryId") }}
-                  placeholder="Search country"
-                  loadingMessage="Loading countries..."
-                  emptyMessage="No countries match your search."
-                  showClear={Boolean(draft.countryId)}
-                  disabled={disabled}
-                  inputClassName="w-full min-w-0"
-                  contentClassName="rounded-lg"
-                  header={
-                    <div className="border-b border-slate-200/80 px-3 py-2.5 dark:border-white/10">
-                      <p className="text-[9px] font-semibold uppercase tracking-[0.24em] text-slate-500 dark:text-slate-400">
-                        Country
-                      </p>
-                      <p className="mt-1 text-[11px] text-slate-600 dark:text-slate-300">
-                        Search and select the buyer country.
+  
+                <div className="space-y-2">
+                  <div className="flex items-center gap-1">
+                    <FieldLabel htmlFor={fieldId("countryId")}>Country</FieldLabel>
+                    <AppListPageLink href="/app-config/data/countries" label="country" />
+                  </div>
+                  <AppCombobox
+                    open={countryOpen}
+                    onOpenChange={setCountryOpen}
+                    value={country}
+                    onValueChange={(option) => {
+                      onCountryChange(option)
+                      update("countryId", option?.value ?? "")
+                      setCountryOpen(false)
+                    }}
+                    loadItems={loadCountryOptions}
+                    initialLimit={10}
+                    searchLimit={10}
+                    inputProps={{ id: fieldId("countryId") }}
+                    placeholder="Search country"
+                    loadingMessage="Loading countries..."
+                    emptyMessage="No countries match your search."
+                    showClear={Boolean(draft.countryId)}
+                    disabled={disabled}
+                    inputClassName="w-full min-w-0"
+                    contentClassName="rounded-lg"
+                    header={
+                      <div className="border-b border-slate-200/80 px-3 py-2.5 dark:border-white/10">
+                        <p className="text-[9px] font-semibold uppercase tracking-[0.24em] text-slate-500 dark:text-slate-400">
+                          Country
+                        </p>
+                        <p className="mt-1 text-[11px] text-slate-600 dark:text-slate-300">
+                          Search and select the buyer country.
+                        </p>
+                      </div>
+                    }
+                  />
+                </div>
+  
+                <div className="space-y-2">
+                  <FieldLabel htmlFor={fieldId("address")}>Buyer address</FieldLabel>
+                  <Textarea
+                    id={fieldId("address")}
+                    value={draft.address}
+                    onChange={(event) => update("address", event.target.value)}
+                    placeholder="Input buyer address"
+                    rows={4}
+                    disabled={disabled}
+                    aria-invalid={Boolean(errorOf("address"))}
+                  />
+                  <FieldErrorMessage message={errorOf("address")} />
+                </div>
+  
+                <div className="space-y-2">
+                  <FieldLabel htmlFor={fieldId("remarks")}>Remarks</FieldLabel>
+                  <Textarea
+                    id={fieldId("remarks")}
+                    value={draft.remarks}
+                    onChange={(event) => update("remarks", event.target.value)}
+                    placeholder="Optional remarks"
+                    rows={4}
+                    disabled={disabled}
+                    aria-invalid={Boolean(errorOf("remarks"))}
+                  />
+                  <FieldErrorMessage message={errorOf("remarks")} />
+                </div>
+  
+                <div className="space-y-2">
+                  <CommissionRateFields
+                    idPrefix="buyer-field-"
+                    values={{ commissionType: draft.commissionType, commissionRate: draft.commissionRate, commissionPaidBy: draft.commissionPaidBy }}
+                    onChange={(next) => onValuesChange({ ...draft, ...next })}
+                    disabled={disabled}
+                    labelClassName="text-sm font-medium"
+                  />
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                    বায়ারের কমিশন: ইনভয়েস মূল্যের শতাংশ বা প্রতি পিসে নির্দিষ্ট অঙ্ক; কে দেবে (বায়ার নাকি কোম্পানি)। কোনো জবে আলাদা রেট দেওয়া যায়।
+                  </p>
+                  <FieldErrorMessage message={errorOf("commissionRate")} />
+                </div>
+  
+                <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-4 dark:border-white/10 dark:bg-white/3">
+                  <div className="flex items-center justify-between gap-4">
+                    <div className="space-y-1">
+                      <FieldLabel htmlFor={fieldId("isActive")}>Active</FieldLabel>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                        Active buyers can be used in merchandising records.
                       </p>
                     </div>
-                  }
-                />
-              </div>
-
-              <div className="space-y-2">
-                <FieldLabel htmlFor={fieldId("address")}>Buyer address</FieldLabel>
-                <Textarea
-                  id={fieldId("address")}
-                  value={draft.address}
-                  onChange={(event) => update("address", event.target.value)}
-                  placeholder="Input buyer address"
-                  rows={4}
-                  disabled={disabled}
-                  aria-invalid={Boolean(errorOf("address"))}
-                />
-                <FieldErrorMessage message={errorOf("address")} />
-              </div>
-
-              <div className="space-y-2">
-                <FieldLabel htmlFor={fieldId("remarks")}>Remarks</FieldLabel>
-                <Textarea
-                  id={fieldId("remarks")}
-                  value={draft.remarks}
-                  onChange={(event) => update("remarks", event.target.value)}
-                  placeholder="Optional remarks"
-                  rows={4}
-                  disabled={disabled}
-                  aria-invalid={Boolean(errorOf("remarks"))}
-                />
-                <FieldErrorMessage message={errorOf("remarks")} />
-              </div>
-
-              <div className="space-y-2">
-                <CommissionRateFields
-                  idPrefix="buyer-field-"
-                  values={{ commissionType: draft.commissionType, commissionRate: draft.commissionRate, commissionPaidBy: draft.commissionPaidBy }}
-                  onChange={(next) => onValuesChange({ ...draft, ...next })}
-                  disabled={disabled}
-                  labelClassName="text-sm font-medium"
-                />
-                <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                  বায়ারের কমিশন: ইনভয়েস মূল্যের শতাংশ বা প্রতি পিসে নির্দিষ্ট অঙ্ক; কে দেবে (বায়ার নাকি কোম্পানি)। কোনো জবে আলাদা রেট দেওয়া যায়।
-                </p>
-                <FieldErrorMessage message={errorOf("commissionRate")} />
-              </div>
-
-              <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-4 dark:border-white/10 dark:bg-white/3">
-                <div className="flex items-center justify-between gap-4">
-                  <div className="space-y-1">
-                    <FieldLabel htmlFor={fieldId("isActive")}>Active</FieldLabel>
-                    <p className="text-xs text-slate-500 dark:text-slate-400">
-                      Active buyers can be used in merchandising records.
-                    </p>
+                    <Switch
+                      id={fieldId("isActive")}
+                      checked={draft.isActive}
+                      onCheckedChange={(checked) => update("isActive", checked)}
+                      disabled={disabled}
+                    />
                   </div>
-                  <Switch
-                    id={fieldId("isActive")}
-                    checked={draft.isActive}
-                    onCheckedChange={(checked) => update("isActive", checked)}
-                    disabled={disabled}
-                  />
                 </div>
-              </div>
-            </>
-          )}
-        </div>
-      </ScrollArea>
+              </>
+            )}
+          </div>
+        </ScrollArea>
+      </fieldset>
 
       <div className="border-t border-slate-200/70 px-6 py-2 dark:border-white/10">
         <DialogFooter>
@@ -369,18 +383,29 @@ function BuyerForm({
             type="button"
             variant="outline"
             onClick={() => onOpenChange(false)}
-            className="h-9 min-w-24 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed"
+            className="h-9 min-w-24 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed sm:w-20"
           >
-            Cancel
+            {viewing ? "Close" : "Cancel"}
           </Button>
-          <Button
-            type="submit"
-            disabled={disabled}
-            className="h-9 min-w-28 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed"
-          >
-            {submitting ? <Loader2 className="size-4 animate-spin sm:size-3.5" /> : <FileText className="size-4 sm:size-3.5" />}
-            {mode === "create" ? "Save buyer" : "Save changes"}
-          </Button>
+          {viewing && onEdit ? (
+            <AppRecordViewActions
+              onAddNew={onAddNew}
+              onEdit={onEdit}
+              editBlockedReason={editBlockedReason}
+              disabled={loading}
+              addNewClassName="h-9 min-w-24 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed sm:w-20"
+              editClassName="h-9 min-w-28 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed sm:w-20"
+            />
+          ) : (
+            <Button
+              type="submit"
+              disabled={disabled}
+              className="h-9 min-w-28 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed"
+            >
+              {submitting ? <Loader2 className="size-4 animate-spin sm:size-3.5" /> : <FileText className="size-4 sm:size-3.5" />}
+              {mode === "create" ? "Save buyer" : "Save changes"}
+            </Button>
+          )}
         </DialogFooter>
       </div>
     </form>

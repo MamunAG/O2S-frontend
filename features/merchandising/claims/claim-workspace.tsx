@@ -287,7 +287,7 @@ export function ClaimWorkspace({ apiUrl }: { apiUrl: string }) {
 
   const info = editor.info
   const editorClaim: ClaimSnapshot | null =
-    editor.mode === "edit" && editor.id && info
+    editor.mode !== "create" && editor.id && info
       ? {
           id: editor.id,
           claimNo: info.claimNo,
@@ -306,7 +306,7 @@ export function ClaimWorkspace({ apiUrl }: { apiUrl: string }) {
         }
       : null
   const steps = claimSteps(editorClaim, access ?? NO_ACCESS)
-  const readOnly = editor.mode === "edit" && !steps.edit
+  const readOnly = editor.mode !== "create" && !steps.edit
   const editorActions: ClaimActions =
     editorClaim && !editor.loading
       ? {
@@ -424,6 +424,8 @@ export function ClaimWorkspace({ apiUrl }: { apiUrl: string }) {
       <ClaimFormDialog
         open={editor.open}
         mode={editor.mode}
+        onAddNew={access?.canCreate ? editor.openCreate : undefined}
+        onEdit={editor.startEdit}
         readOnly={readOnly}
         loading={editor.loading}
         submitting={editor.submitting}

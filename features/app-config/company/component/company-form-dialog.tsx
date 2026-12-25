@@ -3,6 +3,7 @@
 import { useRef, type ReactNode } from "react"
 import { Loader2, Upload, FileText } from "lucide-react"
 
+import { APP_RECORD_VIEW_DESCRIPTION, AppRecordViewActions } from "@/components/app-record-view-actions"
 import { Button } from "@/components/ui/button"
 import {
     Dialog,
@@ -24,7 +25,10 @@ type CompanyFormDialogProps = {
     loading: boolean
     submitting: boolean
     error: string
-    mode: "create" | "edit"
+    /** "view": the saved company read only, with Add New and Edit beside Close (R32). */
+    mode: "create" | "edit" | "view"
+    onAddNew?: () => void
+    onEdit?: () => void
     values: CompanyFormValues
     onValuesChange: (values: CompanyFormValues) => void
     imagePreviewUrl: string
@@ -61,6 +65,8 @@ export function CompanyFormDialog({
     submitting,
     error,
     mode,
+    onAddNew,
+    onEdit,
     values: draft,
     onValuesChange,
     imagePreviewUrl,
@@ -74,12 +80,16 @@ export function CompanyFormDialog({
     dismissible = true,
 }: CompanyFormDialogProps) {
     const imageInputRef = useRef<HTMLInputElement | null>(null)
-    const title = titleOverride ?? (mode === "create" ? "Create company" : "Edit company")
+    // R32: view mode is read only.
+    const viewing = mode === "view"
+    const title = titleOverride ?? (mode === "create" ? "Create company" : mode === "edit" ? "Edit company" : draft.name || "Company details")
     const description =
         descriptionOverride ??
         (mode === "create"
             ? "Add a company master record."
-            : "Update the selected company master record.")
+            : mode === "edit"
+              ? "Update the selected company master record."
+              : APP_RECORD_VIEW_DESCRIPTION)
 
     function update<K extends keyof CompanyFormValues>(key: K, value: CompanyFormValues[K]) {
         onValuesChange({ ...draft, [key]: value })
@@ -92,7 +102,7 @@ export function CompanyFormDialog({
                     className="flex max-h-[95dvh] sm:max-h-[calc(100vh-2rem)] flex-col"
                     onSubmit={(event) => {
                         event.preventDefault()
-                        onSubmit(draft)
+                        if (!viewing) onSubmit(draft)
                     }}
                 >
                     <div className="border-b border-slate-200/70 py-1 pl-6 pr-10 dark:border-white/10">
@@ -108,6 +118,8 @@ export function CompanyFormDialog({
                         ) : null}
                     </div>
 
+                    {/* R32: view mode disables every control in the body. */}
+                    <fieldset disabled={viewing} className="contents">
                     <ScrollArea className="min-h-0 flex-1">
                         <div className="space-y-4 px-6 py-5">
                             <div className="space-y-2">
@@ -257,6 +269,7 @@ export function CompanyFormDialog({
                             </div>
                         </div>
                     </ScrollArea>
+                    </fieldset>
 
                     <div className="border-t border-slate-200/70 px-6 py-2 dark:border-white/10">
                         <DialogFooter>
@@ -265,15 +278,25 @@ export function CompanyFormDialog({
                                     type="button"
                                     variant="outline"
                                     onClick={() => onOpenChange(false)}
-                                    className="h-9 min-w-24 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed"
+                                    className="h-9 min-w-24 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed sm:w-20"
                                 >
-                                    {cancelLabel ?? "Cancel"}
+                                    {viewing ? "Close" : (cancelLabel ?? "Cancel")}
                                 </Button>
                             ) : null}
-                            <Button type="submit" disabled={loading || submitting} className="h-9 min-w-28 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed">
-                                {submitting ? <Loader2 className="size-4 animate-spin sm:size-3.5" /> : <FileText className="size-4 sm:size-3.5" />}
-                                {mode === "create" ? "Save company" : "Save changes"}
-                            </Button>
+                            {viewing && onEdit ? (
+                                <AppRecordViewActions
+                                    onAddNew={onAddNew}
+                                    onEdit={onEdit}
+                                    disabled={loading}
+                                    addNewClassName="h-9 min-w-24 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed sm:w-20"
+                                    editClassName="h-9 min-w-28 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed sm:w-20"
+                                />
+                            ) : (
+                                <Button type="submit" disabled={loading || submitting} className="h-9 min-w-28 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed sm:w-20">
+                                    {submitting ? <Loader2 className="size-4 animate-spin sm:size-3.5" /> : <FileText className="size-4 sm:size-3.5" />}
+                                    {mode === "create" ? "Save company" : "Save changes"}
+                                </Button>
+                            )}
                         </DialogFooter>
                     </div>
                 </form>

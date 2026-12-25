@@ -4,6 +4,7 @@ import type { ReactNode } from "react"
 import { Loader2, FileText } from "lucide-react"
 
 import { AppDatePicker } from "@/components/app-date-picker"
+import { AppRecordViewActions } from "@/components/app-record-view-actions"
 import { AppSelect } from "@/components/app-select"
 import { Button } from "@/components/ui/button"
 import {
@@ -202,6 +203,8 @@ export function HrFormDialog({
   readOnly,
   contentClassName,
   fillHeight,
+  footerActions,
+  view,
 }: {
   open: boolean
   title: string
@@ -215,7 +218,7 @@ export function HrFormDialog({
   onChange: (name: string, value: HrFormValue) => void
   onSubmit: () => void
   children?: ReactNode
-  /** View only: fields disabled, Close instead of Cancel, no submit button. */
+  /** View only (R32's view mode): every control disabled, Close instead of Cancel, no submit button. */
   readOnly?: boolean
   /** Sizing only, for a dialog that holds a grid (e.g. `sm:max-w-5xl`). */
   contentClassName?: string
@@ -224,7 +227,18 @@ export function HrFormDialog({
    * body is a column: a child with `sm:min-h-* sm:flex-1` takes the rest of it.
    */
   fillHeight?: boolean
+  /**
+   * More footer buttons after Close / Cancel (and the submit button), in the same equal columns: e.g. a view's Add new
+   * and Edit. Give them `HR_CANCEL_BUTTON_CLASS` / `HR_SAVE_BUTTON_CLASS`.
+   */
+  footerActions?: ReactNode
+  /**
+   * R32's view mode in one prop: read only, with Add New and Edit beside Close (`AppRecordViewActions`). Implies
+   * `readOnly`.
+   */
+  view?: { onAddNew?: () => void; onEdit?: () => void; editBlockedReason?: string }
 }) {
+  const viewing = readOnly || Boolean(view)
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className={cn("overflow-hidden p-0 sm:max-w-3xl", contentClassName)}>
@@ -246,15 +260,17 @@ export function HrFormDialog({
             className={HR_SCROLL_AREA_CLASS}
             viewportClassName={cn(HR_SCROLL_VIEWPORT_CLASS, fillHeight && "sm:[&>div]:!h-full")}
           >
-            <div
+            {/* A fieldset, so view mode (R32) disables every control inside it, the page's own ones included. */}
+            <fieldset
+              disabled={viewing}
               className={cn(
-                "grid gap-x-3 gap-y-2 px-6 py-4 sm:grid-cols-2",
-                fillHeight && "sm:flex sm:h-full sm:flex-col sm:[&>*]:shrink-0"
+                "m-0 grid min-w-0 gap-x-3 gap-y-2 border-0 px-6 py-4 sm:grid-cols-2",
+                fillHeight && "sm:flex sm:h-full sm:flex-col sm:*:shrink-0"
               )}
             >
-              <HrFormFields fields={fields ?? []} values={values} disabled={submitting || readOnly} onChange={onChange} />
+              <HrFormFields fields={fields ?? []} values={values} disabled={submitting || viewing} onChange={onChange} />
               {children}
-            </div>
+            </fieldset>
           </ScrollArea>
           <div className={HR_DIALOG_FOOTER_CLASS}>
             <DialogFooter className={HR_DIALOG_BUTTONS_CLASS}>
@@ -265,9 +281,9 @@ export function HrFormDialog({
                 disabled={submitting}
                 onClick={() => onOpenChange(false)}
               >
-                {readOnly ? "Close" : "Cancel"}
+                {viewing ? "Close" : "Cancel"}
               </Button>
-              {readOnly ? null : (
+              {viewing ? null : (
                 <Button type="submit" className={HR_SAVE_BUTTON_CLASS} disabled={submitting}>
                   {submitting ? (
                     <Loader2 className="size-4 animate-spin sm:size-3.5" />
@@ -277,6 +293,17 @@ export function HrFormDialog({
                   {submitLabel}
                 </Button>
               )}
+              {view ? (
+                <AppRecordViewActions
+                  onAddNew={view.onAddNew}
+                  onEdit={view.onEdit}
+                  editBlockedReason={view.editBlockedReason}
+                  disabled={submitting}
+                  addNewClassName={HR_CANCEL_BUTTON_CLASS}
+                  editClassName={HR_SAVE_BUTTON_CLASS}
+                />
+              ) : null}
+              {footerActions}
             </DialogFooter>
           </div>
         </form>

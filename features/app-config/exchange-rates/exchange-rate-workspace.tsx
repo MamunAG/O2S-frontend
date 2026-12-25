@@ -118,6 +118,8 @@ export function ExchangeRateWorkspace({ apiUrl }: { apiUrl: string }) {
   const [filters, setFilters] = useState<ExchangeRateFilterValues>(EMPTY_FILTERS)
 
   const [editorOpen, setEditorOpen] = useState(false)
+  // R32: after a save the dialog shows the stored rate read only
+  const [editorViewing, setEditorViewing] = useState(false)
   const [editorSubmitting, setEditorSubmitting] = useState(false)
   const [editorError, setEditorError] = useState("")
   const [editorValues, setEditorValues] = useState<ExchangeRateFormValues>(emptyFormValues)
@@ -200,6 +202,7 @@ export function ExchangeRateWorkspace({ apiUrl }: { apiUrl: string }) {
   }, [apiUrl, filters, handleAuthFailure, limit, organizationId, page, readToken, requestKey])
 
   function openCreateDialog() {
+    setEditorViewing(false)
     setEditorValues(emptyFormValues())
     setEditorError("")
     setEditorOpen(true)
@@ -235,7 +238,14 @@ export function ExchangeRateWorkspace({ apiUrl }: { apiUrl: string }) {
             ? `The ${saved.fromCurrencyCode} → ${saved.toCurrencyCode} rate of that day was updated to ${saved.rate}, with its reverse.`
             : `${saved.fromCurrencyCode} → ${saved.toCurrencyCode} rate added, with its reverse.`,
         )
-        setEditorOpen(false)
+        // R32: the dialog stays open on the stored rate, read only (Close | Add New)
+        setEditorValues({
+          fromCurrencyCode: saved.fromCurrencyCode,
+          toCurrencyCode: saved.toCurrencyCode,
+          currencyDate: String(saved.currencyDate ?? "").slice(0, 10),
+          rate: String(saved.rate),
+        })
+        setEditorViewing(true)
         triggerRefresh()
       } catch (caught) {
         const message = errorMessage(caught, "Unable to save the exchange rate right now.")
@@ -423,6 +433,8 @@ export function ExchangeRateWorkspace({ apiUrl }: { apiUrl: string }) {
 
       <ExchangeRateFormDialog
         open={editorOpen}
+        viewing={editorViewing}
+        onAddNew={openCreateDialog}
         submitting={editorSubmitting}
         error={editorError}
         values={editorValues}

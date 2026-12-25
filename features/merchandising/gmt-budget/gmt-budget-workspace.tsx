@@ -593,6 +593,7 @@ export function GmtBudgetWorkspace({ apiUrl }: { apiUrl: string }) {
             if (!isOpen) setEditor(null)
           }}
           onSaved={() => refresh()}
+          onAddNew={canCreate ? () => open("create", null) : undefined}
           onOpenBudget={(id) => open(canUpdate ? "edit" : "view", id)}
           onApprovalChanged={refresh}
         />

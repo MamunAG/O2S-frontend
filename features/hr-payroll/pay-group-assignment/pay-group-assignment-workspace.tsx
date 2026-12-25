@@ -59,8 +59,9 @@ export function PayGroupAssignmentWorkspace({ apiUrl }: { apiUrl: string }) {
   const loadPayGroups = useCallback((params: AppComboboxLoadParams) => loadPayGroupOptions({ apiUrl, organizationId }, params), [apiUrl, organizationId])
   const loadDepartments = useCallback((params: AppComboboxLoadParams) => loadDepartmentOptions({ apiUrl, organizationId }, params), [apiUrl, organizationId])
 
-  // --- dialog: assign (a first pay group or a change) or edit; after Save it is the edit form of the saved row (R32) ---
+  // --- dialog: assign (a first pay group or a change) or edit; after Save the saved row, read only, with Add New | Edit (R32) ---
   const [open, setOpen] = useState(false)
+  const [viewing, setViewing] = useState(false)
   const [mode, setMode] = useState<PayGroupAssignmentMode>("assign")
   const [current, setCurrent] = useState<PayGroupAssignmentRow | null>(null)
   const [values, setValues] = useState<PayGroupAssignmentValues>(emptyPayGroupValues)
@@ -68,6 +69,7 @@ export function PayGroupAssignmentWorkspace({ apiUrl }: { apiUrl: string }) {
   const [error, setError] = useState("")
 
   function openAssign(row: PayGroupAssignmentRow | null) {
+    setViewing(false)
     setMode("assign")
     setCurrent(row)
     setValues(emptyPayGroupValues(row ?? undefined))
@@ -79,6 +81,7 @@ export function PayGroupAssignmentWorkspace({ apiUrl }: { apiUrl: string }) {
   async function openEdit(row: PayGroupAssignmentRow) {
     try {
       const fresh = await hrRequest<PayGroupAssignmentRow>(context(), `${BASE}/${row.id}`)
+      setViewing(false)
       setMode("edit")
       setCurrent(fresh)
       setValues(payGroupValuesOf(fresh))
@@ -105,9 +108,12 @@ export function PayGroupAssignmentWorkspace({ apiUrl }: { apiUrl: string }) {
       })
       toast.success(editing ? "Pay group assignment updated." : "Pay group assigned successfully.")
       triggerRefresh()
+      // read back by id: it says until when payroll was made, which decides what Edit may change
+      const fresh = await hrRequest<PayGroupAssignmentRow>(context(), `${BASE}/${row.id}`).catch(() => row)
+      setViewing(true)
       setMode("edit")
-      setCurrent(row)
-      setValues(payGroupValuesOf(row))
+      setCurrent(fresh)
+      setValues(payGroupValuesOf(fresh))
     } catch (caught) {
       setError(handleError(caught, "Unable to save the pay group.", false))
     } finally {
@@ -185,6 +191,17 @@ export function PayGroupAssignmentWorkspace({ apiUrl }: { apiUrl: string }) {
         onOpenChange={setOpen}
         onValuesChange={setValues}
         onSubmit={() => void submit()}
+        view={
+          viewing
+            ? {
+                onAddNew: () => openAssign(null),
+                onEdit: () => {
+                  setError("")
+                  setViewing(false)
+                },
+              }
+            : undefined
+        }
       />
       {bulkOpen ? (
         <PayGroupBulkDialog

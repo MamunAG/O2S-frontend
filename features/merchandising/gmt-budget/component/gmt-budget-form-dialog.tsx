@@ -12,6 +12,7 @@ import { toast } from "sonner"
 import { APP_FORM_SECTION_BODY_CLASS, APP_FORM_SECTION_HEADER_CLASS } from "@/components/app-form-section"
 import type { AppComboboxLoadParams, AppComboboxOption } from "@/components/app-combobox"
 import { AppListPageLink } from "@/components/app-list-page-link"
+import { AppRecordViewActions } from "@/components/app-record-view-actions"
 import { AppConfirmDialog } from "@/components/app-confirm-dialog"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -112,6 +113,7 @@ export function GmtBudgetFormDialog({
   onAuthFailure,
   onOpenChange,
   onSaved,
+  onAddNew,
   onOpenBudget,
   onApprovalChanged,
 }: {
@@ -123,6 +125,8 @@ export function GmtBudgetFormDialog({
   onAuthFailure: (message: string) => boolean
   onOpenChange: (open: boolean) => void
   onSaved: (id: string) => void
+  /** R32: Add New beside Close in view mode; left out without Create. */
+  onAddNew?: () => void
   /** The PO + style already has a budget: open that one instead. */
   onOpenBudget: (id: string) => void
   /** Submitted / withdrawn from the editor's Approval dialog: the list reloads its rows. */
@@ -339,11 +343,13 @@ export function GmtBudgetFormDialog({
         const reloaded = budgetFromDto(await fetchGmtBudget(ctx, budget.id))
         setBudget({ ...reloaded, details: reloaded.details.map((r) => recalcBudgetRow(r, po, false)) })
         toast.success("GMT budget updated.")
+        // R32: the dialog stays open on the saved budget, read only (Close | Add New | Edit)
+        setMode("view")
         onSaved(reloaded.id)
       } else {
         const saved = budgetFromDto(await createGmtBudget(ctx, body))
         setBudget(saved)
-        setMode("edit")
+        setMode("view")
         toast.success("GMT budget saved.")
         onSaved(saved.id)
       }
@@ -453,11 +459,6 @@ export function GmtBudgetFormDialog({
                           <span className={cn("rounded-full border px-1.5 text-[11px]", documentStatusClassName(budget.approvalStatus))}>
                             {documentStatusLabel(budget.approvalStatus)}
                           </span>
-                        </Button>
-                      ) : null}
-                      {readOnly && !locked && access.canUpdate ? (
-                        <Button type="button" size="sm" variant="outline" className="rounded-lg" onClick={() => setMode("edit")}>
-                          Edit
                         </Button>
                       ) : null}
                     </div>
@@ -684,7 +685,23 @@ export function GmtBudgetFormDialog({
               <Button type="button" variant="outline" className="h-9 min-w-24 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed" onClick={requestClose}>
                 {readOnly ? "Close" : "Cancel"}
               </Button>
-              {!readOnly ? (
+              {mode === "view" ? (
+                // R32: the budget read only, with Add New and Edit beside Close
+                <AppRecordViewActions
+                  onAddNew={onAddNew}
+                  onEdit={() => setMode("edit")}
+                  editBlockedReason={
+                    locked
+                      ? "এই বাজেট অনুমোদনের জন্য লক করা; বদলাতে Approval থেকে জমা ফিরিয়ে নিন।"
+                      : access.canUpdate
+                        ? ""
+                        : "You do not have permission to update GMT budgets."
+                  }
+                  disabled={loading}
+                  addNewClassName="h-9 min-w-24 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed"
+                  editClassName="h-9 min-w-28 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed"
+                />
+              ) : !readOnly ? (
                 <Button type="submit" disabled={loading || saving} className="h-9 min-w-28 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed">
                   {saving ? <Loader2 className="size-4 animate-spin sm:size-3.5" /> : <FileText className="size-4 sm:size-3.5" />}
                   {budget.id ? "Save changes" : "Save GMT budget"}

@@ -64,7 +64,9 @@ export function CommissionReceiptFormDialog({
   open,
   mode,
   bankLoader,
-  readOnly,
+  readOnly: lockedByRecord,
+  onAddNew,
+  onEdit,
   loading,
   submitting,
   values,
@@ -79,7 +81,10 @@ export function CommissionReceiptFormDialog({
   onSubmit,
 }: {
   open: boolean
-  mode: "create" | "edit"
+  /** "view": the stored record read only, with Add New and Edit beside Close (R32). */
+  mode: "create" | "edit" | "view"
+  onAddNew?: () => void
+  onEdit?: () => void
   /** The bank pickers: the organization's active banks. */
   bankLoader: (params: AppComboboxLoadParams) => Promise<AppComboboxLoadResult<AppComboboxOption>>
   readOnly: boolean
@@ -96,7 +101,10 @@ export function CommissionReceiptFormDialog({
   onOpenChange: (open: boolean) => void
   onSubmit: () => void
 }) {
-  const isEdit = mode === "edit"
+  const isEdit = mode !== "create"
+  // R32: view mode shows the record as when it is locked; Edit opens it, unless it is locked (then its reason shows).
+  const viewing = mode === "view"
+  const readOnly = lockedByRecord || viewing
   const byBuyer = values.payerType === "BUYER"
   const total = receiptTotal(values)
   const code = values.currency?.label ?? info?.currencyCode ?? ""
@@ -189,6 +197,7 @@ export function CommissionReceiptFormDialog({
       configuration={configurationCtx ? { ctx: configurationCtx, pageName: "Commission", title: "Commission", defaultFormat: "CMR-{{GrossSerial}}" } : undefined}
       onOpenChange={onOpenChange}
       onSubmit={onSubmit}
+      view={viewing && onEdit ? { onAddNew, onEdit, editBlockedReason: lockedByRecord ? description : "" } : undefined}
     >
       <Card className={APP_FORM_SECTION_CARD_CLASS}>
         <CardHeader className={APP_FORM_SECTION_HEADER_CLASS}>

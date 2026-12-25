@@ -267,7 +267,7 @@ export function CompanyQuotationWorkspace({ apiUrl }: { apiUrl: string }) {
 
   const info = editor.info
   const editorQuotation: QuotationSnapshot | null =
-    editor.mode === "edit" && editor.id && info
+    editor.mode !== "create" && editor.id && info
       ? {
           id: editor.id,
           quotationNo: info.quotationNo,
@@ -285,7 +285,7 @@ export function CompanyQuotationWorkspace({ apiUrl }: { apiUrl: string }) {
         }
       : null
   const steps = quotationSteps(editorQuotation, access ?? NO_ACCESS)
-  const readOnly = editor.mode === "edit" && !steps.edit
+  const readOnly = editor.mode !== "create" && !steps.edit
   const editorActions: CompanyQuotationActions =
     editorQuotation && !editor.loading
       ? {
@@ -396,6 +396,8 @@ export function CompanyQuotationWorkspace({ apiUrl }: { apiUrl: string }) {
       <CompanyQuotationFormDialog
         open={editor.open}
         mode={editor.mode}
+        onAddNew={access?.canCreate ? editor.openCreate : undefined}
+        onEdit={editor.startEdit}
         readOnly={readOnly}
         loading={editor.loading}
         submitting={editor.submitting}

@@ -52,6 +52,73 @@ export const FORMULA_VARIABLE_GROUPS: Array<{ title: string; variables: FormulaV
   },
 ]
 
+/**
+ * Worked formulas the dialog shows to explain the language, from simple to involved: payroll values only (a structure's
+ * own codes differ), each with the values its example is worked out with (the rest take their sample) and a Bangla note.
+ */
+export const FORMULA_EXAMPLES: Array<{ title: string; formula: string; note: string; values: Record<string, number> }> = [
+  {
+    title: "Basic from gross",
+    formula: "ROUND((BASE - 2450) / 1.5, 0)",
+    note: "BASE যখন গ্রস বেতন: চিকিৎসা 750 + যাতায়াত 450 + খাদ্য 1250 = 2450 বাদ দিয়ে 1.5 দিয়ে ভাগ (কারণ বাড়ি ভাড়া বেসিকের 50%)। ROUND(…, 0) পূর্ণ টাকায় আনে।",
+    values: {},
+  },
+  {
+    title: "House rent, 50% of basic",
+    formula: "ROUND((BASE - 2450) / 1.5 * 0.5, 0)",
+    note: "উপরের বেসিকের অর্ধেক। বেসিক আলাদা উপাদান হলে (যেমন কোড BASIC) শুধু BASIC * 0.5 লিখুন।",
+    values: {},
+  },
+  {
+    title: "Pay for payable days",
+    formula: "ROUND(BASE / CALENDAR_DAYS * PAYABLE_DAYS, 2)",
+    note: "এক দিনের বেতন (BASE / CALENDAR_DAYS) × যত দিনের বেতন পাওনা। বন্ধনী আগে হিসাব হয়, তারপর গুণ-ভাগ, শেষে যোগ-বিয়োগ।",
+    values: { PAYABLE_DAYS: 27 },
+  },
+  {
+    title: "Joined or left mid-month",
+    formula: "IF(EMPLOYED_DAYS < CALENDAR_DAYS, ROUND(BASE / CALENDAR_DAYS * EMPLOYED_DAYS, 2), BASE)",
+    note: "মাসের মাঝে যোগ দিলে বা চলে গেলে যত দিন চাকরিতে ছিলেন তত দিনের বেতন; পুরো মাস থাকলে পুরো BASE।",
+    values: { EMPLOYED_DAYS: 18 },
+  },
+  {
+    title: "Absence deduction",
+    formula: "ROUND(BASE / CALENDAR_DAYS * (ABSENT_DAYS + UNPAID_LEAVE_DAYS), 2)",
+    note: "অনুপস্থিত ও বিনা বেতনের ছুটির দিনের বেতন কাটা। Deduction ধরনের উপাদানে ব্যবহার করুন, তাহলে ফলটা বেতন থেকে বাদ যায়।",
+    values: { ABSENT_DAYS: 2, UNPAID_LEAVE_DAYS: 1 },
+  },
+  {
+    title: "Attendance bonus",
+    formula: "IF(ABSENT_DAYS + UNPAID_LEAVE_DAYS == 0, IF(LATE_MINUTES <= 30, 500, 250), 0)",
+    note: "অনুপস্থিতি বা বিনা বেতনের ছুটি না থাকলে: মোট দেরি 30 মিনিটের মধ্যে হলে 500, বেশি হলে 250; অনুপস্থিতি থাকলে 0। IF-এর ভেতরে আরেকটি IF।",
+    values: { LATE_MINUTES: 45 },
+  },
+  {
+    title: "Overtime at double the hourly basic",
+    formula: "ROUND((BASE - 2450) / 1.5 / 208 * 2 * OVERTIME_HOURS, 2)",
+    note: "শ্রম আইনে ঘণ্টার হার = বেসিক / 208 × 2; তাকে অনুমোদিত ওভারটাইম ঘণ্টা দিয়ে গুণ।",
+    values: { OVERTIME_HOURS: 20 },
+  },
+  {
+    title: "Late deduction per full hour",
+    formula: "FLOOR(LATE_MINUTES / 60) * ROUND(BASE / CALENDAR_DAYS / 8, 2)",
+    note: "প্রতি পূর্ণ এক ঘণ্টা দেরিতে এক ঘণ্টার বেতন কাটা (দিনে 8 ঘণ্টা ধরে)। FLOOR ভগ্নাংশ ফেলে দেয়: 150 মিনিট = 2 ঘণ্টা।",
+    values: { LATE_MINUTES: 150 },
+  },
+  {
+    title: "Allowance with a floor and a cap",
+    formula: "MIN(MAX(BASE * 0.1, 1000), 5000)",
+    note: "BASE-এর 10%, তবে কমপক্ষে 1000 আর সর্বোচ্চ 5000। MAX নিচের সীমা বসায়, MIN উপরের সীমা: এখানে 800 কম, তাই 1000।",
+    values: { BASE: 8000 },
+  },
+  {
+    title: "Loan installment, never more than owed",
+    formula: "MIN(LOAN_DEDUCTION, LOAN_OUTSTANDING)",
+    note: "কিস্তি কাটা, তবে যত টাকা বাকি তার বেশি নয়: শেষ কিস্তিতে শুধু বাকিটুকু কাটে।",
+    values: { LOAN_DEDUCTION: 5000, LOAN_OUTSTANDING: 3200 },
+  },
+]
+
 const VARIABLES = new Map<string, FormulaVariable>(
   [
     ...FORMULA_VARIABLE_GROUPS.flatMap((group) => group.variables),
