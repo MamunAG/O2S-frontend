@@ -3,7 +3,7 @@
 // The unsubscribe link of every reminder / follow email and notification: says what the link is for, then stops the
 // emails or the whole reminder / follow. Anonymous (the signed token names the row), so it works from any mail app.
 
-import Link from "next/link"
+import Link from "@/components/app-link"
 import { useMutation, useQuery } from "@tanstack/react-query"
 import { BellOff, CheckCircle2, Loader2, MailX } from "lucide-react"
 

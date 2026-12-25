@@ -3,7 +3,7 @@
 // The records the caller follows: each with how they are told and the last change they were told about.
 
 import { useMemo } from "react"
-import Link from "next/link"
+import Link from "@/components/app-link"
 import { Eye, MoreHorizontal } from "lucide-react"
 import type { ColumnDef } from "@tanstack/react-table"
 

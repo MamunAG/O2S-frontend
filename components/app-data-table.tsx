@@ -10,7 +10,7 @@ import {
   useRef,
   useState,
 } from "react"
-import { usePathname } from "next/navigation"
+import { usePathname } from "@/lib/navigation"
 import {
   ChevronLeft,
   ChevronRight,

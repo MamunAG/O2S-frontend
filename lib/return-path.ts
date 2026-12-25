@@ -3,6 +3,7 @@
 
 import { fetchMenuPermissions } from "@/features/iam/menu-permissions/menu-permission.service"
 import { AUTH_PAGES, isGlobalAdmin, RETURN_PATH_KEY, type AuthUser } from "@/lib/auth-session"
+import { splitCompanyPath } from "@/lib/company-path"
 import { canOpenIam } from "@/lib/iam-access"
 import {
   filterModuleNavigationByPermissions,
@@ -19,7 +20,7 @@ const OPEN_PAGES = ["/", "/profile", "/account", "/notifications", "/organizatio
 const REPORT_PAGE_OWNERS: Array<[prefix: string, owner: string]> = [["/reports/salary-sheet/", "/hr-payroll/payroll-runs"]]
 
 function pathOnly(path: string) {
-  return path.split(/[?#]/)[0].replace(/\/+$/, "") || "/"
+  return splitCompanyPath(path).path.split(/[?#]/)[0].replace(/\/+$/, "") || "/"
 }
 
 /** The remembered page, once (it is forgotten as it is read). */

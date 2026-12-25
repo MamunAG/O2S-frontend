@@ -3,12 +3,11 @@
 import { AppCombobox, type AppComboboxLoadParams, type AppComboboxLoadResult, type AppComboboxOption } from "@/components/app-combobox"
 import { AppDatePicker } from "@/components/app-date-picker"
 import { AppListPageLink } from "@/components/app-list-page-link"
-import { Button } from "@/components/ui/button"
-import { cn } from "@/lib/utils"
 import { APP_RECORD_VIEW_DESCRIPTION } from "@/components/app-record-view-actions"
 import { HR_FIELD_LABEL_CLASS, HrFormDialog } from "../../shared/hr-form-dialog"
 import { EMPLOYEE_LIST_PAGE, SHIFT_LIST_PAGE } from "../../shared/hr-options"
-import { WEEK_DAYS, type RosterFormValues } from "../roster.types"
+import type { RosterFormValues } from "../roster.types"
+import { WeeklyOffDaysField } from "./weekly-off-days-field"
 
 type Loader = (params: AppComboboxLoadParams) => Promise<AppComboboxLoadResult<AppComboboxOption>>
 
@@ -43,12 +42,6 @@ export function RosterFormDialog({
   onSubmit: () => void
 }) {
   const busy = submitting || loading
-  function toggleDay(value: number) {
-    const next = values.weeklyOffDays.includes(value)
-      ? values.weeklyOffDays.filter((item) => item !== value)
-      : [...values.weeklyOffDays, value].sort()
-    onChange("weeklyOffDays", next)
-  }
   return (
     <HrFormDialog
       open={open}
@@ -91,28 +84,7 @@ export function RosterFormDialog({
           inputClassName="h-7"
         />
       </div>
-      <div className="min-w-0 space-y-0.5">
-        <label className={HR_FIELD_LABEL_CLASS}>Weekly-off days *</label>
-        <div className="flex flex-wrap gap-1">
-          {WEEK_DAYS.map((label, value) => {
-            const on = values.weeklyOffDays.includes(value)
-            return (
-              <Button
-                key={label}
-                type="button"
-                size="sm"
-                variant={on ? "default" : "outline"}
-                aria-pressed={on}
-                disabled={busy}
-                className={cn("h-7 min-w-11 rounded-lg px-2 text-xs")}
-                onClick={() => toggleDay(value)}
-              >
-                {label}
-              </Button>
-            )
-          })}
-        </div>
-      </div>
+      <WeeklyOffDaysField value={values.weeklyOffDays} disabled={busy} onChange={(days) => onChange("weeklyOffDays", days)} />
       <div className="min-w-0 space-y-0.5">
         <label className={HR_FIELD_LABEL_CLASS}>Effective from *</label>
         <AppDatePicker

@@ -1,6 +1,6 @@
 "use client"
 
-import Link from "next/link"
+import Link from "@/components/app-link"
 import { useState } from "react"
 import { AlertOctagon, AlertTriangle, CheckCircle2, Info, ListTodo, UserCheck } from "lucide-react"
 

@@ -1,7 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
-import { useRouter } from "next/navigation"
+import { useRouter } from "@/lib/navigation"
 import { FileText, Loader2, Trash2, Undo2 } from "lucide-react"
 import { toast } from "sonner"
 

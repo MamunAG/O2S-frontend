@@ -5,8 +5,8 @@
 // reminder opens this page again.
 
 import { useState } from "react"
-import Link from "next/link"
-import { usePathname } from "next/navigation"
+import Link from "@/components/app-link"
+import { usePathname } from "@/lib/navigation"
 import { BellPlus, BellRing, Eye, Loader2 } from "lucide-react"
 
 import {
@@ -17,6 +17,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
+import { splitCompanyPath } from "@/lib/company-path"
 import { cn } from "@/lib/utils"
 
 import { REMINDERS_PAGE } from "../reminders.types"
@@ -38,8 +39,9 @@ export function RemindFollowButton() {
   const pageType = recordTypeOfPath(types.data ?? [], pathname)
   // The page to open from the reminder (O2S keeps up to 500 characters; a long query string is dropped).
   const here = () => {
-    const full = `${window.location.pathname}${window.location.search}`
-    return full.length <= 500 ? full : window.location.pathname.slice(0, 500)
+    const { path } = splitCompanyPath(window.location.pathname)
+    const full = `${path}${window.location.search}`
+    return full.length <= 500 ? full : path.slice(0, 500)
   }
 
   if (!organizationId) return null

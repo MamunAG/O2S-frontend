@@ -1,8 +1,8 @@
 "use client"
 
 import { useEffect, useRef, useState, type ChangeEvent } from "react"
-import Link from "next/link"
-import { useRouter } from "next/navigation"
+import Link from "@/components/app-link"
+import { useRouter } from "@/lib/navigation"
 import { Upload } from "lucide-react"
 import { toast } from "sonner"
 

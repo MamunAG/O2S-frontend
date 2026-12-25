@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { usePathname, useRouter } from "next/navigation"
+import { usePathname, useRouter } from "@/lib/navigation"
 
 import { CompanyQuickEntryDialog } from "@/features/app-config/company/company-quick-entry-dialog"
 import { fetchCurrentMenuPermission } from "@/features/iam/menu-permissions/menu-permission.service"
@@ -12,6 +12,7 @@ import { RequestCompanyPermissionDialog } from "@/features/onboarding/request-co
 import { SwitchOrganizationDialog } from "@/features/onboarding/switch-organization-dialog"
 import { fetchCurrentUserOrganizations } from "@/features/organization/organization.service"
 import { isPasswordChangeRequired, parseStoredAuthUser, SET_PASSWORD_PATH } from "@/lib/auth-session"
+import { reloadForOrganization } from "@/lib/company-selection"
 import { loadMyCompanies } from "@/lib/my-companies"
 import { organizationIdOfToken, readSelectedOrganizationId, switchOrganization } from "@/lib/organization-selection"
 
@@ -64,7 +65,7 @@ export function WorkspaceGate() {
       if (!organization) {
         const fallback = organizations.find((item) => item.isDefault) ?? organizations[0]
         await switchOrganization(fallback.id)
-        if (!cancelled) window.location.reload()
+        if (!cancelled) reloadForOrganization()
         return
       }
 
@@ -88,7 +89,7 @@ export function WorkspaceGate() {
     // Another tab switched organization (the token is shared): this page's data is the old organization's.
     function handleStorage(event: StorageEvent) {
       if (event.key !== "access_token" || !event.newValue) return
-      if (organizationIdOfToken(event.newValue) !== organizationIdOfToken(event.oldValue)) window.location.reload()
+      if (organizationIdOfToken(event.newValue) !== organizationIdOfToken(event.oldValue)) reloadForOrganization()
     }
     window.addEventListener("storage", handleStorage)
 

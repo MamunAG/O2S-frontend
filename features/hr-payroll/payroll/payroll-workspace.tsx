@@ -4,7 +4,7 @@ import { useCallback, useMemo, useState } from "react"
 import { toast } from "sonner"
 
 import type { AppComboboxLoadParams } from "@/components/app-combobox"
-import { readSelectedCompanyId } from "@/lib/company-selection"
+import { readSelectedCompanyId, withSelectedCompany } from "@/lib/company-selection"
 
 import { PayrollActionDialog, type PayrollActionValues } from "./component/payroll-action-dialog"
 import { PayrollEntryForm } from "./component/payroll-entry-form"
@@ -209,7 +209,7 @@ export function PayrollWorkspace({ apiUrl }: { apiUrl: string }) {
 
   // --- salary sheet: a blank page of its own, in a new tab (app/reports/salary-sheet/[runId]) ---
   const showSalarySheet = useCallback((run: PayrollRunRecord) => {
-    window.open(`/reports/salary-sheet/${encodeURIComponent(run.id)}`, "_blank", "noopener")
+    window.open(withSelectedCompany(`/reports/salary-sheet/${encodeURIComponent(run.id)}`), "_blank", "noopener")
   }, [])
 
   const lockedOnPage = useMemo(() => runs.items.filter((run) => run.status === "LOCKED").length, [runs])

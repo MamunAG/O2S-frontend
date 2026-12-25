@@ -15,7 +15,7 @@
 // A path with no rule is sent unchanged (its envelope is still translated).
 
 import { endSession, markPasswordChangeRequired, SET_PASSWORD_PATH } from "@/lib/auth-session"
-import { currentPageMenuName, readSelectedCompanyId } from "@/lib/company-selection"
+import { currentPageMenuName, readSelectedCompanyId, reloadForOrganization } from "@/lib/company-selection"
 import { readSelectedOrganizationId } from "@/lib/organization-selection"
 import { trackServerRequest } from "@/lib/server-activity"
 
@@ -361,7 +361,7 @@ async function sendToO2s(original: FetchFn, path: string, init: RequestInit, all
     if (body?.Data?.organizationChanged && allowRefresh) {
       const before = readSelectedOrganizationId()
       if ((await refreshAccessToken(original)) && readSelectedOrganizationId() !== before) {
-        window.location.reload()
+        reloadForOrganization()
       }
     }
   }

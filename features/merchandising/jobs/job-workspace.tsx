@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { Loader2, Search, Trash2, Undo2 } from "lucide-react"
-import { useRouter } from "next/navigation"
+import { useRouter } from "@/lib/navigation"
 import { toast } from "sonner"
 
 import { commissionRateProblem, commissionRateValues } from "@/features/merchandising/commission/component/commission-rate-fields"

@@ -6,7 +6,7 @@
 // tasks) every row picks the task it is about, which fills its title and day. Reminders are the signed-in user's only.
 
 import { useMemo, useState } from "react"
-import Link from "next/link"
+import Link from "@/components/app-link"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { Bell, ExternalLink, FileText, Loader2, Plus, Trash2, X } from "lucide-react"
 import { toast } from "sonner"

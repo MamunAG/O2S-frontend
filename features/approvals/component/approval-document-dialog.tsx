@@ -6,7 +6,7 @@
 // GMT costing's costing sheet) — and beside it the levels and the history.
 
 import { useState } from "react"
-import Link from "next/link"
+import Link from "@/components/app-link"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { CheckCircle2, ExternalLink, Printer, Undo2, XCircle } from "lucide-react"
 import { toast } from "sonner"

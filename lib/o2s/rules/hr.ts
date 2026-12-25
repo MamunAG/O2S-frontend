@@ -55,6 +55,8 @@ export const hrRules: O2sRule[] = [
       return ctx.query.has("page") ? result : { data: asList(result.data, ctx) }
     },
   },
+  // Roster Management's Bulk assign: the employees to pick from, and the save.
+  { match: /^\/api\/v1\/hr\/rosters\/bulk(\/employees)?$/, to: (m, ctx) => organizationPath(ctx, `/hr/roster/bulk${m[1] ?? ""}`) },
   ...crudRules("hr/shifts", "/hr/shift", { label: "This shift" }),
   ...crudRules("hr/rosters", "/hr/roster", {
     label: "This roster",

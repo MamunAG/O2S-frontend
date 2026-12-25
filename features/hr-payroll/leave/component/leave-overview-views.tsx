@@ -1,6 +1,6 @@
 "use client"
 
-import Link from "next/link"
+import Link from "@/components/app-link"
 import { CheckCircle2, Clock3, Loader2, Plus } from "lucide-react"
 
 import { AppDataFilterForm, type AppDataFilterField } from "@/components/app-data-filter-form"

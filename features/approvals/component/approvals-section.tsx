@@ -4,7 +4,7 @@
 // the API's order (waiting = oldest first, the others newest first). A row opens the document dialog.
 
 import { useMemo } from "react"
-import Link from "next/link"
+import Link from "@/components/app-link"
 import { ClipboardCheck, ExternalLink, Eye, MoreHorizontal } from "lucide-react"
 import type { ColumnDef } from "@tanstack/react-table"
 

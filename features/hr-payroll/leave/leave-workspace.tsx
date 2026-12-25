@@ -1,6 +1,6 @@
 "use client"
 
-import { usePathname, useRouter, useSearchParams } from "next/navigation"
+import { usePathname, useRouter, useSearchParams } from "@/lib/navigation"
 import { useCallback, useEffect, useMemo, useState, type MouseEvent } from "react"
 import { Scale } from "lucide-react"
 import { toast } from "sonner"

@@ -1,10 +1,13 @@
 "use client"
 
 import { useCallback, useState } from "react"
+import { Users } from "lucide-react"
 
+import { AppActionButton } from "@/components/app-action-button"
 import type { AppComboboxLoadParams, AppComboboxOption } from "@/components/app-combobox"
 import { ActiveRostersSection } from "./component/active-rosters-section"
 import { DeletedRostersSection } from "./component/deleted-rosters-section"
+import { RosterBulkDialog } from "./component/roster-bulk-dialog"
 import { RosterFormDialog } from "./component/roster-form-dialog"
 import {
   EMPTY_ROSTER_FILTERS,
@@ -35,6 +38,7 @@ export function RosterWorkspace({ apiUrl }: { apiUrl: string }) {
     valuesFrom: rosterValuesFrom,
     payload: rosterPayload,
   })
+  const [bulkOpen, setBulkOpen] = useState(false)
   const { organizationId, active, deleted, editor, removal, pending, recentlyDeleted } = crud
   const loadEmployees = useCallback(
     (params: AppComboboxLoadParams) => loadEmployeeOptions({ apiUrl, organizationId }, params),
@@ -56,6 +60,11 @@ export function RosterWorkspace({ apiUrl }: { apiUrl: string }) {
           ...(recentlyDeleted ? [{ label: "Recently deleted", variant: "destructive" as const }] : []),
         ]}
         onRefresh={crud.triggerRefresh}
+        actions={
+          <AppActionButton icon={<Users />} disabled={!organizationId} onClick={() => setBulkOpen(true)}>
+            Bulk assign
+          </AppActionButton>
+        }
         onCreate={editor.openCreate}
         createLabel="Assign roster"
       />
@@ -116,6 +125,20 @@ export function RosterWorkspace({ apiUrl }: { apiUrl: string }) {
         onAddNew={editor.openCreate}
         onEdit={editor.startEdit}
       />
+      {bulkOpen ? (
+        <RosterBulkDialog
+          apiUrl={apiUrl}
+          organizationId={organizationId}
+          context={crud.context}
+          handleError={crud.handleError}
+          loadShifts={loadShifts}
+          onClose={() => setBulkOpen(false)}
+          onSaved={() => {
+            setBulkOpen(false)
+            crud.triggerRefresh()
+          }}
+        />
+      ) : null}
       <HrConfirmDialog
         open={Boolean(removal.target)}
         title="Delete roster?"

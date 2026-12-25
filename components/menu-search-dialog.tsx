@@ -2,7 +2,7 @@
 
 import * as React from "react"
 import { ChevronRight, Search, X } from "lucide-react"
-import { useRouter } from "next/navigation"
+import { useRouter } from "@/lib/navigation"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"

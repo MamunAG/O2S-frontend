@@ -1,8 +1,8 @@
 "use client"
 
 import { FormEvent, useMemo, useState } from "react"
-import Link from "next/link"
-import { useRouter } from "next/navigation"
+import Link from "@/components/app-link"
+import { useRouter } from "@/lib/navigation"
 import { Mail, RotateCcw, ShieldCheck } from "lucide-react"
 import { toast } from "sonner"
 

@@ -9,6 +9,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { OrganizationEntryDialog } from "@/features/organization/organization-entry-dialog"
 import { fetchCurrentUserOrganizations } from "@/features/organization/organization.service"
 import type { OrganizationRecord } from "@/features/organization/organization.types"
+import { reloadForOrganization } from "@/lib/company-selection"
 import { readSelectedOrganizationId, switchOrganization } from "@/lib/organization-selection"
 import { cn } from "@/lib/utils"
 
@@ -62,7 +63,7 @@ export function SwitchOrganizationDialog({ open, onOpenChange }: SwitchOrganizat
       // The backend checks the choice, remembers it and answers a token for it.
       await switchOrganization(chosenId)
       // Every menu, screen and the company list follow the organization.
-      window.location.reload()
+      reloadForOrganization()
     } catch (caught) {
       setSwitchError(caught instanceof Error ? caught.message : "Unable to switch organization right now.")
       setSwitching(false)

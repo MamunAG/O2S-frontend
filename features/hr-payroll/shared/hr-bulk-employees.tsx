@@ -12,7 +12,7 @@ import { cn } from "@/lib/utils"
 import { HR_FIELD_LABEL_CLASS } from "./hr-form-dialog"
 import { loadCompanyOptions, loadDepartmentOptions, loadDesignationOptions, loadGradeOptions, loadPayGroupOptions } from "./hr-options"
 
-// The bulk assignments' employee picker (Salary Assignment, Pay Group Assignment): filters used together, then a grid of
+// The bulk assignments' employee picker (Salary Assignment, Pay Group Assignment, Roster Management): filters used together, then a grid of
 // the active employees they match, ticked one by one or all at once.
 
 export type HrBulkFilters = {

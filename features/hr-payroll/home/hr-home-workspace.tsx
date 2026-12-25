@@ -1,6 +1,6 @@
 "use client"
 
-import Link from "next/link"
+import Link from "@/components/app-link"
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react"
 import { ArrowRight, Building2, LayoutGrid } from "lucide-react"
 

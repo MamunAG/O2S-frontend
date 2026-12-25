@@ -1,8 +1,8 @@
 "use client"
 
 import { useState } from "react"
-import Link from "next/link"
-import { useRouter } from "next/navigation"
+import Link from "@/components/app-link"
+import { useRouter } from "@/lib/navigation"
 
 import { Loader2, LogOut } from "lucide-react"
 import { toast } from "sonner"

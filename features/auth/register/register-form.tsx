@@ -1,8 +1,8 @@
 "use client"
 
 import { FormEvent, useEffect, useState } from "react"
-import Link from "next/link"
-import { useRouter } from "next/navigation"
+import Link from "@/components/app-link"
+import { useRouter } from "@/lib/navigation"
 
 import { Button } from "@/components/ui/button"
 import { DEFAULT_GENDER_OPTIONS } from "./register.constants"

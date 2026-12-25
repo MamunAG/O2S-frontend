@@ -1,7 +1,7 @@
 "use client"
 
 import { useSyncExternalStore, type ReactNode } from "react"
-import Link from "next/link"
+import Link from "@/components/app-link"
 import { Loader2, RefreshCcw, type LucideIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"

@@ -1,7 +1,7 @@
 "use client"
 
 import { type ReactNode, useCallback, useEffect, useState } from "react"
-import Link from "next/link"
+import Link from "@/components/app-link"
 import {
   AlertTriangle,
   ArrowLeftRight,

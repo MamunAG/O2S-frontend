@@ -6,7 +6,7 @@
 // on the API uses it with its own `documentType`.
 
 import { useState } from "react"
-import Link from "next/link"
+import Link from "@/components/app-link"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { ClipboardCheck, Send, Undo2 } from "lucide-react"
 import { toast } from "sonner"

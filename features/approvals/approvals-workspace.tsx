@@ -11,6 +11,7 @@ import { CheckCheck, Hourglass, Inbox, Layers, Send } from "lucide-react"
 
 import { ModulePageHeader } from "@/components/module-page-header"
 import { Card, CardContent } from "@/components/ui/card"
+import { withSelectedCompany } from "@/lib/company-selection"
 import { cn } from "@/lib/utils"
 
 import { fetchApprovals, fetchApprovalSummary } from "./approvals.api"
@@ -71,7 +72,7 @@ export function ApprovalsWorkspace({ apiUrl, initialId = "" }: { apiUrl: string;
   const closeDialog = useCallback(() => {
     setOpenId("")
     // A notification's ?id= is used once: closing leaves the plain page, so a refresh does not open it again.
-    if (typeof window !== "undefined" && window.location.search.includes("id=")) window.history.replaceState(null, "", "/approvals")
+    if (typeof window !== "undefined" && window.location.search.includes("id=")) window.history.replaceState(null, "", withSelectedCompany("/approvals"))
   }, [])
 
   const counts = summary.data

@@ -1,7 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useMemo, useState } from "react"
-import Link from "next/link"
+import Link from "@/components/app-link"
 import { AlertTriangle, ArrowRight, BadgeCheck, CalendarDays, Landmark, LayoutGrid, Lock, Shirt, type LucideIcon } from "lucide-react"
 import { toast } from "sonner"
 

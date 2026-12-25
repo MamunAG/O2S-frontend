@@ -20,7 +20,7 @@ import type { MyCompaniesRecord } from "@/features/iam/user-company-permissions/
 import { RequestCompanyPermissionDialog } from "@/features/onboarding/request-company-permission-dialog"
 import { SwitchOrganizationDialog } from "@/features/onboarding/switch-organization-dialog"
 import { fetchCurrentUserOrganizations } from "@/features/organization/organization.service"
-import { readSelectedCompanyId, writeSelectedCompanyId } from "@/lib/company-selection"
+import { openCompany, readRememberedCompanyId, readSelectedCompanyId, writeSelectedCompanyId } from "@/lib/company-selection"
 import { loadMyCompanies, rememberMyCompanies } from "@/lib/my-companies"
 import { readSelectedOrganizationId, SELECTED_ORGANIZATION_CHANGED_EVENT } from "@/lib/organization-selection"
 import { cn } from "@/lib/utils"
@@ -34,7 +34,7 @@ const subscribeNothing = () => () => {}
  * selected company as default" (saved on the user, selected on their next sign-in), "Request company permission" for
  * a non-admin, and "Switch organization". Companies are added from Company Setup.
  * The company-based screens show only the selected company's records and the left menu hides those the user may not
- * use in it; a user with no company sees no module at all. Switching reloads the page so everything follows.
+ * use in it; a user with no company sees no module at all. Switching loads the page again under the new company's URL.
  */
 export function CompanySwitcher({ className }: { className?: string }) {
   const [organizationId, setOrganizationId] = useState(() =>
@@ -70,16 +70,18 @@ export function CompanySwitcher({ className }: { className?: string }) {
       setLoaded({ organizationId, organizationName, mine })
       if (!mine) return
 
-      // None remembered (a new sign-in clears it), or one the user no longer has: their default company (the backend
-      // sends it only while it is one of theirs here), else the first (admins too; there is no "all companies").
+      // The URL's company is remembered once it is known to be theirs. None yet (a new sign-in clears it), or one the
+      // user does not have here: the remembered one, else their default company (the backend sends it only while it
+      // is one of theirs here), else the first (admins too; there is no "all companies").
       const stored = readSelectedCompanyId(organizationId)
       const valid = stored ? mine.companies.some((company) => company.id === stored) : mine.companies.length === 0
       if (!valid) {
-        const next = mine.defaultCompanyId || mine.companies[0]?.id || ""
-        if (next !== stored) {
-          writeSelectedCompanyId(next, organizationId)
-          window.location.reload()
-        }
+        const remembered = readRememberedCompanyId(organizationId)
+        const next =
+          mine.companies.find((company) => company.id === remembered)?.id || mine.defaultCompanyId || mine.companies[0]?.id || ""
+        if (next !== stored) openCompany(next, { replace: true })
+      } else if (stored) {
+        writeSelectedCompanyId(stored, organizationId)
       }
     })
 
@@ -161,8 +163,7 @@ export function CompanySwitcher({ className }: { className?: string }) {
               value={selected}
               onValueChange={(companyId) => {
                 if (!companyId || companyId === selected) return
-                writeSelectedCompanyId(companyId, organizationId)
-                window.location.reload()
+                openCompany(companyId)
               }}
             >
               {companies.map((company) => (

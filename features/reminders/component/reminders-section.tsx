@@ -3,7 +3,7 @@
 // The caller's reminders: pending ones soonest first, then the rest latest first (the API's order).
 
 import { useMemo } from "react"
-import Link from "next/link"
+import Link from "@/components/app-link"
 import { BellPlus, MoreHorizontal } from "lucide-react"
 import type { ColumnDef } from "@tanstack/react-table"
 

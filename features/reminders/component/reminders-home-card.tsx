@@ -3,7 +3,7 @@
 // The home page's short list: the caller's next reminders and the latest changes to records they follow, with the
 // counts and a quick "New reminder". Every member has it (their own rows only; no menu).
 
-import Link from "next/link"
+import Link from "@/components/app-link"
 import { useQuery } from "@tanstack/react-query"
 import { BellRing, Eye, Plus } from "lucide-react"
 

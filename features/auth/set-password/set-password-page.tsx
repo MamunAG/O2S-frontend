@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useState, type FormEvent } from "react"
-import { useRouter } from "next/navigation"
+import { useRouter } from "@/lib/navigation"
 import { KeyRound, Loader2, LogOut } from "lucide-react"
 import { toast } from "sonner"
 

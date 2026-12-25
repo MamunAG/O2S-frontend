@@ -1,6 +1,6 @@
 "use client"
 
-import Link from "next/link"
+import Link from "@/components/app-link"
 import { Bell, CheckCircle2, LayoutGrid, AlertTriangle } from "lucide-react"
 
 import AppRefreshButton from "@/components/app-refresh-button"

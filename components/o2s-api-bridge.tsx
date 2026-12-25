@@ -4,6 +4,8 @@
 // calls the API. See lib/o2s/adapter.ts.
 import "@/lib/o2s"
 
+import { CompanyUrlSync } from "@/components/company-url-sync"
+
 export function O2sApiBridge() {
-  return null
+  return <CompanyUrlSync />
 }
