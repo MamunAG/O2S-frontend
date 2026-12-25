@@ -4,6 +4,7 @@ import { FormEvent, useState } from "react"
 import Link from "@/components/app-link"
 import { useRouter } from "@/lib/navigation"
 
+import { PasswordInput } from "@/components/password-input"
 import { Button } from "@/components/ui/button"
 import {
   clearAuthUserAvatarCookie,
@@ -174,12 +175,13 @@ export function LoginForm({ apiUrl }: LoginFormProps) {
             />
           </label>
 
-          <label className="block space-y-2">
-            <span className="text-sm font-medium text-slate-700 dark:text-slate-200">
+          <div className="space-y-2">
+            <label htmlFor="login-password" className="block text-sm font-medium text-slate-700 dark:text-slate-200">
               Password
-            </span>
-            <input
-              type="password"
+            </label>
+            <PasswordInput
+              plain
+              id="login-password"
               name="password"
               autoComplete="current-password"
               value={password}
@@ -197,7 +199,7 @@ export function LoginForm({ apiUrl }: LoginFormProps) {
                 Forgot password?
               </Link>
             </div>
-          </label>
+          </div>
         </div>
 
         <Button

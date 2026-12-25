@@ -12,6 +12,7 @@ import {
   ShieldCheck,
 } from "lucide-react"
 
+import { PasswordInput } from "@/components/password-input"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
@@ -461,10 +462,9 @@ export function SecuritySettings({ apiUrl }: SecuritySettingsProps) {
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div className="space-y-2">
                     <Label htmlFor="new-password">New password</Label>
-                    <Input
+                    <PasswordInput
                       id="new-password"
                       name="new-password"
-                      type="password"
                       autoComplete="new-password"
                       minLength={6}
                       value={newPassword}
@@ -475,10 +475,9 @@ export function SecuritySettings({ apiUrl }: SecuritySettingsProps) {
                   </div>
                   <div className="space-y-2">
                     <Label htmlFor="confirm-password">Confirm password</Label>
-                    <Input
+                    <PasswordInput
                       id="confirm-password"
                       name="confirm-password"
-                      type="password"
                       autoComplete="new-password"
                       minLength={6}
                       value={confirmPassword}

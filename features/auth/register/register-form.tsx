@@ -4,6 +4,7 @@ import { FormEvent, useEffect, useState } from "react"
 import Link from "@/components/app-link"
 import { useRouter } from "@/lib/navigation"
 
+import { PasswordInput } from "@/components/password-input"
 import { Button } from "@/components/ui/button"
 import { DEFAULT_GENDER_OPTIONS } from "./register.constants"
 import { GenderCombobox } from "./gender-combobox"
@@ -178,12 +179,13 @@ export function RegisterForm({ apiUrl }: RegisterFormProps) {
               />
             </label>
 
-            <label className="block space-y-2">
-              <span className="text-sm font-medium text-slate-700 dark:text-slate-200">
+            <div className="space-y-2">
+              <label htmlFor="register-password" className="block text-sm font-medium text-slate-700 dark:text-slate-200">
                 Password
-              </span>
-              <input
-                type="password"
+              </label>
+              <PasswordInput
+                plain
+                id="register-password"
                 name="password"
                 value={values.password}
                 onChange={(event) => updateField("password", event.target.value)}
@@ -192,7 +194,7 @@ export function RegisterForm({ apiUrl }: RegisterFormProps) {
                 required
                 minLength={6}
               />
-            </label>
+            </div>
           </div>
 
           <div className="grid gap-5 sm:grid-cols-2">

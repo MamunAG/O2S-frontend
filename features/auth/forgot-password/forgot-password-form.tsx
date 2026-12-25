@@ -6,6 +6,7 @@ import { useRouter } from "@/lib/navigation"
 import { ArrowLeft, KeyRound, Mail, RotateCcw, ShieldCheck } from "lucide-react"
 import { toast } from "sonner"
 
+import { PasswordInput } from "@/components/password-input"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 
@@ -301,12 +302,13 @@ export function ForgotPasswordForm({ apiUrl }: ForgotPasswordFormProps) {
         {step === "reset" ? (
           <form onSubmit={handleResetPassword} className="mt-8 space-y-5">
             <div className="grid gap-5 sm:grid-cols-2">
-              <label className="block space-y-2">
-                <span className="text-sm font-medium text-slate-700 dark:text-slate-200">
+              <div className="space-y-2">
+                <label htmlFor="reset-new-password" className="block text-sm font-medium text-slate-700 dark:text-slate-200">
                   New password
-                </span>
-                <input
-                  type="password"
+                </label>
+                <PasswordInput
+                  plain
+                  id="reset-new-password"
                   name="newPassword"
                   autoComplete="new-password"
                   minLength={6}
@@ -316,14 +318,15 @@ export function ForgotPasswordForm({ apiUrl }: ForgotPasswordFormProps) {
                   className="h-11 w-full rounded-xl border border-slate-200 bg-white px-4 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-slate-400 focus:ring-2 focus:ring-slate-200 dark:border-white/10 dark:bg-white/5 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-white/20 dark:focus:ring-white/10"
                   required
                 />
-              </label>
+              </div>
 
-              <label className="block space-y-2">
-                <span className="text-sm font-medium text-slate-700 dark:text-slate-200">
+              <div className="space-y-2">
+                <label htmlFor="reset-confirm-password" className="block text-sm font-medium text-slate-700 dark:text-slate-200">
                   Confirm password
-                </span>
-                <input
-                  type="password"
+                </label>
+                <PasswordInput
+                  plain
+                  id="reset-confirm-password"
                   name="confirmPassword"
                   autoComplete="new-password"
                   minLength={6}
@@ -333,7 +336,7 @@ export function ForgotPasswordForm({ apiUrl }: ForgotPasswordFormProps) {
                   className="h-11 w-full rounded-xl border border-slate-200 bg-white px-4 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-slate-400 focus:ring-2 focus:ring-slate-200 dark:border-white/10 dark:bg-white/5 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-white/20 dark:focus:ring-white/10"
                   required
                 />
-              </label>
+              </div>
             </div>
 
             <div className="grid gap-3 sm:grid-cols-[1fr_auto]">

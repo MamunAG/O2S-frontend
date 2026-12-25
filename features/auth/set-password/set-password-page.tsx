@@ -5,8 +5,8 @@ import { useRouter } from "@/lib/navigation"
 import { KeyRound, Loader2, LogOut } from "lucide-react"
 import { toast } from "sonner"
 
+import { PasswordInput } from "@/components/password-input"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
 import {
   clearAuthSessionCookie,
   clearAuthUserAvatarCookie,
@@ -38,9 +38,8 @@ function Field({
       <label htmlFor={id} className="text-sm font-medium text-slate-800 dark:text-slate-200">
         {label}
       </label>
-      <Input
+      <PasswordInput
         id={id}
-        type="password"
         required
         value={value}
         autoComplete={autoComplete}
