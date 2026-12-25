@@ -669,6 +669,12 @@ export const MODULE_NAVIGATION: ModuleNavigationItem[] = [
             permissionMenuName: "Employee Setup",
           },
           {
+            label: "Pay Group Assignment",
+            href: "/hr-payroll/pay-group-assignment",
+            description: "Put employees in a pay group by date, one by one or in bulk.",
+            permissionMenuName: "Pay Group Assignment",
+          },
+          {
             label: "Salary Structure",
             href: "/hr-payroll/salary-structure",
             description: "Configure versioned salary structures and their formulas.",
@@ -766,12 +772,6 @@ export const MODULE_NAVIGATION: ModuleNavigationItem[] = [
                 permissionMenuName: "Leave Management",
               },
             ],
-          },
-          {
-            label: "Pay Group Assignment",
-            href: "/hr-payroll/pay-group-assignment",
-            description: "Put employees in a pay group by date, one by one or in bulk.",
-            permissionMenuName: "Pay Group Assignment",
           },
           {
             label: "Loan Management",
