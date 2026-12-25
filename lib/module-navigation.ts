@@ -165,224 +165,6 @@ export const MODULE_NAVIGATION: ModuleNavigationItem[] = [
     ],
   },
   {
-    key: "hr-payroll",
-    label: "Hr-Payroll",
-    href: "/hr-payroll",
-    description:
-      "Employee records, organizational setup, and payroll operations.",
-    groups: [
-      {
-        label: "Masters",
-        description: "Foundation records for HR and payroll workflows.",
-        items: [
-          {
-            label: "Core",
-            href: "/hr-payroll/core",
-            children: [
-              {
-                label: "Designation Setup",
-                href: "/hr-payroll/core/designation",
-                permissionMenuName: "Designation Setup",
-              },
-              {
-                label: "Department Setup",
-                href: "/hr-payroll/core/department",
-                permissionMenuName: "Department Setup",
-              },
-              {
-                label: "Employment Type Setup",
-                href: "/hr-payroll/core/employment-type",
-                permissionMenuName: "Employment Type Setup",
-              },
-              {
-                label: "Grade Setup",
-                href: "/hr-payroll/core/grade",
-                permissionMenuName: "Grade Setup",
-              },
-              {
-                label: "Pay Group Setup",
-                href: "/hr-payroll/core/pay-group",
-                permissionMenuName: "Pay Group Setup",
-              },
-              {
-                label: "Work Location Setup",
-                href: "/hr-payroll/core/work-location",
-                permissionMenuName: "Work Location Setup",
-              },
-              {
-                label: "Holiday Calendar Setup",
-                href: "/hr-payroll/core/holiday-calendar",
-                permissionMenuName: "Holiday Calendar Setup",
-              },
-              {
-                label: "Salary Component Setup",
-                href: "/hr-payroll/core/salary-component",
-                permissionMenuName: "Salary Component Setup",
-              },
-              {
-                label: "Separation Reason Setup",
-                href: "/hr-payroll/core/separation-reason",
-                permissionMenuName: "Separation Reason Setup",
-              },
-              {
-                label: "HR Settings",
-                href: "/hr-payroll/core/hr-settings",
-                permissionMenuName: "HR Settings",
-              },
-            ],
-          },
-          {
-            label: "Employee",
-            href: "/hr-payroll/employee",
-            description: "Manage employee master data and workforce records.",
-            permissionMenuName: "Employee Setup",
-          },
-          {
-            label: "Salary Structure",
-            href: "/hr-payroll/salary-structure",
-            description: "Configure versioned salary structures and their formulas.",
-            permissionMenuName: "Salary Structure",
-          },
-          {
-            label: "Salary Assignment",
-            href: "/hr-payroll/salary-assignment",
-            description: "Assign salary structures and base pay to employees by date.",
-            permissionMenuName: "Salary Assignment",
-          },
-          {
-            label: "Shift Setup",
-            href: "/hr-payroll/shifts",
-            description: "Configure employee working hours and shift rules.",
-            permissionMenuName: "Shift Setup",
-          },
-          {
-            label: "Roster Management",
-            href: "/hr-payroll/rosters",
-            description: "Assign effective-dated shifts to employees.",
-            permissionMenuName: "Roster Management",
-          },
-          {
-            label: "Attendance Management",
-            href: "/hr-payroll/attendance",
-            description:
-              "Manage punches, attendance, corrections, and overtime.",
-            permissionMenuName: "Attendance Management",
-          },
-          {
-            label: "Leave",
-            href: "/hr-payroll/leave",
-            description: "End-to-end employee leave management.",
-            permissionMenuName: "Leave Management",
-            children: [
-              {
-                label: "Dashboard",
-                href: "/hr-payroll/leave?view=dashboard",
-                permissionMenuName: "Leave Management",
-              },
-              {
-                label: "My Applications",
-                href: "/hr-payroll/leave?view=applications",
-                permissionMenuName: "Leave Management",
-              },
-              {
-                label: "My Leave Balance",
-                href: "/hr-payroll/leave?view=balance",
-                permissionMenuName: "Leave Management",
-              },
-              {
-                label: "Approval Inbox",
-                href: "/hr-payroll/leave?view=approvals",
-                permissionMenuName: "Leave Management",
-              },
-              {
-                label: "Team Leave Calendar",
-                href: "/hr-payroll/leave?view=calendar",
-                permissionMenuName: "Leave Management",
-              },
-              {
-                label: "Leave Administration",
-                href: "/hr-payroll/leave?view=administration",
-                permissionMenuName: "Leave Management",
-              },
-              {
-                label: "Leave Reports",
-                href: "/hr-payroll/reports",
-                permissionMenuName: "HR Reports",
-              },
-              {
-                label: "Leave Types",
-                href: "/hr-payroll/leave/leave-type",
-                permissionMenuName: "Leave Type Setup",
-              },
-              {
-                label: "Leave Policies",
-                href: "/hr-payroll/leave/policies",
-                permissionMenuName: "Leave Management",
-              },
-              {
-                label: "Policy Assignments",
-                href: "/hr-payroll/leave/policy-assignments",
-                permissionMenuName: "Leave Management",
-              },
-              {
-                label: "Approval Workflows",
-                href: "/hr-payroll/leave/workflows",
-                permissionMenuName: "Leave Management",
-              },
-              {
-                label: "Workflow Assignments",
-                href: "/hr-payroll/leave/workflow-assignments",
-                permissionMenuName: "Leave Management",
-              },
-            ],
-          },
-          {
-            label: "Pay Group Assignment",
-            href: "/hr-payroll/pay-group-assignment",
-            description: "Put employees in a pay group by date, one by one or in bulk.",
-            permissionMenuName: "Pay Group Assignment",
-          },
-          {
-            label: "Loan Management",
-            href: "/hr-payroll/loans",
-            description: "Manage employee loans and payroll deductions.",
-            permissionMenuName: "Loan Management",
-          },
-          {
-            label: "Statutory Rules",
-            href: "/hr-payroll/statutory-rules",
-            description: "Review effective-dated payroll policy packs.",
-            permissionMenuName: "Statutory Rules",
-          },
-          {
-            label: "Payroll Processing",
-            href: "/hr-payroll/payroll-runs",
-            description: "Calculate, review, approve, and lock payroll runs.",
-            permissionMenuName: "Payroll Processing",
-          },
-          {
-            label: "HR Reports",
-            href: "/hr-payroll/reports",
-            description: "Preview and export HR and payroll reports.",
-            permissionMenuName: "HR Reports",
-          },
-          {
-            label: "HR Imports",
-            href: "/hr-payroll/imports",
-            description: "Queue bulk HR opening and migration imports.",
-            permissionMenuName: "HR Imports",
-          },
-          {
-            label: "HR Audit Log",
-            href: "/hr-payroll/audit-log",
-            description: "Review recent HR activity and scheduled job runs.",
-            permissionMenuName: "HR Audit Log",
-          },
-        ],
-      },
-    ],
-  },
-  {
     key: "merchandising",
     label: "Merchandising",
     href: "/merchandising",
@@ -808,6 +590,224 @@ export const MODULE_NAVIGATION: ModuleNavigationItem[] = [
             href: "/quality/inspections",
             // The page and its API check the O2S menu "Quality Inspection" (QualityInspectionEndpoints.menuName).
             permissionMenuName: "Quality Inspection",
+          },
+        ],
+      },
+    ],
+  },
+  {
+    key: "hr-payroll",
+    label: "Hr-Payroll",
+    href: "/hr-payroll",
+    description:
+      "Employee records, organizational setup, and payroll operations.",
+    groups: [
+      {
+        label: "Masters",
+        description: "Foundation records for HR and payroll workflows.",
+        items: [
+          {
+            label: "Core",
+            href: "/hr-payroll/core",
+            children: [
+              {
+                label: "Designation Setup",
+                href: "/hr-payroll/core/designation",
+                permissionMenuName: "Designation Setup",
+              },
+              {
+                label: "Department Setup",
+                href: "/hr-payroll/core/department",
+                permissionMenuName: "Department Setup",
+              },
+              {
+                label: "Employment Type Setup",
+                href: "/hr-payroll/core/employment-type",
+                permissionMenuName: "Employment Type Setup",
+              },
+              {
+                label: "Grade Setup",
+                href: "/hr-payroll/core/grade",
+                permissionMenuName: "Grade Setup",
+              },
+              {
+                label: "Pay Group Setup",
+                href: "/hr-payroll/core/pay-group",
+                permissionMenuName: "Pay Group Setup",
+              },
+              {
+                label: "Work Location Setup",
+                href: "/hr-payroll/core/work-location",
+                permissionMenuName: "Work Location Setup",
+              },
+              {
+                label: "Holiday Calendar Setup",
+                href: "/hr-payroll/core/holiday-calendar",
+                permissionMenuName: "Holiday Calendar Setup",
+              },
+              {
+                label: "Salary Component Setup",
+                href: "/hr-payroll/core/salary-component",
+                permissionMenuName: "Salary Component Setup",
+              },
+              {
+                label: "Separation Reason Setup",
+                href: "/hr-payroll/core/separation-reason",
+                permissionMenuName: "Separation Reason Setup",
+              },
+              {
+                label: "HR Settings",
+                href: "/hr-payroll/core/hr-settings",
+                permissionMenuName: "HR Settings",
+              },
+            ],
+          },
+          {
+            label: "Employee",
+            href: "/hr-payroll/employee",
+            description: "Manage employee master data and workforce records.",
+            permissionMenuName: "Employee Setup",
+          },
+          {
+            label: "Salary Structure",
+            href: "/hr-payroll/salary-structure",
+            description: "Configure versioned salary structures and their formulas.",
+            permissionMenuName: "Salary Structure",
+          },
+          {
+            label: "Salary Assignment",
+            href: "/hr-payroll/salary-assignment",
+            description: "Assign salary structures and base pay to employees by date.",
+            permissionMenuName: "Salary Assignment",
+          },
+          {
+            label: "Shift Setup",
+            href: "/hr-payroll/shifts",
+            description: "Configure employee working hours and shift rules.",
+            permissionMenuName: "Shift Setup",
+          },
+          {
+            label: "Roster Management",
+            href: "/hr-payroll/rosters",
+            description: "Assign effective-dated shifts to employees.",
+            permissionMenuName: "Roster Management",
+          },
+          {
+            label: "Attendance Management",
+            href: "/hr-payroll/attendance",
+            description:
+              "Manage punches, attendance, corrections, and overtime.",
+            permissionMenuName: "Attendance Management",
+          },
+          {
+            label: "Leave",
+            href: "/hr-payroll/leave",
+            description: "End-to-end employee leave management.",
+            permissionMenuName: "Leave Management",
+            children: [
+              {
+                label: "Dashboard",
+                href: "/hr-payroll/leave?view=dashboard",
+                permissionMenuName: "Leave Management",
+              },
+              {
+                label: "My Applications",
+                href: "/hr-payroll/leave?view=applications",
+                permissionMenuName: "Leave Management",
+              },
+              {
+                label: "My Leave Balance",
+                href: "/hr-payroll/leave?view=balance",
+                permissionMenuName: "Leave Management",
+              },
+              {
+                label: "Approval Inbox",
+                href: "/hr-payroll/leave?view=approvals",
+                permissionMenuName: "Leave Management",
+              },
+              {
+                label: "Team Leave Calendar",
+                href: "/hr-payroll/leave?view=calendar",
+                permissionMenuName: "Leave Management",
+              },
+              {
+                label: "Leave Administration",
+                href: "/hr-payroll/leave?view=administration",
+                permissionMenuName: "Leave Management",
+              },
+              {
+                label: "Leave Reports",
+                href: "/hr-payroll/reports",
+                permissionMenuName: "HR Reports",
+              },
+              {
+                label: "Leave Types",
+                href: "/hr-payroll/leave/leave-type",
+                permissionMenuName: "Leave Type Setup",
+              },
+              {
+                label: "Leave Policies",
+                href: "/hr-payroll/leave/policies",
+                permissionMenuName: "Leave Management",
+              },
+              {
+                label: "Policy Assignments",
+                href: "/hr-payroll/leave/policy-assignments",
+                permissionMenuName: "Leave Management",
+              },
+              {
+                label: "Approval Workflows",
+                href: "/hr-payroll/leave/workflows",
+                permissionMenuName: "Leave Management",
+              },
+              {
+                label: "Workflow Assignments",
+                href: "/hr-payroll/leave/workflow-assignments",
+                permissionMenuName: "Leave Management",
+              },
+            ],
+          },
+          {
+            label: "Pay Group Assignment",
+            href: "/hr-payroll/pay-group-assignment",
+            description: "Put employees in a pay group by date, one by one or in bulk.",
+            permissionMenuName: "Pay Group Assignment",
+          },
+          {
+            label: "Loan Management",
+            href: "/hr-payroll/loans",
+            description: "Manage employee loans and payroll deductions.",
+            permissionMenuName: "Loan Management",
+          },
+          {
+            label: "Statutory Rules",
+            href: "/hr-payroll/statutory-rules",
+            description: "Review effective-dated payroll policy packs.",
+            permissionMenuName: "Statutory Rules",
+          },
+          {
+            label: "Payroll Processing",
+            href: "/hr-payroll/payroll-runs",
+            description: "Calculate, review, approve, and lock payroll runs.",
+            permissionMenuName: "Payroll Processing",
+          },
+          {
+            label: "HR Reports",
+            href: "/hr-payroll/reports",
+            description: "Preview and export HR and payroll reports.",
+            permissionMenuName: "HR Reports",
+          },
+          {
+            label: "HR Imports",
+            href: "/hr-payroll/imports",
+            description: "Queue bulk HR opening and migration imports.",
+            permissionMenuName: "HR Imports",
+          },
+          {
+            label: "HR Audit Log",
+            href: "/hr-payroll/audit-log",
+            description: "Review recent HR activity and scheduled job runs.",
+            permissionMenuName: "HR Audit Log",
           },
         ],
       },

@@ -181,7 +181,8 @@ function GroupCard({ group }: { group: ModuleGroup }) {
         </div>
         <ul className="divide-y divide-slate-200/70 dark:divide-white/10">
           {pages.map((page) => (
-            <li key={page.href}>
+            // Label too: a submenu may link a page its group lists as well.
+            <li key={`${page.label}|${page.href}`}>
               <Link
                 href={page.href}
                 className="group flex min-w-0 items-center gap-2 px-4 py-2 text-xs text-slate-700 transition hover:bg-slate-50 hover:text-slate-950 dark:text-slate-200 dark:hover:bg-white/5 dark:hover:text-white"
