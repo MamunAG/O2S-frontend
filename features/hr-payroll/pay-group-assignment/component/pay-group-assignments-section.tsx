@@ -62,7 +62,7 @@ export function PayGroupAssignmentsSection({
       render: (row) => (
         <div className="min-w-0">
           <p className="truncate text-xs font-medium">{row.employeeName || row.employeeId}</p>
-          <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">{[row.employeeCode, row.companyName].filter(Boolean).join(" · ") || "-"}</p>
+          <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">{row.employeeCode || "-"}</p>
         </div>
       ),
     },

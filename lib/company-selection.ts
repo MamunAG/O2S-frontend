@@ -2,9 +2,10 @@
 // nowhere else, so each tab has its own. A URL without one opens the user's default company, else their first one,
 // admins included: there is no "all companies" choice (components/company-url-sync.tsx). The O2S adapter sends it as
 // x-company-id on every call, with the page's menu as x-menu-name: the backend hides and refuses the company-based
-// screens (Employee Setup, Payroll Processing, Job, Order Placement, Create Budget, Order Status, Work Order, Shipment,
-// Packing List, Commercial Invoice, Quality Inspection) in a company the user may not use them in, and lists their
-// records for the selected company only.
+// screens (Employee Setup, Payroll Processing, Roster Management, Salary Assignment, Pay Group Assignment, Attendance
+// Management, Loan Management, HR Reports, Job, Order Placement, Create Budget, Order Status, Work Order, Shipment, Packing
+// List, Commercial Invoice, Quality Inspection) in a company the user may not use them in, and lists their records for the
+// selected company only. Leave lists the selected company's too, but opens for everyone (their own leave).
 
 import { isPageWithoutCompany, joinCompanyPath, splitCompanyPath } from "@/lib/company-path"
 import { readSelectedOrganizationId } from "@/lib/organization-selection"

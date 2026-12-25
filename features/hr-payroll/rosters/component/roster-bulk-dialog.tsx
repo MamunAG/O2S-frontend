@@ -38,8 +38,8 @@ type BulkRow = HrBulkEmployee & {
 const NO_EMPLOYEES: HrBulkList<BulkRow> = { total: 0, limit: 0, employees: [] }
 
 /**
- * One shift, period and weekly off for many employees, picked by department, designation, grade, pay group and company. Those
- * with no roster are ticked at first; ticking someone who has one ends it the day before. All are saved together, or none.
+ * One shift, period and weekly off for many employees, picked by department, designation, grade and pay group from the
+ * URL's company. Those with no roster are ticked at first; ticking someone who has one ends it the day before. All are saved together, or none.
  * Mounted only while open.
  */
 export function RosterBulkDialog({

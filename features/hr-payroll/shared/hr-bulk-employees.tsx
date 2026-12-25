@@ -10,20 +10,20 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { Skeleton } from "@/components/ui/skeleton"
 import { cn } from "@/lib/utils"
 import { HR_FIELD_LABEL_CLASS } from "./hr-form-dialog"
-import { loadCompanyOptions, loadDepartmentOptions, loadDesignationOptions, loadGradeOptions, loadPayGroupOptions } from "./hr-options"
+import { loadDepartmentOptions, loadDesignationOptions, loadGradeOptions, loadPayGroupOptions } from "./hr-options"
 
 // The bulk assignments' employee picker (Salary Assignment, Pay Group Assignment, Roster Management): filters used together, then a grid of
-// the active employees they match, ticked one by one or all at once.
+// the active employees they match, ticked one by one or all at once. These screens are company-based: the API lists the employees of
+// the URL's company only, so there is no Company filter.
 
 export type HrBulkFilters = {
   department: AppComboboxOption | null
   designation: AppComboboxOption | null
   grade: AppComboboxOption | null
   payGroup: AppComboboxOption | null
-  company: AppComboboxOption | null
 }
 
-export const EMPTY_BULK_FILTERS: HrBulkFilters = { department: null, designation: null, grade: null, payGroup: null, company: null }
+export const EMPTY_BULK_FILTERS: HrBulkFilters = { department: null, designation: null, grade: null, payGroup: null }
 
 export function bulkFilterQuery(filters: HrBulkFilters) {
   return {
@@ -31,7 +31,6 @@ export function bulkFilterQuery(filters: HrBulkFilters) {
     designationId: filters.designation?.value,
     gradeId: filters.grade?.value,
     payGroupId: filters.payGroup?.value,
-    companyId: filters.company?.value,
   }
 }
 
@@ -39,7 +38,6 @@ export type HrBulkEmployee = {
   employeeId: string
   employeeCode: string
   employeeName: string
-  companyName?: string | null
   departmentName?: string | null
   designationName?: string | null
   gradeName?: string | null
@@ -55,7 +53,6 @@ const FILTERS = [
   { key: "designation", label: "Designation", all: "All designations", load: loadDesignationOptions },
   { key: "grade", label: "Grade", all: "All grades", load: loadGradeOptions },
   { key: "payGroup", label: "Pay group", all: "All pay groups", load: loadPayGroupOptions },
-  { key: "company", label: "Company", all: "All companies", load: loadCompanyOptions },
 ] as const
 
 export function HrBulkEmployeeFilters({
@@ -75,7 +72,7 @@ export function HrBulkEmployeeFilters({
   onChange: (filters: HrBulkFilters) => void
 }) {
   return (
-    <div className="grid min-w-0 gap-x-3 gap-y-1.5 sm:grid-cols-2 lg:grid-cols-5">
+    <div className="grid min-w-0 gap-x-3 gap-y-1.5 sm:grid-cols-2 lg:grid-cols-4">
       {FILTERS.map((filter) => (
         <BulkFilter
           key={filter.key}
@@ -252,7 +249,7 @@ export function HrBulkEmployeeGrid<T extends HrBulkEmployee>({
                   </td>
                   <td className={TD}>
                     <p className="font-medium">{row.employeeName}</p>
-                    <p className={MUTED}>{[row.employeeCode, row.companyName].filter(Boolean).join(" · ")}</p>
+                    <p className={MUTED}>{row.employeeCode}</p>
                   </td>
                   <td className={TD}>
                     <p>{row.departmentName || "-"}</p>

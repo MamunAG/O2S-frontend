@@ -35,7 +35,7 @@ type BulkRow = HrBulkEmployee & {
 const NO_EMPLOYEES: HrBulkList<BulkRow> = { total: 0, limit: 0, employees: [] }
 
 /**
- * One pay group for many employees from a day, picked by department, designation, grade, pay group and company. Those with no
+ * One pay group for many employees from a day, picked by department, designation, grade and pay group. Those with no
  * pay group are ticked at first. All are saved together, or none. Mounted only while open.
  */
 export function PayGroupBulkDialog({

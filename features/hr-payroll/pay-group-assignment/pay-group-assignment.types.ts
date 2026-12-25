@@ -8,7 +8,6 @@ export type PayGroupAssignmentRow = {
   employeeId: string
   employeeCode?: string | null
   employeeName?: string | null
-  companyName?: string | null
   departmentName?: string | null
   designationName?: string | null
   payGroupId?: string | null

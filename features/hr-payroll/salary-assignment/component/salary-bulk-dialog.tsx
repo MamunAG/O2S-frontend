@@ -44,7 +44,7 @@ type BulkRow = HrBulkEmployee & {
 const NO_EMPLOYEES: HrBulkList<BulkRow> = { total: 0, limit: 0, employees: [] }
 
 /**
- * One salary structure for many employees, picked by department, designation, grade, pay group and company. Each has their own
+ * One salary structure for many employees, picked by department, designation, grade and pay group. Each has their own
  * base amount. Someone who already has a salary is not ticked at first; ticked, it is a revision (the old one ends the day
  * before). All are saved together, or none. Mounted only while open.
  */

@@ -78,7 +78,6 @@ export function ActiveRostersSection({
   filters,
   filterOptions,
   loadEmployees,
-  loadCompanies,
   loadDepartments,
   loadDesignations,
   loadShifts,
@@ -96,7 +95,6 @@ export function ActiveRostersSection({
   filters: RosterFilters
   filterOptions: RosterFilterOptions
   loadEmployees: Loader
-  loadCompanies: Loader
   loadDepartments: Loader
   loadDesignations: Loader
   loadShifts: Loader
@@ -139,21 +137,6 @@ export function ActiveRostersSection({
               onValueChange={(employee) => onFilterChange({ ...filters, employeeId: employee?.value ?? "" }, { employee })}
               loadItems={loadEmployees}
               placeholder="All employees"
-              showClear
-              inputClassName="h-7 text-xs"
-            />
-          ),
-        },
-        {
-          id: "roster-company",
-          label: "Company",
-          kind: "custom",
-          control: (
-            <AppCombobox
-              value={filterOptions.company}
-              onValueChange={(company) => onFilterChange({ ...filters, employeeCompanyId: company?.value ?? "" }, { company })}
-              loadItems={loadCompanies}
-              placeholder="All companies"
               showClear
               inputClassName="h-7 text-xs"
             />

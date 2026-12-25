@@ -21,9 +21,7 @@ export function ReportPreviewSection({
   totalPages,
   limit,
   filters,
-  companyFilter,
   employeeFilter,
-  loadCompanies,
   loadEmployees,
   onFilterChange,
   onPageChange,
@@ -35,12 +33,10 @@ export function ReportPreviewSection({
   totalPages: number
   limit: number
   filters: ReportFilters
-  companyFilter: AppComboboxOption | null
   employeeFilter: AppComboboxOption | null
-  loadCompanies: Loader
   loadEmployees: Loader
-  /** A changed filter; `company` / `employee` only when that combobox changed. */
-  onFilterChange: (next: ReportFilters, picked?: { company?: AppComboboxOption | null; employee?: AppComboboxOption | null }) => void
+  /** A changed filter; `employee` only when that combobox changed. */
+  onFilterChange: (next: ReportFilters, picked?: { employee: AppComboboxOption | null }) => void
   onPageChange: (page: number) => void
   onLimitChange: (size: number) => void
 }) {
@@ -91,21 +87,6 @@ export function ReportPreviewSection({
       ),
     },
     {
-      id: "report-company",
-      label: "Company",
-      kind: "custom",
-      control: (
-        <AppCombobox
-          value={companyFilter}
-          onValueChange={(company) => onFilterChange({ ...filters, companyId: company?.value ?? "" }, { company })}
-          loadItems={loadCompanies}
-          placeholder="All companies"
-          showClear
-          inputClassName="h-7 text-xs"
-        />
-      ),
-    },
-    {
       id: "report-employee",
       label: "Employee",
       kind: "custom",
@@ -138,7 +119,7 @@ export function ReportPreviewSection({
       columns={columns}
       getRowId={(row) => row.__rowId}
       filterFields={filterFields}
-      onReset={() => onFilterChange(EMPTY_REPORT_FILTERS, { company: null, employee: null })}
+      onReset={() => onFilterChange(EMPTY_REPORT_FILTERS, { employee: null })}
       page={page}
       totalPages={totalPages}
       pageSize={limit}

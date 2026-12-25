@@ -11,33 +11,12 @@ export type RosterRow = RosterRecord & {
   deletedDate?: string | null
 }
 
-export type RosterFilters = {
-  employeeId: string
-  /** The employee's company; the API keeps `companyId` for the organization. */
-  employeeCompanyId: string
-  departmentId: string
-  designationId: string
-  shiftId: string
-  activeOn: string
-}
-export const EMPTY_ROSTER_FILTERS: RosterFilters = {
-  employeeId: "",
-  employeeCompanyId: "",
-  departmentId: "",
-  designationId: "",
-  shiftId: "",
-  activeOn: "",
-}
+export type RosterFilters = { employeeId: string; departmentId: string; designationId: string; shiftId: string; activeOn: string }
+export const EMPTY_ROSTER_FILTERS: RosterFilters = { employeeId: "", departmentId: "", designationId: "", shiftId: "", activeOn: "" }
 
 /** The options picked in the filter comboboxes (the filters above hold only their ids). */
-export type RosterFilterOptions = Record<"employee" | "company" | "department" | "designation" | "shift", AppComboboxOption | null>
-export const EMPTY_ROSTER_FILTER_OPTIONS: RosterFilterOptions = {
-  employee: null,
-  company: null,
-  department: null,
-  designation: null,
-  shift: null,
-}
+export type RosterFilterOptions = Record<"employee" | "department" | "designation" | "shift", AppComboboxOption | null>
+export const EMPTY_ROSTER_FILTER_OPTIONS: RosterFilterOptions = { employee: null, department: null, designation: null, shift: null }
 
 export type RosterFormValues = {
   employee: AppComboboxOption | null
