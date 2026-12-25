@@ -3,6 +3,7 @@
 import { Badge } from "@/components/ui/badge"
 import { HrRecordsSection, type HrDisplayColumn } from "../../shared/hr-records-section"
 import { HrRowActions } from "../../shared/hr-row-actions"
+import { setupCompanyColumn } from "../../shared/hr-setup-company"
 import { period, type StructureRow } from "../salary-structure.types"
 
 /** The columns the active and the deleted list share. */
@@ -18,6 +19,7 @@ export function salaryStructureColumns(): HrDisplayColumn<StructureRow>[] {
         </div>
       ),
     },
+    setupCompanyColumn<StructureRow>(),
     { id: "period", header: "Effective period", render: (item) => <span className="text-xs">{period(item.effectiveFrom, item.effectiveTo)}</span> },
     {
       id: "status",

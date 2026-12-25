@@ -17,6 +17,9 @@ export type StructureComponent = {
 
 export type StructureRow = {
   id: string
+  /** null = all companies. */
+  companyId?: string | null
+  companyName?: string | null
   code: string
   name: string
   version: number
@@ -65,7 +68,8 @@ export const COMPONENT_TYPES = [
 /** A component row in the form: code and names come from the picked salary component. `key` keeps React rows stable. */
 export type ComponentFormRow = { key: string; code: string; name: string; nameBn: string; type: string; formula: string; isTaxable: boolean }
 
-export type StructureFormValues = { code: string; name: string; effectiveFrom: string; effectiveTo: string; components: ComponentFormRow[] }
+/** companyId "" = all companies. */
+export type StructureFormValues = { companyId: string; code: string; name: string; effectiveFrom: string; effectiveTo: string; components: ComponentFormRow[] }
 
 let nextKey = 0
 export function newComponentRow(partial: Partial<ComponentFormRow> = {}): ComponentFormRow {
@@ -73,8 +77,9 @@ export function newComponentRow(partial: Partial<ComponentFormRow> = {}): Compon
   return { key: `c${nextKey}`, code: "", name: "", nameBn: "", type: "EARNING", formula: "", isTaxable: true, ...partial }
 }
 
-export function emptyStructureValues(): StructureFormValues {
+export function emptyStructureValues(companyId = ""): StructureFormValues {
   return {
+    companyId,
     code: "",
     name: "",
     effectiveFrom: "",
@@ -91,6 +96,7 @@ export function structureValuesOf(structure: StructureRow): StructureFormValues 
 /** A new version of a saved structure: the same code, its components, new dates. */
 export function newVersionValues(structure: StructureRow): StructureFormValues {
   return {
+    companyId: structure.companyId ?? "",
     code: structure.code,
     name: structure.name,
     effectiveFrom: "",
@@ -120,6 +126,7 @@ export function structurePayload(values: StructureFormValues): Record<string, un
   const noFormula = rows.find((item) => !item.formula.trim())
   if (noFormula) return `Add the formula of ${noFormula.code}.`
   return {
+    companyId: values.companyId || null,
     code: values.code.trim().toUpperCase(),
     name: values.name.trim(),
     effectiveFrom: values.effectiveFrom,

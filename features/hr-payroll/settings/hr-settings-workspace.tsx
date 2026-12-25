@@ -12,6 +12,7 @@ import { Card, CardContent } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { fetchCurrentMenuPermission } from "@/features/iam/menu-permissions/menu-permission.service"
 import { parseStoredAuthUser } from "@/lib/auth-session"
+import { readSelectedCompanyId } from "@/lib/company-selection"
 
 import {
   HR_CANCEL_BUTTON_CLASS,
@@ -20,11 +21,14 @@ import {
   HR_FIELD_LABEL_CLASS,
   HR_SAVE_BUTTON_CLASS,
 } from "../shared/hr-form-dialog"
+import { HrConfirmDialog } from "../shared/hr-confirm-dialog"
 import { HrPageHeader } from "../shared/hr-page-header"
+import { setupCompanyOptions, useSetupCompany } from "../shared/hr-setup-company"
+import { HrSetupFileMenu } from "../shared/hr-setup-file-menu"
 import { HrWorkspaceLayout } from "../shared/hr-workspace-layout"
 import { useHrLoad } from "../shared/use-hr-load"
 import { useHrWorkspace } from "../shared/use-hr-workspace"
-import { fetchHrSettings, saveHrSettings } from "./hr-settings.service"
+import { deleteCompanyHrSettings, fetchHrSettings, saveHrSettings } from "./hr-settings.service"
 import { settingsPayload, settingsValuesOf, type HrSettingsFormValues, type HrSettingsRecord } from "./hr-settings.types"
 
 const HINT = "text-[11px] text-slate-500 dark:text-slate-400"
@@ -46,32 +50,46 @@ async function loadTimezones({ query, page, limit }: AppComboboxLoadParams) {
   }
 }
 
-/** The organization's HR settings: one record, saved on this page (no list). */
+/** The shared HR settings and, optionally, the own ones of the page's company: one record each, saved here (no list). */
 export function HrSettingsWorkspace({ apiUrl }: { apiUrl: string }) {
   const { organizationId, context, handleError, refreshVersion, triggerRefresh } = useHrWorkspace(apiUrl)
   const key = organizationId ? JSON.stringify([organizationId, refreshVersion]) : null
-  const { data, loading, error: loadError } = useHrLoad<{ organizationId: string; record: HrSettingsRecord; canUpdate: boolean } | null>(
+  const { data, loading, error: loadError } = useHrLoad<{ organizationId: string; shared: HrSettingsRecord; own: HrSettingsRecord | null; canUpdate: boolean } | null>(
     key,
     async () => {
-      const [record, canUpdate] = await Promise.all([fetchHrSettings(context()), canSaveSettings(context())])
-      return { organizationId, record, canUpdate }
+      const companyId = readSelectedCompanyId(organizationId)
+      const [shared, own, canUpdate] = await Promise.all([
+        fetchHrSettings(context()),
+        companyId ? fetchHrSettings(context(), companyId) : Promise.resolve(null),
+        canSaveSettings(context()),
+      ])
+      return { organizationId, shared, own, canUpdate }
     },
     null,
     (caught) => handleError(caught, "Unable to load the HR settings.", false),
   )
-  // What the user typed, for the organization it was typed in; null = as stored.
-  const [draft, setDraft] = useState<{ organizationId: string; values: HrSettingsFormValues } | null>(null)
+  const company = useSetupCompany(organizationId)
+  // Whose settings are shown: "" = all companies; null = not chosen yet (the company's own when it has them).
+  const [chosen, setChosen] = useState<string | null>(null)
+  // What the user typed, for the organization and scope it was typed in; null = as stored.
+  const [draft, setDraft] = useState<{ organizationId: string; scope: string; values: HrSettingsFormValues } | null>(null)
+  const [confirmShared, setConfirmShared] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState("")
 
-  const record = data?.organizationId === organizationId ? data.record : null
-  const edited = draft?.organizationId === organizationId ? draft.values : null
+  const loaded = data?.organizationId === organizationId ? data : null
+  const hasOwn = Boolean(loaded?.own?.companyId)
+  const scope = chosen ?? (hasOwn ? (company?.id ?? loaded?.own?.companyId ?? "") : "")
+  const record = loaded ? (scope ? loaded.own : loaded.shared) : null
+  const edited = draft?.organizationId === organizationId && draft.scope === scope ? draft.values : null
+  // The company's own settings do not exist yet: they start from the shared values, and Save makes them.
+  const starting = Boolean(scope) && !hasOwn
   const values = record ? (edited ?? settingsValuesOf(record)) : null
   const canUpdate = record !== null && data?.canUpdate === true
   const disabled = submitting || loading || !canUpdate
 
   function set(patch: Partial<HrSettingsFormValues>) {
-    if (values) setDraft({ organizationId, values: { ...values, ...patch } })
+    if (values) setDraft({ organizationId, scope, values: { ...values, ...patch } })
   }
 
   function reset() {
@@ -81,7 +99,7 @@ export function HrSettingsWorkspace({ apiUrl }: { apiUrl: string }) {
 
   async function submit() {
     if (!record || !values) return
-    const payload = settingsPayload(record, values)
+    const payload = settingsPayload(record, values, scope)
     if (typeof payload === "string") {
       setError(payload)
       return
@@ -100,7 +118,23 @@ export function HrSettingsWorkspace({ apiUrl }: { apiUrl: string }) {
     }
   }
 
-  const changedBy = record?.updatedByName || record?.createdByName
+  async function backToShared() {
+    setSubmitting(true)
+    try {
+      await deleteCompanyHrSettings(context(), scope)
+      toast.success(`${company?.name ?? "The company"} uses the shared HR settings now.`)
+      setConfirmShared(false)
+      setChosen(null)
+      reset()
+      triggerRefresh()
+    } catch (caught) {
+      handleError(caught, "Unable to remove the company's own settings.")
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  const changedBy = starting ? "" : record?.updatedByName || record?.createdByName
   const changedAt = record?.updatedDate || record?.createdDate
   const problem = error || (loading ? "" : loadError)
   return (
@@ -108,7 +142,22 @@ export function HrSettingsWorkspace({ apiUrl }: { apiUrl: string }) {
       <HrPageHeader
         eyebrow="HR & Payroll · Core"
         title="HR Settings"
-        description="পুরো অর্গানাইজেশনের সময় অঞ্চল, মুদ্রা, উপস্থিতি, ওভারটাইম আর ছুটি অনুমোদনের নিয়ম ঠিক করুন।"
+        leadingActions={
+          <HrSetupFileMenu
+            apiUrl={apiUrl}
+            resource="/api/v1/hr/settings"
+            plural="HR settings"
+            companyOwned
+            single
+            saveNote="সেভ করলে বাছাই করা কোম্পানির (বা সব কোম্পানির) এখনকার সেটিং এই ফাইলের মান দিয়ে বদলে যাবে। Timezone ফাইলে নেই, তা বদলায় না।"
+            onSaved={() => {
+              setChosen(null)
+              reset()
+              triggerRefresh()
+            }}
+          />
+        }
+        description="সময় অঞ্চল, মুদ্রা, উপস্থিতি, ওভারটাইম আর ছুটি অনুমোদনের নিয়ম ঠিক করুন।"
         onRefresh={() => {
           reset()
           triggerRefresh()
@@ -132,6 +181,38 @@ export function HrSettingsWorkspace({ apiUrl }: { apiUrl: string }) {
                 void submit()
               }}
             >
+              {company ? (
+                <div className="mb-3 flex flex-wrap items-end gap-x-3 gap-y-2 border-b border-slate-200/70 pb-3 dark:border-white/10">
+                  <div className="w-full min-w-0 space-y-0.5 sm:w-72">
+                    <label htmlFor="hr-settings-company" className={HR_FIELD_LABEL_CLASS}>Company</label>
+                    <AppSelect
+                      triggerId="hr-settings-company"
+                      triggerClassName="h-7 w-full"
+                      value={scope}
+                      onValueChange={(next) => {
+                        setChosen(next)
+                        reset()
+                      }}
+                      options={setupCompanyOptions(company, scope)}
+                      disabled={submitting || loading}
+                    />
+                  </div>
+                  {scope && hasOwn && canUpdate ? (
+                    <Button type="button" variant="outline" className={HR_CANCEL_BUTTON_CLASS} disabled={disabled} onClick={() => setConfirmShared(true)}>
+                      Use the shared settings
+                    </Button>
+                  ) : null}
+                  <p className={`${HINT} min-w-0 flex-1 basis-56`}>
+                    {starting
+                      ? `${company.name}-এর নিজস্ব সেটিং নেই, এখন সবারটাই চলছে। এখানে সেভ করলে এই কোম্পানির নিজস্ব সেটিং তৈরি হবে।`
+                      : scope
+                        ? `এগুলো শুধু ${company.name}-এর কর্মীদের জন্য চলে।`
+                        : hasOwn
+                          ? `${company.name}-এর নিজস্ব সেটিং আছে; এগুলো বাকি কোম্পানিগুলোর জন্য।`
+                          : "যে কোম্পানির নিজস্ব সেটিং নেই, তারা সবাই এগুলো মানে।"}
+                  </p>
+                </div>
+              ) : null}
               <div className="grid gap-x-3 gap-y-3 sm:grid-cols-2 lg:grid-cols-3">
                 <div className="min-w-0 space-y-0.5">
                   <label htmlFor="hr-timezone" className={HR_FIELD_LABEL_CLASS}>Timezone *</label>
@@ -140,11 +221,11 @@ export function HrSettingsWorkspace({ apiUrl }: { apiUrl: string }) {
                     onValueChange={(option) => set({ timezone: option?.value ?? "" })}
                     loadItems={loadTimezones}
                     placeholder="Asia/Dhaka"
-                    disabled={disabled}
+                    disabled={disabled || Boolean(scope)}
                     inputProps={{ id: "hr-timezone" }}
                     inputClassName="h-7"
                   />
-                  <p className={HINT}>পাঞ্চের সময় আর কোন দিনটি আজ, তা এই সময় অঞ্চলে ধরা হয়।</p>
+                  <p className={HINT}>{scope ? "সময় অঞ্চল পুরো অর্গানাইজেশনের জন্য একটাই; All companies বেছে বদলান।" : "পাঞ্চের সময় আর কোন দিনটি আজ, তা এই সময় অঞ্চলে ধরা হয়।"}</p>
                 </div>
                 <div className="min-w-0 space-y-0.5">
                   <label htmlFor="hr-currency" className={HR_FIELD_LABEL_CLASS}>Currency *</label>
@@ -176,7 +257,7 @@ export function HrSettingsWorkspace({ apiUrl }: { apiUrl: string }) {
                   <Button type="button" variant="outline" className={HR_CANCEL_BUTTON_CLASS} disabled={disabled || !edited} onClick={reset}>
                     Reset
                   </Button>
-                  <Button type="submit" className={HR_SAVE_BUTTON_CLASS} disabled={disabled || !edited}>
+                  <Button type="submit" className={HR_SAVE_BUTTON_CLASS} disabled={disabled || (!edited && !starting)}>
                     {submitting ? <Loader2 className="size-4 animate-spin sm:size-3.5" /> : <FileText className="size-4 sm:size-3.5" />}
                     Save changes
                   </Button>
@@ -186,6 +267,16 @@ export function HrSettingsWorkspace({ apiUrl }: { apiUrl: string }) {
           )}
         </CardContent>
       </Card>
+      <HrConfirmDialog
+        open={confirmShared}
+        title="Use the shared settings?"
+        description={`${company?.name ?? ""}-এর নিজস্ব সেটিং মুছে যাবে, আর এই কোম্পানি সবার সেটিং মানবে। আগের খোলা দিনগুলোর জন্য Attendance আবার প্রসেস করুন।`}
+        confirmLabel="Use shared"
+        destructive
+        working={submitting}
+        onOpenChange={(open) => (open ? null : setConfirmShared(false))}
+        onConfirm={() => void backToShared()}
+      />
     </HrWorkspaceLayout>
   )
 }

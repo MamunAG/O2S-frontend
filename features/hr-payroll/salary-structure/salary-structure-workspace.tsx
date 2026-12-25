@@ -4,6 +4,7 @@ import { useCallback, useMemo, useState } from "react"
 import { toast } from "sonner"
 
 import type { AppComboboxLoadParams } from "@/components/app-combobox"
+import { readSelectedCompanyId } from "@/lib/company-selection"
 
 import { ActiveSalaryStructureSection } from "./component/active-salary-structure-section"
 import { DeletedSalaryStructureSection } from "./component/deleted-salary-structure-section"
@@ -22,6 +23,8 @@ import { HrConfirmDialog } from "../shared/hr-confirm-dialog"
 import { loadSalaryComponentOptions } from "../shared/hr-options"
 import { HrPageHeader } from "../shared/hr-page-header"
 import { HrRecentlyDeleted } from "../shared/hr-recently-deleted"
+import { setupCompanyOptions, useSetupCompany } from "../shared/hr-setup-company"
+import { HrSetupFileMenu } from "../shared/hr-setup-file-menu"
 import { HrWorkspaceLayout } from "../shared/hr-workspace-layout"
 import { useHrLoad } from "../shared/use-hr-load"
 import { useHrWorkspace } from "../shared/use-hr-workspace"
@@ -35,6 +38,7 @@ function pageOf<T>(rows: T[], page: number, size: number) {
 
 export function SalaryStructureWorkspace({ apiUrl }: { apiUrl: string }) {
   const { organizationId, context, handleError, refreshVersion, triggerRefresh } = useHrWorkspace(apiUrl)
+  const company = useSetupCompany(organizationId)
   const [search, setSearch] = useState("")
   const [page, setPage] = useState(1)
   const [limit, setLimit] = useState(10)
@@ -63,7 +67,7 @@ export function SalaryStructureWorkspace({ apiUrl }: { apiUrl: string }) {
 
   // --- structure dialog: create (or a new version) or edit, then the saved one read only (View, with Add New and Edit) ---
   const [structureOpen, setStructureOpen] = useState(false)
-  const [structureValues, setStructureValues] = useState<StructureFormValues>(emptyStructureValues)
+  const [structureValues, setStructureValues] = useState<StructureFormValues>(() => emptyStructureValues())
   const [viewed, setViewed] = useState<StructureRow | null>(null)
   const [editing, setEditing] = useState<StructureRow | null>(null)
   const [structureLoading, setStructureLoading] = useState(false)
@@ -85,7 +89,8 @@ export function SalaryStructureWorkspace({ apiUrl }: { apiUrl: string }) {
   }
 
   function openNewStructure() {
-    setStructureValues(emptyStructureValues())
+    // a new structure is this company's own unless "All companies" is chosen
+    setStructureValues(emptyStructureValues(readSelectedCompanyId()))
     setEditing(null)
     setViewed(null)
     setStructureError("")
@@ -223,6 +228,17 @@ export function SalaryStructureWorkspace({ apiUrl }: { apiUrl: string }) {
           { label: `${deletedStructures.length} deleted` },
           ...(recentlyDeleted ? [{ label: "Recently deleted", variant: "destructive" as const }] : []),
         ]}
+        leadingActions={
+          <HrSetupFileMenu
+            apiUrl={apiUrl}
+            resource={BASE}
+            plural="salary structures"
+            filters={{ search }}
+            companyOwned
+            saveNote="সেভের পর কাঠামোগুলো Draft থাকে; পেরোলে ব্যবহার করতে তালিকার মেনু থেকে Activate করুন।"
+            onSaved={triggerRefresh}
+          />
+        }
         onRefresh={triggerRefresh}
         onCreate={openNewStructure}
         createLabel="New structure"
@@ -275,6 +291,7 @@ export function SalaryStructureWorkspace({ apiUrl }: { apiUrl: string }) {
       <SalaryStructureDialog
         open={structureOpen}
         values={structureValues}
+        companyOptions={setupCompanyOptions(company, structureValues.companyId, editing?.companyName)}
         structure={viewed}
         editing={editing}
         loading={structureLoading}

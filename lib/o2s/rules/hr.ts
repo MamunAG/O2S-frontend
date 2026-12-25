@@ -19,6 +19,14 @@ const asList: NonNullable<O2sRule["response"]> = (data) =>
   isRecord(data) && Array.isArray(data.items) ? data.items : data
 
 export const hrRules: O2sRule[] = [
+  // --- the setup pages' Excel files: template, verify, upload and export (before their crud rules, whose upload routes answer
+  // an error) ---
+  {
+    match: /^\/api\/v1\/hr\/(?:(salary-structure|settings)|(?:master-data\/)?(shifts|(?<=master-data\/)[a-z-]+))\/(export|upload(?:\/(?:template|verify))?)$/,
+    to: (m, ctx) => organizationPath(ctx, `/hr/${m[1] ?? masterDataResource(m[2])}/${m[3]}`),
+    file: true,
+  },
+
   // --- employees ---
   ...crudRules("hr/employee", "/hr/employee", {
     label: "This employee",

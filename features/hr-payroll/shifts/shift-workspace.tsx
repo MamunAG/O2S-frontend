@@ -13,20 +13,26 @@ import {
   type ShiftFilters,
 } from "./shift.types"
 import type { ShiftRecord } from "../operations/operations.types"
+import { readSelectedCompanyId } from "@/lib/company-selection"
 import { HrConfirmDialog } from "../shared/hr-confirm-dialog"
 import { HrPageHeader } from "../shared/hr-page-header"
 import { HrRecentlyDeleted } from "../shared/hr-recently-deleted"
+import { setupCompanyOptions, useSetupCompany } from "../shared/hr-setup-company"
+import { HrSetupFileMenu } from "../shared/hr-setup-file-menu"
 import { HrWorkspaceLayout } from "../shared/hr-workspace-layout"
 import { useHrCrud } from "../shared/use-hr-crud"
+import { useHrWorkspace } from "../shared/use-hr-workspace"
 
 export function ShiftWorkspace({ apiUrl }: { apiUrl: string }) {
   const [filters, setFilters] = useState<ShiftFilters>(EMPTY_SHIFT_FILTERS)
+  const company = useSetupCompany(useHrWorkspace(apiUrl).organizationId)
   const crud = useHrCrud<ShiftRecord, typeof EMPTY_SHIFT_VALUES>({
     apiUrl,
     resource: "/api/v1/hr/shifts",
     label: "shift",
     filters,
-    emptyValues: EMPTY_SHIFT_VALUES,
+    // a new shift is this company's own unless "All companies" is chosen
+    emptyValues: { ...EMPTY_SHIFT_VALUES, companyId: readSelectedCompanyId() },
     valuesFrom: shiftValuesFrom,
     payload: shiftPayload,
   })
@@ -42,6 +48,9 @@ export function ShiftWorkspace({ apiUrl }: { apiUrl: string }) {
           { label: `${deleted.meta?.total ?? deleted.items.length} deleted` },
           ...(recentlyDeleted ? [{ label: "Recently deleted", variant: "destructive" as const }] : []),
         ]}
+        leadingActions={
+          <HrSetupFileMenu apiUrl={apiUrl} resource="/api/v1/hr/shifts" plural="shifts" filters={filters} companyOwned onSaved={crud.triggerRefresh} />
+        }
         onRefresh={crud.triggerRefresh}
         onCreate={editor.openCreate}
         createLabel="New shift"
@@ -86,6 +95,7 @@ export function ShiftWorkspace({ apiUrl }: { apiUrl: string }) {
         open={editor.open}
         mode={editor.mode}
         values={editor.values}
+        companyOptions={setupCompanyOptions(company, editor.values.companyId)}
         loading={editor.loading}
         submitting={editor.submitting}
         error={editor.error}

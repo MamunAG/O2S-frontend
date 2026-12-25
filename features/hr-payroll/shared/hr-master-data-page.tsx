@@ -4,12 +4,15 @@ import { useState, type ReactNode } from "react"
 
 import { formatAuditDateTime } from "@/components/app-audit-columns"
 import { Badge } from "@/components/ui/badge"
+import { readSelectedCompanyId } from "@/lib/company-selection"
 import type { MasterDataFormValues, MasterDataRecord } from "../master-data/master-data.types"
 import { HrConfirmDialog } from "./hr-confirm-dialog"
 import { HrPageHeader } from "./hr-page-header"
 import { HrRecentlyDeleted } from "./hr-recently-deleted"
 import { HrRecordsSection, type HrDisplayColumn } from "./hr-records-section"
 import { HrRowActions } from "./hr-row-actions"
+import { setupCompanyColumn } from "./hr-setup-company"
+import { HrSetupFileMenu } from "./hr-setup-file-menu"
 import { HrWorkspaceLayout } from "./hr-workspace-layout"
 import { useHrCrud } from "./use-hr-crud"
 
@@ -85,6 +88,8 @@ export function HrMasterDataPage({
   nameLabel = "Name",
   deletedNote,
   validate,
+  companyOwned = false,
+  hasFile = false,
   renderForm,
 }: {
   apiUrl: string
@@ -107,6 +112,10 @@ export function HrMasterDataPage({
   deletedNote: string
   /** Extra checks on top of code + name; a sentence when something is missing. */
   validate?: (values: MasterDataFormValues) => string | null
+  /** A company may have its own records beside the shared ones: the form's Company field and the list column. */
+  companyOwned?: boolean
+  /** The Excel template / upload / export dropdown (the core masters; the API has no file for the leave setup). */
+  hasFile?: boolean
   renderForm: (props: HrMasterDataFormProps) => ReactNode
 }) {
   const [filters, setFilters] = useState<Filters>(EMPTY_FILTERS)
@@ -115,8 +124,10 @@ export function HrMasterDataPage({
     resource: `/api/v1/hr/master-data/${apiPath}`,
     label,
     filters,
-    emptyValues,
+    // a new record is this company's own unless "All companies" is chosen
+    emptyValues: companyOwned ? { ...emptyValues, companyId: readSelectedCompanyId() } : emptyValues,
     valuesFrom: (record) => ({
+      companyId: record.companyId ?? "",
       code: record.code,
       name: record.name,
       nameBn: record.nameBn ?? "",
@@ -130,6 +141,7 @@ export function HrMasterDataPage({
       const problem = validate?.(values)
       if (problem) return problem
       return {
+        ...(companyOwned ? { companyId: values.companyId || null } : {}),
         code: values.code.trim().toUpperCase(),
         name: values.name.trim(),
         nameBn: values.nameBn.trim() || null,
@@ -163,6 +175,7 @@ export function HrMasterDataPage({
   ]
   const deletedColumns: HrDisplayColumn<MasterDataRecord & { deletedDate?: string | null }>[] = [
     identityColumn(nameLabel),
+    ...(companyOwned ? [setupCompanyColumn<MasterDataRecord>()] : []),
     { id: "deletedAt", header: "Deleted At", render: (row) => <span className="text-xs">{formatAuditDateTime(row.deletedDate ?? row.deletedAt)}</span> },
     {
       id: "actions",
@@ -189,6 +202,18 @@ export function HrMasterDataPage({
           { label: `${deleted.meta?.total ?? deleted.items.length} deleted` },
           ...(recentlyDeleted ? [{ label: "Recently deleted", variant: "destructive" as const }] : []),
         ]}
+        leadingActions={
+          hasFile ? (
+            <HrSetupFileMenu
+              apiUrl={apiUrl}
+              resource={`/api/v1/hr/master-data/${apiPath}`}
+              plural={plural}
+              filters={filters}
+              companyOwned={companyOwned}
+              onSaved={crud.triggerRefresh}
+            />
+          ) : undefined
+        }
         onRefresh={crud.triggerRefresh}
         onCreate={editor.openCreate}
         createLabel={createLabel}

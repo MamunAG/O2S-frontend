@@ -2,12 +2,14 @@
 
 import { APP_RECORD_VIEW_DESCRIPTION } from "@/components/app-record-view-actions"
 import { HrFormDialog, type HrFormValue } from "../../shared/hr-form-dialog"
+import { SETUP_COMPANY_HINT } from "../../shared/hr-setup-company"
 import type { ShiftFormValues } from "../shift.types"
 
 export function ShiftFormDialog({
   open,
   mode,
   values,
+  companyOptions,
   loading,
   submitting,
   error,
@@ -23,6 +25,7 @@ export function ShiftFormDialog({
   onAddNew: () => void
   onEdit: () => void
   values: ShiftFormValues
+  companyOptions: Array<{ value: string; label: string }>
   loading: boolean
   submitting: boolean
   error: string
@@ -48,6 +51,7 @@ export function ShiftFormDialog({
       fields={[
         { name: "code", label: "Code", required: true, placeholder: "DAY" },
         { name: "name", label: "Shift name", required: true, placeholder: "Day shift" },
+        { name: "companyId", label: "Company", kind: "select", options: companyOptions, description: SETUP_COMPANY_HINT, className: "sm:col-span-2" },
         { name: "startTime", label: "Start time", kind: "time", required: true },
         { name: "endTime", label: "End time", kind: "time", required: true },
         { name: "breakMinutes", label: "Break minutes", kind: "number", min: 0 },

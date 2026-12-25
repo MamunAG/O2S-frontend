@@ -52,6 +52,7 @@ export const MASTER_DATA_CONFIGS = {
     description: "বেতনের সময়সূচি (মাসিক, সাপ্তাহিক …), কাট-অফ আর বেতন দেওয়ার দিন ঠিক করুন।",
     deletedNote: "কোনো কর্মী বা পে-রোল এটি ব্যবহার করলে মোছা যাবে না।",
     permissionMenuName: "Pay Group Setup",
+    companyOwned: true,
     columns: ["frequency", "cutoffRule", "paymentOffsetDays", "defaultWorkingDays"],
     fields: [
       { key: "frequency", label: "Payroll frequency", kind: "select", required: true, defaultValue: "MONTHLY", options: options(["WEEKLY", "BIWEEKLY", "SEMIMONTHLY", "MONTHLY"]) },
@@ -87,6 +88,8 @@ export const MASTER_DATA_CONFIGS = {
     description: "বছরের ছুটির দিন আর সাপ্তাহিক বিশ্রামের দিন ঠিক করুন; হাজিরা আর ছুটির হিসাব এগুলো মানে।",
     deletedNote: "আগের হাজিরা বদলায় না।",
     permissionMenuName: "Holiday Calendar Setup",
+    companyOwned: true,
+    companyHint: "কোনো বছরে কোম্পানির নিজের ক্যালেন্ডার থাকলে সেই বছর শুধু সেটিই চলে, সবার ক্যালেন্ডার নয়; তাই সব ছুটি এতেই দিন।",
     columns: ["year", "weeklyRestDays", "holidays"],
     fields: [
       { key: "year", label: "Calendar year", kind: "number", required: true, min: 2000, max: 2200, defaultValue: new Date().getFullYear() },

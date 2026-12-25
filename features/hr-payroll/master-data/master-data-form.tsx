@@ -16,6 +16,7 @@ import { Input } from "@/components/ui/input"
 import { HR_FIELD_LABEL_CLASS } from "../shared/hr-form-dialog"
 import { ConfigField, ConfigToggle, HrMasterDataDialog } from "../shared/hr-master-data-dialog"
 import type { HrMasterDataFormProps } from "../shared/hr-master-data-page"
+import { SETUP_COMPANY_HINT, setupCompanyOptions, useSetupCompany } from "../shared/hr-setup-company"
 import { COMPANY_LIST_PAGE, loadCompanyOptions } from "../shared/hr-options"
 import type { HolidayRow, MasterDataConfig, MasterDataField } from "./master-data.types"
 
@@ -36,6 +37,7 @@ export function MasterDataForm({ form, config, apiUrl, organizationId }: { form:
   const { values, submitting, loading, onValuesChange } = form
   const busy = submitting || loading
   const settings = values.settings
+  const company = useSetupCompany(config.companyOwned ? organizationId : "")
   const set = (patch: Record<string, unknown>) => onValuesChange({ ...values, settings: { ...settings, ...patch } })
   const loadCompanies = useCallback((params: AppComboboxLoadParams) => loadCompanyOptions({ apiUrl, organizationId }, params), [apiUrl, organizationId])
 
@@ -130,6 +132,19 @@ export function MasterDataForm({ form, config, apiUrl, organizationId }: { form:
   return (
     <HrMasterDataDialog
       translateNameBn={config.translateNameBn ? { apiUrl, organizationId } : undefined} form={form} label={config.singular} description={config.description} wide={config.fields.some((item) => item.kind === "holidays")}>
+      {config.companyOwned ? (
+        <ConfigField label="Company" htmlFor="md-company" wide>
+          <AppSelect
+            triggerId="md-company"
+            value={values.companyId ?? ""}
+            onValueChange={(companyId) => onValuesChange({ ...values, companyId })}
+            options={setupCompanyOptions(company, values.companyId)}
+            disabled={busy}
+            triggerClassName="h-9 w-full text-sm"
+          />
+          <p className="text-[11px] text-muted-foreground">{config.companyHint ?? SETUP_COMPANY_HINT}</p>
+        </ConfigField>
+      ) : null}
       {config.hasSortOrder ? (
         <ConfigField label="Sorting number" htmlFor="md-sort-order">
           <Input
