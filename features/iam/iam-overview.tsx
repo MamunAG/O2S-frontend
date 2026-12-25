@@ -73,7 +73,7 @@ const operatingChecklist = [
 
 const quickActions = [
   {
-    label: "User directory",
+    label: "Organization Access",
     href: "/iam/identity/users",
     icon: UserCog,
   },

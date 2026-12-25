@@ -214,7 +214,7 @@ export function UserDirectoryPage() {
         <div className="flex flex-col gap-6 lg:flex-row lg:items-start lg:justify-between">
           <div className="max-w-3xl">
             <p className="text-xs font-bold uppercase tracking-[0.42em] text-slate-500 dark:text-slate-400">
-              User Directory
+              Organization Access
             </p>
             <h1 className="mt-4 text-4xl font-black tracking-[-0.04em] sm:text-5xl">
               Manage organization access
@@ -265,12 +265,12 @@ export function UserDirectoryPage() {
         <section className="mt-6 flex min-h-48 items-center justify-center rounded-[1.75rem] border border-slate-200/80 bg-white/80 dark:border-white/10 dark:bg-slate-950/78">
           <div className="flex items-center gap-3 text-sm font-semibold text-slate-500 dark:text-slate-300">
             <Loader2 className="h-4 w-4 animate-spin" />
-            Loading user directory
+            Loading organization access
           </div>
         </section>
       ) : error ? (
         <section className="mt-6 rounded-[1.75rem] border border-red-200 bg-red-50 p-6 text-red-900 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-100">
-          <p className="font-bold">Unable to load user directory</p>
+          <p className="font-bold">Unable to load organization access</p>
           <p className="mt-2 text-sm leading-6">{error}</p>
         </section>
       ) : groups.length === 0 ? (

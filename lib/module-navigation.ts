@@ -824,7 +824,7 @@ export const MODULE_NAVIGATION: ModuleNavigationItem[] = [
         description: "People and team records.",
         items: [
           {
-            label: "Users",
+            label: "Organization Access",
             href: "/iam/identity/users",
             children: [
               { label: "Accounts", href: "/iam/identity/users/accounts" },
@@ -890,7 +890,7 @@ export const MODULE_NAVIGATION: ModuleNavigationItem[] = [
             description: "Choose who approves each kind of document, level by level.",
           },
           {
-            label: "Organization access",
+            label: "Access requests",
             href: "/iam/access/organization-requests",
             organizationAdmins: true,
             description:

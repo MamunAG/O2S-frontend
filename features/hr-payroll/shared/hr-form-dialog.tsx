@@ -4,6 +4,7 @@ import type { ReactNode } from "react"
 import { Loader2, FileText } from "lucide-react"
 
 import { AppDatePicker } from "@/components/app-date-picker"
+import { APP_DIALOG_BUTTONS_CLASS, APP_DIALOG_CANCEL_BUTTON_CLASS, APP_DIALOG_SAVE_BUTTON_CLASS } from "@/components/app-dialog-buttons"
 import { AppRecordViewActions } from "@/components/app-record-view-actions"
 import { AppSelect } from "@/components/app-select"
 import { Button } from "@/components/ui/button"
@@ -30,12 +31,9 @@ export const HR_DIALOG_HEADER_CLASS = "border-b border-slate-200/70 py-1 pr-10 p
 export const HR_DIALOG_ERROR_CLASS =
   "mt-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs leading-5 text-red-800 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-200"
 export const HR_DIALOG_FOOTER_CLASS = "border-t border-slate-200/70 px-6 py-2 dark:border-white/10"
-/** On `DialogFooter` / `AlertDialogFooter`: from `sm` up, equal columns as wide as the longest button. */
-export const HR_DIALOG_BUTTONS_CLASS = "sm:ml-auto sm:grid sm:w-fit sm:auto-cols-fr sm:grid-flow-col"
-export const HR_CANCEL_BUTTON_CLASS =
-  "h-9 min-w-24 rounded-xl px-4 text-sm sm:h-7 sm:w-full sm:min-w-20 sm:px-3 sm:text-xs/relaxed"
-export const HR_SAVE_BUTTON_CLASS =
-  "h-9 min-w-28 rounded-xl px-4 text-sm sm:h-7 sm:w-full sm:min-w-20 sm:px-3 sm:text-xs/relaxed"
+export const HR_DIALOG_BUTTONS_CLASS = APP_DIALOG_BUTTONS_CLASS
+export const HR_CANCEL_BUTTON_CLASS = APP_DIALOG_CANCEL_BUTTON_CLASS
+export const HR_SAVE_BUTTON_CLASS = APP_DIALOG_SAVE_BUTTON_CLASS
 export const HR_SCROLL_AREA_CLASS = "min-h-0 w-full min-w-0 max-w-full flex-1"
 export const HR_SCROLL_VIEWPORT_CLASS =
   "overflow-x-hidden [&>div]:!block [&>div]:!w-full [&>div]:!min-w-0 [&>div]:!max-w-full"

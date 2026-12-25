@@ -5,7 +5,7 @@ import { useMemo } from "react"
 import { MoreHorizontal, Trash2 } from "lucide-react"
 import type { ColumnDef } from "@tanstack/react-table"
 
-import { AppAuditLines, appAuditColumns, formatAuditDateTime } from "@/components/app-audit-columns"
+import { APP_AUDIT_COLUMN_CLASS_NAMES, AppAuditLines, appAuditColumns, formatAuditDateTime } from "@/components/app-audit-columns"
 import { AppDataFilterForm, FILTER_DEBOUNCE_MS } from "@/components/app-data-filter-form"
 import { AppDataSection } from "@/components/app-data-section"
 import { Badge } from "@/components/ui/badge"
@@ -151,9 +151,9 @@ export function DeletedCompanySection({
     },
     {
       id: "actions",
-      header: () => <span className="pr-4">Actions</span>,
+      header: () => <span className="sr-only">Actions</span>,
       cell: ({ row }) => (
-        <div className="pr-4 text-right">
+        <div className="flex justify-center">
           <RowActions company={row.original} onOpenAction={onOpenAction} />
         </div>
       ),
@@ -192,6 +192,15 @@ export function DeletedCompanySection({
       }}
       getRowId={(company) => company.id}
       emptyState={emptyState}
+      columnClassNames={{
+        company: "h-8 py-1",
+        code: "h-8 py-1",
+        contact: "h-8 py-1",
+        status: "h-8 py-1",
+        ...APP_AUDIT_COLUMN_CLASS_NAMES,
+        deleted: "h-8 py-1",
+        actions: "sticky right-0 z-10 h-8 w-12 border-l border-slate-200/70 bg-white px-1 py-1 dark:border-white/10 dark:bg-slate-950",
+      }}
       mobileSkeletonClassName="h-28 rounded-2xl"
       headerBadges={
         <Badge variant="outline" className="w-fit rounded-full px-2.5 py-0.5 text-[11px]">

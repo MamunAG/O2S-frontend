@@ -4,22 +4,24 @@ import { useCallback, useState } from "react"
 import { Users } from "lucide-react"
 
 import { AppActionButton } from "@/components/app-action-button"
-import type { AppComboboxLoadParams, AppComboboxOption } from "@/components/app-combobox"
+import type { AppComboboxLoadParams } from "@/components/app-combobox"
 import { ActiveRostersSection } from "./component/active-rosters-section"
 import { DeletedRostersSection } from "./component/deleted-rosters-section"
 import { RosterBulkDialog } from "./component/roster-bulk-dialog"
 import { RosterFormDialog } from "./component/roster-form-dialog"
 import {
+  EMPTY_ROSTER_FILTER_OPTIONS,
   EMPTY_ROSTER_FILTERS,
   EMPTY_ROSTER_VALUES,
   rosterEmployeeLabel,
   rosterPayload,
   rosterValuesFrom,
+  type RosterFilterOptions,
   type RosterFilters,
   type RosterRow,
 } from "./roster.types"
 import { HrConfirmDialog } from "../shared/hr-confirm-dialog"
-import { loadEmployeeOptions, loadShiftOptions } from "../shared/hr-options"
+import { loadDepartmentOptions, loadDesignationOptions, loadEmployeeOptions, loadShiftOptions } from "../shared/hr-options"
 import { HrPageHeader } from "../shared/hr-page-header"
 import { HrRecentlyDeleted } from "../shared/hr-recently-deleted"
 import { HrWorkspaceLayout } from "../shared/hr-workspace-layout"
@@ -27,8 +29,7 @@ import { useHrCrud } from "../shared/use-hr-crud"
 
 export function RosterWorkspace({ apiUrl }: { apiUrl: string }) {
   const [filters, setFilters] = useState<RosterFilters>(EMPTY_ROSTER_FILTERS)
-  const [employeeFilter, setEmployeeFilter] = useState<AppComboboxOption | null>(null)
-  const [shiftFilter, setShiftFilter] = useState<AppComboboxOption | null>(null)
+  const [filterOptions, setFilterOptions] = useState<RosterFilterOptions>(EMPTY_ROSTER_FILTER_OPTIONS)
   const crud = useHrCrud<RosterRow, typeof EMPTY_ROSTER_VALUES>({
     apiUrl,
     resource: "/api/v1/hr/rosters",
@@ -42,6 +43,14 @@ export function RosterWorkspace({ apiUrl }: { apiUrl: string }) {
   const { organizationId, active, deleted, editor, removal, pending, recentlyDeleted } = crud
   const loadEmployees = useCallback(
     (params: AppComboboxLoadParams) => loadEmployeeOptions({ apiUrl, organizationId }, params),
+    [apiUrl, organizationId],
+  )
+  const loadDepartments = useCallback(
+    (params: AppComboboxLoadParams) => loadDepartmentOptions({ apiUrl, organizationId }, params),
+    [apiUrl, organizationId],
+  )
+  const loadDesignations = useCallback(
+    (params: AppComboboxLoadParams) => loadDesignationOptions({ apiUrl, organizationId }, params),
     [apiUrl, organizationId],
   )
   const loadShifts = useCallback(
@@ -83,14 +92,14 @@ export function RosterWorkspace({ apiUrl }: { apiUrl: string }) {
         page={crud.page}
         limit={crud.limit}
         filters={filters}
-        employeeFilter={employeeFilter}
-        shiftFilter={shiftFilter}
+        filterOptions={filterOptions}
         loadEmployees={loadEmployees}
+        loadDepartments={loadDepartments}
+        loadDesignations={loadDesignations}
         loadShifts={loadShifts}
         onFilterChange={(next, picked) => {
           setFilters(next)
-          if (picked && "employee" in picked) setEmployeeFilter(picked.employee ?? null)
-          if (picked && "shift" in picked) setShiftFilter(picked.shift ?? null)
+          if (picked) setFilterOptions((current) => ({ ...current, ...picked }))
           crud.setPage(1)
         }}
         onPageChange={crud.setPage}

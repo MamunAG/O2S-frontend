@@ -185,9 +185,9 @@ export function ActiveCompanySection({
     ...appAuditColumns<CompanyRecord>(),
     {
       id: "actions",
-      header: () => <span className="pr-4">Actions</span>,
+      header: () => <span className="sr-only">Actions</span>,
       cell: ({ row }) => (
-        <div className="pr-4 text-right">
+        <div className="flex justify-center">
           <RowActions company={row.original} onEdit={onEdit} onDelete={onDelete} />
         </div>
       ),
@@ -232,7 +232,7 @@ export function ActiveCompanySection({
         email: "h-8 py-1",
         status: "h-8 py-1",
         ...APP_AUDIT_COLUMN_CLASS_NAMES,
-        actions: "h-8 py-1",
+        actions: "sticky right-0 z-10 h-8 w-12 border-l border-slate-200/70 bg-white px-1 py-1 dark:border-white/10 dark:bg-slate-950",
       }}
       filters={
         <AppDataFilterForm

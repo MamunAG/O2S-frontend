@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react"
 import { Loader2, Plus, Trash2, Undo2 } from "lucide-react"
 import { toast } from "sonner"
 
+import { APP_DIALOG_BUTTONS_CLASS, APP_DIALOG_CANCEL_BUTTON_CLASS, APP_DIALOG_SAVE_BUTTON_CLASS } from "@/components/app-dialog-buttons"
 import { ModulePageHeader } from "@/components/module-page-header"
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
@@ -103,21 +104,20 @@ function DeleteConfirmDialog({
 }) {
     return (
         <AlertDialog open={open} onOpenChange={onOpenChange}>
-            <AlertDialogContent>
+            <AlertDialogContent className="max-h-[90dvh] overflow-y-auto">
                 <AlertDialogHeader>
                     <AlertDialogTitle>Delete company</AlertDialogTitle>
                     <AlertDialogDescription>
-                        This will soft delete{" "}
                         <span className="font-medium text-slate-900 dark:text-slate-100">
-                            {company ? getCompanyLabel(company) : "this company"}
-                        </span>
-                        . You can restore it from the recently deleted card before removing it permanently.
+                            {company ? getCompanyLabel(company) : "এই কোম্পানি"}
+                        </span>{" "}
+                        মুছে ফেলা হবে। স্থায়ীভাবে মোছার আগে Deleted companies থেকে আবার ফিরিয়ে আনা যাবে।
                     </AlertDialogDescription>
                 </AlertDialogHeader>
-                <AlertDialogFooter>
-                    <AlertDialogCancel>Cancel</AlertDialogCancel>
-                    <AlertDialogAction variant="destructive" onClick={onConfirm} disabled={working}>
-                        {working ? <Loader2 className="size-3.5 animate-spin" /> : null}
+                <AlertDialogFooter className={APP_DIALOG_BUTTONS_CLASS}>
+                    <AlertDialogCancel className={APP_DIALOG_CANCEL_BUTTON_CLASS}>Cancel</AlertDialogCancel>
+                    <AlertDialogAction className={APP_DIALOG_SAVE_BUTTON_CLASS} variant="destructive" onClick={onConfirm} disabled={working}>
+                        {working ? <Loader2 className="size-4 animate-spin sm:size-3.5" /> : null}
                         Delete
                     </AlertDialogAction>
                 </AlertDialogFooter>
@@ -144,26 +144,25 @@ function RecentlyDeletedDialog({
     const title = action === "restore" ? "Restore company" : "Delete company permanently"
     const description =
         action === "restore"
-            ? "Bring this company back into the active configuration list."
-            : "This will permanently remove the company record and cannot be undone."
+            ? "আবার চালু তালিকায় ফিরে আসবে।"
+            : "স্থায়ীভাবে মুছে যাবে, আর ফিরিয়ে আনা যাবে না।"
 
     return (
         <AlertDialog open={open} onOpenChange={onOpenChange}>
-            <AlertDialogContent>
+            <AlertDialogContent className="max-h-[90dvh] overflow-y-auto">
                 <AlertDialogHeader>
                     <AlertDialogTitle>{title}</AlertDialogTitle>
                     <AlertDialogDescription>
-                        {description}{" "}
                         <span className="font-medium text-slate-900 dark:text-slate-100">
-                            {company ? getCompanyLabel(company) : "this company"}
-                        </span>
-                        .
+                            {company ? getCompanyLabel(company) : "এই কোম্পানি"}
+                        </span>{" "}
+                        {description}
                     </AlertDialogDescription>
                 </AlertDialogHeader>
-                <AlertDialogFooter>
-                    <AlertDialogCancel>Cancel</AlertDialogCancel>
-                    <AlertDialogAction variant={action === "restore" ? "default" : "destructive"} onClick={onConfirm} disabled={working}>
-                        {working ? <Loader2 className="size-3.5 animate-spin" /> : null}
+                <AlertDialogFooter className={APP_DIALOG_BUTTONS_CLASS}>
+                    <AlertDialogCancel className={APP_DIALOG_CANCEL_BUTTON_CLASS}>Cancel</AlertDialogCancel>
+                    <AlertDialogAction className={APP_DIALOG_SAVE_BUTTON_CLASS} variant={action === "restore" ? "default" : "destructive"} onClick={onConfirm} disabled={working}>
+                        {working ? <Loader2 className="size-4 animate-spin sm:size-3.5" /> : null}
                         {action === "restore" ? "Restore" : "Delete permanently"}
                     </AlertDialogAction>
                 </AlertDialogFooter>
@@ -343,8 +342,11 @@ export function CompanyWorkspace({ apiUrl }: { apiUrl: string }) {
     const openRecord = useCallback(async (id: string, mode: CompanyEditorMode) => {
         setEditorMode(mode)
         setEditingId(id)
-        setEditorValues(EMPTY_FORM_VALUES)
-        setImagePreviewUrl("")
+        // After a save the form keeps its values until the stored record arrives (no empty flash)
+        if (mode !== "view") {
+            setEditorValues(EMPTY_FORM_VALUES)
+            setImagePreviewUrl("")
+        }
         setEditorOpen(true)
         setEditorLoading(true)
         setEditorError("")
@@ -520,7 +522,7 @@ export function CompanyWorkspace({ apiUrl }: { apiUrl: string }) {
         <ModulePageHeader
             eyebrow="App configuration"
             title="Company Setup"
-            description="Create, review, and maintain company records."
+            description="কোম্পানির তথ্য যোগ করুন, দেখুন ও বদলান।"
             badges={
                 error
                     ? []

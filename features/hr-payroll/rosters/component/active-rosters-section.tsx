@@ -5,7 +5,15 @@ import { AppDatePicker } from "@/components/app-date-picker"
 import type { HrPaginationMeta } from "../../shared/hr.types"
 import { HrRecordsSection, type HrDisplayColumn } from "../../shared/hr-records-section"
 import { HrRowActions } from "../../shared/hr-row-actions"
-import { rosterShift, WEEK_DAYS, type RosterFilters, type RosterRow } from "../roster.types"
+import {
+  EMPTY_ROSTER_FILTER_OPTIONS,
+  EMPTY_ROSTER_FILTERS,
+  rosterShift,
+  WEEK_DAYS,
+  type RosterFilterOptions,
+  type RosterFilters,
+  type RosterRow,
+} from "../roster.types"
 
 type Loader = (params: AppComboboxLoadParams) => Promise<AppComboboxLoadResult<AppComboboxOption>>
 
@@ -68,9 +76,10 @@ export function ActiveRostersSection({
   page,
   limit,
   filters,
-  employeeFilter,
-  shiftFilter,
+  filterOptions,
   loadEmployees,
+  loadDepartments,
+  loadDesignations,
   loadShifts,
   onFilterChange,
   onPageChange,
@@ -84,11 +93,12 @@ export function ActiveRostersSection({
   page: number
   limit: number
   filters: RosterFilters
-  employeeFilter: AppComboboxOption | null
-  shiftFilter: AppComboboxOption | null
+  filterOptions: RosterFilterOptions
   loadEmployees: Loader
+  loadDepartments: Loader
+  loadDesignations: Loader
   loadShifts: Loader
-  onFilterChange: (filters: RosterFilters, picked?: { employee?: AppComboboxOption | null; shift?: AppComboboxOption | null }) => void
+  onFilterChange: (filters: RosterFilters, picked?: Partial<RosterFilterOptions>) => void
   onPageChange: (page: number) => void
   onLimitChange: (limit: number) => void
   onEdit: (row: RosterRow) => void
@@ -123,10 +133,40 @@ export function ActiveRostersSection({
           kind: "custom",
           control: (
             <AppCombobox
-              value={employeeFilter}
+              value={filterOptions.employee}
               onValueChange={(employee) => onFilterChange({ ...filters, employeeId: employee?.value ?? "" }, { employee })}
               loadItems={loadEmployees}
               placeholder="All employees"
+              showClear
+              inputClassName="h-7 text-xs"
+            />
+          ),
+        },
+        {
+          id: "roster-department",
+          label: "Department",
+          kind: "custom",
+          control: (
+            <AppCombobox
+              value={filterOptions.department}
+              onValueChange={(department) => onFilterChange({ ...filters, departmentId: department?.value ?? "" }, { department })}
+              loadItems={loadDepartments}
+              placeholder="All departments"
+              showClear
+              inputClassName="h-7 text-xs"
+            />
+          ),
+        },
+        {
+          id: "roster-designation",
+          label: "Designation",
+          kind: "custom",
+          control: (
+            <AppCombobox
+              value={filterOptions.designation}
+              onValueChange={(designation) => onFilterChange({ ...filters, designationId: designation?.value ?? "" }, { designation })}
+              loadItems={loadDesignations}
+              placeholder="All designations"
               showClear
               inputClassName="h-7 text-xs"
             />
@@ -138,7 +178,7 @@ export function ActiveRostersSection({
           kind: "custom",
           control: (
             <AppCombobox
-              value={shiftFilter}
+              value={filterOptions.shift}
               onValueChange={(shift) => onFilterChange({ ...filters, shiftId: shift?.value ?? "" }, { shift })}
               loadItems={loadShifts}
               placeholder="All shifts"
@@ -161,7 +201,7 @@ export function ActiveRostersSection({
           ),
         },
       ]}
-      onReset={() => onFilterChange({ employeeId: "", shiftId: "", activeOn: "" }, { employee: null, shift: null })}
+      onReset={() => onFilterChange(EMPTY_ROSTER_FILTERS, EMPTY_ROSTER_FILTER_OPTIONS)}
       page={page}
       totalPages={meta?.totalPages ?? 1}
       pageSize={limit}

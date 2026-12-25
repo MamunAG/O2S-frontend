@@ -97,8 +97,8 @@ export function CompanyQuickEntryDialog({ open, organizationId, required, onOpen
       title={required ? "Add your first company" : "Add company"}
       description={
         required
-          ? "An organization needs a company before its modules and menus can be used. It is selected in the top bar once saved."
-          : "Add a company to the selected organization. Once saved it is yours to work in."
+          ? "মডিউল ও মেনু ব্যবহার করতে অর্গানাইজেশনে অন্তত একটি কোম্পানি লাগবে। সেভ করলে সেটি উপরের বারে বাছাই হয়ে যাবে।"
+          : "বাছাই করা অর্গানাইজেশনে একটি কোম্পানি যোগ করুন। সেভ করলেই সেটিতে কাজ করতে পারবেন।"
       }
       dismissible={!required}
     />
