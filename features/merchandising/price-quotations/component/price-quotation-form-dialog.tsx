@@ -170,7 +170,9 @@ function roundPrices(round: PriceQuotationRound) {
 export function PriceQuotationFormDialog({
   open,
   mode,
-  readOnly,
+  readOnly: lockedByRecord,
+  onAddNew,
+  onEdit,
   loading,
   submitting,
   values,
@@ -184,7 +186,10 @@ export function PriceQuotationFormDialog({
   onSubmit,
 }: {
   open: boolean
-  mode: "create" | "edit"
+  /** "view": the stored record read only, with Add New and Edit beside Close (R32). */
+  mode: "create" | "edit" | "view"
+  onAddNew?: () => void
+  onEdit?: () => void
   /** A decided quotation, or a user without Update: everything is text, no Save. */
   readOnly: boolean
   loading: boolean
@@ -199,7 +204,10 @@ export function PriceQuotationFormDialog({
   onOpenChange: (open: boolean) => void
   onSubmit: () => void
 }) {
-  const isEdit = mode === "edit"
+  const isEdit = mode !== "create"
+  // R32: view mode shows the record as when it is locked; Edit opens it, unless it is locked (then its reason shows).
+  const viewing = mode === "view"
+  const readOnly = lockedByRecord || viewing
   const status = isEdit ? (info?.status ?? "DRAFT") : "DRAFT"
   // Once sent, the buyer, currency, enquiry and lines stay; the lines' prices change through rounds.
   const sent = status !== "DRAFT"
@@ -343,6 +351,7 @@ export function PriceQuotationFormDialog({
       }
       onOpenChange={onOpenChange}
       onSubmit={onSubmit}
+      view={viewing && onEdit ? { onAddNew, onEdit, editBlockedReason: lockedByRecord ? description : "" } : undefined}
     >
       <Card className={APP_FORM_SECTION_CARD_CLASS}>
         <CardHeader className={APP_FORM_SECTION_HEADER_CLASS}>

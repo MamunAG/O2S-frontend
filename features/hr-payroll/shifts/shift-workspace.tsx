@@ -92,6 +92,8 @@ export function ShiftWorkspace({ apiUrl }: { apiUrl: string }) {
         onOpenChange={editor.setOpen}
         onChange={editor.update}
         onSubmit={editor.submit}
+        onAddNew={editor.openCreate}
+        onEdit={editor.startEdit}
       />
       <HrConfirmDialog
         open={Boolean(removal.target)}

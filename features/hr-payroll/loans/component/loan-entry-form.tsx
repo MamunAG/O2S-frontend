@@ -43,6 +43,7 @@ export function LoanEntryForm({
   onOpenChange,
   onChange,
   onSubmit,
+  onAddNew,
 }: {
   open: boolean
   values: LoanFormValues
@@ -54,6 +55,8 @@ export function LoanEntryForm({
   onOpenChange: (open: boolean) => void
   onChange: <K extends keyof LoanFormValues>(name: K, value: LoanFormValues[K]) => void
   onSubmit: () => void
+  /** R32: Add New beside Close on a loan (a loan is never edited, so there is no Edit). */
+  onAddNew?: () => void
 }) {
   const busy = submitting || loading
   if (loan) {
@@ -63,7 +66,7 @@ export function LoanEntryForm({
         title={`Loan ${loan.loanNumber}`}
         description="ঋণের বিবরণ আর কিস্তির তালিকা। ঋণ বদলানো যায় না; অবস্থা বদলাতে তালিকার সারির মেনু ব্যবহার করুন।"
         values={{}}
-        readOnly
+        view={{ onAddNew }}
         submitting={loading}
         error={error}
         onOpenChange={onOpenChange}

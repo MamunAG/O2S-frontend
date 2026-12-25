@@ -3,6 +3,7 @@
 import { useState, type FormEvent, type ReactNode } from "react"
 import { Loader2, FileText } from "lucide-react"
 
+import { APP_RECORD_VIEW_DESCRIPTION, AppRecordViewActions } from "@/components/app-record-view-actions"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -24,7 +25,12 @@ type GmtPartFormProps = {
   loading: boolean
   submitting: boolean
   error: string
-  mode: "create" | "edit"
+  /** "view": the saved record read only, with Add New and Edit beside Close (R32). */
+  mode: "create" | "edit" | "view"
+  onAddNew?: () => void
+  onEdit?: () => void
+  /** Why Edit is off in view mode (no Update); empty = on. */
+  editBlockedReason?: string
   values: GmtPartFormValues
   onValuesChange: (values: GmtPartFormValues) => void
   onOpenChange: (open: boolean) => void
@@ -128,6 +134,9 @@ function GmtPartForm({
   submitting,
   error,
   mode,
+  onAddNew,
+  onEdit,
+  editBlockedReason,
   values: draft,
   onValuesChange,
   onOpenChange,
@@ -136,8 +145,10 @@ function GmtPartForm({
   // Problems show once a save was tried, and then follow what is typed.
   const [saveTried, setSaveTried] = useState(false)
 
-  const disabled = loading || submitting
-  const title = mode === "create" ? "Create GMT part" : "Edit GMT part"
+  // R32: view mode is read only.
+  const viewing = mode === "view"
+  const disabled = loading || submitting || viewing
+  const title = mode === "create" ? "Create GMT part" : mode === "edit" ? "Edit GMT part" : "GMT part details"
   const description =
     mode === "create"
       ? "Add a garment part (body, sleeve, collar, ...) for GMT costing, budget and booking."
@@ -171,7 +182,7 @@ function GmtPartForm({
       <div className="border-b border-slate-200/70 py-1 pl-6 pr-10 dark:border-white/10">
         <DialogHeader className="gap-0.5">
           <DialogTitle>{title}</DialogTitle>
-          <DialogDescription>{description}</DialogDescription>
+          <DialogDescription>{viewing ? APP_RECORD_VIEW_DESCRIPTION : description}</DialogDescription>
         </DialogHeader>
 
         {!loading && error ? (
@@ -195,94 +206,97 @@ function GmtPartForm({
         ) : null}
       </div>
 
-      <ScrollArea className="min-h-0 flex-1">
-        <div className="space-y-4 px-6 py-5">
-          {loading ? (
-            <div className="space-y-4 py-2">
-              <Skeleton className="h-11 w-full rounded-xl" />
-              <Skeleton className="h-28 w-full rounded-2xl" />
-              <Skeleton className="h-11 w-full rounded-xl" />
-              <Skeleton className="h-20 w-full rounded-2xl" />
-            </div>
-          ) : (
-            <>
-              <div className="space-y-2">
-                <FieldLabel htmlFor={fieldId("partName")} required>Part name</FieldLabel>
-                <Input
-                  id={fieldId("partName")}
-                  value={draft.partName}
-                  onChange={(event) => update("partName", event.target.value)}
-                  placeholder="e.g. Body, Sleeve, Collar"
-                  disabled={disabled}
-                  aria-invalid={Boolean(errorOf("partName"))}
-                />
-                <FieldErrorMessage message={errorOf("partName")} />
+      {/* R32: view mode disables every control in the body. */}
+      <fieldset disabled={viewing} className="contents">
+        <ScrollArea className="min-h-0 flex-1">
+          <div className="space-y-4 px-6 py-5">
+            {loading ? (
+              <div className="space-y-4 py-2">
+                <Skeleton className="h-11 w-full rounded-xl" />
+                <Skeleton className="h-28 w-full rounded-2xl" />
+                <Skeleton className="h-11 w-full rounded-xl" />
+                <Skeleton className="h-20 w-full rounded-2xl" />
               </div>
-
-              <div className="space-y-2">
-                <FieldLabel htmlFor={fieldId("description")}>Description</FieldLabel>
-                <Textarea
-                  id={fieldId("description")}
-                  value={draft.description}
-                  onChange={(event) => update("description", event.target.value)}
-                  placeholder="Input description"
-                  rows={4}
-                  disabled={disabled}
-                  aria-invalid={Boolean(errorOf("description"))}
-                />
-                <FieldErrorMessage message={errorOf("description")} />
-              </div>
-
-              <div className="space-y-2">
-                <FieldLabel htmlFor={fieldId("sortOrder")} required>Sort order</FieldLabel>
-                <Input
-                  id={fieldId("sortOrder")}
-                  type="number"
-                  inputMode="numeric"
-                  min={0}
-                  step={1}
-                  value={draft.sortOrder}
-                  onChange={(event) => update("sortOrder", event.target.value)}
-                  placeholder="0"
-                  disabled={disabled}
-                  aria-invalid={Boolean(errorOf("sortOrder"))}
-                />
-                <p className="text-[11px] leading-5 text-slate-500 dark:text-slate-400">
-                  Lists and pickers show the lowest number first, then by name.
-                </p>
-                <FieldErrorMessage message={errorOf("sortOrder")} />
-              </div>
-
-              <div className="space-y-4 rounded-xl border border-slate-200 bg-slate-50/80 p-4 dark:border-white/10 dark:bg-white/3">
-                <SwitchRow
-                  id={fieldId("isRibPart")}
-                  label="Rib Part"
-                  hint="Reported as rib fabric."
-                  checked={draft.isRibPart}
-                  disabled={disabled}
-                  onCheckedChange={(checked) => update("isRibPart", checked)}
-                />
-                <SwitchRow
-                  id={fieldId("isCollarCuffPart")}
-                  label="Collar-Cuff Part"
-                  hint="Reported as collar / cuff fabric."
-                  checked={draft.isCollarCuffPart}
-                  disabled={disabled}
-                  onCheckedChange={(checked) => update("isCollarCuffPart", checked)}
-                />
-                <SwitchRow
-                  id={fieldId("isActive")}
-                  label="Active"
-                  hint="Active GMT parts can be picked in GMT costing, budget and booking."
-                  checked={draft.isActive}
-                  disabled={disabled}
-                  onCheckedChange={(checked) => update("isActive", checked)}
-                />
-              </div>
-            </>
-          )}
-        </div>
-      </ScrollArea>
+            ) : (
+              <>
+                <div className="space-y-2">
+                  <FieldLabel htmlFor={fieldId("partName")} required>Part name</FieldLabel>
+                  <Input
+                    id={fieldId("partName")}
+                    value={draft.partName}
+                    onChange={(event) => update("partName", event.target.value)}
+                    placeholder="e.g. Body, Sleeve, Collar"
+                    disabled={disabled}
+                    aria-invalid={Boolean(errorOf("partName"))}
+                  />
+                  <FieldErrorMessage message={errorOf("partName")} />
+                </div>
+  
+                <div className="space-y-2">
+                  <FieldLabel htmlFor={fieldId("description")}>Description</FieldLabel>
+                  <Textarea
+                    id={fieldId("description")}
+                    value={draft.description}
+                    onChange={(event) => update("description", event.target.value)}
+                    placeholder="Input description"
+                    rows={4}
+                    disabled={disabled}
+                    aria-invalid={Boolean(errorOf("description"))}
+                  />
+                  <FieldErrorMessage message={errorOf("description")} />
+                </div>
+  
+                <div className="space-y-2">
+                  <FieldLabel htmlFor={fieldId("sortOrder")} required>Sort order</FieldLabel>
+                  <Input
+                    id={fieldId("sortOrder")}
+                    type="number"
+                    inputMode="numeric"
+                    min={0}
+                    step={1}
+                    value={draft.sortOrder}
+                    onChange={(event) => update("sortOrder", event.target.value)}
+                    placeholder="0"
+                    disabled={disabled}
+                    aria-invalid={Boolean(errorOf("sortOrder"))}
+                  />
+                  <p className="text-[11px] leading-5 text-slate-500 dark:text-slate-400">
+                    Lists and pickers show the lowest number first, then by name.
+                  </p>
+                  <FieldErrorMessage message={errorOf("sortOrder")} />
+                </div>
+  
+                <div className="space-y-4 rounded-xl border border-slate-200 bg-slate-50/80 p-4 dark:border-white/10 dark:bg-white/3">
+                  <SwitchRow
+                    id={fieldId("isRibPart")}
+                    label="Rib Part"
+                    hint="Reported as rib fabric."
+                    checked={draft.isRibPart}
+                    disabled={disabled}
+                    onCheckedChange={(checked) => update("isRibPart", checked)}
+                  />
+                  <SwitchRow
+                    id={fieldId("isCollarCuffPart")}
+                    label="Collar-Cuff Part"
+                    hint="Reported as collar / cuff fabric."
+                    checked={draft.isCollarCuffPart}
+                    disabled={disabled}
+                    onCheckedChange={(checked) => update("isCollarCuffPart", checked)}
+                  />
+                  <SwitchRow
+                    id={fieldId("isActive")}
+                    label="Active"
+                    hint="Active GMT parts can be picked in GMT costing, budget and booking."
+                    checked={draft.isActive}
+                    disabled={disabled}
+                    onCheckedChange={(checked) => update("isActive", checked)}
+                  />
+                </div>
+              </>
+            )}
+          </div>
+        </ScrollArea>
+      </fieldset>
 
       <div className="border-t border-slate-200/70 px-6 py-2 dark:border-white/10">
         <DialogFooter>
@@ -290,18 +304,29 @@ function GmtPartForm({
             type="button"
             variant="outline"
             onClick={() => onOpenChange(false)}
-            className="h-9 min-w-24 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed"
+            className="h-9 min-w-24 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed sm:w-20"
           >
-            Cancel
+            {viewing ? "Close" : "Cancel"}
           </Button>
-          <Button
-            type="submit"
-            disabled={disabled}
-            className="h-9 min-w-28 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed"
-          >
-            {submitting ? <Loader2 className="size-4 animate-spin sm:size-3.5" /> : <FileText className="size-4 sm:size-3.5" />}
-            {mode === "create" ? "Save GMT part" : "Save changes"}
-          </Button>
+          {viewing && onEdit ? (
+            <AppRecordViewActions
+              onAddNew={onAddNew}
+              onEdit={onEdit}
+              editBlockedReason={editBlockedReason}
+              disabled={loading}
+              addNewClassName="h-9 min-w-24 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed sm:w-20"
+              editClassName="h-9 min-w-28 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed sm:w-20"
+            />
+          ) : (
+            <Button
+              type="submit"
+              disabled={disabled}
+              className="h-9 min-w-28 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed"
+            >
+              {submitting ? <Loader2 className="size-4 animate-spin sm:size-3.5" /> : <FileText className="size-4 sm:size-3.5" />}
+              {mode === "create" ? "Save GMT part" : "Save changes"}
+            </Button>
+          )}
         </DialogFooter>
       </div>
     </form>

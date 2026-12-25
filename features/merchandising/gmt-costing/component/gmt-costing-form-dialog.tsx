@@ -26,6 +26,7 @@ import { toast } from "sonner"
 
 import type { AppComboboxLoadParams } from "@/components/app-combobox"
 import { AppListPageLink } from "@/components/app-list-page-link"
+import { AppRecordViewActions } from "@/components/app-record-view-actions"
 import { AppConfirmDialog } from "@/components/app-confirm-dialog"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -191,6 +192,7 @@ export function GmtCostingFormDialog({
   onAuthFailure,
   onOpenChange,
   onSaved,
+  onAddNew,
   onApprovalChanged,
 }: {
   open: boolean
@@ -200,8 +202,10 @@ export function GmtCostingFormDialog({
   access: AccessRules
   onAuthFailure: (message: string) => boolean
   onOpenChange: (open: boolean) => void
-  /** Called after a save; the caller closes the dialog. */
-  onSaved: () => void
+  /** Called after a save with the costing's id; the caller reopens it in view mode (R32). */
+  onSaved: (id: string) => void
+  /** R32: Add New beside Close in view mode (a new costing in this dialog's place); left out without Create. */
+  onAddNew?: () => void
   /** Submitted / withdrawn from the editor's Approval dialog: the list reloads its rows. */
   onApprovalChanged?: () => void
 }) {
@@ -458,15 +462,18 @@ export function GmtCostingFormDialog({
         },
         settings,
       )
+      let savedId = costing.id
       if (costing.id) {
         await updateGmtCosting(ctx, costing.id, body)
         toast.success("GMT costing updated.")
       } else {
-        await createGmtCosting(ctx, body)
+        const created = await createGmtCosting(ctx, body)
+        savedId = created?.id ? String(created.id) : ""
         toast.success("GMT costing saved.")
       }
       setDirty(false)
-      onSaved()
+      // R32: the caller reopens the saved costing read only (Close | Add New | Edit), read back from the API
+      onSaved(savedId ? String(savedId) : "")
     } catch (caught) {
       setErrors([fail(caught, "Unable to save the GMT costing.")])
       setSaving(false)
@@ -592,11 +599,6 @@ export function GmtCostingFormDialog({
                     <span className={cn("rounded-full border px-1.5 text-[11px]", documentStatusClassName(costing.approvalStatus))}>
                       {documentStatusLabel(costing.approvalStatus)}
                     </span>
-                  </Button>
-                ) : null}
-                {readOnly && !locked && access.canUpdate ? (
-                  <Button type="button" size="sm" variant="outline" className="rounded-lg" onClick={() => setMode("edit")}>
-                    Edit
                   </Button>
                 ) : null}
               </div>
@@ -893,7 +895,23 @@ export function GmtCostingFormDialog({
               <Button type="button" variant="outline" className={CANCEL_BUTTON_CLASS} onClick={requestClose}>
                 {readOnly ? "Close" : "Cancel"}
               </Button>
-              {!readOnly ? (
+              {mode === "view" ? (
+                // R32: the costing read only, with Add New and Edit beside Close
+                <AppRecordViewActions
+                  onAddNew={onAddNew}
+                  onEdit={() => setMode("edit")}
+                  editBlockedReason={
+                    locked
+                      ? "এই কস্টিং অনুমোদনের জন্য লক করা; বদলাতে Approval থেকে জমা ফিরিয়ে নিন বা Copy as new করুন।"
+                      : access.canUpdate
+                        ? ""
+                        : "You do not have permission to update GMT costings."
+                  }
+                  disabled={loading}
+                  addNewClassName={CANCEL_BUTTON_CLASS}
+                  editClassName={SAVE_BUTTON_CLASS}
+                />
+              ) : !readOnly ? (
                 <Button type="submit" disabled={loading || saving} className={SAVE_BUTTON_CLASS}>
                   {saving ? <Loader2 className="size-4 animate-spin sm:size-3.5" /> : <FileText className="size-4 sm:size-3.5" />}
                   {costing.id ? "Save changes" : "Save GMT costing"}

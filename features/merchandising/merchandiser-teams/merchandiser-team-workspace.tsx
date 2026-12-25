@@ -96,7 +96,7 @@ export function MerchandiserTeamWorkspace({ apiUrl }: { apiUrl: string }) {
     [openEdit, setTarget],
   )
 
-  const readOnly = editor.mode === "edit" && !access?.canUpdate
+  const readOnly = editor.mode !== "create" && !access?.canUpdate
   const deletedFiltersActive = Object.values(deleted.filters).some((value) => value.trim())
 
   const header = (
@@ -195,6 +195,8 @@ export function MerchandiserTeamWorkspace({ apiUrl }: { apiUrl: string }) {
       <MerchandiserTeamFormDialog
         open={editor.open}
         mode={editor.mode}
+        onAddNew={access?.canCreate ? editor.openCreate : undefined}
+        onEdit={editor.startEdit}
         readOnly={readOnly}
         loading={editor.loading}
         submitting={editor.submitting}

@@ -17,6 +17,7 @@ import {
 
 import { APP_FORM_SECTION_CARD_CLASS, APP_FORM_SECTION_HEADER_BORDERED_CLASS, APP_FORM_SECTION_HEADER_CLASS } from "@/components/app-form-section"
 import { AppCombobox, type AppComboboxLoadParams, type AppComboboxOption } from "@/components/app-combobox"
+import { APP_RECORD_VIEW_DESCRIPTION, AppRecordViewActions } from "@/components/app-record-view-actions"
 import { AppListPageLink } from "@/components/app-list-page-link"
 import { AppSelect } from "@/components/app-select"
 import { Badge } from "@/components/ui/badge"
@@ -58,7 +59,10 @@ const MAPPING_COLUMNS: AppGridColumn[] = [
 type SelectOption = AppComboboxOption
 
 type StyleFormProps = {
-  mode: "create" | "edit"
+  /** "view": the saved style read only, with Add New and Edit beside Close (R32). */
+  mode: "create" | "edit" | "view"
+  onAddNew?: () => void
+  onEdit?: () => void
   loading: boolean
   submitting: boolean
   values: StyleFormValues
@@ -341,6 +345,8 @@ function DialogRailItem({
 /** Rendered only while the dialog is open, so each opening starts at the first section. */
 function StyleForm({
   mode,
+  onAddNew,
+  onEdit,
   loading,
   submitting,
   values,
@@ -449,19 +455,22 @@ function StyleForm({
     setActiveSection(sectionId)
   }
 
+  // R32: view mode is read only.
+  const viewing = mode === "view"
+
   return (
     <form
       className="flex h-full max-h-[95dvh] min-h-0 w-full min-w-0 max-w-full flex-col overflow-hidden sm:max-h-[calc(100vh-2rem)]"
       onSubmit={(event) => {
         event.preventDefault()
-        onSubmit()
+        if (!viewing) onSubmit()
       }}
     >
       <div className="min-w-0 border-b border-slate-200/70 bg-white/80 py-1 pl-4 pr-10 dark:border-white/10 dark:bg-[#0a0d19]/95 sm:pl-6">
         <DialogHeader className="gap-0.5">
-          <DialogTitle>{mode === "create" ? "Create style" : "Edit style"}</DialogTitle>
+          <DialogTitle>{mode === "create" ? "Create style" : mode === "edit" ? "Edit style" : "Style details"}</DialogTitle>
           <DialogDescription className="line-clamp-2 sm:line-clamp-none">
-            Manage the parent style information and the color, size, and embellishment mappings.
+            {viewing ? APP_RECORD_VIEW_DESCRIPTION : "Manage the parent style information and the color, size, and embellishment mappings."}
           </DialogDescription>
         </DialogHeader>
 
@@ -532,6 +541,8 @@ function StyleForm({
           </nav>
         </aside>
 
+        {/* R32: view mode disables every control in the body (the section list beside it still scrolls). */}
+        <fieldset disabled={viewing} className="contents">
         <ScrollArea
           className="h-full min-h-0 w-full min-w-0 max-w-full overflow-hidden"
           viewportClassName="overflow-x-hidden [&>div]:!block [&>div]:!w-full [&>div]:!min-w-0 [&>div]:!max-w-full"
@@ -829,6 +840,7 @@ function StyleForm({
             )}
           </div>
         </ScrollArea>
+        </fieldset>
       </div>
 
       <div className="border-t border-slate-200/70 bg-white/80 px-4 py-2 dark:border-white/10 dark:bg-[#0a0d19]/95 sm:px-6">
@@ -837,18 +849,22 @@ function StyleForm({
             type="button"
             variant="outline"
             onClick={() => onOpenChange(false)}
-            className="h-9 min-w-24 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed"
+            className="h-9 min-w-24 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed sm:w-20"
           >
-            Cancel
+            {viewing ? "Close" : "Cancel"}
           </Button>
-          <Button
-            type="submit"
-            disabled={loading || submitting || imageUploading}
-            className="h-9 min-w-28 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed"
-          >
-            {submitting ? <Loader2 className="size-4 animate-spin sm:size-3.5" /> : <FileText className="size-4 sm:size-3.5" />}
-            {mode === "create" ? "Save Style" : "Save Changes"}
-          </Button>
+          {viewing && onEdit ? (
+            <AppRecordViewActions onAddNew={onAddNew} onEdit={onEdit} disabled={loading} addNewClassName="h-9 min-w-24 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed sm:w-20" editClassName="h-9 min-w-28 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed sm:w-20" />
+          ) : (
+            <Button
+              type="submit"
+              disabled={loading || submitting || imageUploading}
+              className="h-9 min-w-28 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed sm:w-20"
+            >
+              {submitting ? <Loader2 className="size-4 animate-spin sm:size-3.5" /> : <FileText className="size-4 sm:size-3.5" />}
+              {mode === "create" ? "Save Style" : "Save Changes"}
+            </Button>
+          )}
         </DialogFooter>
       </div>
     </form>

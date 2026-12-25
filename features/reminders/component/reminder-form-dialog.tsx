@@ -8,6 +8,7 @@ import { FileText, Link2, Loader2, X } from "lucide-react"
 import { AppDatePicker } from "@/components/app-date-picker"
 import { AppSelect } from "@/components/app-select"
 import { Button } from "@/components/ui/button"
+import { APP_RECORD_VIEW_DESCRIPTION, AppRecordViewActions } from "@/components/app-record-view-actions"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { ScrollArea } from "@/components/ui/scroll-area"
@@ -18,12 +19,14 @@ import { REPEAT_OPTIONS, type RecordType, type ReminderFormValues, type Reminder
 import { localDate } from "../reminders.utils"
 import { ChannelChoice, FieldLabel, RecordPicker } from "./record-picker"
 
-const CANCEL_CLASS = "h-9 min-w-24 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed"
-const SAVE_CLASS = "h-9 min-w-28 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed"
+const CANCEL_CLASS = "h-9 min-w-24 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed sm:w-20"
+const SAVE_CLASS = "h-9 min-w-28 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed sm:w-20"
 
 export function ReminderFormDialog({
   open,
   mode,
+  onAddNew,
+  onEdit,
   values,
   onValuesChange,
   submitting,
@@ -35,7 +38,10 @@ export function ReminderFormDialog({
   typesLoading,
 }: {
   open: boolean
-  mode: "create" | "edit"
+  /** "view": the saved reminder read only, with Add New and Edit beside Close (R32). */
+  mode: "create" | "edit" | "view"
+  onAddNew?: () => void
+  onEdit?: () => void
   values: ReminderFormValues
   onValuesChange: (values: ReminderFormValues) => void
   submitting: boolean
@@ -52,6 +58,9 @@ export function ReminderFormDialog({
 
   const today = localDate(new Date())
 
+  // R32: view mode is read only.
+  const viewing = mode === "view"
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="overflow-hidden p-0 sm:max-w-xl">
@@ -59,13 +68,13 @@ export function ReminderFormDialog({
           className="flex max-h-[95dvh] flex-col sm:max-h-[calc(100vh-2rem)]"
           onSubmit={(event) => {
             event.preventDefault()
-            onSubmit(values)
+            if (!viewing) onSubmit(values)
           }}
         >
           <div className="border-b border-slate-200/70 py-1 pl-6 pr-10 dark:border-white/10">
             <DialogHeader className="gap-0.5">
-              <DialogTitle>{mode === "create" ? "New reminder" : "Edit reminder"}</DialogTitle>
-              <DialogDescription>We remind you at this time by notification, email or both.</DialogDescription>
+              <DialogTitle>{mode === "create" ? "New reminder" : mode === "edit" ? "Edit reminder" : "Reminder"}</DialogTitle>
+              <DialogDescription>{viewing ? APP_RECORD_VIEW_DESCRIPTION : <>We remind you at this time by notification, email or both.</>}</DialogDescription>
             </DialogHeader>
             {error ? (
               <div className="mt-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs leading-5 text-red-800 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-200">
@@ -74,6 +83,8 @@ export function ReminderFormDialog({
             ) : null}
           </div>
 
+          {/* R32: view mode disables every control in the body. */}
+          <fieldset disabled={viewing} className="contents">
           <ScrollArea
             className="min-h-0 w-full min-w-0 max-w-full flex-1"
             viewportClassName="overflow-x-hidden [&>div]:!block [&>div]:!w-full [&>div]:!min-w-0 [&>div]:!max-w-full"
@@ -207,16 +218,21 @@ export function ReminderFormDialog({
               ) : null}
             </div>
           </ScrollArea>
+          </fieldset>
 
           <div className="border-t border-slate-200/70 px-6 py-2 dark:border-white/10">
             <DialogFooter>
               <Button type="button" variant="outline" className={CANCEL_CLASS} onClick={() => onOpenChange(false)} disabled={submitting}>
-                Cancel
+                {viewing ? "Close" : "Cancel"}
               </Button>
-              <Button type="submit" className={SAVE_CLASS} disabled={submitting}>
-                {submitting ? <Loader2 className="size-4 animate-spin sm:size-3.5" /> : <FileText className="size-4 sm:size-3.5" />}
-                {mode === "create" ? "Save reminder" : "Save changes"}
-              </Button>
+              {viewing && onEdit ? (
+                <AppRecordViewActions onAddNew={onAddNew} onEdit={onEdit} addNewClassName={CANCEL_CLASS} editClassName={SAVE_CLASS} />
+              ) : (
+                <Button type="submit" className={SAVE_CLASS} disabled={submitting}>
+                  {submitting ? <Loader2 className="size-4 animate-spin sm:size-3.5" /> : <FileText className="size-4 sm:size-3.5" />}
+                  {mode === "create" ? "Save reminder" : "Save changes"}
+                </Button>
+              )}
             </DialogFooter>
           </div>
         </form>

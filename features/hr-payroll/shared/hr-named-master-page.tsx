@@ -3,6 +3,7 @@
 import { useState } from "react"
 
 import { formatAuditDateTime } from "@/components/app-audit-columns"
+import { APP_RECORD_VIEW_DESCRIPTION } from "@/components/app-record-view-actions"
 import { HrConfirmDialog } from "./hr-confirm-dialog"
 import { HrFormDialog, type HrFormValue } from "./hr-form-dialog"
 import { StatusBadge } from "./hr-master-data-page"
@@ -186,8 +187,8 @@ export function HrNamedMasterPage({
       />
       <HrFormDialog
         open={editor.open}
-        title={editor.mode === "create" ? `New ${label}` : `Edit ${label}`}
-        description={formDescription}
+        title={editor.mode === "create" ? `New ${label}` : editor.mode === "edit" ? `Edit ${label}` : String(editor.values.name || capital(label))}
+        description={editor.mode === "view" ? APP_RECORD_VIEW_DESCRIPTION : formDescription}
         values={editor.values}
         submitting={editor.submitting || editor.loading}
         error={editor.error}
@@ -195,6 +196,7 @@ export function HrNamedMasterPage({
         onOpenChange={editor.setOpen}
         onChange={(name: string, value: HrFormValue) => editor.update(name as keyof Values, value as never)}
         onSubmit={editor.submit}
+        view={editor.mode === "view" ? { onAddNew: editor.openCreate, onEdit: editor.startEdit } : undefined}
         fields={[
           { name: "name", label: `${capital(label)} name`, required: true, placeholder: `Enter ${label} name` },
           { name: "isActive", label: "Active", kind: "switch", description: `বন্ধ থাকলে নতুন কর্মীকে এই ${label} দেওয়া যায় না।` },

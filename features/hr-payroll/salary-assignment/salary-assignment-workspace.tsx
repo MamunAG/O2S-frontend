@@ -68,8 +68,9 @@ export function SalaryAssignmentWorkspace({ apiUrl }: { apiUrl: string }) {
     [apiUrl, organizationId],
   )
 
-  // --- dialog: assign, edit or revise; after Save it is the edit form of the saved one (R32) ---
+  // --- dialog: assign, edit or revise; after Save the saved one, read only, with Add New | Edit (R32) ---
   const [open, setOpen] = useState(false)
+  const [viewing, setViewing] = useState(false)
   const [mode, setMode] = useState<AssignmentMode>("assign")
   const [current, setCurrent] = useState<AssignmentRow | null>(null)
   const [values, setValues] = useState<AssignmentFormValues>(emptyAssignmentValues)
@@ -77,6 +78,7 @@ export function SalaryAssignmentWorkspace({ apiUrl }: { apiUrl: string }) {
   const [error, setError] = useState("")
 
   function openAssign() {
+    setViewing(false)
     setMode("assign")
     setCurrent(null)
     setValues(emptyAssignmentValues())
@@ -88,6 +90,7 @@ export function SalaryAssignmentWorkspace({ apiUrl }: { apiUrl: string }) {
   async function openRow(row: AssignmentRow, next: "edit" | "revise") {
     try {
       const fresh = await hrRequest<AssignmentRow>(context(), `${BASE}/${row.id}`)
+      setViewing(false)
       setMode(next)
       setCurrent(fresh)
       setValues(assignmentValuesOf(fresh, next))
@@ -111,9 +114,12 @@ export function SalaryAssignmentWorkspace({ apiUrl }: { apiUrl: string }) {
       const row = await hrRequest<AssignmentRow>(context(), path, { method: mode === "edit" ? "PUT" : "POST", body: JSON.stringify(body) })
       toast.success(mode === "assign" ? "Salary assigned successfully." : mode === "revise" ? "Salary revised. The previous one ends the day before." : "Salary assignment updated.")
       triggerRefresh()
+      // read back by id: it says until when a payroll paid it, which decides what Edit may change
+      const fresh = await hrRequest<AssignmentRow>(context(), `${BASE}/${row.id}`).catch(() => row)
+      setViewing(true)
       setMode("edit")
-      setCurrent(row)
-      setValues(assignmentValuesOf(row, "edit"))
+      setCurrent(fresh)
+      setValues(assignmentValuesOf(fresh, "edit"))
     } catch (caught) {
       setError(handleError(caught, "Unable to save the salary.", false))
     } finally {
@@ -193,6 +199,17 @@ export function SalaryAssignmentWorkspace({ apiUrl }: { apiUrl: string }) {
         onOpenChange={setOpen}
         onValuesChange={setValues}
         onSubmit={submit}
+        view={
+          viewing
+            ? {
+                onAddNew: openAssign,
+                onEdit: () => {
+                  setError("")
+                  setViewing(false)
+                },
+              }
+            : undefined
+        }
       />
       {bulkOpen ? (
         <SalaryBulkDialog

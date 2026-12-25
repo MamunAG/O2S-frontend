@@ -168,8 +168,8 @@ export function TechPackWorkspace({ apiUrl }: { apiUrl: string }) {
   )
 
   const info = editor.info
-  const readOnly = editor.mode === "edit" && !access?.canUpdate
-  const editorTarget = editor.mode === "edit" && editor.id && info && !editor.loading ? { id: editor.id, styleNo: info.styleNo } : null
+  const readOnly = editor.mode !== "create" && !access?.canUpdate
+  const editorTarget = editor.mode !== "create" && editor.id && info && !editor.loading ? { id: editor.id, styleNo: info.styleNo } : null
   const savedPoms = editorTarget ? list.records.find((record) => record.id === editorTarget.id)?.pomCount ?? editor.values.poms.length : 0
   const editorActions: TechPackActions = editorTarget
     ? {
@@ -276,6 +276,8 @@ export function TechPackWorkspace({ apiUrl }: { apiUrl: string }) {
       <TechPackFormDialog
         open={editor.open}
         mode={editor.mode}
+        onAddNew={access?.canCreate ? editor.openCreate : undefined}
+        onEdit={editor.startEdit}
         readOnly={readOnly}
         loading={editor.loading}
         submitting={editor.submitting}

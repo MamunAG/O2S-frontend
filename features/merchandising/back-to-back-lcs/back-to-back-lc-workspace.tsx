@@ -81,7 +81,8 @@ import { BackToBackLcFormDialog, type BackToBackLcActions, type BackToBackLcLook
 import { BackToBackLcPisDialog } from "./component/back-to-back-lc-pis-dialog"
 import { DeletedBackToBackLcsSection, type DeletedBackToBackLcActionMode } from "./component/deleted-back-to-back-lcs-section"
 
-type EditorMode = "create" | "edit"
+// "view": where a save lands (R32): the stored record read only, with Add New and Edit beside Close.
+type EditorMode = "create" | "edit" | "view"
 
 type Target = Pick<BackToBackLcRecord, "id" | "lcNo" | "btbNo"> & { status?: BackToBackLcStatus | null }
 
@@ -484,7 +485,7 @@ export function BackToBackLcWorkspace({ apiUrl }: { apiUrl: string }) {
     [loadEditor],
   )
 
-  const amending = editorMode === "edit" && editorInfo?.status === "OPENED"
+  const amending = editorMode !== "create" && editorInfo?.status === "OPENED"
 
   async function submitEditor() {
     const validationErrors = formErrors(editorValues, amending, editorLimit)
@@ -517,8 +518,8 @@ export function BackToBackLcWorkspace({ apiUrl }: { apiUrl: string }) {
       }
       triggerRefresh()
       if (editorSessionRef.current !== session || !id) return
-      // R32: the dialog stays open on the stored record.
-      setEditorMode("edit")
+      // R32: the dialog stays open on the stored record, read only (Close | Add New | Edit).
+      setEditorMode("view")
       setEditingId(id)
       setEditorSubmitting(false)
       await loadEditor(id)
@@ -691,7 +692,7 @@ export function BackToBackLcWorkspace({ apiUrl }: { apiUrl: string }) {
   const activeTotal = meta?.total ?? records.length
   const deletedTotal = deletedMeta?.total ?? deletedRecords.length
   const editorReadOnly =
-    editorMode === "edit" && (!access?.canUpdate || editorInfo?.status === "CLOSED" || editorInfo?.status === "CANCELLED")
+    editorMode !== "create" && (!access?.canUpdate || editorInfo?.status === "CLOSED" || editorInfo?.status === "CANCELLED")
   const editorTarget: Target | null =
     editingId && editorInfo ? { id: editingId, lcNo: editorValues.lcNo, btbNo: editorInfo.btbNo, status: editorInfo.status } : null
   const editorActions: BackToBackLcActions = (() => {
@@ -829,6 +830,17 @@ export function BackToBackLcWorkspace({ apiUrl }: { apiUrl: string }) {
         open={editorOpen}
         mode={editorMode}
         readOnly={editorReadOnly}
+        view={
+          editorMode === "view"
+            ? {
+                onAddNew: access?.canCreate ? openCreateDialog : undefined,
+                onEdit: () => {
+                  setEditorErrors([])
+                  setEditorMode("edit")
+                },
+              }
+            : undefined
+        }
         loading={editorLoading}
         submitting={editorSubmitting}
         values={editorValues}
@@ -841,7 +853,7 @@ export function BackToBackLcWorkspace({ apiUrl }: { apiUrl: string }) {
         onAddPis={() => setPisPickerOpen(true)}
         actions={editorActions}
         configurationCtx={selectedOrganizationId && !editorReadOnly ? ctx : undefined}
-        onEditAmendment={access?.canUpdate && editorMode === "edit" ? openAmendmentEdit : undefined}
+        onEditAmendment={access?.canUpdate && editorMode !== "create" ? openAmendmentEdit : undefined}
         onUploadFile={uploadNotice}
         onDownloadFile={(file) => void downloadNotice(file)}
         onOpenChange={(open) => {

@@ -67,7 +67,9 @@ export function SupplierPaymentFormDialog({
   open,
   mode,
   bankLoader,
-  readOnly,
+  readOnly: lockedByRecord,
+  onAddNew,
+  onEdit,
   loading,
   submitting,
   values,
@@ -82,7 +84,10 @@ export function SupplierPaymentFormDialog({
   onSubmit,
 }: {
   open: boolean
-  mode: "create" | "edit"
+  /** "view": the stored record read only, with Add New and Edit beside Close (R32). */
+  mode: "create" | "edit" | "view"
+  onAddNew?: () => void
+  onEdit?: () => void
   /** The bank pickers: the organization's active banks. */
   bankLoader: (params: AppComboboxLoadParams) => Promise<AppComboboxLoadResult<AppComboboxOption>>
   readOnly: boolean
@@ -99,7 +104,10 @@ export function SupplierPaymentFormDialog({
   onOpenChange: (open: boolean) => void
   onSubmit: () => void
 }) {
-  const isEdit = mode === "edit"
+  const isEdit = mode !== "create"
+  // R32: view mode shows the record as when it is locked; Edit opens it, unless it is locked (then its reason shows).
+  const viewing = mode === "view"
+  const readOnly = lockedByRecord || viewing
   const atMaturity = values.paymentMethod === "BTB_LC_MATURITY"
   const total = paymentTotal(values)
   const code = values.currency?.label ?? info?.currencyCode ?? ""
@@ -162,6 +170,7 @@ export function SupplierPaymentFormDialog({
       configuration={configurationCtx ? { ctx: configurationCtx, pageName: "Supplier Payment", title: "Supplier Payment", defaultFormat: "PAY-{{GrossSerial}}" } : undefined}
       onOpenChange={onOpenChange}
       onSubmit={onSubmit}
+      view={viewing && onEdit ? { onAddNew, onEdit, editBlockedReason: lockedByRecord ? description : "" } : undefined}
     >
       <Card className={APP_FORM_SECTION_CARD_CLASS}>
         <CardHeader className={APP_FORM_SECTION_HEADER_CLASS}>

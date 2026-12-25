@@ -5,6 +5,7 @@ import { AppDatePicker } from "@/components/app-date-picker"
 import { AppListPageLink } from "@/components/app-list-page-link"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
+import { APP_RECORD_VIEW_DESCRIPTION } from "@/components/app-record-view-actions"
 import { HR_FIELD_LABEL_CLASS, HrFormDialog } from "../../shared/hr-form-dialog"
 import { EMPLOYEE_LIST_PAGE, SHIFT_LIST_PAGE } from "../../shared/hr-options"
 import { WEEK_DAYS, type RosterFormValues } from "../roster.types"
@@ -23,9 +24,14 @@ export function RosterFormDialog({
   onOpenChange,
   onChange,
   onSubmit,
+  onAddNew,
+  onEdit,
 }: {
   open: boolean
-  mode: "create" | "edit"
+  /** "view": the saved record read only, with Add New and Edit (R32). */
+  mode: "create" | "edit" | "view"
+  onAddNew: () => void
+  onEdit: () => void
   values: RosterFormValues
   loading: boolean
   submitting: boolean
@@ -46,8 +52,8 @@ export function RosterFormDialog({
   return (
     <HrFormDialog
       open={open}
-      title={mode === "create" ? "Assign roster" : "Edit roster"}
-      description="একজন কর্মীকে নির্দিষ্ট তারিখ থেকে একটি শিফট আর সাপ্তাহিক ছুটির দিন দিন। একই কর্মীর দুটি রোস্টারের সময় মিলে যেতে পারবে না।"
+      title={mode === "create" ? "Assign roster" : mode === "edit" ? "Edit roster" : "Roster"}
+      description={mode === "view" ? APP_RECORD_VIEW_DESCRIPTION : "একজন কর্মীকে নির্দিষ্ট তারিখ থেকে একটি শিফট আর সাপ্তাহিক ছুটির দিন দিন। একই কর্মীর দুটি রোস্টারের সময় মিলে যেতে পারবে না।"}
       values={{}}
       submitting={busy}
       error={error}
@@ -55,6 +61,7 @@ export function RosterFormDialog({
       onOpenChange={onOpenChange}
       onChange={() => undefined}
       onSubmit={onSubmit}
+      view={mode === "view" ? { onAddNew, onEdit } : undefined}
     >
       <div className="min-w-0 space-y-0.5 sm:col-span-2">
         <div className="flex items-center gap-1">

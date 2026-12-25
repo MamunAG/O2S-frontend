@@ -19,6 +19,7 @@ import { HR_FIELD_LABEL_CLASS, HrFormDialog } from "../../shared/hr-form-dialog"
 import { SALARY_COMPONENT_LIST_PAGE, type SalaryComponentOption } from "../../shared/hr-options"
 import {
   COMPONENT_TYPES,
+  day,
   newComponentRow,
   period,
   type ComponentFormRow,
@@ -98,7 +99,7 @@ function FormulaCell({ row, disabled, onOpen, onClear }: { row: ComponentFormRow
 
 /**
  * Create a salary structure (a new code, or a new version of one), edit a saved one (`editing`), or (`structure` given)
- * view one with its components.
+ * view one with its components. A save lands in the view, whose footer has Add new and Edit beside Close.
  */
 export function SalaryStructureDialog({
   open,
@@ -111,6 +112,8 @@ export function SalaryStructureDialog({
   onOpenChange,
   onValuesChange,
   onSubmit,
+  onAddNew,
+  onEdit,
   loadComponents,
 }: {
   open: boolean
@@ -123,6 +126,10 @@ export function SalaryStructureDialog({
   onOpenChange: (open: boolean) => void
   onValuesChange: (values: StructureFormValues) => void
   onSubmit: () => void
+  /** The view's Add new: an empty form for another structure. */
+  onAddNew: () => void
+  /** The view's Edit: the viewed structure as the edit form. */
+  onEdit: (structure: StructureRow) => void
   loadComponents: (params: AppComboboxLoadParams) => Promise<AppComboboxLoadResult<SalaryComponentOption>>
 }) {
   const [formulaKey, setFormulaKey] = useState("")
@@ -141,6 +148,11 @@ export function SalaryStructureDialog({
         onOpenChange={onOpenChange}
         onChange={() => undefined}
         onSubmit={() => undefined}
+        view={{
+          onAddNew,
+          onEdit: () => onEdit(structure),
+          editBlockedReason: structure.paidUntil ? `The payroll until ${day(structure.paidUntil)} was made with it: use New version from the row menu.` : "",
+        }}
       >
         <Field label="Name">
           <p className="text-sm">{structure.name}</p>

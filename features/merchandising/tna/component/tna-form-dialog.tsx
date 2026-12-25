@@ -15,6 +15,7 @@ import {
   APP_FORM_SECTION_HEADER_BORDERED_CLASS,
 } from "@/components/app-form-section"
 import { appGridCell, type AppGridCellProps } from "@/components/app-grid-keyboard"
+import { APP_RECORD_VIEW_DESCRIPTION, AppRecordViewActions } from "@/components/app-record-view-actions"
 import { AppListPageLink } from "@/components/app-list-page-link"
 import { Button } from "@/components/ui/button"
 import { AppDatePicker } from "@/components/app-date-picker"
@@ -42,7 +43,8 @@ const TNA_DETAIL_COLUMNS: AppGridColumn[] = [
   { id: "actions", width: 92, resizable: false },
 ]
 
-type TnaEditorMode = "create" | "edit"
+// "view": the saved TNA read only, with Add New and Edit beside Close (R32).
+type TnaEditorMode = "create" | "edit" | "view"
 
 type BuyerOption = AppComboboxOption
 type JobOption = AppComboboxOption
@@ -50,6 +52,10 @@ type TaskOption = AppComboboxOption
 type TnaFormDialogProps = {
   open: boolean
   mode: TnaEditorMode
+  onAddNew?: () => void
+  onEdit?: () => void
+  /** Why Edit is off in view mode (no Update); empty = on. */
+  editBlockedReason?: string
   loading: boolean
   submitting: boolean
   error: string
@@ -521,6 +527,9 @@ export function TnaFormDialog(props: TnaFormDialogProps) {
 
 function TnaForm({
   mode,
+  onAddNew,
+  onEdit,
+  editBlockedReason,
   loading,
   submitting,
   error,
@@ -557,8 +566,11 @@ function TnaForm({
   const [revisionHistoryError, setRevisionHistoryError] = useState("")
   const revisionHistoryRequestIdRef = useRef(0)
   const selectedBuyerId = selectedBuyer?.value?.trim() ?? ""
-  const title = mode === "create" ? "Create TNA" : "Edit TNA"
-  const description = mode === "create" ? "Add a TNA record with its task timeline." : "Update the selected TNA record."
+  // R32: view mode is read only.
+  const viewing = mode === "view"
+  const title = mode === "create" ? "Create TNA" : mode === "edit" ? "Edit TNA" : "TNA details"
+  const description =
+    mode === "create" ? "Add a TNA record with its task timeline." : mode === "edit" ? "Update the selected TNA record." : APP_RECORD_VIEW_DESCRIPTION
   const pendingStartDateLabel = pendingStartDate
     ? pendingStartDate.toLocaleDateString(undefined, {
       day: "numeric",
@@ -1040,7 +1052,10 @@ function TnaForm({
     <>
         <form
           className="flex h-full max-h-[95dvh] flex-col sm:max-h-[calc(100vh-2rem)]"
-          onSubmit={handleSubmit(handleValidSubmit, handleInvalid)}
+          onSubmit={(event) => {
+            if (viewing) event.preventDefault()
+            else void handleSubmit(handleValidSubmit, handleInvalid)(event)
+          }}
         >
           <div className="border-b border-slate-200/70 py-1 pr-10 pl-6 dark:border-white/10">
             <DialogHeader className="gap-0.5">
@@ -1070,6 +1085,8 @@ function TnaForm({
             ) : null}
           </div>
 
+          {/* R32: view mode disables every control in the body. */}
+          <fieldset disabled={viewing} className="contents">
           <div className="min-h-0 flex-1 overflow-y-auto lg:overflow-hidden">
             <div className="flex min-h-full flex-col gap-2 px-4 py-2 sm:px-6 lg:h-full lg:min-h-0">
               {loading ? (
@@ -1451,16 +1468,28 @@ function TnaForm({
               )}
             </div>
           </div>
+          </fieldset>
 
           <div className="border-t border-slate-200/70 px-6 py-2 dark:border-white/10">
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => onOpenChange(false)} className={CANCEL_BUTTON_CLASS}>
-                Cancel
+                {viewing ? "Close" : "Cancel"}
               </Button>
-              <Button type="submit" disabled={loading || submitting} className={SAVE_BUTTON_CLASS}>
-                {submitting ? <Loader2 className="size-4 animate-spin sm:size-3.5" /> : <FileText className="size-4 sm:size-3.5" />}
-                {mode === "create" ? "Save TNA" : "Save changes"}
-              </Button>
+              {viewing && onEdit ? (
+                <AppRecordViewActions
+                  onAddNew={onAddNew}
+                  onEdit={onEdit}
+                  editBlockedReason={editBlockedReason}
+                  disabled={loading}
+                  addNewClassName={CANCEL_BUTTON_CLASS}
+                  editClassName={SAVE_BUTTON_CLASS}
+                />
+              ) : (
+                <Button type="submit" disabled={loading || submitting} className={SAVE_BUTTON_CLASS}>
+                  {submitting ? <Loader2 className="size-4 animate-spin sm:size-3.5" /> : <FileText className="size-4 sm:size-3.5" />}
+                  {mode === "create" ? "Save TNA" : "Save changes"}
+                </Button>
+              )}
             </DialogFooter>
           </div>
         </form>

@@ -1,5 +1,6 @@
 "use client"
 
+import { APP_RECORD_VIEW_DESCRIPTION } from "@/components/app-record-view-actions"
 import { HrFormDialog, type HrFormValue } from "../../shared/hr-form-dialog"
 import type { ShiftFormValues } from "../shift.types"
 
@@ -13,9 +14,14 @@ export function ShiftFormDialog({
   onOpenChange,
   onChange,
   onSubmit,
+  onAddNew,
+  onEdit,
 }: {
   open: boolean
-  mode: "create" | "edit"
+  /** "view": the saved record read only, with Add New and Edit (R32). */
+  mode: "create" | "edit" | "view"
+  onAddNew: () => void
+  onEdit: () => void
   values: ShiftFormValues
   loading: boolean
   submitting: boolean
@@ -27,8 +33,8 @@ export function ShiftFormDialog({
   return (
     <HrFormDialog
       open={open}
-      title={mode === "create" ? "Create shift" : "Edit shift"}
-      description="কাজের সময়, বিরতি, দেরিতে আসা / আগে যাওয়ার ছাড় আর ওভারটাইমের নিয়ম ঠিক করুন।"
+      title={mode === "create" ? "Create shift" : mode === "edit" ? "Edit shift" : values.name ? String(values.name) : "Shift"}
+      description={mode === "view" ? APP_RECORD_VIEW_DESCRIPTION : "কাজের সময়, বিরতি, দেরিতে আসা / আগে যাওয়ার ছাড় আর ওভারটাইমের নিয়ম ঠিক করুন।"}
       values={values}
       submitting={submitting || loading}
       error={error}
@@ -38,6 +44,7 @@ export function ShiftFormDialog({
         onChange(name as keyof ShiftFormValues, (typeof value === "number" ? String(value) : value) as never)
       }
       onSubmit={onSubmit}
+      view={mode === "view" ? { onAddNew, onEdit } : undefined}
       fields={[
         { name: "code", label: "Code", required: true, placeholder: "DAY" },
         { name: "name", label: "Shift name", required: true, placeholder: "Day shift" },

@@ -2,6 +2,7 @@
 
 import { Loader2, FileText } from "lucide-react"
 
+import { APP_RECORD_VIEW_DESCRIPTION, AppRecordViewActions } from "@/components/app-record-view-actions"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
@@ -12,7 +13,10 @@ import type { UserRole, UserSetupFormValues } from "../user-setup.types"
 
 type UserSetupFormDialogProps = {
   open: boolean
-  mode: "create" | "edit"
+  /** "view": the saved member read only, with Add New and Edit beside Close (R32; a new user ends on the password dialog instead). */
+  mode: "create" | "edit" | "view"
+  onAddNew?: () => void
+  onEdit?: () => void
   values: UserSetupFormValues
   submitting: boolean
   error: string
@@ -31,8 +35,21 @@ function FieldLabel({ htmlFor, children, required }: { htmlFor: string; children
 }
 
 /** A new login (user name, details, role, one-time password) or a member's details (edit). */
-export function UserSetupFormDialog({ open, mode, values, submitting, error, onValuesChange, onOpenChange, onSubmit }: UserSetupFormDialogProps) {
+export function UserSetupFormDialog({
+  open,
+  mode,
+  onAddNew,
+  onEdit,
+  values,
+  submitting,
+  error,
+  onValuesChange,
+  onOpenChange,
+  onSubmit,
+}: UserSetupFormDialogProps) {
   const isCreate = mode === "create"
+  // R32: view mode is read only.
+  const viewing = mode === "view"
   function update<K extends keyof UserSetupFormValues>(key: K, value: UserSetupFormValues[K]) {
     onValuesChange({ ...values, [key]: value })
   }
@@ -44,19 +61,22 @@ export function UserSetupFormDialog({ open, mode, values, submitting, error, onV
           className="space-y-4"
           onSubmit={(event) => {
             event.preventDefault()
-            onSubmit()
+            if (!viewing) onSubmit()
           }}
         >
           <DialogHeader>
-            <DialogTitle>{isCreate ? "New user" : "Edit user"}</DialogTitle>
+            <DialogTitle>{isCreate ? "New user" : viewing ? values.userName || "User" : "Edit user"}</DialogTitle>
             <DialogDescription>
               {isCreate
                 ? "The user signs in with a one-time password and must then choose their own."
-                : "Name, email and phone of this login."}
+                : viewing
+                  ? APP_RECORD_VIEW_DESCRIPTION
+                  : "Name, email and phone of this login."}
             </DialogDescription>
           </DialogHeader>
 
-          <div className="grid gap-3 sm:grid-cols-2">
+          {/* R32: view mode disables every control in the body. */}
+          <fieldset disabled={viewing} className="m-0 grid min-w-0 gap-3 border-0 p-0 sm:grid-cols-2">
             <div className="space-y-1.5 sm:col-span-2">
               <FieldLabel htmlFor="userSetupUserName" required>User name</FieldLabel>
               <Input
@@ -131,7 +151,7 @@ export function UserSetupFormDialog({ open, mode, values, submitting, error, onV
                 </p>
               </>
             ) : null}
-          </div>
+          </fieldset>
 
           {error ? (
             <p className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-400/30 dark:bg-red-500/10 dark:text-red-200">{error}</p>
@@ -139,12 +159,16 @@ export function UserSetupFormDialog({ open, mode, values, submitting, error, onV
 
           <DialogFooter>
             <Button type="button" variant="outline" className="rounded-xl" disabled={submitting} onClick={() => onOpenChange(false)}>
-              Cancel
+              {viewing ? "Close" : "Cancel"}
             </Button>
-            <Button type="submit" className="rounded-xl" disabled={submitting || !values.userName.trim()}>
-              {submitting ? <Loader2 className="size-3.5 animate-spin" /> : <FileText className="size-3.5" />}
-              {isCreate ? "Create user" : "Save changes"}
-            </Button>
+            {viewing && onEdit ? (
+              <AppRecordViewActions onAddNew={onAddNew} onEdit={onEdit} addNewClassName="rounded-xl" editClassName="rounded-xl" />
+            ) : (
+              <Button type="submit" className="rounded-xl" disabled={submitting || !values.userName.trim()}>
+                {submitting ? <Loader2 className="size-3.5 animate-spin" /> : <FileText className="size-3.5" />}
+                {isCreate ? "Create user" : "Save changes"}
+              </Button>
+            )}
           </DialogFooter>
         </form>
       </DialogContent>

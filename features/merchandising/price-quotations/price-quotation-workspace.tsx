@@ -393,10 +393,10 @@ export function PriceQuotationWorkspace({ apiUrl, fromEnquiry }: { apiUrl: strin
 
   const info = editor.info
   const editorRecord =
-    editor.mode === "edit" && editor.id && info ? { id: editor.id, quotationNo: info.quotationNo, status: info.status, jobNos: info.jobNos } : null
+    editor.mode !== "create" && editor.id && info ? { id: editor.id, quotationNo: info.quotationNo, status: info.status, jobNos: info.jobNos } : null
   const steps = quotationSteps(editorRecord, access ?? NO_ACCESS)
   // A decided quotation (or a user without Update) is read only; a sent one keeps its header editable.
-  const readOnly = editor.mode === "edit" && !steps.edit
+  const readOnly = editor.mode !== "create" && !steps.edit
   const editorActions: PriceQuotationActions =
     editorRecord && !editor.loading
       ? {
@@ -587,6 +587,8 @@ export function PriceQuotationWorkspace({ apiUrl, fromEnquiry }: { apiUrl: strin
       <PriceQuotationFormDialog
         open={editor.open}
         mode={editor.mode}
+        onAddNew={access?.canCreate ? editor.openCreate : undefined}
+        onEdit={editor.startEdit}
         readOnly={readOnly}
         loading={editor.loading}
         submitting={editor.submitting}

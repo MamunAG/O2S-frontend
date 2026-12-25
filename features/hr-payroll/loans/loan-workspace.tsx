@@ -189,6 +189,7 @@ export function LoanWorkspace({ apiUrl }: { apiUrl: string }) {
         onOpenChange={setDialogOpen}
         onChange={(name, value) => setValues((current) => ({ ...current, [name]: value }))}
         onSubmit={submit}
+        onAddNew={openCreate}
       />
       <HrConfirmDialog
         open={Boolean(statusTarget)}

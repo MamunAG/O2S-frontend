@@ -17,9 +17,16 @@ import { ScrollArea } from "@/components/ui/scroll-area"
 
 import type { ExchangeRateFormValues } from "../exchange-rate.types"
 import { AppDatePicker } from "@/components/app-date-picker"
+import { AppRecordViewActions } from "@/components/app-record-view-actions"
 
 type ExchangeRateFormDialogProps = {
   open: boolean
+  /**
+   * R32: the saved rate, read only, with Add New beside Close (no Edit: rates are edited inline in the list). Its
+   * Add New is `onAddNew`.
+   */
+  viewing?: boolean
+  onAddNew?: () => void
   submitting: boolean
   error: string
   values: ExchangeRateFormValues
@@ -40,6 +47,8 @@ function FieldLabel({ htmlFor, children, required = false }: { htmlFor: string; 
 /** Adds a rate by hand (a date or currency the provider missed). Existing rates are edited inline in the list. */
 export function ExchangeRateFormDialog({
   open,
+  viewing = false,
+  onAddNew,
   submitting,
   error,
   values: draft,
@@ -58,15 +67,21 @@ export function ExchangeRateFormDialog({
           className="flex max-h-[95dvh] sm:max-h-[calc(100vh-2rem)] flex-col"
           onSubmit={(event) => {
             event.preventDefault()
-            onSubmit(draft)
+            if (!viewing) onSubmit(draft)
           }}
         >
           <div className="border-b border-slate-200/70 py-1 pl-6 pr-10 dark:border-white/10">
             <DialogHeader className="gap-0.5">
-              <DialogTitle>Add exchange rate</DialogTitle>
+              <DialogTitle>{viewing ? "Exchange rate" : "Add exchange rate"}</DialogTitle>
               <DialogDescription>
-                If the pair already has a rate on that day, it is updated with this one; otherwise a new rate is added. Either way it
-                counts as edited by hand: the daily job leaves it as it is, and Rerun latest replaces it only on today&apos;s date.
+                {viewing ? (
+                  "সেভ হয়েছে। রেট বদলাতে তালিকায় সরাসরি লিখুন, নতুন যোগ করতে Add New চাপুন।"
+                ) : (
+                  <>
+                    If the pair already has a rate on that day, it is updated with this one; otherwise a new rate is added. Either way
+                    it counts as edited by hand: the daily job leaves it as it is, and Rerun latest replaces it only on today&apos;s date.
+                  </>
+                )}
               </DialogDescription>
             </DialogHeader>
 
@@ -77,6 +92,8 @@ export function ExchangeRateFormDialog({
             ) : null}
           </div>
 
+          {/* R32: view mode disables every control in the body. */}
+          <fieldset disabled={viewing} className="contents">
           <ScrollArea className="min-h-0 flex-1">
             <div className="space-y-4 px-6 py-5">
               <div className="grid gap-4 md:grid-cols-2">
@@ -139,6 +156,7 @@ export function ExchangeRateFormDialog({
               </p>
             </div>
           </ScrollArea>
+          </fieldset>
 
           <div className="border-t border-slate-200/70 px-6 py-2 dark:border-white/10">
             <DialogFooter>
@@ -146,18 +164,18 @@ export function ExchangeRateFormDialog({
                 type="button"
                 variant="outline"
                 onClick={() => onOpenChange(false)}
-                className="h-9 min-w-24 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed"
+                className="h-9 min-w-24 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed sm:w-20"
               >
-                Cancel
+                {viewing ? "Close" : "Cancel"}
               </Button>
-              <Button
-                type="submit"
-                disabled={submitting}
-                className="h-9 min-w-28 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed"
-              >
-                {submitting ? <Loader2 className="size-4 animate-spin sm:size-3.5" /> : <FileText className="size-4 sm:size-3.5" />}
-                Save rate
-              </Button>
+              {viewing ? (
+                <AppRecordViewActions onAddNew={onAddNew} addNewClassName="h-9 min-w-28 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed sm:w-20" />
+              ) : (
+                <Button type="submit" disabled={submitting} className="h-9 min-w-28 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed sm:w-20">
+                  {submitting ? <Loader2 className="size-4 animate-spin sm:size-3.5" /> : <FileText className="size-4 sm:size-3.5" />}
+                  Save rate
+                </Button>
+              )}
             </DialogFooter>
           </div>
         </form>

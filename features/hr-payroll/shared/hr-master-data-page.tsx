@@ -20,7 +20,8 @@ import { useHrCrud } from "./use-hr-crud"
 
 export type HrMasterDataFormProps = {
   open: boolean
-  mode: "create" | "edit"
+  /** "view": the saved record read only, with Add New and Edit (R32). */
+  mode: "create" | "edit" | "view"
   values: MasterDataFormValues
   loading: boolean
   submitting: boolean
@@ -28,6 +29,9 @@ export type HrMasterDataFormProps = {
   onOpenChange: (open: boolean) => void
   onValuesChange: (values: MasterDataFormValues) => void
   onSubmit: () => void
+  /** The view's Add New and Edit (R32). */
+  onAddNew: () => void
+  onEdit: () => void
 }
 
 type Filters = { name: string; code: string; isActive: string }
@@ -265,6 +269,8 @@ export function HrMasterDataPage({
         onOpenChange: editor.setOpen,
         onValuesChange: editor.replace,
         onSubmit: editor.submit,
+        onAddNew: editor.openCreate,
+        onEdit: editor.startEdit,
       })}
       <HrConfirmDialog
         open={Boolean(removal.target)}

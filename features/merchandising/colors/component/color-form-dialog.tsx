@@ -3,6 +3,7 @@
 import { useState, type FormEvent, type ReactNode } from "react"
 import { Loader2, FileText } from "lucide-react"
 
+import { APP_RECORD_VIEW_DESCRIPTION, AppRecordViewActions } from "@/components/app-record-view-actions"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -26,7 +27,12 @@ type ColorFormProps = {
   loading: boolean
   submitting: boolean
   error: string
-  mode: "create" | "edit"
+  /** "view": the saved record read only, with Add New and Edit beside Close (R32). */
+  mode: "create" | "edit" | "view"
+  onAddNew?: () => void
+  onEdit?: () => void
+  /** Why Edit is off in view mode (no Update); empty = on. */
+  editBlockedReason?: string
   values: ColorFormValues
   onValuesChange: (values: ColorFormValues) => void
   onOpenChange: (open: boolean) => void
@@ -101,6 +107,9 @@ function ColorForm({
   submitting,
   error,
   mode,
+  onAddNew,
+  onEdit,
+  editBlockedReason,
   values: draft,
   onValuesChange,
   onOpenChange,
@@ -110,8 +119,10 @@ function ColorForm({
   // Problems show once a save was tried, and then follow what is typed.
   const [saveTried, setSaveTried] = useState(false)
 
-  const disabled = loading || submitting
-  const title = mode === "create" ? "Create color" : "Edit color"
+  // R32: view mode is read only.
+  const viewing = mode === "view"
+  const disabled = loading || submitting || viewing
+  const title = mode === "create" ? "Create color" : mode === "edit" ? "Edit color" : "Color details"
   const description =
     mode === "create"
       ? "Add a merchandising color master record."
@@ -147,7 +158,7 @@ function ColorForm({
       <div className="border-b border-slate-200/70 py-1 pl-6 pr-10 dark:border-white/10">
         <DialogHeader className="gap-0.5">
           <DialogTitle>{title}</DialogTitle>
-          <DialogDescription>{description}</DialogDescription>
+          <DialogDescription>{viewing ? APP_RECORD_VIEW_DESCRIPTION : description}</DialogDescription>
         </DialogHeader>
 
         {!loading && error ? (
@@ -172,111 +183,114 @@ function ColorForm({
         ) : null}
       </div>
 
-      <ScrollArea className="min-h-0 flex-1">
-        <div className="space-y-4 px-6 py-5">
-          {loading ? (
-            <div className="space-y-4 py-2">
-              <Skeleton className="h-11 w-full rounded-xl" />
-              <Skeleton className="h-11 w-full rounded-xl" />
-              <Skeleton className="h-28 w-full rounded-2xl" />
-            </div>
-          ) : (
-            <>
-              <div className="space-y-2">
-                <FieldLabel htmlFor={fieldId("colorName")} required>Color name</FieldLabel>
-                <Input
-                  id={fieldId("colorName")}
-                  value={draft.colorName}
-                  onChange={(event) => update("colorName", event.target.value)}
-                  placeholder="Input color name"
-                  disabled={disabled}
-                  aria-invalid={Boolean(errorOf("colorName"))}
-                />
-                <FieldErrorMessage message={errorOf("colorName")} />
+      {/* R32: view mode disables every control in the body. */}
+      <fieldset disabled={viewing} className="contents">
+        <ScrollArea className="min-h-0 flex-1">
+          <div className="space-y-4 px-6 py-5">
+            {loading ? (
+              <div className="space-y-4 py-2">
+                <Skeleton className="h-11 w-full rounded-xl" />
+                <Skeleton className="h-11 w-full rounded-xl" />
+                <Skeleton className="h-28 w-full rounded-2xl" />
               </div>
-
-              <div className="space-y-2">
-                <FieldLabel htmlFor={fieldId("colorDisplayName")}>Display name</FieldLabel>
-                <Input
-                  id={fieldId("colorDisplayName")}
-                  value={draft.colorDisplayName}
-                  onChange={(event) => update("colorDisplayName", event.target.value)}
-                  placeholder="Input color display name"
-                  disabled={disabled}
-                  aria-invalid={Boolean(errorOf("colorDisplayName"))}
-                />
-                <FieldErrorMessage message={errorOf("colorDisplayName")} />
-              </div>
-
-              <div className="space-y-2">
-                <FieldLabel htmlFor={fieldId("colorDescription")}>Description</FieldLabel>
-                <Textarea
-                  id={fieldId("colorDescription")}
-                  value={draft.colorDescription}
-                  onChange={(event) => update("colorDescription", event.target.value)}
-                  placeholder="Input description"
-                  rows={4}
-                  disabled={disabled}
-                  aria-invalid={Boolean(errorOf("colorDescription"))}
-                />
-                <FieldErrorMessage message={errorOf("colorDescription")} />
-              </div>
-
-              <div className="space-y-2">
-                <FieldLabel htmlFor={fieldId("colorHexCode")}>Hex color code</FieldLabel>
-                <div className="flex items-center gap-3">
+            ) : (
+              <>
+                <div className="space-y-2">
+                  <FieldLabel htmlFor={fieldId("colorName")} required>Color name</FieldLabel>
                   <Input
-                    id={fieldId("colorHexCode")}
-                    value={draft.colorHexCode}
-                    onChange={(event) => update("colorHexCode", event.target.value)}
-                    placeholder="Input hex color code"
-                    className="min-w-0 flex-1"
+                    id={fieldId("colorName")}
+                    value={draft.colorName}
+                    onChange={(event) => update("colorName", event.target.value)}
+                    placeholder="Input color name"
                     disabled={disabled}
-                    aria-invalid={Boolean(errorOf("colorHexCode"))}
+                    aria-invalid={Boolean(errorOf("colorName"))}
                   />
-                  <label
-                    htmlFor="colorHexCodePicker"
-                    className="relative size-8 shrink-0 cursor-pointer rounded-full border border-slate-200 shadow-sm transition-transform hover:scale-105 dark:border-white/10"
-                    style={{ backgroundColor: getSwatchColor(draft.colorHexCode) }}
-                  >
-                    <span className="sr-only">Pick a color</span>
+                  <FieldErrorMessage message={errorOf("colorName")} />
+                </div>
+  
+                <div className="space-y-2">
+                  <FieldLabel htmlFor={fieldId("colorDisplayName")}>Display name</FieldLabel>
+                  <Input
+                    id={fieldId("colorDisplayName")}
+                    value={draft.colorDisplayName}
+                    onChange={(event) => update("colorDisplayName", event.target.value)}
+                    placeholder="Input color display name"
+                    disabled={disabled}
+                    aria-invalid={Boolean(errorOf("colorDisplayName"))}
+                  />
+                  <FieldErrorMessage message={errorOf("colorDisplayName")} />
+                </div>
+  
+                <div className="space-y-2">
+                  <FieldLabel htmlFor={fieldId("colorDescription")}>Description</FieldLabel>
+                  <Textarea
+                    id={fieldId("colorDescription")}
+                    value={draft.colorDescription}
+                    onChange={(event) => update("colorDescription", event.target.value)}
+                    placeholder="Input description"
+                    rows={4}
+                    disabled={disabled}
+                    aria-invalid={Boolean(errorOf("colorDescription"))}
+                  />
+                  <FieldErrorMessage message={errorOf("colorDescription")} />
+                </div>
+  
+                <div className="space-y-2">
+                  <FieldLabel htmlFor={fieldId("colorHexCode")}>Hex color code</FieldLabel>
+                  <div className="flex items-center gap-3">
                     <Input
-                      id="colorHexCodePicker"
-                      type="color"
-                      aria-label="Pick a color"
-                      value={getSwatchColor(draft.colorHexCode)}
-                      onChange={(event) => update("colorHexCode", normalizeHexColorCode(event.target.value))}
-                      className="sr-only"
+                      id={fieldId("colorHexCode")}
+                      value={draft.colorHexCode}
+                      onChange={(event) => update("colorHexCode", event.target.value)}
+                      placeholder="Input hex color code"
+                      className="min-w-0 flex-1"
+                      disabled={disabled}
+                      aria-invalid={Boolean(errorOf("colorHexCode"))}
+                    />
+                    <label
+                      htmlFor="colorHexCodePicker"
+                      className="relative size-8 shrink-0 cursor-pointer rounded-full border border-slate-200 shadow-sm transition-transform hover:scale-105 dark:border-white/10"
+                      style={{ backgroundColor: getSwatchColor(draft.colorHexCode) }}
+                    >
+                      <span className="sr-only">Pick a color</span>
+                      <Input
+                        id="colorHexCodePicker"
+                        type="color"
+                        aria-label="Pick a color"
+                        value={getSwatchColor(draft.colorHexCode)}
+                        onChange={(event) => update("colorHexCode", normalizeHexColorCode(event.target.value))}
+                        className="sr-only"
+                        disabled={disabled}
+                      />
+                    </label>
+                  </div>
+                  <p className="text-[11px] leading-5 text-slate-500 dark:text-slate-400">
+                    Optional. Use a 6-digit hex value such as #1E88E5.
+                  </p>
+                  <FieldErrorMessage message={errorOf("colorHexCode")} />
+                </div>
+  
+                <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-4 dark:border-white/10 dark:bg-white/3">
+                  <div className="flex items-center justify-between gap-4">
+                    <div className="space-y-1">
+                      <FieldLabel htmlFor={fieldId("isActive")}>Active</FieldLabel>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                        Active colors are available for use in merchandising flows.
+                      </p>
+                    </div>
+                    <Switch
+                      id={fieldId("isActive")}
+                      checked={draft.isActive}
+                      onCheckedChange={(checked) => update("isActive", checked)}
                       disabled={disabled}
                     />
-                  </label>
-                </div>
-                <p className="text-[11px] leading-5 text-slate-500 dark:text-slate-400">
-                  Optional. Use a 6-digit hex value such as #1E88E5.
-                </p>
-                <FieldErrorMessage message={errorOf("colorHexCode")} />
-              </div>
-
-              <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-4 dark:border-white/10 dark:bg-white/3">
-                <div className="flex items-center justify-between gap-4">
-                  <div className="space-y-1">
-                    <FieldLabel htmlFor={fieldId("isActive")}>Active</FieldLabel>
-                    <p className="text-xs text-slate-500 dark:text-slate-400">
-                      Active colors are available for use in merchandising flows.
-                    </p>
                   </div>
-                  <Switch
-                    id={fieldId("isActive")}
-                    checked={draft.isActive}
-                    onCheckedChange={(checked) => update("isActive", checked)}
-                    disabled={disabled}
-                  />
                 </div>
-              </div>
-            </>
-          )}
-        </div>
-      </ScrollArea>
+              </>
+            )}
+          </div>
+        </ScrollArea>
+      </fieldset>
 
       <div className="border-t border-slate-200/70 px-6 py-2 dark:border-white/10">
         <DialogFooter>
@@ -284,18 +298,29 @@ function ColorForm({
             type="button"
             variant="outline"
             onClick={() => onOpenChange(false)}
-            className="h-9 min-w-24 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed"
+            className="h-9 min-w-24 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed sm:w-20"
           >
-            Cancel
+            {viewing ? "Close" : "Cancel"}
           </Button>
-          <Button
-            type="submit"
-            disabled={disabled}
-            className="h-9 min-w-28 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed"
-          >
-            {submitting ? <Loader2 className="size-4 animate-spin sm:size-3.5" /> : <FileText className="size-4 sm:size-3.5" />}
-            {mode === "create" ? "Save color" : "Save changes"}
-          </Button>
+          {viewing && onEdit ? (
+            <AppRecordViewActions
+              onAddNew={onAddNew}
+              onEdit={onEdit}
+              editBlockedReason={editBlockedReason}
+              disabled={loading}
+              addNewClassName="h-9 min-w-24 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed sm:w-20"
+              editClassName="h-9 min-w-28 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed sm:w-20"
+            />
+          ) : (
+            <Button
+              type="submit"
+              disabled={disabled}
+              className="h-9 min-w-28 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed"
+            >
+              {submitting ? <Loader2 className="size-4 animate-spin sm:size-3.5" /> : <FileText className="size-4 sm:size-3.5" />}
+              {mode === "create" ? "Save color" : "Save changes"}
+            </Button>
+          )}
         </DialogFooter>
       </div>
     </form>

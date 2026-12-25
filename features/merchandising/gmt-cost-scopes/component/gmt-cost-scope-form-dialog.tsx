@@ -3,6 +3,7 @@
 import { useState, type FormEvent, type ReactNode } from "react"
 import { Loader2, FileText } from "lucide-react"
 
+import { APP_RECORD_VIEW_DESCRIPTION, AppRecordViewActions } from "@/components/app-record-view-actions"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -24,7 +25,12 @@ type GmtCostScopeFormProps = {
   loading: boolean
   submitting: boolean
   error: string
-  mode: "create" | "edit"
+  /** "view": the saved record read only, with Add New and Edit beside Close (R32). */
+  mode: "create" | "edit" | "view"
+  onAddNew?: () => void
+  onEdit?: () => void
+  /** Why Edit is off in view mode (no Update); empty = on. */
+  editBlockedReason?: string
   values: GmtCostScopeFormValues
   onValuesChange: (values: GmtCostScopeFormValues) => void
   onOpenChange: (open: boolean) => void
@@ -137,6 +143,9 @@ function GmtCostScopeForm({
   submitting,
   error,
   mode,
+  onAddNew,
+  onEdit,
+  editBlockedReason,
   values: draft,
   onValuesChange,
   onOpenChange,
@@ -145,8 +154,10 @@ function GmtCostScopeForm({
   // Problems show once a save was tried, and then follow what is typed.
   const [saveTried, setSaveTried] = useState(false)
 
-  const disabled = loading || submitting
-  const title = mode === "create" ? "Create GMT cost scope" : "Edit GMT cost scope"
+  // R32: view mode is read only.
+  const viewing = mode === "view"
+  const disabled = loading || submitting || viewing
+  const title = mode === "create" ? "Create GMT cost scope" : mode === "edit" ? "Edit GMT cost scope" : "GMT cost scope details"
   const description =
     mode === "create"
       ? "Add a merchandising GMT cost scope master record."
@@ -189,7 +200,7 @@ function GmtCostScopeForm({
       <div className="border-b border-slate-200/70 py-1 pl-6 pr-10 dark:border-white/10">
         <DialogHeader className="gap-0.5">
           <DialogTitle>{title}</DialogTitle>
-          <DialogDescription>{description}</DialogDescription>
+          <DialogDescription>{viewing ? APP_RECORD_VIEW_DESCRIPTION : description}</DialogDescription>
         </DialogHeader>
 
         {!loading && error ? (
@@ -213,110 +224,113 @@ function GmtCostScopeForm({
         ) : null}
       </div>
 
-      <ScrollArea className="min-h-0 flex-1">
-        <div className="space-y-4 px-6 py-5">
-          {loading ? (
-            <div className="space-y-4 py-2">
-              <Skeleton className="h-11 w-full rounded-xl" />
-              <Skeleton className="h-11 w-full rounded-xl" />
-              <Skeleton className="h-28 w-full rounded-2xl" />
-              <Skeleton className="h-28 w-full rounded-2xl" />
-            </div>
-          ) : (
-            <>
-              <div className="space-y-2">
-                <FieldLabel htmlFor={fieldId("name")} required>GMT cost scope name</FieldLabel>
-                <Input
-                  id={fieldId("name")}
-                  value={draft.name}
-                  onChange={(event) => update("name", event.target.value)}
-                  placeholder="Input GMT cost scope name"
-                  disabled={disabled}
-                  aria-invalid={Boolean(errorOf("name"))}
-                />
-                <FieldErrorMessage message={errorOf("name")} />
+      {/* R32: view mode disables every control in the body. */}
+      <fieldset disabled={viewing} className="contents">
+        <ScrollArea className="min-h-0 flex-1">
+          <div className="space-y-4 px-6 py-5">
+            {loading ? (
+              <div className="space-y-4 py-2">
+                <Skeleton className="h-11 w-full rounded-xl" />
+                <Skeleton className="h-11 w-full rounded-xl" />
+                <Skeleton className="h-28 w-full rounded-2xl" />
+                <Skeleton className="h-28 w-full rounded-2xl" />
               </div>
-
-              <div className="space-y-2">
-                <FieldLabel htmlFor={fieldId("costDescription")}>Description</FieldLabel>
-                <Textarea
-                  id={fieldId("costDescription")}
-                  value={draft.costDescription}
-                  onChange={(event) => update("costDescription", event.target.value)}
-                  placeholder="Input description"
-                  rows={4}
-                  disabled={disabled}
-                  aria-invalid={Boolean(errorOf("costDescription"))}
-                />
-                <FieldErrorMessage message={errorOf("costDescription")} />
-              </div>
-
-              <div className="space-y-2">
-                <FieldLabel htmlFor={fieldId("sortOrder")} required>Sort order</FieldLabel>
-                <Input
-                  id={fieldId("sortOrder")}
-                  type="number"
-                  inputMode="numeric"
-                  min={0}
-                  step={1}
-                  value={draft.sortOrder}
-                  onChange={(event) => update("sortOrder", event.target.value)}
-                  placeholder="0"
-                  disabled={disabled}
-                  aria-invalid={Boolean(errorOf("sortOrder"))}
-                />
-                <p className="text-[11px] leading-5 text-slate-500 dark:text-slate-400">
-                  Lists and pickers show the lowest number first, then by name.
-                </p>
-                <FieldErrorMessage message={errorOf("sortOrder")} />
-              </div>
-
-              <div
-                role="group"
-                aria-labelledby="gmt-cost-scope-roles"
-                className="rounded-xl border border-slate-200 bg-slate-50/80 p-4 dark:border-white/10 dark:bg-white/3"
-              >
-                <p id="gmt-cost-scope-roles" className="text-sm font-medium">Where it is used</p>
-                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                  Turn on every place in GMT Costing and Budget that lists it. With none on, no picker shows it.
-                </p>
-                <div className="mt-4 space-y-4">
-                  {ROLES.map((role) => (
+            ) : (
+              <>
+                <div className="space-y-2">
+                  <FieldLabel htmlFor={fieldId("name")} required>GMT cost scope name</FieldLabel>
+                  <Input
+                    id={fieldId("name")}
+                    value={draft.name}
+                    onChange={(event) => update("name", event.target.value)}
+                    placeholder="Input GMT cost scope name"
+                    disabled={disabled}
+                    aria-invalid={Boolean(errorOf("name"))}
+                  />
+                  <FieldErrorMessage message={errorOf("name")} />
+                </div>
+  
+                <div className="space-y-2">
+                  <FieldLabel htmlFor={fieldId("costDescription")}>Description</FieldLabel>
+                  <Textarea
+                    id={fieldId("costDescription")}
+                    value={draft.costDescription}
+                    onChange={(event) => update("costDescription", event.target.value)}
+                    placeholder="Input description"
+                    rows={4}
+                    disabled={disabled}
+                    aria-invalid={Boolean(errorOf("costDescription"))}
+                  />
+                  <FieldErrorMessage message={errorOf("costDescription")} />
+                </div>
+  
+                <div className="space-y-2">
+                  <FieldLabel htmlFor={fieldId("sortOrder")} required>Sort order</FieldLabel>
+                  <Input
+                    id={fieldId("sortOrder")}
+                    type="number"
+                    inputMode="numeric"
+                    min={0}
+                    step={1}
+                    value={draft.sortOrder}
+                    onChange={(event) => update("sortOrder", event.target.value)}
+                    placeholder="0"
+                    disabled={disabled}
+                    aria-invalid={Boolean(errorOf("sortOrder"))}
+                  />
+                  <p className="text-[11px] leading-5 text-slate-500 dark:text-slate-400">
+                    Lists and pickers show the lowest number first, then by name.
+                  </p>
+                  <FieldErrorMessage message={errorOf("sortOrder")} />
+                </div>
+  
+                <div
+                  role="group"
+                  aria-labelledby="gmt-cost-scope-roles"
+                  className="rounded-xl border border-slate-200 bg-slate-50/80 p-4 dark:border-white/10 dark:bg-white/3"
+                >
+                  <p id="gmt-cost-scope-roles" className="text-sm font-medium">Where it is used</p>
+                  <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                    Turn on every place in GMT Costing and Budget that lists it. With none on, no picker shows it.
+                  </p>
+                  <div className="mt-4 space-y-4">
+                    {ROLES.map((role) => (
+                      <SwitchRow
+                        key={role.name}
+                        id={fieldId(role.name)}
+                        label={role.label}
+                        hint={role.hint}
+                        checked={draft[role.name]}
+                        disabled={disabled}
+                        onCheckedChange={(checked) => updateRole(role.name, checked)}
+                      />
+                    ))}
                     <SwitchRow
-                      key={role.name}
-                      id={fieldId(role.name)}
-                      label={role.label}
-                      hint={role.hint}
-                      checked={draft[role.name]}
-                      disabled={disabled}
-                      onCheckedChange={(checked) => updateRole(role.name, checked)}
+                      id={fieldId("isCommissionPercentage")}
+                      label="Commission as a percentage"
+                      hint="Entered as a % of the FOB instead of a value. Only for a commission."
+                      checked={draft.isCommissionPercentage}
+                      disabled={disabled || !draft.isCommission}
+                      onCheckedChange={(checked) => updateRole("isCommissionPercentage", checked)}
                     />
-                  ))}
+                  </div>
+                </div>
+  
+                <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-4 dark:border-white/10 dark:bg-white/3">
                   <SwitchRow
-                    id={fieldId("isCommissionPercentage")}
-                    label="Commission as a percentage"
-                    hint="Entered as a % of the FOB instead of a value. Only for a commission."
-                    checked={draft.isCommissionPercentage}
-                    disabled={disabled || !draft.isCommission}
-                    onCheckedChange={(checked) => updateRole("isCommissionPercentage", checked)}
+                    id={fieldId("isActive")}
+                    label="Active"
+                    hint="Active GMT cost scopes can be used in merchandising records."
+                    checked={draft.isActive}
+                    disabled={disabled}
+                    onCheckedChange={(checked) => update("isActive", checked)}
                   />
                 </div>
-              </div>
-
-              <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-4 dark:border-white/10 dark:bg-white/3">
-                <SwitchRow
-                  id={fieldId("isActive")}
-                  label="Active"
-                  hint="Active GMT cost scopes can be used in merchandising records."
-                  checked={draft.isActive}
-                  disabled={disabled}
-                  onCheckedChange={(checked) => update("isActive", checked)}
-                />
-              </div>
-            </>
-          )}
-        </div>
-      </ScrollArea>
+              </>
+            )}
+          </div>
+        </ScrollArea>
+      </fieldset>
 
       <div className="border-t border-slate-200/70 px-6 py-2 dark:border-white/10">
         <DialogFooter>
@@ -324,18 +338,29 @@ function GmtCostScopeForm({
             type="button"
             variant="outline"
             onClick={() => onOpenChange(false)}
-            className="h-9 min-w-24 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed"
+            className="h-9 min-w-24 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed sm:w-20"
           >
-            Cancel
+            {viewing ? "Close" : "Cancel"}
           </Button>
-          <Button
-            type="submit"
-            disabled={disabled}
-            className="h-9 min-w-28 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed"
-          >
-            {submitting ? <Loader2 className="size-4 animate-spin sm:size-3.5" /> : <FileText className="size-4 sm:size-3.5" />}
-            {mode === "create" ? "Save GMT cost scope" : "Save changes"}
-          </Button>
+          {viewing && onEdit ? (
+            <AppRecordViewActions
+              onAddNew={onAddNew}
+              onEdit={onEdit}
+              editBlockedReason={editBlockedReason}
+              disabled={loading}
+              addNewClassName="h-9 min-w-24 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed sm:w-20"
+              editClassName="h-9 min-w-28 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed sm:w-20"
+            />
+          ) : (
+            <Button
+              type="submit"
+              disabled={disabled}
+              className="h-9 min-w-28 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed"
+            >
+              {submitting ? <Loader2 className="size-4 animate-spin sm:size-3.5" /> : <FileText className="size-4 sm:size-3.5" />}
+              {mode === "create" ? "Save GMT cost scope" : "Save changes"}
+            </Button>
+          )}
         </DialogFooter>
       </div>
     </form>

@@ -54,7 +54,8 @@ import {
   styleFormValuesFromRecord,
 } from "./style.types"
 
-type EditorMode = "create" | "edit"
+// "view": where a save lands (R32): the saved style read only, with Add New and Edit beside Close.
+type EditorMode = "create" | "edit" | "view"
 type LookupResult = { items: AppComboboxOption[]; hasNextPage: boolean }
 
 const STYLE_MENU_NAME = "Style Setup"
@@ -610,12 +611,13 @@ export function StyleWorkspace({ apiUrl }: { apiUrl: string }) {
     }
   }
 
-  const openEditDialog = useCallback(async (id: string) => {
+  // R32: loads a style into the open dialog, as its edit form or (after a save) its read-only view
+  const openRecord = useCallback(async (id: string, mode: EditorMode) => {
     const session = ++editorSessionRef.current
     const isCurrent = () => editorSessionRef.current === session
 
     resetEditor()
-    setEditorMode("edit")
+    setEditorMode(mode)
     setEditingId(id)
     setEditorOpen(true)
     setEditorLoading(true)
@@ -655,6 +657,8 @@ export function StyleWorkspace({ apiUrl }: { apiUrl: string }) {
       if (isCurrent()) setEditorLoading(false)
     }
   }, [apiUrl, handleAuthFailure, organizationId, readToken, resetEditor])
+
+  const openEditDialog = useCallback((id: string) => openRecord(id, "edit"), [openRecord])
 
   const uploadStyleImage = useCallback(async (file: File | null | undefined) => {
     if (!file) return
@@ -706,15 +710,22 @@ export function StyleWorkspace({ apiUrl }: { apiUrl: string }) {
       const token = readToken()
       if (!token) return
 
+      let savedId: string | null = null
       if (editorMode === "create") {
-        await createStyle({ apiUrl, accessToken: token, payload: values, organizationId })
+        const created = await createStyle({ apiUrl, accessToken: token, payload: values, organizationId })
         toast.success("Style created successfully.")
+        savedId = String(created.id)
       } else if (editingId != null) {
         await updateStyle({ apiUrl, accessToken: token, id: editingId, payload: values, organizationId })
         toast.success("Style updated successfully.")
+        savedId = editingId
       }
 
-      if (isCurrent()) closeEditor()
+      // R32: the dialog stays open on the saved style, read only (Close | Add New | Edit), read back from the API
+      if (isCurrent() && savedId) {
+        setEditorSubmitting(false)
+        void openRecord(savedId, "view")
+      }
       triggerRefresh()
     } catch (caught) {
       const message = errorMessage(caught, "Unable to save the style right now.")
@@ -725,7 +736,7 @@ export function StyleWorkspace({ apiUrl }: { apiUrl: string }) {
     } finally {
       if (isCurrent()) setEditorSubmitting(false)
     }
-  }, [apiUrl, closeEditor, editingId, editorMode, handleAuthFailure, organizationId, readToken, triggerRefresh])
+  }, [apiUrl, editingId, editorMode, handleAuthFailure, openRecord, organizationId, readToken, triggerRefresh])
 
   const confirmSoftDelete = useCallback(async () => {
     if (!deleteTarget || deleteWorking) return
@@ -946,6 +957,11 @@ export function StyleWorkspace({ apiUrl }: { apiUrl: string }) {
           if (!open) closeEditor()
         }}
         onSubmit={() => void submitEditor(editorValues)}
+        onAddNew={access?.canCreate ? openCreateDialog : undefined}
+        onEdit={() => {
+          setEditorErrors([])
+          setEditorMode("edit")
+        }}
       />
 
       <DeleteConfirmDialog

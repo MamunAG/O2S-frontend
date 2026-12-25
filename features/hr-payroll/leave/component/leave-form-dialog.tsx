@@ -1,11 +1,12 @@
 "use client"
 
 import { useRef, useState } from "react"
-import { CheckCircle2, FileText, Loader2, Paperclip, Plus, X } from "lucide-react"
+import { CheckCircle2, FileText, Loader2, Paperclip, X } from "lucide-react"
 
 import { AppCombobox, type AppComboboxLoadParams, type AppComboboxLoadResult, type AppComboboxOption } from "@/components/app-combobox"
 import { AppDatePicker } from "@/components/app-date-picker"
 import { AppListPageLink } from "@/components/app-list-page-link"
+import { AppRecordViewActions } from "@/components/app-record-view-actions"
 import { AppSelect } from "@/components/app-select"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
@@ -300,10 +301,8 @@ export function LeaveFormDialog({
                 {saved ? "Close" : "Cancel"}
               </Button>
               {saved ? (
-                <Button type="button" className={HR_SAVE_BUTTON_CLASS} onClick={onApplyAgain}>
-                  <Plus className="size-4 sm:size-3.5" />
-                  New
-                </Button>
+                // R32's view: Add New beside Close; no Edit, the application is with its approvers now
+                <AppRecordViewActions onAddNew={onApplyAgain} addNewClassName={HR_SAVE_BUTTON_CLASS} />
               ) : (
                 <Button type="submit" className={HR_SAVE_BUTTON_CLASS} disabled={submitting || uploading || previewing || !preview}>
                   {submitting ? <Loader2 className="size-4 animate-spin sm:size-3.5" /> : <FileText className="size-4 sm:size-3.5" />}

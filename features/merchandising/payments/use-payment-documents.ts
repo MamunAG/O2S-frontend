@@ -3,7 +3,7 @@
 // The list / editor / delete state the three payment screens share (Buyer Receipts, Supplier Payments, Commission
 // Receipts, backlog M-17): the organization in the top bar, the user's menu access, the active and deleted pages loaded
 // together (R2: one effect keyed by requestKey, loading derived from which key last finished), the entry dialog that stays
-// open on the stored record after a save (R32), and soft delete -> restore / delete permanently (R8). Each screen passes a
+// open on the stored record, read only, after a save (R32), and soft delete -> restore / delete permanently (R8). Each screen passes a
 // module-level config (stable, so the callbacks below stay stable) and renders its own sections and dialog.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
@@ -82,7 +82,8 @@ export function usePaymentDocuments<TRecord extends { id: string }, TFilters, TV
   const [deletedFilters, setDeletedFilters] = useState<TFilters>(config.emptyFilters)
 
   const [editorOpen, setEditorOpen] = useState(false)
-  const [editorMode, setEditorMode] = useState<"create" | "edit">("create")
+  // "view": where a save lands (R32): the stored record read only, with Add New and Edit beside Close.
+  const [editorMode, setEditorMode] = useState<"create" | "edit" | "view">("create")
   const [editingId, setEditingId] = useState<string | null>(null)
   const [editorLoading, setEditorLoading] = useState(false)
   const [editorSubmitting, setEditorSubmitting] = useState(false)
@@ -278,6 +279,16 @@ export function usePaymentDocuments<TRecord extends { id: string }, TFilters, TV
     [loadEditor],
   )
 
+  /** The view's Edit (R32): the record just read, as its edit form (only with Update). */
+  function startEdit() {
+    if (!access?.canUpdate) {
+      toast.error(`You do not have permission to update ${config.noun}s.`)
+      return
+    }
+    setEditorErrors([])
+    setEditorMode("edit")
+  }
+
   async function submitEditor() {
     const validationErrors = config.validate(editorValues)
     if (validationErrors.length) {
@@ -303,8 +314,8 @@ export function usePaymentDocuments<TRecord extends { id: string }, TFilters, TV
       }
       triggerRefresh()
       if (editorSessionRef.current !== session || !id) return
-      // R32: the dialog stays open on the stored record.
-      setEditorMode("edit")
+      // R32: the dialog stays open on the stored record, read only (Add New / Edit).
+      setEditorMode("view")
       setEditingId(id)
       setEditorSubmitting(false)
       await loadEditor(id)
@@ -433,6 +444,8 @@ export function usePaymentDocuments<TRecord extends { id: string }, TFilters, TV
       errors: editorErrors,
       openCreate,
       openEdit,
+      /** The view's Edit (R32). */
+      startEdit,
       close: closeEditor,
       submit: () => void submitEditor(),
     },

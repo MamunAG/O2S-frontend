@@ -55,7 +55,8 @@ import {
   type TnaTaskRecord,
 } from "./tna.types"
 
-type EditorMode = "create" | "edit"
+// "view": where a save lands (R32): the saved TNA read only, with Add New and Edit beside Close.
+type EditorMode = "create" | "edit" | "view"
 
 const MENU_NAME = "TNA"
 const REPORT_HREF = "/merchandising/production/tna/report"
@@ -573,14 +574,11 @@ export function TnaWorkspace({ apiUrl }: { apiUrl: string }) {
     setEditorOpen(true)
   }
 
-  const openEditDialog = useCallback(async (id: string) => {
+  // R32: loads a TNA into the open dialog, as its edit form or (after a save) its read-only view
+  const openRecord = useCallback(async (id: string, mode: EditorMode) => {
     const session = ++editorSessionRef.current
     const isCurrent = () => editorSessionRef.current === session
-    if (!access?.canUpdate) {
-      toast.error("You do not have permission to update TNA records.")
-      return
-    }
-    setEditorMode("edit")
+    setEditorMode(mode)
     setEditingId(id)
     setEditorError("")
     setEditorOpen(true)
@@ -616,7 +614,18 @@ export function TnaWorkspace({ apiUrl }: { apiUrl: string }) {
     } finally {
       if (isCurrent()) setEditorLoading(false)
     }
-  }, [access?.canUpdate, apiUrl, handleAuthFailure, organizationId, readToken])
+  }, [apiUrl, handleAuthFailure, organizationId, readToken])
+
+  const openEditDialog = useCallback(
+    (id: string) => {
+      if (!access?.canUpdate) {
+        toast.error("You do not have permission to update TNA records.")
+        return
+      }
+      void openRecord(id, "edit")
+    },
+    [access?.canUpdate, openRecord],
+  )
 
   async function submitEditor(values: TnaFormValues) {
     if (editorSubmitting || editorLoading) return
@@ -633,16 +642,23 @@ export function TnaWorkspace({ apiUrl }: { apiUrl: string }) {
     setEditorSubmitting(true)
     setEditorError("")
     try {
+      let savedId: string | null = null
       if (editorMode === "create") {
-        await createTna({ apiUrl, accessToken: token, payload: values, organizationId })
+        const created = await createTna({ apiUrl, accessToken: token, payload: values, organizationId })
         toast.success("TNA created successfully.")
+        savedId = String(created.id)
       } else if (editingId) {
         await updateTna({ apiUrl, accessToken: token, id: editingId, payload: values, organizationId })
         toast.success("TNA updated successfully.")
+        savedId = editingId
       }
-      if (!isCurrent()) return
-      closeEditor()
       triggerRefresh()
+      if (!isCurrent()) return
+      // R32: the dialog stays open on the saved TNA, read only (Close | Add New | Edit), read back from the API
+      if (savedId) {
+        setEditorSubmitting(false)
+        void openRecord(savedId, "view")
+      } else closeEditor()
     } catch (caught) {
       if (!isCurrent()) return
       const message = errorMessage(caught, "Unable to save the TNA right now.")
@@ -892,6 +908,12 @@ export function TnaWorkspace({ apiUrl }: { apiUrl: string }) {
           if (!open) closeEditor()
         }}
         onSubmit={submitEditor}
+        onAddNew={access?.canCreate ? openCreateDialog : undefined}
+        onEdit={() => {
+          setEditorError("")
+          setEditorMode("edit")
+        }}
+        editBlockedReason={access?.canUpdate ? "" : "You do not have permission to update TNA records."}
       />
 
       {/* after the editor, so a task's reminder dialog opens over it */}

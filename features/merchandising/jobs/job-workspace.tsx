@@ -100,7 +100,8 @@ import {
   type PaginationMeta,
 } from "./job.types"
 
-type EditorMode = "create" | "edit"
+// "view": where a save lands (R32): the saved job read only, with Add New and Edit beside Close.
+type EditorMode = "create" | "edit" | "view"
 
 const MENU_NAME = "Job Entry"
 
@@ -935,12 +936,13 @@ export function JobWorkspace({ apiUrl, fromQuotation }: { apiUrl: string; fromQu
       })
   }
 
-  const openEditDialog = useCallback(async (id: string) => {
+  // R32: loads a job into the open dialog, as its edit form or (after a save) its read-only view
+  const openRecord = useCallback(async (id: string, mode: EditorMode) => {
     const session = ++editorSessionRef.current
     const isCurrent = () => editorSessionRef.current === session
 
     closePoUpload()
-    setEditorMode("edit")
+    setEditorMode(mode)
     setEditingId(id)
     setEditorValues(DEFAULT_FORM_VALUES)
     setSelectedCompany(null)
@@ -1006,13 +1008,15 @@ export function JobWorkspace({ apiUrl, fromQuotation }: { apiUrl: string; fromQu
     }
   }, [apiUrl, closePoUpload, handleAuthFailure, organizationId, readToken, selectedOrganizationId])
 
+  const openEditDialog = useCallback((id: string) => openRecord(id, "edit"), [openRecord])
+
   async function submitEditor(values: JobFormValues) {
     const session = editorSessionRef.current
     const isCurrent = () => editorSessionRef.current === session
 
     const nextValues = { ...values, totalPoQty: totalQuantity(values.jobDetails) }
     // M-13: a confirmed job whose tracked values changed is saved as an amendment or a correction.
-    const withAmendment = editorMode === "edit" && Boolean(editorRecord?.isConfirmed && jobTrackedChanges(editorRecord, nextValues))
+    const withAmendment = editorMode !== "create" && Boolean(editorRecord?.isConfirmed && jobTrackedChanges(editorRecord, nextValues))
     const validationErrors = [...normalizeJobFormErrors(nextValues), ...(withAmendment ? amendmentErrors(nextValues) : [])]
     if (validationErrors.length) {
       setEditorErrors(validationErrors)
@@ -1026,7 +1030,7 @@ export function JobWorkspace({ apiUrl, fromQuotation }: { apiUrl: string; fromQu
       const token = readToken()
       if (!token) return
 
-      // R32: the dialog stays open; a new job reopens as its edit form, an edited one is read back from the API.
+      // R32: the dialog stays open on the saved job, read only (Close | Add New | Edit), read back from the API.
       let savedId: string | null = null
       if (editorMode === "create") {
         const created = await createJob({ apiUrl, accessToken: token, payload: nextValues, organizationId })
@@ -1046,7 +1050,7 @@ export function JobWorkspace({ apiUrl, fromQuotation }: { apiUrl: string; fromQu
       triggerRefresh()
       if (isCurrent()) {
         setEditorSubmitting(false)
-        if (savedId) void openEditDialog(savedId)
+        if (savedId) void openRecord(savedId, "view")
         else closeEditor()
       }
     } catch (caught) {
@@ -1065,7 +1069,7 @@ export function JobWorkspace({ apiUrl, fromQuotation }: { apiUrl: string; fromQu
   // ---------- order confirmation and amendment history (M-13) ----------
 
   const editorChanges = useMemo(
-    () => (editorMode === "edit" && editorRecord?.isConfirmed ? jobTrackedChanges(editorRecord, editorValues) : null),
+    () => (editorMode !== "create" && editorRecord?.isConfirmed ? jobTrackedChanges(editorRecord, editorValues) : null),
     [editorMode, editorRecord, editorValues],
   )
 
@@ -1757,13 +1761,13 @@ export function JobWorkspace({ apiUrl, fromQuotation }: { apiUrl: string; fromQu
         loadRecentPoOptions={loadRecentPoSummaryOptions}
         onPoSummarySearch={searchPoSummary}
         onPoSummaryExport={exportPoSummary}
-        onExport={editorMode === "edit" && editingId ? () => void exportJob(editingId, editorValues.jobNo || editorJobNo || "") : undefined}
+        onExport={editorMode !== "create" && editingId ? () => void exportJob(editingId, editorValues.jobNo || editorJobNo || "") : undefined}
         exporting={exporting}
         footerStart={renderJobNumberFormat("footer")}
         titleEnd={renderJobNumberFormat("header")}
-        buyerLocked={editorMode === "edit" && Boolean(editorRecord?.isConfirmed)}
+        buyerLocked={editorMode !== "create" && Boolean(editorRecord?.isConfirmed)}
         renderConfirmation={
-          editorMode === "edit" && editorRecord
+          editorMode !== "create" && editorRecord
             ? ({ ref, className }) => (
                 <JobConfirmationCard
                   ref={ref}
@@ -1794,6 +1798,12 @@ export function JobWorkspace({ apiUrl, fromQuotation }: { apiUrl: string; fromQu
           if (!open) closeEditor()
         }}
         onSubmit={() => void submitEditor(editorValues)}
+        onAddNew={access?.canCreate ? openCreateDialog : undefined}
+        onEdit={() => {
+          setEditorErrors([])
+          setEditorMode("edit")
+        }}
+        editBlockedReason={access?.canUpdate === false ? "You do not have permission to update jobs." : ""}
       />
 
       <JobConfirmDialog

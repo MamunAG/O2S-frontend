@@ -394,6 +394,7 @@ export function GmtBookingWorkspace({ apiUrl }: { apiUrl: string }) {
           onAuthFailure={handleAuthFailure}
           onOpenChange={(isOpen) => !isOpen && setEditor(null)}
           onSaved={() => refresh()}
+          onAddNew={canCreate ? () => open("create", null) : undefined}
           onOpenBooking={(id) => open(canUpdate ? "edit" : "view", id)}
         />
       ) : null}

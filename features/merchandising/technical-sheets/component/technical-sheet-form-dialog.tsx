@@ -3,6 +3,7 @@
 import { useState, type FormEvent, type ReactNode } from "react"
 import { FileText, Loader2 } from "lucide-react"
 
+import { APP_RECORD_VIEW_DESCRIPTION, AppRecordViewActions } from "@/components/app-record-view-actions"
 import { AppCombobox, type AppComboboxOption } from "@/components/app-combobox"
 import { AppDatePicker } from "@/components/app-date-picker"
 import { AppListPageLink } from "@/components/app-list-page-link"
@@ -27,7 +28,12 @@ type TechnicalSheetFormProps = {
   loading: boolean
   submitting: boolean
   error: string
-  mode: "create" | "edit"
+  /** "view": the saved record read only, with Add New and Edit beside Close (R32). */
+  mode: "create" | "edit" | "view"
+  onAddNew?: () => void
+  onEdit?: () => void
+  /** Why Edit is off in view mode (no Update); empty = on. */
+  editBlockedReason?: string
   values: TechnicalSheetFormValues
   onValuesChange: (values: TechnicalSheetFormValues) => void
   /** The buyer and the style picked, kept next to `values`. */
@@ -112,6 +118,9 @@ function TechnicalSheetForm({
   submitting,
   error,
   mode,
+  onAddNew,
+  onEdit,
+  editBlockedReason,
   values: draft,
   onValuesChange,
   buyer,
@@ -128,8 +137,10 @@ function TechnicalSheetForm({
   const [buyerOpen, setBuyerOpen] = useState(false)
   const [styleOpen, setStyleOpen] = useState(false)
 
-  const disabled = loading || submitting
-  const title = mode === "create" ? "Create technical sheet" : "Edit technical sheet"
+  // R32: view mode is read only.
+  const viewing = mode === "view"
+  const disabled = loading || submitting || viewing
+  const title = mode === "create" ? "Create technical sheet" : mode === "edit" ? "Edit technical sheet" : "Technical sheet details"
   const description =
     mode === "create"
       ? "একটি বায়ারের স্টাইলের টেকনিক্যাল শিট যোগ করুন; GMT কস্টিং ও বাজেট এটি বেছে নেয়।"
@@ -182,7 +193,7 @@ function TechnicalSheetForm({
       <div className="border-b border-slate-200/70 py-1 pl-6 pr-10 dark:border-white/10">
         <DialogHeader className="gap-0.5">
           <DialogTitle>{title}</DialogTitle>
-          <DialogDescription>{description}</DialogDescription>
+          <DialogDescription>{viewing ? APP_RECORD_VIEW_DESCRIPTION : description}</DialogDescription>
         </DialogHeader>
 
         {!loading && error ? (
@@ -192,129 +203,143 @@ function TechnicalSheetForm({
         ) : null}
       </div>
 
-      <ScrollArea
-        className="min-h-0 w-full min-w-0 max-w-full flex-1"
-        viewportClassName="overflow-x-hidden [&>div]:!block [&>div]:!w-full [&>div]:!min-w-0 [&>div]:!max-w-full"
-      >
-        <div className="space-y-4 px-6 py-5">
-          {loading ? (
-            <div className="space-y-4 py-2">
-              <Skeleton className="h-11 w-full rounded-xl" />
-              <Skeleton className="h-11 w-full rounded-xl" />
-              <Skeleton className="h-11 w-full rounded-xl" />
-              <Skeleton className="h-24 w-full rounded-2xl" />
-            </div>
-          ) : (
-            <>
-              <div className="grid gap-4 sm:grid-cols-2">
-                {textField("technicalSheetNo", "Technical sheet no", "Input sheet no", true)}
-
-                <div className="min-w-0 space-y-0.5">
-                  <FieldLabel htmlFor={fieldId("technicalDate")}>Date</FieldLabel>
-                  <AppDatePicker
-                    id={fieldId("technicalDate")}
-                    value={draft.technicalDate}
-                    onValueChange={(technicalDate) => update("technicalDate", technicalDate)}
-                    placeholder="Pick a date"
-                    disabled={disabled}
-                    className="w-full"
-                  />
-                </div>
-
-                <div className="min-w-0 space-y-0.5">
-                  <div className="flex items-center gap-1">
-                    <FieldLabel htmlFor={fieldId("buyerId")}>Buyer</FieldLabel>
-                    <AppListPageLink href="/merchandising/masters/buyers" label="buyer" />
-                  </div>
-                  <AppCombobox
-                    open={buyerOpen}
-                    onOpenChange={setBuyerOpen}
-                    value={buyer}
-                    onValueChange={(option) => {
-                      onBuyerChange(option)
-                      // the style must be the buyer's, so a new buyer clears it
-                      if ((option?.value ?? "") !== draft.buyerId) onStyleChange(null)
-                      onValuesChange({
-                        ...draft,
-                        buyerId: option?.value ?? "",
-                        styleId: (option?.value ?? "") === draft.buyerId ? draft.styleId : "",
-                      })
-                      setBuyerOpen(false)
-                    }}
-                    loadItems={loadBuyerOptions}
-                    initialLimit={10}
-                    searchLimit={10}
-                    placeholder="Search buyer"
-                    emptyMessage="No buyers found."
-                    showClear={Boolean(draft.buyerId)}
-                    disabled={disabled}
-                    inputClassName="w-full min-w-0"
-                    inputProps={{ id: fieldId("buyerId") }}
-                  />
-                </div>
-
-                <div className="min-w-0 space-y-0.5">
-                  <div className="flex items-center gap-1">
-                    <FieldLabel htmlFor={fieldId("styleId")}>Style</FieldLabel>
-                    <AppListPageLink href="/merchandising/masters/styles" label="style" />
-                  </div>
-                  <AppCombobox
-                    // a new buyer is a new style list
-                    key={buyerId || "all-buyers"}
-                    open={styleOpen}
-                    onOpenChange={setStyleOpen}
-                    value={style}
-                    onValueChange={(option) => {
-                      onStyleChange(option)
-                      update("styleId", option?.value ?? "")
-                      setStyleOpen(false)
-                    }}
-                    loadItems={(params) => loadStyleOptions(params, buyerId || undefined)}
-                    initialLimit={10}
-                    searchLimit={10}
-                    placeholder={buyerId ? "Search the buyer's styles" : "Search style"}
-                    emptyMessage="No styles found."
-                    showClear={Boolean(draft.styleId)}
-                    disabled={disabled}
-                    inputClassName="w-full min-w-0"
-                    inputProps={{ id: fieldId("styleId") }}
-                  />
-                </div>
-
-                {textField("bodyGsm", "Body GSM", "e.g. 180")}
-                {textField("neckGsm", "Neck GSM", "e.g. 220")}
+      {/* R32: view mode disables every control in the body. */}
+      <fieldset disabled={viewing} className="contents">
+        <ScrollArea
+          className="min-h-0 w-full min-w-0 max-w-full flex-1"
+          viewportClassName="overflow-x-hidden [&>div]:!block [&>div]:!w-full [&>div]:!min-w-0 [&>div]:!max-w-full"
+        >
+          <div className="space-y-4 px-6 py-5">
+            {loading ? (
+              <div className="space-y-4 py-2">
+                <Skeleton className="h-11 w-full rounded-xl" />
+                <Skeleton className="h-11 w-full rounded-xl" />
+                <Skeleton className="h-11 w-full rounded-xl" />
+                <Skeleton className="h-24 w-full rounded-2xl" />
               </div>
-
-              {textField("sizeName", "Sizes", "e.g. S, M, L, XL")}
-
-              <div className="min-w-0 space-y-0.5">
-                <FieldLabel htmlFor={fieldId("remarks")}>Remarks</FieldLabel>
-                <Textarea
-                  id={fieldId("remarks")}
-                  value={draft.remarks}
-                  onChange={(event) => update("remarks", event.target.value)}
-                  placeholder="Input remarks"
-                  rows={4}
-                  maxLength={MAX_LENGTH.remarks}
-                  disabled={disabled}
-                  aria-invalid={Boolean(errorOf("remarks"))}
-                />
-                <FieldErrorMessage message={errorOf("remarks")} />
-              </div>
-            </>
-          )}
-        </div>
-      </ScrollArea>
+            ) : (
+              <>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  {textField("technicalSheetNo", "Technical sheet no", "Input sheet no", true)}
+  
+                  <div className="min-w-0 space-y-0.5">
+                    <FieldLabel htmlFor={fieldId("technicalDate")}>Date</FieldLabel>
+                    <AppDatePicker
+                      id={fieldId("technicalDate")}
+                      value={draft.technicalDate}
+                      onValueChange={(technicalDate) => update("technicalDate", technicalDate)}
+                      placeholder="Pick a date"
+                      disabled={disabled}
+                      className="w-full"
+                    />
+                  </div>
+  
+                  <div className="min-w-0 space-y-0.5">
+                    <div className="flex items-center gap-1">
+                      <FieldLabel htmlFor={fieldId("buyerId")}>Buyer</FieldLabel>
+                      <AppListPageLink href="/merchandising/masters/buyers" label="buyer" />
+                    </div>
+                    <AppCombobox
+                      open={buyerOpen}
+                      onOpenChange={setBuyerOpen}
+                      value={buyer}
+                      onValueChange={(option) => {
+                        onBuyerChange(option)
+                        // the style must be the buyer's, so a new buyer clears it
+                        if ((option?.value ?? "") !== draft.buyerId) onStyleChange(null)
+                        onValuesChange({
+                          ...draft,
+                          buyerId: option?.value ?? "",
+                          styleId: (option?.value ?? "") === draft.buyerId ? draft.styleId : "",
+                        })
+                        setBuyerOpen(false)
+                      }}
+                      loadItems={loadBuyerOptions}
+                      initialLimit={10}
+                      searchLimit={10}
+                      placeholder="Search buyer"
+                      emptyMessage="No buyers found."
+                      showClear={Boolean(draft.buyerId)}
+                      disabled={disabled}
+                      inputClassName="w-full min-w-0"
+                      inputProps={{ id: fieldId("buyerId") }}
+                    />
+                  </div>
+  
+                  <div className="min-w-0 space-y-0.5">
+                    <div className="flex items-center gap-1">
+                      <FieldLabel htmlFor={fieldId("styleId")}>Style</FieldLabel>
+                      <AppListPageLink href="/merchandising/masters/styles" label="style" />
+                    </div>
+                    <AppCombobox
+                      // a new buyer is a new style list
+                      key={buyerId || "all-buyers"}
+                      open={styleOpen}
+                      onOpenChange={setStyleOpen}
+                      value={style}
+                      onValueChange={(option) => {
+                        onStyleChange(option)
+                        update("styleId", option?.value ?? "")
+                        setStyleOpen(false)
+                      }}
+                      loadItems={(params) => loadStyleOptions(params, buyerId || undefined)}
+                      initialLimit={10}
+                      searchLimit={10}
+                      placeholder={buyerId ? "Search the buyer's styles" : "Search style"}
+                      emptyMessage="No styles found."
+                      showClear={Boolean(draft.styleId)}
+                      disabled={disabled}
+                      inputClassName="w-full min-w-0"
+                      inputProps={{ id: fieldId("styleId") }}
+                    />
+                  </div>
+  
+                  {textField("bodyGsm", "Body GSM", "e.g. 180")}
+                  {textField("neckGsm", "Neck GSM", "e.g. 220")}
+                </div>
+  
+                {textField("sizeName", "Sizes", "e.g. S, M, L, XL")}
+  
+                <div className="min-w-0 space-y-0.5">
+                  <FieldLabel htmlFor={fieldId("remarks")}>Remarks</FieldLabel>
+                  <Textarea
+                    id={fieldId("remarks")}
+                    value={draft.remarks}
+                    onChange={(event) => update("remarks", event.target.value)}
+                    placeholder="Input remarks"
+                    rows={4}
+                    maxLength={MAX_LENGTH.remarks}
+                    disabled={disabled}
+                    aria-invalid={Boolean(errorOf("remarks"))}
+                  />
+                  <FieldErrorMessage message={errorOf("remarks")} />
+                </div>
+              </>
+            )}
+          </div>
+        </ScrollArea>
+      </fieldset>
 
       <div className="border-t border-slate-200/70 px-6 py-2 dark:border-white/10">
         <DialogFooter>
           <Button type="button" variant="outline" onClick={() => onOpenChange(false)} className={CANCEL_BUTTON_CLASS}>
-            Cancel
+            {viewing ? "Close" : "Cancel"}
           </Button>
-          <Button type="submit" disabled={disabled} className={SAVE_BUTTON_CLASS}>
-            {submitting ? <Loader2 className="size-4 animate-spin sm:size-3.5" /> : <FileText className="size-4 sm:size-3.5" />}
-            {mode === "create" ? "Save" : "Update"}
-          </Button>
+          {viewing && onEdit ? (
+            <AppRecordViewActions
+              onAddNew={onAddNew}
+              onEdit={onEdit}
+              editBlockedReason={editBlockedReason}
+              disabled={loading}
+              addNewClassName="size-4 animate-spin sm:size-3.5 sm:w-20"
+              editClassName="size-4 animate-spin sm:size-3.5 sm:w-20"
+            />
+          ) : (
+            <Button type="submit" disabled={disabled} className={SAVE_BUTTON_CLASS}>
+              {submitting ? <Loader2 className="size-4 animate-spin sm:size-3.5 sm:w-20" /> : <FileText className="size-4 sm:size-3.5" />}
+              {mode === "create" ? "Save" : "Update"}
+            </Button>
+          )}
         </DialogFooter>
       </div>
     </form>

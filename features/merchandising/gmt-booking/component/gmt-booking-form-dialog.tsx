@@ -12,6 +12,7 @@ import { toast } from "sonner"
 import { APP_FORM_SECTION_BODY_CLASS, APP_FORM_SECTION_HEADER_CLASS } from "@/components/app-form-section"
 import { AppCombobox, type AppComboboxLoadParams } from "@/components/app-combobox"
 import { AppListPageLink } from "@/components/app-list-page-link"
+import { AppRecordViewActions } from "@/components/app-record-view-actions"
 import { AppConfirmDialog } from "@/components/app-confirm-dialog"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -208,6 +209,7 @@ export function GmtBookingFormDialog({
   onAuthFailure,
   onOpenChange,
   onSaved,
+  onAddNew,
   onOpenBooking,
 }: {
   mode: GmtBookingDialogMode
@@ -217,6 +219,8 @@ export function GmtBookingFormDialog({
   onAuthFailure: (message: string) => boolean
   onOpenChange: (open: boolean) => void
   onSaved: (id: string) => void
+  /** R32: Add New beside Close in view mode; left out without Create. */
+  onAddNew?: () => void
   onOpenBooking: (id: string) => void
 }) {
   const [mode, setMode] = useState(initialMode)
@@ -375,11 +379,13 @@ export function GmtBookingFormDialog({
         await updateBooking(ctx, booking.id, body)
         setBooking(bookingFromDto(await fetchBooking(ctx, booking.id)))
         toast.success("Booking updated.")
+        // R32: the dialog stays open on the saved booking, read only (Close | Add New | Edit)
+        setMode("view")
         onSaved(booking.id)
       } else {
         const saved = bookingFromDto(await createBooking(ctx, body))
         setBooking(saved)
-        setMode("edit")
+        setMode("view")
         toast.success("Booking saved.")
         onSaved(saved.id)
       }
@@ -480,11 +486,6 @@ export function GmtBookingFormDialog({
                             </Button>
                           ) : null}
                         </>
-                      ) : null}
-                      {readOnly && access.canUpdate ? (
-                        <Button type="button" size="sm" variant="outline" className="rounded-lg" onClick={() => setMode("edit")}>
-                          Edit
-                        </Button>
                       ) : null}
                     </div>
                   </DialogHeader>
@@ -664,12 +665,22 @@ export function GmtBookingFormDialog({
               <Button type="button" variant="outline" className="rounded-xl" onClick={requestClose}>
                 {readOnly ? "Close" : "Cancel"}
               </Button>
-              {!readOnly ? (
+              {readOnly ? (
+                // R32: the booking read only, with Add New and Edit beside Close
+                <AppRecordViewActions
+                  onAddNew={onAddNew}
+                  onEdit={() => setMode("edit")}
+                  editBlockedReason={access.canUpdate ? "" : "You do not have permission to update bookings."}
+                  disabled={loading}
+                  addNewClassName="rounded-xl"
+                  editClassName="rounded-xl"
+                />
+              ) : (
                 <Button type="submit" disabled={loading || Boolean(busy)} className="rounded-xl">
                   {busy === "save" ? <Loader2 className="size-3.5 animate-spin" /> : <FileText className="size-3.5" />}
                   {booking.id ? "Save changes" : "Save booking"}
                 </Button>
-              ) : null}
+              )}
             </DialogFooter>
           </div>
         </form>

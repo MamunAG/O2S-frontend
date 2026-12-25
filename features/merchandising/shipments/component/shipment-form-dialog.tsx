@@ -3,6 +3,7 @@
 import { useMemo, useState, type ReactNode } from "react"
 import { Ban, FileText, Loader2, PackageCheck, Plus, RotateCcw, Ship, Trash2, Undo2 } from "lucide-react"
 
+import { APP_RECORD_VIEW_DESCRIPTION, AppRecordViewActions } from "@/components/app-record-view-actions"
 import { AppCombobox, type AppComboboxLoadParams, type AppComboboxOption } from "@/components/app-combobox"
 import { AppDatePicker } from "@/components/app-date-picker"
 import { DocumentNumberFormatPopover } from "@/components/app-document-number-format"
@@ -74,7 +75,9 @@ type ValuesUpdate = ShipmentFormValues | ((current: ShipmentFormValues) => Shipm
 
 export type ShipmentFormDialogProps = {
   open: boolean
-  mode: "create" | "edit"
+  mode: "create" | "edit" | "view"
+  /** R32: the stored record after a save, read only, with Add New and Edit beside Close. */
+  view?: { onAddNew?: () => void; onEdit: () => void }
   /** A cancelled shipment, or a user without Update: everything is text, no Save. */
   readOnly: boolean
   loading: boolean
@@ -126,7 +129,8 @@ type LookupKey = "shipMode" | "deliveryTerm" | "portOfLoading" | "portOfDischarg
 export function ShipmentFormDialog({
   open,
   mode,
-  readOnly,
+  readOnly: lockedByRecord,
+  view,
   loading,
   submitting,
   values,
@@ -140,7 +144,9 @@ export function ShipmentFormDialog({
   onSubmit,
 }: ShipmentFormDialogProps) {
   const [linesPickerOpen, setLinesPickerOpen] = useState(false)
-  const isEdit = mode === "edit"
+  const isEdit = mode !== "create"
+  // R32: view mode (after a save) shows the stored record as the read-only state does.
+  const readOnly = lockedByRecord || Boolean(view)
   const status = info?.status
   // Gone (shipped / arrived): the buyer and the lines stay until the shipment is reverted to Booked.
   const gone = isGoneShipment(status)
@@ -350,7 +356,7 @@ export function ShipmentFormDialog({
                   />
                 ) : null}
               </div>
-              <DialogDescription>{description}</DialogDescription>
+              <DialogDescription>{view && !lockedByRecord ? APP_RECORD_VIEW_DESCRIPTION : description}</DialogDescription>
             </DialogHeader>
             {errors.length > 0 ? (
               <div className="mt-2 mb-1 max-h-28 overflow-y-auto rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs leading-5 text-red-800 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-200">
@@ -701,7 +707,16 @@ export function ShipmentFormDialog({
                 <Button type="button" variant="outline" onClick={() => onOpenChange(false)} className={CANCEL_BUTTON_CLASS}>
                   {readOnly ? "Close" : "Cancel"}
                 </Button>
-                {readOnly ? null : (
+                {view ? (
+                  <AppRecordViewActions
+                    onAddNew={view.onAddNew}
+                    onEdit={view.onEdit}
+                    editBlockedReason={lockedByRecord ? description : ""}
+                    disabled={loading}
+                    addNewClassName={CANCEL_BUTTON_CLASS}
+                    editClassName={SAVE_BUTTON_CLASS}
+                  />
+                ) : readOnly ? null : (
                   <Button type="submit" disabled={loading || submitting} className={SAVE_BUTTON_CLASS}>
                     {submitting ? <Loader2 className="size-4 animate-spin sm:size-3.5" /> : <FileText className="size-4 sm:size-3.5" />}
                     {isEdit ? "Update" : "Save"}

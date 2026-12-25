@@ -3,6 +3,7 @@
 import type { ReactNode } from "react"
 import { Loader2 } from "lucide-react"
 
+import { APP_RECORD_VIEW_DESCRIPTION } from "@/components/app-record-view-actions"
 import { Input } from "@/components/ui/input"
 import { Switch } from "@/components/ui/switch"
 import type { ApiContext } from "@/features/merchandising/gmt-costing/gmt-costing.api"
@@ -35,7 +36,8 @@ export function ConfigToggle({ label, hint, checked, disabled, onChange }: { lab
 
 /**
  * The shared entry / edit dialog of an HR master-data record: code (fixed once saved), name, Bangla name and the
- * active flag, then the screen's own fields (`children`). Save keeps it open (R32).
+ * active flag, then the screen's own fields (`children`). Save keeps it open on the saved record, read only, with Add
+ * New and Edit (R32).
  */
 export function HrMasterDataDialog({
   form,
@@ -60,11 +62,12 @@ export function HrMasterDataDialog({
   const { values, mode, submitting, loading, onValuesChange } = form
   const bangla = useBanglaName(form, translateNameBn)
   const busy = submitting || loading || bangla.waiting
+  const viewing = mode === "view"
   return (
     <HrFormDialog
       open={form.open}
-      title={mode === "create" ? `New ${label}` : `Edit ${label}`}
-      description={description}
+      title={mode === "create" ? `New ${label}` : mode === "edit" ? `Edit ${label}` : values.name || label}
+      description={viewing ? APP_RECORD_VIEW_DESCRIPTION : description}
       values={{}}
       submitting={busy}
       error={form.error}
@@ -73,6 +76,7 @@ export function HrMasterDataDialog({
       onOpenChange={bangla.close}
       onChange={() => undefined}
       onSubmit={bangla.submit}
+      view={viewing ? { onAddNew: form.onAddNew, onEdit: form.onEdit } : undefined}
     >
       <ConfigField label="Code *" htmlFor="config-code">
         <Input

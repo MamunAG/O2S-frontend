@@ -54,7 +54,8 @@ import {
   type PaginationMeta,
 } from "./order-placement.types"
 
-type EditorMode = "create" | "edit"
+// "view": where a save lands (R32): the saved placement read only, with Add New and Edit beside Close.
+type EditorMode = "create" | "edit" | "view"
 
 const MENU_NAME = "Order Placement"
 
@@ -741,7 +742,7 @@ export function OrderPlacementWorkspace({ apiUrl }: { apiUrl: string }) {
     setEditorSubmitting(true)
     setEditorErrors([])
     try {
-      // R32: the editor stays open — a new placement reopens as its edit form, an edited one is read back.
+      // R32: the editor stays open on the saved placement, read only (Close | Add New | Edit), read back from the API.
       let savedId = editingId
       if (editorMode === "create") {
         const created = await createOrderPlacement({ apiUrl, accessToken: token, payload: values, organizationId })
@@ -753,10 +754,8 @@ export function OrderPlacementWorkspace({ apiUrl }: { apiUrl: string }) {
       }
       triggerRefresh()
       if (!isCurrent() || !savedId) return
-      if (editorMode === "create") {
-        setEditorMode("edit")
-        setEditingId(savedId)
-      }
+      setEditorMode("view")
+      setEditingId(savedId)
       void loadEditor(savedId)
     } catch (caught) {
       if (!isCurrent()) return
@@ -1003,6 +1002,11 @@ export function OrderPlacementWorkspace({ apiUrl }: { apiUrl: string }) {
           if (!open) closeEditor()
         }}
         onSubmit={() => void submitEditor(editorValues)}
+        onAddNew={access?.canCreate ? openCreateDialog : undefined}
+        onEdit={() => {
+          setEditorErrors([])
+          setEditorMode("edit")
+        }}
       />
 
       <DeleteConfirmDialog

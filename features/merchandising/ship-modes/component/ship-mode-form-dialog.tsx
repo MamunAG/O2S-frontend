@@ -3,6 +3,7 @@
 import type { ReactNode } from "react"
 import { FileText, Loader2 } from "lucide-react"
 
+import { APP_RECORD_VIEW_DESCRIPTION, AppRecordViewActions } from "@/components/app-record-view-actions"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -24,7 +25,12 @@ type ShipModeFormDialogProps = {
   loading: boolean
   submitting: boolean
   error: string
-  mode: "create" | "edit"
+  /** "view": the saved record read only, with Add New and Edit beside Close (R32). */
+  mode: "create" | "edit" | "view"
+  onAddNew?: () => void
+  onEdit?: () => void
+  /** Why Edit is off in view mode (no Update); empty = on. */
+  editBlockedReason?: string
   values: ShipModeFormValues
   onValuesChange: (values: ShipModeFormValues) => void
   onOpenChange: (open: boolean) => void
@@ -46,13 +52,18 @@ export function ShipModeFormDialog({
   submitting,
   error,
   mode,
+  onAddNew,
+  onEdit,
+  editBlockedReason,
   values: draft,
   onValuesChange,
   onOpenChange,
   onSubmit,
 }: ShipModeFormDialogProps) {
-  const disabled = loading || submitting
-  const title = mode === "create" ? "Create ship mode" : "Edit ship mode"
+  // R32: view mode is read only.
+  const viewing = mode === "view"
+  const disabled = loading || submitting || viewing
+  const title = mode === "create" ? "Create ship mode" : mode === "edit" ? "Edit ship mode" : "Ship mode details"
   const description = mode === "create" ? "নতুন শিপ মোড যোগ করুন; একই নাম প্রতিষ্ঠানে একবারই রাখা যায়।" : "নির্বাচিত শিপ মোড পরিবর্তন করুন।"
 
   function update<K extends keyof ShipModeFormValues>(key: K, value: ShipModeFormValues[K]) {
@@ -72,7 +83,7 @@ export function ShipModeFormDialog({
           <div className="border-b border-slate-200/70 py-1 pl-6 pr-10 dark:border-white/10">
             <DialogHeader className="gap-0.5">
               <DialogTitle>{title}</DialogTitle>
-              <DialogDescription>{description}</DialogDescription>
+              <DialogDescription>{viewing ? APP_RECORD_VIEW_DESCRIPTION : description}</DialogDescription>
             </DialogHeader>
 
             {!loading && error ? (
@@ -82,58 +93,72 @@ export function ShipModeFormDialog({
             ) : null}
           </div>
 
-          <ScrollArea className="min-h-0 flex-1">
-            <div className="space-y-4 px-6 py-5">
-              <div className="space-y-2">
-                <FieldLabel required>Name</FieldLabel>
-                <Input
-                  value={draft.name}
-                  onChange={(event) => update("name", event.target.value)}
-                  placeholder="Input ship mode name"
-                  maxLength={50}
-                  disabled={disabled}
-                />
-              </div>
-
-              <div className="space-y-2">
-                <FieldLabel>Description</FieldLabel>
-                <Textarea
-                  value={draft.description}
-                  onChange={(event) => update("description", event.target.value)}
-                  placeholder="Optional description"
-                  maxLength={500}
-                  rows={4}
-                  disabled={disabled}
-                />
-              </div>
-
-              <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-4 dark:border-white/10 dark:bg-white/3">
-                <div className="flex items-center justify-between gap-4">
-                  <div className="space-y-1">
-                    <FieldLabel>Active</FieldLabel>
-                    <p className="text-xs text-slate-500 dark:text-slate-400">
-                      শুধু সক্রিয় শিপ মোড ওয়ার্ক অর্ডারের ড্রপডাউনে দেখা যায়।
-                    </p>
-                  </div>
-                  <Switch
-                    checked={draft.isActive}
-                    onCheckedChange={(checked) => update("isActive", checked)}
+          {/* R32: view mode disables every control in the body. */}
+          <fieldset disabled={viewing} className="contents">
+            <ScrollArea className="min-h-0 flex-1">
+              <div className="space-y-4 px-6 py-5">
+                <div className="space-y-2">
+                  <FieldLabel required>Name</FieldLabel>
+                  <Input
+                    value={draft.name}
+                    onChange={(event) => update("name", event.target.value)}
+                    placeholder="Input ship mode name"
+                    maxLength={50}
                     disabled={disabled}
                   />
                 </div>
+  
+                <div className="space-y-2">
+                  <FieldLabel>Description</FieldLabel>
+                  <Textarea
+                    value={draft.description}
+                    onChange={(event) => update("description", event.target.value)}
+                    placeholder="Optional description"
+                    maxLength={500}
+                    rows={4}
+                    disabled={disabled}
+                  />
+                </div>
+  
+                <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-4 dark:border-white/10 dark:bg-white/3">
+                  <div className="flex items-center justify-between gap-4">
+                    <div className="space-y-1">
+                      <FieldLabel>Active</FieldLabel>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                        শুধু সক্রিয় শিপ মোড ওয়ার্ক অর্ডারের ড্রপডাউনে দেখা যায়।
+                      </p>
+                    </div>
+                    <Switch
+                      checked={draft.isActive}
+                      onCheckedChange={(checked) => update("isActive", checked)}
+                      disabled={disabled}
+                    />
+                  </div>
+                </div>
               </div>
-            </div>
-          </ScrollArea>
+            </ScrollArea>
+          </fieldset>
 
           <div className="border-t border-slate-200/70 px-6 py-2 dark:border-white/10">
             <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => onOpenChange(false)} className="h-9 min-w-24 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed">
-                Cancel
+              <Button type="button" variant="outline" onClick={() => onOpenChange(false)} className="h-9 min-w-24 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed sm:w-20">
+                {viewing ? "Close" : "Cancel"}
               </Button>
-              <Button type="submit" disabled={disabled} className="h-9 min-w-28 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed">
-                {submitting ? <Loader2 className="size-4 animate-spin sm:size-3.5" /> : <FileText className="size-4 sm:size-3.5" />}
-                {mode === "create" ? "Save ship mode" : "Save changes"}
-              </Button>
+              {viewing && onEdit ? (
+                <AppRecordViewActions
+                  onAddNew={onAddNew}
+                  onEdit={onEdit}
+                  editBlockedReason={editBlockedReason}
+                  disabled={loading}
+                  addNewClassName="h-9 min-w-24 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed sm:w-20"
+                  editClassName="h-9 min-w-28 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed sm:w-20"
+                />
+              ) : (
+                <Button type="submit" disabled={disabled} className="h-9 min-w-28 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed">
+                  {submitting ? <Loader2 className="size-4 animate-spin sm:size-3.5" /> : <FileText className="size-4 sm:size-3.5" />}
+                  {mode === "create" ? "Save ship mode" : "Save changes"}
+                </Button>
+              )}
             </DialogFooter>
           </div>
         </form>

@@ -83,7 +83,8 @@ import {
   type PaginationMeta,
 } from "./employee.types"
 
-type EditorMode = "create" | "edit"
+// "view": where a save lands (R32): the saved employee read only, with Add New and Edit beside Close.
+type EditorMode = "create" | "edit" | "view"
 type ComboboxLoader = (params: AppComboboxLoadParams) => Promise<AppComboboxLoadResult<AppComboboxOption>>
 
 const EMPLOYEE_MENU_NAME = "Employee Setup"
@@ -804,9 +805,9 @@ export function EmployeeWorkspace({ apiUrl }: { apiUrl: string }) {
           if (isCurrent()) closeEditor()
         } else {
           toast.success("Employee created successfully.")
-          // R32: the dialog stays open as the new employee's edit form
+          // R32: the dialog stays open on the new employee, read only (Close | Add New | Edit), read back from the API
           if (isCurrent()) {
-            setEditorMode("edit")
+            setEditorMode("view")
             setEditingId(created.id)
             void loadEditor(created.id)
           }
@@ -814,7 +815,10 @@ export function EmployeeWorkspace({ apiUrl }: { apiUrl: string }) {
       } else if (editingId != null) {
         await updateEmployee({ apiUrl, accessToken: token, id: editingId, payload: values, organizationId })
         toast.success("Employee updated successfully.")
-        if (isCurrent()) void loadEditor(editingId)
+        if (isCurrent()) {
+          setEditorMode("view")
+          void loadEditor(editingId)
+        }
       }
       // Saved all the same, but no payroll finds an employee without a pay group.
       if (!values.payGroupId.trim()) {
@@ -1210,6 +1214,11 @@ export function EmployeeWorkspace({ apiUrl }: { apiUrl: string }) {
           if (!open) closeEditor()
         }}
         onSubmit={(values) => void submitEditor(values)}
+        onAddNew={access?.canCreate ? openCreateDialog : undefined}
+        onEdit={() => {
+          setEditorError("")
+          setEditorMode("edit")
+        }}
       />
 
       {statusTarget ? (

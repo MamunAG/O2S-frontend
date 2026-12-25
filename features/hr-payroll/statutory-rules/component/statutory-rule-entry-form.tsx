@@ -138,6 +138,7 @@ export function StatutoryRuleEntryForm({
   onOpenChange,
   onChange,
   onSubmit,
+  onAddNew,
 }: {
   open: boolean
   viewing: StatutoryRuleRecord | null
@@ -147,6 +148,8 @@ export function StatutoryRuleEntryForm({
   onOpenChange: (open: boolean) => void
   onChange: (patch: (current: StatutoryRuleForm) => StatutoryRuleForm) => void
   onSubmit: () => void
+  /** R32: Add New beside Close on a saved pack (a pack is never edited: a new version comes from the row menu). */
+  onAddNew?: () => void
 }) {
   const disabled = submitting || Boolean(viewing)
   const setValue: React.ComponentProps<typeof HrFormFields>["onChange"] = (name, value) =>
@@ -162,7 +165,7 @@ export function StatutoryRuleEntryForm({
           : "কর আর প্রভিডেন্ট ফান্ডের হার লিখে খসড়া করুন। হিসাবরক্ষক যাচাই করার পর অন্য কেউ অনুমোদন করলে তবেই পেরোলে চলবে।"
       }
       values={form.values}
-      readOnly={Boolean(viewing)}
+      view={viewing ? { onAddNew } : undefined}
       submitting={submitting}
       error={error}
       submitLabel="Save draft"

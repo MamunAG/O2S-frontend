@@ -44,7 +44,8 @@ import {
   type PortOfDischargeRecord,
 } from "./port-of-discharge.types"
 
-type EditorMode = "create" | "edit"
+// "view": where a save lands (R32): the saved record read only, with Add New and Edit beside Close.
+type EditorMode = "create" | "edit" | "view"
 
 const CARD_CLASS =
   "overflow-hidden border-white/60 bg-white/85 shadow-[0_20px_80px_rgba(15,23,42,0.08)] backdrop-blur dark:border-white/10 dark:bg-slate-950/75"
@@ -404,11 +405,11 @@ export function PortOfDischargeWorkspace({ apiUrl }: { apiUrl: string }) {
         toast.success("Port of discharge updated successfully.")
       }
 
-      // R32: the dialog stays open: a new record turns into its edit form, and either way the form is read back
-      // from the API (what the server stored: codes, defaults, audit fields)
+      // R32: the dialog stays open on the saved record in view mode (Close | Add New | Edit), read back from the API
+      // (what the server stored: codes, defaults, audit fields)
       triggerRefresh()
       if (savedId) {
-        setEditorMode("edit")
+        setEditorMode("view")
         setEditingId(savedId)
         await loadEditor(savedId)
       }
@@ -616,6 +617,11 @@ export function PortOfDischargeWorkspace({ apiUrl }: { apiUrl: string }) {
           }
         }}
         onSubmit={submitEditor}
+        onAddNew={openCreateDialog}
+        onEdit={() => {
+          setEditorError("")
+          setEditorMode("edit")
+        }}
       />
 
       <DeleteConfirmDialog
