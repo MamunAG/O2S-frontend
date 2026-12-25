@@ -302,16 +302,19 @@ export function SalaryStructureDialog({
             </tbody>
           </AppGridTable>
         </div>
-        <p className="text-[11px] text-slate-500 dark:text-slate-400">
-          উপাদান Salary Component Setup-এর তালিকা থেকে বেছে নিন; সেভ হলে সেগুলো তালিকার Sorting number অনুযায়ী সাজানো থাকে।
-        </p>
-        <p className="text-[11px] text-slate-500 dark:text-slate-400">
-          ফর্মুলা বানাতে বা বদলাতে Formula ঘরের বাটনে ক্লিক করুন; সেখানে উদাহরণ দিয়ে ফলাফলও দেখা যায়।
-        </p>
-        <p className="text-[11px] text-slate-500 dark:text-slate-400">
-          Taxable টিক দেওয়া Earning-এর ওপর আয়কর হিসাব হয়; অনুপস্থিতি বা বিনা বেতনের ছুটির Deduction-এ টিক থাকলে তা আয় থেকে বাদ যায়। কর কাটতে TAX_DEDUCTION, প্রভিডেন্ট ফান্ডে
-          PF_EMPLOYEE (Deduction) আর PF_EMPLOYER (Employer contribution) ফর্মুলার উপাদান যোগ করুন।
-        </p>
+        {/* The notes keep a gap from the grid above them; a dotted border marks them as help, as the formula dialog's examples. */}
+        <div className="mt-3 space-y-1 rounded-lg border-2 border-dotted border-slate-300 px-2.5 py-2 dark:border-white/20">
+          <p className="text-[11px] text-slate-500 dark:text-slate-400">
+            উপাদান Salary Component Setup-এর তালিকা থেকে বেছে নিন; সেভ হলে সেগুলো তালিকার Sorting number অনুযায়ী সাজানো থাকে।
+          </p>
+          <p className="text-[11px] text-slate-500 dark:text-slate-400">
+            ফর্মুলা বানাতে বা বদলাতে Formula ঘরের বাটনে ক্লিক করুন; সেখানে উদাহরণ দিয়ে ফলাফলও দেখা যায়।
+          </p>
+          <p className="text-[11px] text-slate-500 dark:text-slate-400">
+            Taxable টিক দেওয়া Earning-এর ওপর আয়কর হিসাব হয়; অনুপস্থিতি বা বিনা বেতনের ছুটির Deduction-এ টিক থাকলে তা আয় থেকে বাদ যায়। কর কাটতে TAX_DEDUCTION, প্রভিডেন্ট
+            ফান্ডে PF_EMPLOYEE (Deduction) আর PF_EMPLOYER (Employer contribution) ফর্মুলার উপাদান যোগ করুন।
+          </p>
+        </div>
       </div>
       <SalaryFormulaDialog
         row={values.components.find((item) => item.key === formulaKey) ?? null}
