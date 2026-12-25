@@ -1,7 +1,7 @@
 "use client"
 
 import { useMemo, useState } from "react"
-import { CheckCircle2, FileText, Loader2, TestTube2 } from "lucide-react"
+import { FileText, Loader2, Plus, TestTube2, Trash2 } from "lucide-react"
 import {
   AppCombobox,
   type AppComboboxLoadParams,
@@ -12,6 +12,10 @@ import { APP_FORM_SECTION_BUTTON_CLASS } from "@/components/app-form-section"
 import { AppGridTable, AppGridTh, type AppGridColumn } from "@/components/app-grid-column-resize"
 import { appGridCell } from "@/components/app-grid-keyboard"
 import { AppListPageLink } from "@/components/app-list-page-link"
+import {
+  APP_RECORD_VIEW_DESCRIPTION,
+  AppRecordViewActions,
+} from "@/components/app-record-view-actions"
 import { AppSelect } from "@/components/app-select"
 import { Button } from "@/components/ui/button"
 import {
@@ -32,6 +36,7 @@ import type {
   AttendancePullIntegration,
   AttendancePullMapping,
   AttendancePullPayload,
+  AttendancePullSecretLocation,
   AttendancePullTargetField,
   AttendancePullTestResult,
 } from "../attendance-pull.service"
@@ -49,6 +54,15 @@ import {
 } from "../../shared/hr-form-dialog"
 import { COMPANY_LIST_PAGE } from "../../shared/hr-options"
 
+type SecretDraft = {
+  /** The row's key on screen; the saved secret's id is `id`. */
+  rowId: string
+  id: string
+  location: AttendancePullSecretLocation
+  key: string
+  value: string
+}
+
 export type AttendancePullDraft = {
   name: string
   source: string
@@ -58,10 +72,7 @@ export type AttendancePullDraft = {
   headersJson: string
   queryJson: string
   bodyJson: string
-  secretLocation: "HEADER" | "QUERY" | "BODY"
-  secretKey: string
-  secretValue: string
-  secretConfigured: boolean
+  secrets: SecretDraft[]
   responseItemsPath: string
   mappings: AttendancePullMapping[]
   directionMapJson: string
@@ -138,6 +149,27 @@ const HEAD_CLASS =
 const TD_CLASS = "px-1.5 py-1 align-top"
 const DIRECTION_VALUES = ["IN", "OUT", "UNKNOWN"]
 
+// The API takes at most this many (AttendancePullMapping.MaxSecrets).
+const MAX_SECRETS = 10
+const SECRET_GRID_ID = "attendance-pull-secrets"
+const SECRET_COLUMNS: AppGridColumn[] = [
+  { id: "location", width: 170 },
+  { id: "key", width: 220 },
+  { id: "value", width: 260, fill: true },
+  { id: "actions", width: 36, resizable: false },
+]
+const SECRET_LOCATIONS: Array<{ value: AttendancePullSecretLocation; label: string }> = [
+  { value: "HEADER", label: "Header" },
+  { value: "QUERY", label: "Request parameter" },
+  { value: "BODY", label: "Request body" },
+]
+
+let secretRows = 0
+function emptySecret(): SecretDraft {
+  secretRows += 1
+  return { rowId: `new-${secretRows}`, id: "", location: "HEADER", key: "", value: "" }
+}
+
 export function emptyPullDraft(): AttendancePullDraft {
   return {
     name: "",
@@ -148,10 +180,7 @@ export function emptyPullDraft(): AttendancePullDraft {
     headersJson: "{}",
     queryJson: "{}",
     bodyJson: "{}",
-    secretLocation: "HEADER",
-    secretKey: "X-API-Key",
-    secretValue: "",
-    secretConfigured: false,
+    secrets: [emptySecret()],
     responseItemsPath: "",
     mappings: [],
     directionMapJson: '{"0":"IN","1":"OUT"}',
@@ -175,10 +204,13 @@ export function draftFromIntegration(
     headersJson: JSON.stringify(record.headers ?? {}, null, 2),
     queryJson: JSON.stringify(record.query ?? {}, null, 2),
     bodyJson: JSON.stringify(record.body ?? {}, null, 2),
-    secretLocation: record.secret?.location ?? "HEADER",
-    secretKey: record.secret?.key ?? "X-API-Key",
-    secretValue: "",
-    secretConfigured: Boolean(record.secret?.configured),
+    secrets: (record.secrets ?? []).map((secret) => ({
+      rowId: secret.id,
+      id: secret.id,
+      location: secret.location,
+      key: secret.key,
+      value: "",
+    })),
     responseItemsPath: record.responseItemsPath ?? "",
     mappings: record.mappings ?? [],
     directionMapJson: JSON.stringify(record.directionMap ?? {}, null, 2),
@@ -227,7 +259,14 @@ export function pullDraftPayload(
     "Direction map",
     true
   ) as Record<string, string>
-  const secretValue = draft.secretValue.trim()
+  // An added row left empty is no secret; a saved one is only removed with its button.
+  const secrets = draft.secrets
+    .map((secret) => ({ ...secret, key: secret.key.trim(), value: secret.value.trim() }))
+    .filter((secret) => secret.id || secret.key || secret.value)
+  for (const secret of secrets) {
+    if (!secret.key) throw new Error("Every secret needs a key.")
+    if (!secret.id && !secret.value) throw new Error(`The secret ${secret.key} needs a value.`)
+  }
   return {
     integrationId,
     name: draft.name.trim(),
@@ -241,14 +280,12 @@ export function pullDraftPayload(
       draft.method === "POST"
         ? parseJson(draft.bodyJson, "Request body")
         : undefined,
-    secret:
-      draft.secretKey.trim() && (secretValue || draft.secretConfigured)
-        ? {
-            location: draft.secretLocation,
-            key: draft.secretKey.trim(),
-            value: secretValue || undefined,
-          }
-        : undefined,
+    secrets: secrets.map((secret) => ({
+      id: secret.id || undefined,
+      location: secret.location,
+      key: secret.key,
+      value: secret.value || undefined,
+    })),
     responseItemsPath: draft.responseItemsPath.trim() || null,
     // A row typed and then cleared to blanks maps nothing.
     mappings: draft.mappings
@@ -312,8 +349,10 @@ export function AttendancePullIntegrationDialog({
   saving,
   testing,
   error,
-  savedNote,
+  viewing,
   loadCompanies,
+  onAddNew,
+  onEdit,
   onOpenChange,
   onSave,
   onTest,
@@ -324,8 +363,10 @@ export function AttendancePullIntegrationDialog({
   saving: boolean
   testing: boolean
   error: string
-  /** After a save (R32): the dialog stays open on the saved integration with this note. */
-  savedNote?: string
+  /** After a save (R32): the dialog stays open on the saved integration, read only, with Add New and Edit. */
+  viewing: boolean
+  onAddNew: () => void
+  onEdit: () => void
   loadCompanies: (
     params: AppComboboxLoadParams
   ) => Promise<AppComboboxLoadResult<AppComboboxOption>>
@@ -344,6 +385,8 @@ export function AttendancePullIntegrationDialog({
     key: K,
     value: AttendancePullDraft[K]
   ) => setDraft((current) => ({ ...current, [key]: value }))
+  const setSecret = (rowId: string, patch: Partial<SecretDraft>) =>
+    update("secrets", draft.secrets.map((secret) => (secret.rowId === rowId ? { ...secret, ...patch } : secret)))
   // One vendor path per O2S field (the API maps each field once); an empty box maps nothing.
   const pathByTarget = useMemo(
     () => new Map(draft.mappings.map((mapping) => [mapping.targetField, mapping.sourcePath])),
@@ -391,21 +434,18 @@ export function AttendancePullIntegrationDialog({
         <div className={HR_DIALOG_FORM_CLASS}>
           <div className={HR_DIALOG_HEADER_CLASS}>
             <DialogHeader className="gap-0.5">
-              <DialogTitle>{integration ? "Edit vendor API" : "Add vendor API"}</DialogTitle>
+              <DialogTitle>{viewing ? integration?.name || "Vendor API details" : integration ? "Edit vendor API" : "Add vendor API"}</DialogTitle>
               <DialogDescription>
-                ভেন্ডরের API থেকে হাজিরার ইভেন্ট টেনে আনুন এবং তার উত্তরকে পাঞ্চে ম্যাপ করুন।
+                {viewing
+                  ? APP_RECORD_VIEW_DESCRIPTION
+                  : "ভেন্ডরের API থেকে হাজিরার ইভেন্ট টেনে আনুন এবং তার উত্তরকে পাঞ্চে ম্যাপ করুন।"}
               </DialogDescription>
             </DialogHeader>
             {error || localError ? <p className={HR_DIALOG_ERROR_CLASS}>{error || localError}</p> : null}
           </div>
           <ScrollArea className={HR_SCROLL_AREA_CLASS} viewportClassName={HR_SCROLL_VIEWPORT_CLASS}>
+          <fieldset disabled={viewing} className="contents">
           <div className="space-y-5 px-6 py-4">
-            {savedNote ? (
-              <p className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-200">
-                <CheckCircle2 className="size-4 shrink-0" />
-                {savedNote}
-              </p>
-            ) : null}
             <section className="space-y-3">
               <div>
                 <h3 className="font-semibold">Endpoint and schedule</h3>
@@ -533,46 +573,117 @@ export function AttendancePullIntegrationDialog({
                     className="sm:col-span-2"
                   />
                 ) : null}
-                <Field label="Secret location">
-                  <AppSelect
-                    value={draft.secretLocation}
-                    onValueChange={(value) =>
-                      update(
-                        "secretLocation",
-                        value as AttendancePullDraft["secretLocation"]
-                      )
-                    }
-                    options={[
-                      { value: "HEADER", label: "Header" },
-                      { value: "QUERY", label: "Request parameter" },
-                      { value: "BODY", label: "Request body" },
-                    ]}
-                  />
-                </Field>
-                <Field label="Secret key">
-                  <Input
-                    value={draft.secretKey}
-                    onChange={(event) =>
-                      update("secretKey", event.target.value)
-                    }
-                    placeholder="X-API-Key or api_key"
-                  />
-                </Field>
-                <Field label="Secret value" className="sm:col-span-2">
-                  <Input
-                    type="password"
-                    value={draft.secretValue}
-                    onChange={(event) =>
-                      update("secretValue", event.target.value)
-                    }
-                    placeholder={
-                      draft.secretConfigured
-                        ? "Saved securely; leave blank to keep it"
-                        : "Vendor API secret"
-                    }
-                  />
-                </Field>
               </div>
+            </section>
+            <section className="space-y-3 border-t pt-4">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div className="min-w-0 flex-1 basis-64">
+                  <h3 className="font-semibold">Secrets</h3>
+                  <p className="text-xs text-muted-foreground">
+                    ভেন্ডর যত API key, secret বা token চায় প্রতিটি আলাদা সারিতে দিন (সর্বোচ্চ ১০টি)। মানগুলো
+                    এনক্রিপ্ট করে রাখা হয়, সেভের পর আর দেখানো হয় না। Request body শুধু POST অনুরোধে পাঠানো হয়।
+                  </p>
+                </div>
+                {viewing ? null : (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className={APP_FORM_SECTION_BUTTON_CLASS}
+                    onClick={() => update("secrets", [...draft.secrets, emptySecret()])}
+                    disabled={draft.secrets.length >= MAX_SECRETS}
+                  >
+                    <Plus className="size-3" />
+                    Add secret
+                  </Button>
+                )}
+              </div>
+              {draft.secrets.length ? (
+                <div className="max-w-full min-w-0 overflow-x-auto rounded-lg border border-slate-200/70 [contain:inline-size] dark:border-white/10">
+                  <AppGridTable gridId={SECRET_GRID_ID} columns={SECRET_COLUMNS} className="text-left text-xs">
+                    <thead className={HEAD_CLASS}>
+                      <tr>
+                        <AppGridTh column="location" className="px-1.5 py-1.5">Location</AppGridTh>
+                        <AppGridTh column="key" className="px-1.5 py-1.5">Key</AppGridTh>
+                        <AppGridTh column="value" className="px-1.5 py-1.5">Value</AppGridTh>
+                        <AppGridTh column="actions" className="sticky right-0 z-10 border-l bg-slate-50 px-0.5 py-1.5 dark:bg-slate-900">
+                          <span className="sr-only">Actions</span>
+                        </AppGridTh>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-200/70 dark:divide-white/10">
+                      {draft.secrets.map((secret, index) => (
+                        <tr key={secret.rowId} className="bg-white dark:bg-transparent">
+                          <td className={TD_CLASS}>
+                            {viewing ? (
+                              SECRET_LOCATIONS.find((item) => item.value === secret.location)?.label
+                            ) : (
+                              <AppSelect
+                                value={secret.location}
+                                onValueChange={(value) =>
+                                  setSecret(secret.rowId, { location: value as AttendancePullSecretLocation })
+                                }
+                                options={SECRET_LOCATIONS}
+                              />
+                            )}
+                          </td>
+                          <td className={TD_CLASS}>
+                            {viewing ? (
+                              <span className="font-mono break-all">{secret.key}</span>
+                            ) : (
+                              <Input
+                                value={secret.key}
+                                maxLength={200}
+                                onChange={(event) => setSecret(secret.rowId, { key: event.target.value })}
+                                placeholder="e.g. X-API-Key"
+                                aria-label={`Key of secret ${index + 1}`}
+                                autoComplete="off"
+                                className="h-7 w-full font-mono text-xs"
+                                {...appGridCell(SECRET_GRID_ID, index, 0)}
+                              />
+                            )}
+                          </td>
+                          <td className={TD_CLASS}>
+                            {viewing ? (
+                              <span className="text-muted-foreground">Saved securely</span>
+                            ) : (
+                              <Input
+                                type="password"
+                                value={secret.value}
+                                onChange={(event) => setSecret(secret.rowId, { value: event.target.value })}
+                                placeholder={secret.id ? "Saved securely; leave blank to keep it" : "Vendor API secret"}
+                                aria-label={`Value of secret ${index + 1}`}
+                                autoComplete="new-password"
+                                className="h-7 w-full text-xs"
+                                {...appGridCell(SECRET_GRID_ID, index, 1)}
+                              />
+                            )}
+                          </td>
+                          <td className="sticky right-0 z-10 border-l bg-white px-0.5 py-1 text-center align-top dark:bg-slate-950">
+                            {viewing ? null : (
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                className="size-7 text-destructive"
+                                aria-label={`Remove secret ${secret.key || index + 1}`}
+                                title="Remove"
+                                onClick={() =>
+                                  update("secrets", draft.secrets.filter((item) => item.rowId !== secret.rowId))
+                                }
+                              >
+                                <Trash2 className="size-3.5" />
+                              </Button>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </AppGridTable>
+                </div>
+              ) : (
+                <p className="text-xs text-muted-foreground">কোনো secret যোগ করা নেই।</p>
+              )}
             </section>
             <section className="space-y-3 border-t pt-4">
               <div>
@@ -605,7 +716,7 @@ export function AttendancePullIntegrationDialog({
             </section>
             <section className="space-y-3 border-t pt-4">
               <div className="flex flex-wrap items-start justify-between gap-2">
-                <div className="min-w-0">
+                <div className="min-w-0 flex-1 basis-64">
                   <h3 className="font-semibold">Field mapping</h3>
                   <p className="text-xs text-muted-foreground">
                     প্রতিটি O2S ঘরের পাশে ভেন্ডরের প্রপার্টির নাম লিখুন, যেমন emp_no বা employee.code (তালিকার ভেতরে
@@ -613,17 +724,19 @@ export function AttendancePullIntegrationDialog({
                     মান দেখা যাবে।
                   </p>
                 </div>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  className={APP_FORM_SECTION_BUTTON_CLASS}
-                  onClick={() => void test()}
-                  disabled={testing || saving}
-                >
-                  {testing ? <Loader2 className="size-3 animate-spin" /> : <TestTube2 className="size-3" />}
-                  {testing ? "Testing..." : "Test request"}
-                </Button>
+                {viewing ? null : (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className={APP_FORM_SECTION_BUTTON_CLASS}
+                    onClick={() => void test()}
+                    disabled={testing || saving}
+                  >
+                    {testing ? <Loader2 className="size-3 animate-spin" /> : <TestTube2 className="size-3" />}
+                    {testing ? "Testing..." : "Test request"}
+                  </Button>
+                )}
               </div>
               {testResult ? (
                 <p className="text-xs text-muted-foreground">
@@ -676,16 +789,20 @@ export function AttendancePullIntegrationDialog({
                             <span className="block text-[11px] text-muted-foreground">{target.hint}</span>
                           </td>
                           <td className={TD_CLASS}>
-                            <Input
-                              value={path}
-                              maxLength={500}
-                              list={testResult?.availablePaths.length ? MAPPING_PATHS_LIST_ID : undefined}
-                              onChange={(event) => setPath(target.value, event.target.value)}
-                              placeholder={target.placeholder}
-                              aria-label={`Vendor property for ${target.label}`}
-                              className="h-7 w-full font-mono text-xs"
-                              {...appGridCell(MAPPING_GRID_ID, index, 0)}
-                            />
+                            {viewing ? (
+                              <span className="font-mono break-all">{path || "-"}</span>
+                            ) : (
+                              <Input
+                                value={path}
+                                maxLength={500}
+                                list={testResult?.availablePaths.length ? MAPPING_PATHS_LIST_ID : undefined}
+                                onChange={(event) => setPath(target.value, event.target.value)}
+                                placeholder={target.placeholder}
+                                aria-label={`Vendor property for ${target.label}`}
+                                className="h-7 w-full font-mono text-xs"
+                                {...appGridCell(MAPPING_GRID_ID, index, 0)}
+                              />
+                            )}
                           </td>
                           <td className={cn(TD_CLASS, "pt-2")}>
                             {!testResult || !path.trim() ? (
@@ -729,16 +846,26 @@ export function AttendancePullIntegrationDialog({
               ) : null}
             </section>
           </div>
+          </fieldset>
           </ScrollArea>
           <div className={HR_DIALOG_FOOTER_CLASS}>
             <DialogFooter className={HR_DIALOG_BUTTONS_CLASS}>
               <Button type="button" variant="outline" className={HR_CANCEL_BUTTON_CLASS} disabled={saving} onClick={() => onOpenChange(false)}>
-                {savedNote ? "Close" : "Cancel"}
+                {viewing ? "Close" : "Cancel"}
               </Button>
-              <Button type="button" className={HR_SAVE_BUTTON_CLASS} onClick={save} disabled={saving || testing}>
-                {saving ? <Loader2 className="size-4 animate-spin sm:size-3.5" /> : <FileText className="size-4 sm:size-3.5" />}
-                Save
-              </Button>
+              {viewing ? (
+                <AppRecordViewActions
+                  onAddNew={onAddNew}
+                  onEdit={onEdit}
+                  addNewClassName={HR_CANCEL_BUTTON_CLASS}
+                  editClassName={HR_SAVE_BUTTON_CLASS}
+                />
+              ) : (
+                <Button type="button" className={HR_SAVE_BUTTON_CLASS} onClick={save} disabled={saving || testing}>
+                  {saving ? <Loader2 className="size-4 animate-spin sm:size-3.5" /> : <FileText className="size-4 sm:size-3.5" />}
+                  Save
+                </Button>
+              )}
             </DialogFooter>
           </div>
         </div>

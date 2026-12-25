@@ -102,11 +102,12 @@ type PullState = {
   saving: boolean
   testing: boolean
   error: string
-  savedNote: string
+  /** R32: the saved integration, read only. */
+  viewing: boolean
   /** Counts the saves, so the dialog starts again from the saved integration. */
   version: number
 }
-const CLOSED_PULL: PullState = { open: false, editing: null, draft: emptyPullDraft(), saving: false, testing: false, error: "", savedNote: "", version: 0 }
+const CLOSED_PULL: PullState = { open: false, editing: null, draft: emptyPullDraft(), saving: false, testing: false, error: "", viewing: false, version: 0 }
 
 type Confirm = { kind: "revoke"; record: DeviceKeyRecord } | { kind: "delete-api"; record: AttendancePullIntegration } | null
 
@@ -351,7 +352,7 @@ export function AttendanceWorkspace({ apiUrl }: { apiUrl: string }) {
         saving: false,
         editing: saved,
         draft: draftFromIntegration(saved),
-        savedNote: current.editing ? "Vendor API saved." : "Vendor API added.",
+        viewing: true,
         version: current.version + 1,
       }))
       toast.success("Vendor API saved.")
@@ -482,7 +483,9 @@ export function AttendanceWorkspace({ apiUrl }: { apiUrl: string }) {
           saving={pull.saving}
           testing={pull.testing}
           error={pull.error}
-          savedNote={pull.savedNote}
+          viewing={pull.viewing}
+          onAddNew={() => setPull({ ...CLOSED_PULL, open: true, draft: emptyPullDraft() })}
+          onEdit={() => setPull((current) => ({ ...current, viewing: false }))}
           loadCompanies={loadCompanies}
           onOpenChange={(open) => setPull((current) => (open ? current : CLOSED_PULL))}
           onSave={(draft) => void savePull(draft)}

@@ -14,6 +14,8 @@ export type AttendancePullMapping = {
   targetField: AttendancePullTargetField
 }
 
+export type AttendancePullSecretLocation = "HEADER" | "QUERY" | "BODY"
+
 export type AttendancePullPayload = {
   integrationId?: string
   name: string
@@ -24,11 +26,13 @@ export type AttendancePullPayload = {
   headers: Record<string, unknown>
   query: Record<string, unknown>
   body?: unknown
-  secret?: {
-    location: "HEADER" | "QUERY" | "BODY"
+  /** The whole list: one left out is removed, one with its id and no value keeps its saved value. */
+  secrets: Array<{
+    id?: string
+    location: AttendancePullSecretLocation
     key: string
     value?: string
-  }
+  }>
   responseItemsPath?: string | null
   mappings: AttendancePullMapping[]
   directionMap: Record<string, string>
@@ -49,12 +53,13 @@ export type AttendancePullIntegration = {
   headers?: Record<string, unknown> | null
   query?: Record<string, unknown> | null
   body?: unknown
-  /** The value is never returned: `configured` says one is saved. */
-  secret?: {
-    location: "HEADER" | "QUERY" | "BODY"
+  /** The values are never returned: `configured` says one is saved. */
+  secrets?: Array<{
+    id: string
+    location: AttendancePullSecretLocation
     key: string
     configured?: boolean
-  } | null
+  }> | null
   responseItemsPath?: string | null
   mappings: AttendancePullMapping[]
   directionMap?: Record<string, string> | null
