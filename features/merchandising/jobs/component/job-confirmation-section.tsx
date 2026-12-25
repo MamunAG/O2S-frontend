@@ -32,8 +32,8 @@ const INPUT_CLASS = "h-7 w-full min-w-0 rounded-md text-xs"
 const LABEL_CLASS = "block text-xs font-semibold text-slate-700 dark:text-slate-300"
 const TD_CLASS = "px-2 py-1.5 align-top text-xs text-slate-700 dark:text-slate-200"
 // R16 + R30: full size on mobile, compact and one fixed width on desktop.
-const CANCEL_BUTTON_CLASS = "h-9 min-w-24 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed sm:w-28"
-const MAIN_BUTTON_CLASS = "h-9 min-w-28 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed sm:w-28"
+const CANCEL_BUTTON_CLASS = "h-9 min-w-24 rounded-xl px-4 text-sm sm:h-7 sm:min-w-20 sm:px-2 sm:text-xs/relaxed"
+const MAIN_BUTTON_CLASS = "h-9 min-w-28 rounded-xl px-4 text-sm sm:h-7 sm:min-w-20 sm:px-2 sm:text-xs/relaxed"
 const FILE_HINT = "বায়ারের অ্যামেন্ডমেন্ট (ইমেইল, PDF বা স্ক্যান) যুক্ত করুন, সর্বোচ্চ ২০ MB। ঐচ্ছিক।"
 
 export type JobFileHandlers = {

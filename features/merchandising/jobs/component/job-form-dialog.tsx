@@ -2473,7 +2473,7 @@ export function JobFormDialog({
                 type="button"
                 variant="outline"
                 onClick={() => onOpenChange(false)}
-                className="h-9 min-w-24 rounded-xl px-4 text-sm sm:h-7 sm:w-32 sm:min-w-0 sm:px-2 sm:text-xs/relaxed"
+                className="h-9 min-w-24 rounded-xl px-4 text-sm sm:h-7 sm:min-w-20 sm:px-2 sm:text-xs/relaxed"
               >
                 {viewing ? "Close" : "Cancel"}
               </Button>
@@ -2483,14 +2483,14 @@ export function JobFormDialog({
                   onEdit={onEdit}
                   editBlockedReason={editBlockedReason}
                   disabled={loading}
-                  addNewClassName="h-9 min-w-24 rounded-xl px-4 text-sm sm:h-7 sm:w-32 sm:min-w-0 sm:px-2 sm:text-xs/relaxed"
-                  editClassName="h-9 min-w-28 rounded-xl px-4 text-sm sm:h-7 sm:w-32 sm:min-w-0 sm:px-2 sm:text-xs/relaxed"
+                  addNewClassName="h-9 min-w-24 rounded-xl px-4 text-sm sm:h-7 sm:min-w-20 sm:px-2 sm:text-xs/relaxed"
+                  editClassName="h-9 min-w-28 rounded-xl px-4 text-sm sm:h-7 sm:min-w-20 sm:px-2 sm:text-xs/relaxed"
                 />
               ) : (
                 <Button
                   type="submit"
                   disabled={loading || submitting}
-                  className="h-9 min-w-28 rounded-xl px-4 text-sm sm:h-7 sm:w-32 sm:min-w-0 sm:px-2 sm:text-xs/relaxed"
+                  className="h-9 min-w-28 rounded-xl px-4 text-sm sm:h-7 sm:min-w-20 sm:px-2 sm:text-xs/relaxed"
                 >
                   {submitting ? <Loader2 className="size-4 animate-spin sm:size-3.5" /> : <FileText className="size-4 sm:size-3.5" />}
                   {mode === "create" ? "Save Job Entry" : "Save Changes"}
@@ -2581,14 +2581,14 @@ export function JobFormDialog({
               <Button
                 type="button"
                 variant="outline"
-                className="h-9 min-w-24 rounded-xl px-4 text-sm sm:h-7 sm:w-16 sm:min-w-0 sm:px-2 sm:text-xs/relaxed"
+                className="h-9 min-w-24 rounded-xl px-4 text-sm sm:h-7 sm:min-w-20 sm:px-2 sm:text-xs/relaxed"
                 onClick={() => setBulkEdit(null)}
               >
                 Cancel
               </Button>
               <Button
                 type="submit"
-                className="h-9 min-w-28 rounded-xl px-4 text-sm sm:h-7 sm:w-16 sm:min-w-0 sm:px-2 sm:text-xs/relaxed"
+                className="h-9 min-w-28 rounded-xl px-4 text-sm sm:h-7 sm:min-w-20 sm:px-2 sm:text-xs/relaxed"
                 disabled={bulkEdit === "pono" && !bulkValue.trim()}
               >
                 Apply

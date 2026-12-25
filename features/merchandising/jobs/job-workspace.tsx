@@ -1827,12 +1827,12 @@ export function JobWorkspace({ apiUrl, fromQuotation }: { apiUrl: string; fromQu
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={stepWorking} className="h-9 rounded-xl sm:h-7 sm:w-28">
+            <AlertDialogCancel disabled={stepWorking} className="h-9 rounded-xl sm:h-7 sm:min-w-20">
               Cancel
             </AlertDialogCancel>
             <AlertDialogAction
               disabled={stepWorking}
-              className="h-9 rounded-xl sm:h-7 sm:w-28"
+              className="h-9 rounded-xl sm:h-7 sm:min-w-20"
               onClick={(event) => {
                 event.preventDefault()
                 void unconfirmOrder()

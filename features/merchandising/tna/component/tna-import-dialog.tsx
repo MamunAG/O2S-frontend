@@ -522,7 +522,7 @@ export function TnaImportDialog({
                 type="button"
                 variant="outline"
                 onClick={() => handleOpenChange(false)}
-                className="h-9 min-w-24 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed"
+                className="h-9 min-w-24 rounded-xl px-4 text-sm sm:h-7 sm:min-w-20 sm:px-2 sm:text-xs/relaxed"
               >
                 Cancel
               </Button>
@@ -530,7 +530,7 @@ export function TnaImportDialog({
                 type="button"
                 onClick={handleImportDetails}
                 disabled={!selectedTna || importingDetails}
-                className="h-9 min-w-28 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed"
+                className="h-9 min-w-28 rounded-xl px-4 text-sm sm:h-7 sm:min-w-20 sm:px-2 sm:text-xs/relaxed"
               >
                 {importingDetails ? <Loader2 className="size-4 animate-spin sm:size-3.5" /> : <Download className="size-4 sm:size-3.5" />}
                 Import details

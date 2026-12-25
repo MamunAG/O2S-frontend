@@ -33,7 +33,7 @@ import { APPROVALS_QUERY_KEY, endSessionOnAuthFailure, errorMessage } from "../u
 import { ApprovalDecisionDialog } from "./approval-decision-dialog"
 import { ApprovalHistory, ApprovalLevels } from "./approval-flow"
 
-const CLOSE_BUTTON_CLASS = "h-9 min-w-24 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:w-20 sm:px-2 sm:text-xs/relaxed"
+const CLOSE_BUTTON_CLASS = "h-9 min-w-24 rounded-xl px-4 text-sm sm:h-7 sm:min-w-20 sm:px-2 sm:text-xs/relaxed"
 const ACTION_BUTTON_CLASS = "h-8 rounded-xl px-2.5 text-xs sm:h-7"
 
 /** The document's status as its latest submission leaves it (the list row may be older). */

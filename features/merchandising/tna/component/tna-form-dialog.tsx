@@ -133,8 +133,8 @@ const PINNED_ACTIONS_HEADER_CLASS = `${DETAIL_HEADER_CLASS} right-0 z-30 w-24 bo
 const PINNED_ACTIONS_CELL_CLASS =
   "sticky right-0 z-10 w-24 border-l border-slate-200/70 bg-white px-0.5 py-0.5 align-middle dark:border-white/10 dark:bg-slate-950"
 // Full-size footer buttons on mobile, compact from sm up (R16).
-const CANCEL_BUTTON_CLASS = "h-9 min-w-24 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed"
-const SAVE_BUTTON_CLASS = "h-9 min-w-28 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed"
+const CANCEL_BUTTON_CLASS = "h-9 min-w-24 rounded-xl px-4 text-sm sm:h-7 sm:min-w-20 sm:px-2 sm:text-xs/relaxed"
+const SAVE_BUTTON_CLASS = "h-9 min-w-28 rounded-xl px-4 text-sm sm:h-7 sm:min-w-20 sm:px-2 sm:text-xs/relaxed"
 const EXCEEDING_DAYS_INPUT_CLASS = "border-amber-400 bg-amber-50 font-semibold text-amber-900 shadow-[0_0_0_1px_rgba(245,158,11,0.18)] dark:border-amber-400/60 dark:bg-amber-500/10 dark:text-amber-100"
 
 function FormulaButtonCell({ className = "h-7", control, index, renderFormulaLabel, onClearFormula, onOpenFormula }: FormulaButtonCellProps) {

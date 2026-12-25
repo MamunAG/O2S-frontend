@@ -965,9 +965,9 @@ type __Thing__FormDialogProps = {
   editBlockedReason?: string
 }
 
-// R16 sizes on a phone, R30's one width on desktop (sm:w-20 fits "Add New" and the icons).
-const CANCEL_BUTTON_CLASS = "h-9 min-w-24 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed sm:w-20"
-const SAVE_BUTTON_CLASS = "h-9 min-w-28 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed sm:w-20"
+// R16 sizes on a phone, R30 on desktop: at least 80px, wider when the label needs it.
+const CANCEL_BUTTON_CLASS = "h-9 min-w-24 rounded-xl px-4 text-sm sm:h-7 sm:min-w-20 sm:px-2 sm:text-xs/relaxed"
+const SAVE_BUTTON_CLASS = "h-9 min-w-28 rounded-xl px-4 text-sm sm:h-7 sm:min-w-20 sm:px-2 sm:text-xs/relaxed"
 
 function FieldLabel({ children, required = false }: { children: ReactNode; required?: boolean }) {
   return (

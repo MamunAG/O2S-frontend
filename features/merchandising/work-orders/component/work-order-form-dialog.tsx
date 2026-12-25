@@ -151,8 +151,8 @@ const NUM_CELL_CLASS = cn(TD_CLASS, "text-right tabular-nums")
 const TEXT_CELL_CLASS = cn(TD_CLASS, "truncate")
 const EDIT_CELL_CLASS = "px-1 py-1 align-middle"
 // R16 + R30: full size on mobile, compact and one fixed width on desktop.
-const CANCEL_BUTTON_CLASS = "h-9 min-w-24 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed sm:w-20"
-const SAVE_BUTTON_CLASS = "h-9 min-w-28 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed sm:w-20"
+const CANCEL_BUTTON_CLASS = "h-9 min-w-24 rounded-xl px-4 text-sm sm:h-7 sm:min-w-20 sm:px-2 sm:text-xs/relaxed"
+const SAVE_BUTTON_CLASS = "h-9 min-w-28 rounded-xl px-4 text-sm sm:h-7 sm:min-w-20 sm:px-2 sm:text-xs/relaxed"
 
 const LINK_CLASS = "size-3.5 [&>svg]:size-3"
 

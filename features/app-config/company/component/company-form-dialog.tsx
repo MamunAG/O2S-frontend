@@ -3,7 +3,6 @@
 import { useRef, type ReactNode } from "react"
 import { Loader2, Upload, FileText } from "lucide-react"
 
-import { APP_DIALOG_BUTTONS_CLASS, APP_DIALOG_CANCEL_BUTTON_CLASS, APP_DIALOG_SAVE_BUTTON_CLASS } from "@/components/app-dialog-buttons"
 import { APP_RECORD_VIEW_DESCRIPTION, AppRecordViewActions } from "@/components/app-record-view-actions"
 import { Button } from "@/components/ui/button"
 import {
@@ -276,13 +275,13 @@ export function CompanyFormDialog({
                     </fieldset>
 
                     <div className="border-t border-slate-200/70 px-6 py-2 dark:border-white/10">
-                        <DialogFooter className={APP_DIALOG_BUTTONS_CLASS}>
+                        <DialogFooter>
                             {dismissible ? (
                                 <Button
                                     type="button"
                                     variant="outline"
                                     onClick={() => onOpenChange(false)}
-                                    className={APP_DIALOG_CANCEL_BUTTON_CLASS}
+                                    className="h-9 min-w-24 rounded-xl px-4 text-sm sm:h-7 sm:min-w-20 sm:px-2 sm:text-xs/relaxed"
                                 >
                                     {viewing ? "Close" : (cancelLabel ?? "Cancel")}
                                 </Button>
@@ -292,11 +291,11 @@ export function CompanyFormDialog({
                                     onAddNew={onAddNew}
                                     onEdit={onEdit}
                                     disabled={loading}
-                                    addNewClassName={APP_DIALOG_CANCEL_BUTTON_CLASS}
-                                    editClassName={APP_DIALOG_SAVE_BUTTON_CLASS}
+                                    addNewClassName="h-9 min-w-24 rounded-xl px-4 text-sm sm:h-7 sm:min-w-20 sm:px-2 sm:text-xs/relaxed"
+                                    editClassName="h-9 min-w-28 rounded-xl px-4 text-sm sm:h-7 sm:min-w-20 sm:px-2 sm:text-xs/relaxed"
                                 />
                             ) : (
-                                <Button type="submit" disabled={loading || submitting} className={APP_DIALOG_SAVE_BUTTON_CLASS}>
+                                <Button type="submit" disabled={loading || submitting} className="h-9 min-w-28 rounded-xl px-4 text-sm sm:h-7 sm:min-w-20 sm:px-2 sm:text-xs/relaxed">
                                     {submitting ? <Loader2 className="size-4 animate-spin sm:size-3.5" /> : <FileText className="size-4 sm:size-3.5" />}
                                     {mode === "create" ? "Save company" : "Save changes"}
                                 </Button>

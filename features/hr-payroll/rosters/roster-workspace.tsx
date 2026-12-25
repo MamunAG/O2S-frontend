@@ -21,7 +21,13 @@ import {
   type RosterRow,
 } from "./roster.types"
 import { HrConfirmDialog } from "../shared/hr-confirm-dialog"
-import { loadDepartmentOptions, loadDesignationOptions, loadEmployeeOptions, loadShiftOptions } from "../shared/hr-options"
+import {
+  loadCompanyOptions,
+  loadDepartmentOptions,
+  loadDesignationOptions,
+  loadEmployeeOptions,
+  loadShiftOptions,
+} from "../shared/hr-options"
 import { HrPageHeader } from "../shared/hr-page-header"
 import { HrRecentlyDeleted } from "../shared/hr-recently-deleted"
 import { HrWorkspaceLayout } from "../shared/hr-workspace-layout"
@@ -43,6 +49,10 @@ export function RosterWorkspace({ apiUrl }: { apiUrl: string }) {
   const { organizationId, active, deleted, editor, removal, pending, recentlyDeleted } = crud
   const loadEmployees = useCallback(
     (params: AppComboboxLoadParams) => loadEmployeeOptions({ apiUrl, organizationId }, params),
+    [apiUrl, organizationId],
+  )
+  const loadCompanies = useCallback(
+    (params: AppComboboxLoadParams) => loadCompanyOptions({ apiUrl, organizationId }, params),
     [apiUrl, organizationId],
   )
   const loadDepartments = useCallback(
@@ -94,6 +104,7 @@ export function RosterWorkspace({ apiUrl }: { apiUrl: string }) {
         filters={filters}
         filterOptions={filterOptions}
         loadEmployees={loadEmployees}
+        loadCompanies={loadCompanies}
         loadDepartments={loadDepartments}
         loadDesignations={loadDesignations}
         loadShifts={loadShifts}

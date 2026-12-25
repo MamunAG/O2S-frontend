@@ -4,7 +4,6 @@ import { useCallback, useEffect, useState } from "react"
 import { Loader2, Plus, Trash2, Undo2 } from "lucide-react"
 import { toast } from "sonner"
 
-import { APP_DIALOG_BUTTONS_CLASS, APP_DIALOG_CANCEL_BUTTON_CLASS, APP_DIALOG_SAVE_BUTTON_CLASS } from "@/components/app-dialog-buttons"
 import { ModulePageHeader } from "@/components/module-page-header"
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
@@ -114,9 +113,9 @@ function DeleteConfirmDialog({
                         মুছে ফেলা হবে। স্থায়ীভাবে মোছার আগে Deleted companies থেকে আবার ফিরিয়ে আনা যাবে।
                     </AlertDialogDescription>
                 </AlertDialogHeader>
-                <AlertDialogFooter className={APP_DIALOG_BUTTONS_CLASS}>
-                    <AlertDialogCancel className={APP_DIALOG_CANCEL_BUTTON_CLASS}>Cancel</AlertDialogCancel>
-                    <AlertDialogAction className={APP_DIALOG_SAVE_BUTTON_CLASS} variant="destructive" onClick={onConfirm} disabled={working}>
+                <AlertDialogFooter>
+                    <AlertDialogCancel className="h-9 min-w-24 rounded-xl px-4 text-sm sm:h-7 sm:min-w-20 sm:px-2 sm:text-xs/relaxed">Cancel</AlertDialogCancel>
+                    <AlertDialogAction className="h-9 min-w-28 rounded-xl px-4 text-sm sm:h-7 sm:min-w-20 sm:px-2 sm:text-xs/relaxed" variant="destructive" onClick={onConfirm} disabled={working}>
                         {working ? <Loader2 className="size-4 animate-spin sm:size-3.5" /> : null}
                         Delete
                     </AlertDialogAction>
@@ -159,9 +158,9 @@ function RecentlyDeletedDialog({
                         {description}
                     </AlertDialogDescription>
                 </AlertDialogHeader>
-                <AlertDialogFooter className={APP_DIALOG_BUTTONS_CLASS}>
-                    <AlertDialogCancel className={APP_DIALOG_CANCEL_BUTTON_CLASS}>Cancel</AlertDialogCancel>
-                    <AlertDialogAction className={APP_DIALOG_SAVE_BUTTON_CLASS} variant={action === "restore" ? "default" : "destructive"} onClick={onConfirm} disabled={working}>
+                <AlertDialogFooter>
+                    <AlertDialogCancel className="h-9 min-w-24 rounded-xl px-4 text-sm sm:h-7 sm:min-w-20 sm:px-2 sm:text-xs/relaxed">Cancel</AlertDialogCancel>
+                    <AlertDialogAction className="h-9 min-w-28 rounded-xl px-4 text-sm sm:h-7 sm:min-w-20 sm:px-2 sm:text-xs/relaxed" variant={action === "restore" ? "default" : "destructive"} onClick={onConfirm} disabled={working}>
                         {working ? <Loader2 className="size-4 animate-spin sm:size-3.5" /> : null}
                         {action === "restore" ? "Restore" : "Delete permanently"}
                     </AlertDialogAction>

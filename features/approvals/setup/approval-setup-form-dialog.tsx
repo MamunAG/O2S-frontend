@@ -33,8 +33,8 @@ const TH = "border-b border-slate-200 px-2 py-1.5 text-left text-xs font-medium 
 const TD = "border-b border-slate-100 px-2 py-1 align-middle dark:border-white/5"
 const CELL_INPUT = "h-7 w-full min-w-0 rounded-sm px-1.5 text-xs"
 const FIELD_INPUT = "h-7 w-full min-w-0 rounded-md px-2 text-xs"
-const CANCEL_BUTTON_CLASS = "h-9 min-w-24 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed"
-const SAVE_BUTTON_CLASS = "h-9 min-w-28 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed"
+const CANCEL_BUTTON_CLASS = "h-9 min-w-24 rounded-xl px-4 text-sm sm:h-7 sm:min-w-20 sm:px-2 sm:text-xs/relaxed"
+const SAVE_BUTTON_CLASS = "h-9 min-w-28 rounded-xl px-4 text-sm sm:h-7 sm:min-w-20 sm:px-2 sm:text-xs/relaxed"
 
 const COLUMNS: AppGridColumn[] = [
   { id: "level", width: 80 },

@@ -398,13 +398,13 @@ export function GmtFabricCostDialog({
               Remove costing
             </Button>
           ) : null}
-          <Button type="button" variant="outline" className={`${CANCEL_BUTTON_CLASS} sm:w-16`} onClick={onClose}>
+          <Button type="button" variant="outline" className={CANCEL_BUTTON_CLASS} onClick={onClose}>
             {readOnly ? "Close" : "Cancel"}
           </Button>
           {!readOnly ? (
             <Button
               type="button"
-              className={`${SAVE_BUTTON_CLASS} sm:w-16`}
+              className={SAVE_BUTTON_CLASS}
               onClick={() => {
                 const clean = {
                   ...cost,

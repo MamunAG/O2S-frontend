@@ -44,8 +44,8 @@ type ValidationError = { field: "name"; label: string; message: string }
 const NAME_MAX_LENGTH = 150
 
 // R16 footer buttons; R30: one fixed width on desktop (Save carries the save icon, so 80px).
-const CANCEL_BUTTON_CLASS = "h-9 min-w-24 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed sm:w-20"
-const SAVE_BUTTON_CLASS = "h-9 min-w-28 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed sm:w-20"
+const CANCEL_BUTTON_CLASS = "h-9 min-w-24 rounded-xl px-4 text-sm sm:h-7 sm:min-w-20 sm:px-2 sm:text-xs/relaxed"
+const SAVE_BUTTON_CLASS = "h-9 min-w-28 rounded-xl px-4 text-sm sm:h-7 sm:min-w-20 sm:px-2 sm:text-xs/relaxed"
 
 function fieldId(name: keyof FabricSourceFormValues) {
   return `fabric-source-field-${name}`
@@ -203,12 +203,12 @@ function FabricSourceForm({
               onEdit={onEdit}
               editBlockedReason={editBlockedReason}
               disabled={loading}
-              addNewClassName="size-4 animate-spin sm:size-3.5 sm:w-20"
-              editClassName="size-4 animate-spin sm:size-3.5 sm:w-20"
+              addNewClassName={CANCEL_BUTTON_CLASS}
+              editClassName={SAVE_BUTTON_CLASS}
             />
           ) : (
             <Button type="submit" disabled={disabled} className={SAVE_BUTTON_CLASS}>
-              {submitting ? <Loader2 className="size-4 animate-spin sm:size-3.5 sm:w-20" /> : <FileText className="size-4 sm:size-3.5" />}
+              {submitting ? <Loader2 className="size-4 animate-spin sm:size-3.5" /> : <FileText className="size-4 sm:size-3.5" />}
               {mode === "create" ? "Save" : "Update"}
             </Button>
           )}

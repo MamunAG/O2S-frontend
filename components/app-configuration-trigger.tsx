@@ -14,7 +14,7 @@ import { cn } from "@/lib/utils"
  */
 export type AppConfigurationPlacement = "footer" | "header"
 
-const FOOTER_TRIGGER_CLASS = "hidden h-9 min-w-24 rounded-xl px-4 text-sm sm:inline-flex sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed"
+const FOOTER_TRIGGER_CLASS = "hidden h-9 min-w-24 rounded-xl px-4 text-sm sm:inline-flex sm:h-7 sm:min-w-20 sm:px-2 sm:text-xs/relaxed"
 const HEADER_TRIGGER_CLASS = "size-7 rounded-lg text-slate-600 sm:hidden dark:text-slate-300"
 
 /** The popover's trigger for a placement; pass it as `PopoverTrigger asChild`'s child. */

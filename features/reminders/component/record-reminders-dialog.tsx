@@ -59,8 +59,8 @@ type Row = { key: string; event: ReminderEvent | null; title: string; date: stri
 
 type EventOption = { value: string; label: string; event: ReminderEvent }
 
-const CANCEL_CLASS = "h-9 min-w-24 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed"
-const SAVE_CLASS = "h-9 min-w-28 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed"
+const CANCEL_CLASS = "h-9 min-w-24 rounded-xl px-4 text-sm sm:h-7 sm:min-w-20 sm:px-2 sm:text-xs/relaxed"
+const SAVE_CLASS = "h-9 min-w-28 rounded-xl px-4 text-sm sm:h-7 sm:min-w-20 sm:px-2 sm:text-xs/relaxed"
 const SECTION_BUTTON_CLASS = "h-6 rounded-lg px-2 text-xs [&_svg]:size-3"
 const HEAD_CLASS = "bg-slate-50 text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:bg-white/5 dark:text-slate-400"
 const TD_CLASS = "px-1.5 py-1 align-top"

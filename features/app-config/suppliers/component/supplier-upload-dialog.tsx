@@ -49,7 +49,7 @@ type SupplierUploadDialogProps = {
 const MAX_ERRORS_SHOWN = 200
 const MAX_ROWS_SHOWN = 5
 
-const BUTTON_CLASS = "h-9 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed"
+const BUTTON_CLASS = "h-9 rounded-xl px-4 text-sm sm:h-7 sm:min-w-20 sm:px-2 sm:text-xs/relaxed"
 const HEAD_CLASS = "px-2 py-1 text-left font-medium text-slate-500 dark:text-slate-400"
 const CELL_CLASS = "px-2 py-1 align-top break-words"
 const TABLE_BOX_CLASS = "overflow-x-auto rounded-sm border border-slate-200 dark:border-white/10"

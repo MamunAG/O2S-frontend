@@ -273,12 +273,12 @@ export function TnaRevisionDialog({
         </div>
 
         <DialogFooter className="border-t border-slate-200/70 bg-slate-50/80 px-6 py-2 dark:border-white/10 dark:bg-white/[0.03]">
-          <Button type="button" variant="outline" className="h-9 min-w-24 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed" onClick={() => onOpenChange(false)}>
+          <Button type="button" variant="outline" className="h-9 min-w-24 rounded-xl px-4 text-sm sm:h-7 sm:min-w-20 sm:px-2 sm:text-xs/relaxed" onClick={() => onOpenChange(false)}>
             Close
           </Button>
           <Button
             type="button"
-            className="h-9 min-w-28 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed"
+            className="h-9 min-w-28 rounded-xl px-4 text-sm sm:h-7 sm:min-w-20 sm:px-2 sm:text-xs/relaxed"
             disabled={!draft.newExecutionDate.trim() || revisionUnchanged}
             onClick={onSave}
           >

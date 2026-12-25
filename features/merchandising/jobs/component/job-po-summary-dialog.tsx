@@ -510,7 +510,7 @@ export function JobPoSummaryDialog({
           <Button
             type="button"
             variant="outline"
-            className="h-9 min-w-24 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed"
+            className="h-9 min-w-24 rounded-xl px-4 text-sm sm:h-7 sm:min-w-20 sm:px-2 sm:text-xs/relaxed"
             onClick={() => onOpenChange(false)}
           >
             Close

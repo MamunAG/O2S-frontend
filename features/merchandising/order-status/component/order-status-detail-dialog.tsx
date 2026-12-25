@@ -448,7 +448,7 @@ function OrderStatusDetailBody({ ctx, orderKey, access, refreshVersion, onClose,
             type="button"
             variant="outline"
             onClick={onClose}
-            className="h-9 min-w-24 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed sm:w-20"
+            className="h-9 min-w-24 rounded-xl px-4 text-sm sm:h-7 sm:min-w-20 sm:px-2 sm:text-xs/relaxed"
           >
             Close
           </Button>
@@ -456,7 +456,7 @@ function OrderStatusDetailBody({ ctx, orderKey, access, refreshVersion, onClose,
             <Button
               type="button"
               onClick={() => onUpdateProgress(row)}
-              className="h-9 min-w-28 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed"
+              className="h-9 min-w-28 rounded-xl px-4 text-sm sm:h-7 sm:min-w-20 sm:px-2 sm:text-xs/relaxed"
             >
               <ClipboardPen className="size-4 sm:size-3.5" />
               Update progress

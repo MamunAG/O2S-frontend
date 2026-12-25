@@ -65,8 +65,8 @@ const MAX_QTY = 10_000_000
 const REMARKS_MAX_LENGTH = 500
 
 // R16 footer buttons; R30: Cancel and the main button one fixed width on desktop (Save carries an icon, so 80px).
-const CANCEL_BUTTON_CLASS = "h-9 min-w-24 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed sm:w-20"
-const SAVE_BUTTON_CLASS = "h-9 min-w-28 rounded-xl px-4 text-sm sm:h-7 sm:min-w-0 sm:px-2 sm:text-xs/relaxed sm:w-20"
+const CANCEL_BUTTON_CLASS = "h-9 min-w-24 rounded-xl px-4 text-sm sm:h-7 sm:min-w-20 sm:px-2 sm:text-xs/relaxed"
+const SAVE_BUTTON_CLASS = "h-9 min-w-28 rounded-xl px-4 text-sm sm:h-7 sm:min-w-20 sm:px-2 sm:text-xs/relaxed"
 const TH_CLASS = "border-b border-slate-200 px-1.5 py-1.5 text-left font-medium whitespace-nowrap dark:border-white/10"
 const TD_CLASS = "border-b border-slate-100 px-1.5 py-1 align-middle dark:border-white/5"
 const INPUT_CLASS = "h-7 rounded-md px-2 text-right text-xs tabular-nums"
