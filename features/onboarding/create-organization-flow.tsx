@@ -5,7 +5,6 @@ import { useRef, useState } from "react"
 import { CompanyQuickEntryDialog } from "@/features/app-config/company/company-quick-entry-dialog"
 import { OrganizationEntryDialog } from "@/features/organization/organization-entry-dialog"
 import type { OrganizationRecord } from "@/features/organization/organization.types"
-import { writeSelectedCompanyId } from "@/lib/company-selection"
 import { switchOrganization } from "@/lib/organization-selection"
 
 type CreateOrganizationFlowProps = {
@@ -23,8 +22,7 @@ export function CreateOrganizationFlow({ open, onCancel }: CreateOrganizationFlo
   // The form calls onSaved and then onOpenChange(false) in the same tick, before `created` is applied.
   const savedRef = useRef(false)
 
-  function finish(organizationId: string) {
-    writeSelectedCompanyId("", organizationId)
+  function finish() {
     window.location.replace("/")
   }
 
@@ -52,8 +50,8 @@ export function CreateOrganizationFlow({ open, onCancel }: CreateOrganizationFlo
           open
           required
           organizationId={created.id}
-          onOpenChange={() => finish(created.id)}
-          onCreated={() => finish(created.id)}
+          onOpenChange={() => finish()}
+          onCreated={() => finish()}
         />
       ) : null}
     </>

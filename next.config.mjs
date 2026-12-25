@@ -25,7 +25,7 @@ const nextConfig = {
   },
   // "Factory" became "Company" (2026-12-17): bookmarks and older links to the factory pages still land.
   async redirects() {
-    return [
+    const moved = [
       { source: "/app-config/core/factory", destination: "/app-config/core/company", permanent: false },
       { source: "/iam/access/user-factory-permissions", destination: "/iam/access/user-company-permissions", permanent: false },
       {
@@ -34,7 +34,14 @@ const nextConfig = {
         permanent: false,
       },
       { source: "/hr-payroll/compensation", destination: "/hr-payroll/salary-structure", permanent: false },
+      { source: "/hr-payroll/core/leave-type", destination: "/hr-payroll/leave/leave-type", permanent: false },
     ]
+    // The same under a company (/{companyId}/..., lib/company-path.ts), which the redirect must keep.
+    const company = "/:companyId([0-9a-fA-F]+-[0-9a-fA-F-]+)"
+    return moved.flatMap((rule) => [
+      rule,
+      { ...rule, source: `${company}${rule.source}`, destination: `/:companyId${rule.destination}` },
+    ])
   },
   async rewrites() {
     return apiUrl ? [{ source: "/o2s-api/:path*", destination: `${apiUrl}/:path*` }] : []

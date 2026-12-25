@@ -16,7 +16,6 @@ import {
   SET_PASSWORD_PATH,
 } from "@/lib/auth-session"
 import type { AuthUser } from "@/lib/auth-session"
-import { clearSelectedCompanies } from "@/lib/company-selection"
 import { resolveReturnPath } from "@/lib/return-path"
 
 import { requestConfirmEmailCode } from "../confirm-email/confirm-email.service"
@@ -82,8 +81,6 @@ export function LoginForm({ apiUrl }: LoginFormProps) {
 
         // The refresh token is an HttpOnly cookie now (lib/o2s); an old stored one is dropped.
         window.localStorage.removeItem("refresh_token")
-        // A new sign-in starts from the user's default company (or their first), not the last one picked here.
-        clearSelectedCompanies()
 
         if (payload.data?.user) {
           window.localStorage.setItem("auth_user", JSON.stringify(payload.data.user))
