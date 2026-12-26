@@ -39,6 +39,14 @@ export function shiftTime(value?: string | null) {
   return (value ?? "").slice(0, 5)
 }
 
+/** "17:00:00" -> "5:00 PM"; "" when there is no time. */
+export function shiftTime12Hour(value?: string | null) {
+  const [hour, minute] = shiftTime(value).split(":")
+  if (!hour || !minute) return ""
+  const hours = Number(hour)
+  return `${hours % 12 || 12}:${minute} ${hours < 12 ? "AM" : "PM"}`
+}
+
 export function shiftValuesFrom(record: ShiftRecord): ShiftFormValues {
   return {
     companyId: record.companyId ?? "",

@@ -6,7 +6,7 @@ import { HrRecordsSection, type HrDisplayColumn } from "../../shared/hr-records-
 import { HrRowActions } from "../../shared/hr-row-actions"
 import { setupCompanyColumn } from "../../shared/hr-setup-company"
 import type { ShiftRecord } from "../../operations/operations.types"
-import { shiftTime, type ShiftFilters } from "../shift.types"
+import { shiftTime, shiftTime12Hour, type ShiftFilters } from "../shift.types"
 
 export function shiftColumns(): HrDisplayColumn<ShiftRecord>[] {
   return [
@@ -25,9 +25,14 @@ export function shiftColumns(): HrDisplayColumn<ShiftRecord>[] {
       id: "hours",
       header: "Hours",
       render: (item) => (
-        <span className="text-xs">
-          {shiftTime(item.startTime)} – {shiftTime(item.endTime)}
-        </span>
+        <div className="min-w-0">
+          <p className="text-xs">
+            {shiftTime(item.startTime)} – {shiftTime(item.endTime)}
+          </p>
+          <p className="text-[11px] text-muted-foreground">
+            {shiftTime12Hour(item.startTime)} – {shiftTime12Hour(item.endTime)}
+          </p>
+        </div>
       ),
     },
     { id: "break", header: "Break", render: (item) => <span className="text-xs">{item.breakMinutes} min</span> },
