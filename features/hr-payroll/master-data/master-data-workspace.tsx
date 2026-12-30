@@ -5,6 +5,7 @@ import { HrMasterDataPage, identityColumn, isRecordActive, settingText, StatusBa
 import { setupCompanyColumn } from "../shared/hr-setup-company"
 import { useHrWorkspace } from "../shared/use-hr-workspace"
 import { MasterDataForm, WEEKDAYS } from "./master-data-form"
+import { defaultMasterDataSettings } from "./master-data.config"
 import type { HolidayRow, MasterDataConfig, MasterDataField, MasterDataFormValues, MasterDataRecord } from "./master-data.types"
 
 // One page per HR core master (employment types, grades, pay groups, work locations, holiday calendars, separation
@@ -45,11 +46,7 @@ function columnsFor(config: MasterDataConfig): HrDisplayColumn<MasterDataRecord>
 }
 
 function emptyValuesFor(config: MasterDataConfig): MasterDataFormValues {
-  const settings: Record<string, unknown> = {}
-  for (const field of config.fields) {
-    if (field.defaultValue !== undefined) settings[field.key] = field.defaultValue
-  }
-  return { code: "", name: "", nameBn: "", isActive: true, sortOrder: 0, settings }
+  return { code: "", name: "", nameBn: "", isActive: true, sortOrder: 0, settings: defaultMasterDataSettings(config) }
 }
 
 function validateFor(config: MasterDataConfig) {

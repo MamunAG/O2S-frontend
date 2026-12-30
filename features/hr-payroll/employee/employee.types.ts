@@ -208,7 +208,7 @@ export type EmployeeUploadMissingItem = {
 
 /** `canCreate` / `canUpdate`: what the user may do on that record's own menu. */
 export type EmployeeUploadMissingGroup = {
-  kind: "department" | "designation"
+  kind: "department" | "designation" | "employment-type" | "grade" | "pay-group" | "work-location"
   label: string
   menuName: string
   canCreate: boolean
