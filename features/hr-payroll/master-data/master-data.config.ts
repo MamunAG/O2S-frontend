@@ -131,3 +131,17 @@ export const MASTER_DATA_CONFIGS = {
     ],
   },
 } satisfies Record<string, MasterDataConfig>
+
+/** The config of a kind by its slug, which is the API's resource name ("pay-group"). */
+export function findMasterDataConfig(slug: string): MasterDataConfig | undefined {
+  return Object.values<MasterDataConfig>(MASTER_DATA_CONFIGS).find((config) => config.slug === slug)
+}
+
+/** The settings a new record starts with. */
+export function defaultMasterDataSettings(config: MasterDataConfig) {
+  const settings: Record<string, unknown> = {}
+  for (const field of config.fields) {
+    if (field.defaultValue !== undefined) settings[field.key] = field.defaultValue
+  }
+  return settings
+}

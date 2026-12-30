@@ -1,8 +1,9 @@
 "use client"
 
-import { useRef } from "react"
+import { useRef, useState } from "react"
 import { Check, CheckCircle2, Loader2, FileText } from "lucide-react"
 
+import { AppSelect } from "@/components/app-select"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
@@ -24,7 +25,14 @@ import {
   type EmployeeUploadRow,
   type EmployeeUploadState,
 } from "../employee.types"
-import { HR_DIALOG_BUTTONS_CLASS } from "../../shared/hr-form-dialog"
+import { findMasterDataConfig } from "../../master-data/master-data.config"
+import {
+  HR_CANCEL_BUTTON_CLASS,
+  HR_DIALOG_BUTTONS_CLASS,
+  HR_SAVE_BUTTON_CLASS,
+  HR_SCROLL_AREA_CLASS,
+  HR_SCROLL_VIEWPORT_CLASS,
+} from "../../shared/hr-form-dialog"
 import { AppGridTable, AppGridTh, type AppGridColumn } from "@/components/app-grid-column-resize"
 
 // R28: every column resizes (checkbox and row actions excepted); default widths in px.
@@ -48,8 +56,12 @@ type EmployeeUploadDialogProps = {
   upload: EmployeeUploadState | null
   /** An admin of the selected organization: nobody else saves an uploaded file. */
   canSave: boolean
-  /** Adds (or activates) a record the file names. */
-  onQuickAdd: (group: EmployeeUploadMissingGroup, item: EmployeeUploadMissingItem) => void
+  /** Adds (or activates) a record the file names; `settings` = what was picked beside its Add button. */
+  onQuickAdd: (
+    group: EmployeeUploadMissingGroup,
+    item: EmployeeUploadMissingItem,
+    settings: Record<string, string>,
+  ) => void
   /** Another (corrected) file. */
   onPick: (file: File) => void
   /** The same file again. */
@@ -64,10 +76,12 @@ const MAX_MISSING_SHOWN = 200
 const MAX_ROW_NUMBERS_SHOWN = 10
 const MAX_ROWS_SHOWN = 5
 
-const BUTTON_CLASS = "h-9 rounded-xl px-4 text-sm sm:h-7 sm:w-full sm:min-w-20 sm:px-3 sm:text-xs/relaxed"
 const HEAD_CLASS = "px-2 py-1 text-left font-medium text-slate-500 dark:text-slate-400"
 const CELL_CLASS = "px-2 py-1 align-top break-words"
-const TABLE_BOX_CLASS = "overflow-x-auto rounded-sm border border-slate-200 dark:border-white/10"
+const BOX_CLASS = "rounded-sm border border-slate-200 dark:border-white/10"
+const TABLE_BOX_CLASS = `overflow-x-auto ${BOX_CLASS}`
+// On a phone the tables are lists: their columns do not fit its width (R25).
+const MOBILE_LIST_CLASS = `divide-y divide-slate-200 text-xs sm:hidden dark:divide-white/10 ${BOX_CLASS}`
 const NOTE_CLASS = "text-xs text-slate-500 dark:text-slate-400"
 
 function plural(count: number, word: string) {
@@ -112,16 +126,23 @@ function MissingItem({
   group: EmployeeUploadMissingGroup
   item: EmployeeUploadMissingItem
   state: EmployeeUploadQuickAdd | undefined
-  onQuickAdd: () => void
+  onQuickAdd: (settings: Record<string, string>) => void
 }) {
   const inactive = item.reason === "inactive"
   const allowed = inactive ? group.canUpdate : group.canCreate
   const saving = state?.status === "saving"
   const saved = state?.status === "saved"
+  // What a new HR master-data record cannot be saved without, besides its name (a pay group's frequency).
+  const choices = inactive
+    ? []
+    : (findMasterDataConfig(group.kind)?.fields.filter((field) => field.required && field.kind === "select") ?? [])
+  const [settings, setSettings] = useState<Record<string, string>>(() =>
+    Object.fromEntries(choices.map((field) => [field.key, String(field.defaultValue ?? "")])),
+  )
 
   return (
-    <div className="flex items-start justify-between gap-3 border-t border-slate-200 px-2 py-1.5 dark:border-white/10">
-      <div className="min-w-0 space-y-0.5">
+    <div className="flex flex-col gap-2 border-t border-slate-200 px-2 py-1.5 sm:flex-row sm:items-start sm:justify-between sm:gap-3 dark:border-white/10">
+      <div className="min-w-0 flex-1 space-y-0.5">
         <p className="break-words text-xs font-medium">
           {item.value}
           {inactive ? <span className="font-normal text-amber-700 dark:text-amber-300"> (inactive)</span> : null}
@@ -135,18 +156,38 @@ function MissingItem({
         )}
       </div>
       {allowed ? (
-        <Button
-          type="button"
-          size="sm"
-          variant={saved ? "outline" : "default"}
-          className="shrink-0 rounded-xl"
-          disabled={saving || saved}
-          onClick={onQuickAdd}
-        >
-          {saving ? <Loader2 className="size-3.5 animate-spin" /> : null}
-          {saved ? <Check className="size-3.5" /> : null}
-          {saved ? "Saved" : inactive ? "Activate" : "Add"}
-        </Button>
+        <div className="flex min-w-0 shrink-0 items-end gap-2">
+          {choices.map((field) => {
+            const triggerId = `employee-upload-${group.kind}-${item.rows[0]}-${field.key}`
+            return (
+              <div key={field.key} className="min-w-0 flex-1 space-y-0.5 sm:w-40 sm:flex-none">
+                <label htmlFor={triggerId} className="block text-[11px] text-slate-500 dark:text-slate-400">
+                  {field.label}
+                </label>
+                <AppSelect
+                  triggerId={triggerId}
+                  triggerClassName="h-9 w-full sm:h-7"
+                  value={settings[field.key] ?? ""}
+                  onValueChange={(value) => setSettings((current) => ({ ...current, [field.key]: value }))}
+                  options={field.options ?? []}
+                  disabled={saving || saved}
+                />
+              </div>
+            )
+          })}
+          <Button
+            type="button"
+            size="sm"
+            variant={saved ? "outline" : "default"}
+            className="ml-auto h-9 min-w-20 shrink-0 rounded-xl px-3 sm:h-7"
+            disabled={saving || saved}
+            onClick={() => onQuickAdd(settings)}
+          >
+            {saving ? <Loader2 className="size-3.5 animate-spin" /> : null}
+            {saved ? <Check className="size-3.5" /> : null}
+            {saved ? "Saved" : inactive ? "Activate" : "Add"}
+          </Button>
+        </div>
       ) : null}
     </div>
   )
@@ -163,10 +204,11 @@ function MissingBlock({
 }) {
   const shown = group.items.slice(0, MAX_MISSING_SHOWN)
   const hidden = group.items.length - shown.length
+  const companyOwned = findMasterDataConfig(group.kind)?.companyOwned
 
   return (
     <div className="space-y-2">
-      <div className={TABLE_BOX_CLASS}>
+      <div className={BOX_CLASS}>
         <div className="flex items-center justify-between gap-3 bg-slate-50 px-2 py-1 dark:bg-white/5">
           <p className="text-xs font-medium">{group.label}s</p>
           <Badge variant="outline" className="w-fit rounded-full px-2.5 py-0.5 text-[11px]">
@@ -179,10 +221,13 @@ function MissingBlock({
             group={group}
             item={item}
             state={quickAdds[quickAddKey(group.kind, item.value)]}
-            onQuickAdd={() => onQuickAdd(group, item)}
+            onQuickAdd={(settings) => onQuickAdd(group, item, settings)}
           />
         ))}
       </div>
+      {companyOwned && group.canCreate && group.items.some((item) => item.reason === "missing") ? (
+        <p className={NOTE_CLASS}>Add করলে {group.label} শুধু উপরের বারে বাছাই করা কোম্পানির জন্য তৈরি হয়।</p>
+      ) : null}
       {hidden > 0 ? <p className={NOTE_CLASS}>And {hidden} more. Add these first, then verify the file again.</p> : null}
     </div>
   )
@@ -194,7 +239,18 @@ function ErrorsTable({ errors }: { errors: EmployeeUploadError[] }) {
 
   return (
     <div className="space-y-2">
-      <div className={TABLE_BOX_CLASS}>
+      <div className={MOBILE_LIST_CLASS}>
+        {shown.map((entry, index) => (
+          <div key={index} className="space-y-0.5 px-2 py-1.5">
+            <p className="break-words font-medium">
+              Row {entry.row} · {entry.column}
+            </p>
+            {entry.value ? <p className="line-clamp-3 break-words text-slate-500 dark:text-slate-400">{entry.value}</p> : null}
+            <p className="break-words text-red-600 dark:text-red-300">{entry.message}</p>
+          </div>
+        ))}
+      </div>
+      <div className={`hidden sm:block ${TABLE_BOX_CLASS}`}>
         <AppGridTable gridId="employee-upload-errors" columns={UPLOAD_ERROR_COLUMNS} className="table-fixed text-xs">
           <thead className="bg-slate-50 dark:bg-white/5">
             <tr>
@@ -231,7 +287,22 @@ function RowsPreview({ rows }: { rows: EmployeeUploadRow[] }) {
 
   return (
     <div className="space-y-2">
-      <div className={TABLE_BOX_CLASS}>
+      <div className={MOBILE_LIST_CLASS}>
+        {shown.map((row) => (
+          <div key={row.row} className="space-y-0.5 px-2 py-1.5">
+            <p className="break-words font-medium">
+              {row.employeeCode} · {row.employeeName}
+            </p>
+            <p className="break-words text-slate-500 dark:text-slate-400">
+              {[row.designation, row.department].filter(Boolean).join(" · ") || "-"}
+            </p>
+            <p className="text-slate-500 dark:text-slate-400">
+              Joining: {row.joiningDate ? row.joiningDate.slice(0, 10) : "-"} · {row.isActive ? "Active" : "Inactive"}
+            </p>
+          </div>
+        ))}
+      </div>
+      <div className={`hidden sm:block ${TABLE_BOX_CLASS}`}>
         <AppGridTable gridId="employee-upload-rows" columns={UPLOAD_ROW_COLUMNS} className="table-fixed text-xs">
           <thead className="bg-slate-50 dark:bg-white/5">
             <tr>
@@ -355,25 +426,25 @@ export function EmployeeUploadDialog({
         if (!open && !saving) onClose()
       }}
     >
-      <DialogContent className="overflow-hidden p-0 sm:max-w-2xl">
+      <DialogContent className="max-w-[calc(100vw-1rem)] overflow-hidden p-0 sm:max-w-2xl">
         {upload ? (
           <div className="flex max-h-[90dvh] min-w-0 flex-col sm:max-h-[calc(100vh-2rem)]">
-            <div className="border-b border-slate-200/70 py-1 pl-6 pr-10 dark:border-white/10">
+            <div className="border-b border-slate-200/70 py-1 pl-3 pr-10 sm:pl-6 dark:border-white/10">
               <DialogHeader className="gap-0.5">
                 <DialogTitle>Employee upload report</DialogTitle>
                 <DialogDescription className="break-words">{describe(upload)}</DialogDescription>
               </DialogHeader>
             </div>
 
-            <ScrollArea className="min-h-0 flex-1" viewportClassName="max-h-[60dvh]">
-              <div className="space-y-4 px-6 py-5">
+            <ScrollArea className={HR_SCROLL_AREA_CLASS} viewportClassName={`max-h-[60dvh] ${HR_SCROLL_VIEWPORT_CLASS}`}>
+              <div className="space-y-4 px-3 py-3 sm:px-6 sm:py-5">
                 <EmployeeUploadBody upload={upload} canSave={canSave} onQuickAdd={onQuickAdd} />
               </div>
             </ScrollArea>
 
-            <div className="border-t border-slate-200/70 px-6 py-2 dark:border-white/10">
+            <div className="border-t border-slate-200/70 px-3 py-2 sm:px-6 dark:border-white/10">
               <DialogFooter className={HR_DIALOG_BUTTONS_CLASS}>
-                <Button type="button" variant="outline" onClick={onClose} disabled={saving} className={`${BUTTON_CLASS} min-w-24`}>
+                <Button type="button" variant="outline" onClick={onClose} disabled={saving} className={HR_CANCEL_BUTTON_CLASS}>
                   Close
                 </Button>
                 {upload.phase === "report" || upload.phase === "failed" ? (
@@ -383,17 +454,17 @@ export function EmployeeUploadDialog({
                       variant="outline"
                       onClick={() => inputRef.current?.click()}
                       disabled={adding}
-                      className={`${BUTTON_CLASS} min-w-28`}
+                      className={HR_CANCEL_BUTTON_CLASS}
                     >
                       Upload corrected file
                     </Button>
-                    <Button type="button" onClick={onVerify} disabled={adding} className={`${BUTTON_CLASS} min-w-28`}>
+                    <Button type="button" onClick={onVerify} disabled={adding} className={HR_SAVE_BUTTON_CLASS}>
                       Verify again
                     </Button>
                   </>
                 ) : null}
                 {savable ? (
-                  <Button type="button" onClick={onSave} disabled={saving} className={`${BUTTON_CLASS} min-w-28`}>
+                  <Button type="button" onClick={onSave} disabled={saving} className={HR_SAVE_BUTTON_CLASS}>
                     {saving ? <Loader2 className="size-4 animate-spin sm:size-3.5" /> : <FileText className="size-4 sm:size-3.5" />}
                     Save employees
                   </Button>

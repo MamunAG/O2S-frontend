@@ -1,6 +1,6 @@
 import { requireSelectedOrganizationId } from "@/lib/organization-selection"
 
-import type { MasterDataConfig, PaginatedMasterData } from "./master-data.types"
+import type { MasterDataConfig, MasterDataFormValues, MasterDataRecord, PaginatedMasterData } from "./master-data.types"
 
 type ApiResponse<T> = { success: boolean; message: string; data?: T }
 
@@ -29,4 +29,23 @@ export async function listMasterData(args: { apiUrl: string; token: string; orga
   if (args.isActive) endpoint.searchParams.set("isActive", args.isActive)
   if (args.deletedOnly) endpoint.searchParams.set("deletedOnly", "true")
   return read<PaginatedMasterData>(await fetch(endpoint, { headers: headers(args.token, args.organizationId), cache: "no-store" }), args.config)
+}
+
+type SaveArgs = { apiUrl: string; token: string; organizationId: string; config: MasterDataConfig }
+
+export async function createMasterData({ apiUrl, token, organizationId, config, values }: SaveArgs & { values: MasterDataFormValues }) {
+  return read<MasterDataRecord>(await fetch(url(apiUrl, config), {
+    method: "POST",
+    headers: { ...headers(token, organizationId), "Content-Type": "application/json" },
+    body: JSON.stringify(values),
+  }), config)
+}
+
+/** Makes an inactive record active; it keeps its own values. */
+export async function activateMasterData({ apiUrl, token, organizationId, config, id }: SaveArgs & { id: string }) {
+  await read<unknown>(await fetch(url(apiUrl, config, `/${encodeURIComponent(id)}`), {
+    method: "PATCH",
+    headers: { ...headers(token, organizationId), "Content-Type": "application/json" },
+    body: JSON.stringify({ isActive: true }),
+  }), config)
 }

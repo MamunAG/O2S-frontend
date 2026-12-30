@@ -32,8 +32,12 @@ import {
   fetchDesignations,
   updateDesignation,
 } from "@/features/app-config/designations/designation.service"
-import { MASTER_DATA_CONFIGS } from "@/features/hr-payroll/master-data/master-data.config"
-import { listMasterData } from "@/features/hr-payroll/master-data/master-data.service"
+import {
+  defaultMasterDataSettings,
+  findMasterDataConfig,
+  MASTER_DATA_CONFIGS,
+} from "@/features/hr-payroll/master-data/master-data.config"
+import { activateMasterData, createMasterData, listMasterData } from "@/features/hr-payroll/master-data/master-data.service"
 import { fetchCurrentMenuPermission } from "@/features/iam/menu-permissions/menu-permission.service"
 import { fetchMyCompanies } from "@/features/iam/user-company-permissions/user-company-permission.service"
 import { endSession, parseStoredAuthUser } from "@/lib/auth-session"
@@ -914,8 +918,15 @@ export function EmployeeWorkspace({ apiUrl }: { apiUrl: string }) {
     }
   }, [apiUrl, handleAuthFailure, organizationId, readToken])
 
-  /** Adds (or activates) a department or designation the file names, through its own service; Verify again then finds it. */
-  const quickAdd = useCallback(async (group: EmployeeUploadMissingGroup, item: EmployeeUploadMissingItem) => {
+  /**
+   * Adds (or activates) a record the file names, through its own service; Verify again then finds it. `settings`: what the
+   * user picked for an HR master-data record (a pay group's frequency), over its setup form's defaults.
+   */
+  const quickAdd = useCallback(async (
+    group: EmployeeUploadMissingGroup,
+    item: EmployeeUploadMissingItem,
+    settings: Record<string, string>,
+  ) => {
     const session = uploadSessionRef.current
     const mark = (state: EmployeeUploadQuickAdd) => {
       if (uploadSessionRef.current !== session) return
@@ -933,7 +944,30 @@ export function EmployeeWorkspace({ apiUrl }: { apiUrl: string }) {
 
       const call = { apiUrl, accessToken: token, organizationId }
       const id = item.existingId
-      if (item.reason === "inactive" && id) {
+      const config = findMasterDataConfig(group.kind)
+      if (config) {
+        const masterCall = { apiUrl, token, organizationId, config }
+        if (item.reason === "inactive" && id) {
+          await activateMasterData({ ...masterCall, id })
+        } else {
+          // The file's text is both its name and its code (the API stores codes in upper case, at most 80 characters).
+          const name = item.value.trim().replace(/\s+/g, " ")
+          await createMasterData({
+            ...masterCall,
+            values: {
+              // As its setup page does: a new one is for the selected company only.
+              companyId: config.companyOwned ? readSelectedCompanyId(organizationId) || undefined : undefined,
+              code: name.slice(0, 80).trim(),
+              name,
+              nameBn: "",
+              isActive: true,
+              settings: { ...defaultMasterDataSettings(config), ...settings },
+            },
+          })
+        }
+        // The employee form's own lists hold it too.
+        setSetupVersion((current) => current + 1)
+      } else if (item.reason === "inactive" && id) {
         // The record keeps its own values; only its active flag changes.
         if (group.kind === "department") {
           const department = await fetchDepartment({ ...call, id })
@@ -1239,7 +1273,7 @@ export function EmployeeWorkspace({ apiUrl }: { apiUrl: string }) {
       <EmployeeUploadDialog
         upload={upload}
         canSave={loadedAccess?.canSaveUpload ?? false}
-        onQuickAdd={(group, item) => void quickAdd(group, item)}
+        onQuickAdd={(group, item, settings) => void quickAdd(group, item, settings)}
         onPick={(file) => void pickUpload(file)}
         onVerify={() => {
           if (upload) void verifyUpload(upload.file)
