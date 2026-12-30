@@ -4,13 +4,13 @@ import { useEffect, useRef, useState } from "react"
 import { FileDown } from "lucide-react"
 import { toast } from "sonner"
 
-import { AppBulkUploadMenu, type AppBulkUploadMenuAction } from "@/components/app-bulk-upload-menu"
+import { AppBulkUploadMenu } from "@/components/app-bulk-upload-menu"
 import { parseStoredAuthUser } from "@/lib/auth-session"
 import { readSelectedCompanyId } from "@/lib/company-selection"
 import { isOrganizationAdmin } from "@/lib/iam-access"
 
 import { hrDownload, saveBlob } from "./hr-api"
-import { setupCompanyOptions, useSetupCompany } from "./hr-setup-company"
+import { useSetupCompany } from "./hr-setup-company"
 import { HrSetupFileDialog, type SetupFileState } from "./hr-setup-file-dialog"
 import {
   saveSetupFile,
@@ -37,7 +37,6 @@ export function HrSetupFileMenu({
   resource,
   plural,
   filters = {},
-  companyOwned,
   single,
   saveNote,
   onSaved,
@@ -49,9 +48,7 @@ export function HrSetupFileMenu({
   plural: string
   /** The list's current filters: the export follows them. */
   filters?: Record<string, string>
-  /** The records may be one company's own (the dialog asks whose, and the company's own can be exported alone). */
-  companyOwned?: boolean
-  /** One record, not a list (HR settings): one export, of what the page's company uses. */
+  /** One record, not a list (HR settings). */
   single?: boolean
   saveNote?: string
   onSaved: () => void
@@ -60,7 +57,6 @@ export function HrSetupFileMenu({
   const company = useSetupCompany(organizationId)
   const [busy, setBusy] = useState("")
   const [upload, setUpload] = useState<SetupFileState | null>(null)
-  const [target, setTarget] = useState("")
   const [admin, setAdmin] = useState<{ organizationId: string; value: boolean } | null>(null)
   // A newer file, or a closed dialog, drops the older file's answer.
   const session = useRef(0)
@@ -91,11 +87,11 @@ export function HrSetupFileMenu({
   }
 
   /** Step 1: the API checks the file and saves nothing; the dialog shows its answer. */
-  async function verify(file: File, companyId: string) {
+  async function verify(file: File) {
     const mine = ++session.current
     setUpload({ phase: "verifying", file })
     try {
-      const verified = await verifySetupFile(context(), resource, file, companyId)
+      const verified = await verifySetupFile(context(), resource, file, readSelectedCompanyId(organizationId))
       if (session.current === mine) setUpload({ phase: "verified", file, verified })
     } catch (caught) {
       if (session.current !== mine) return
@@ -105,7 +101,7 @@ export function HrSetupFileMenu({
   }
 
   /** The file's bytes are copied, so editing it on disk does not break Verify again or Save. */
-  async function pick(file: File, companyId: string) {
+  async function pick(file: File) {
     let copy: File
     try {
       copy = new File([await file.arrayBuffer()], file.name, { type: file.type })
@@ -113,15 +109,14 @@ export function HrSetupFileMenu({
       toast.error("The file could not be read. Pick it again.")
       return
     }
-    setTarget(companyId)
-    await verify(copy, companyId)
+    await verify(copy)
   }
 
   /** Step 2: the API checks the file again, then saves every record or none. */
   async function save(file: File, verified: SetupFileVerified) {
     setUpload({ phase: "saving", file, verified })
     try {
-      const saved = await saveSetupFile(context(), resource, file, target)
+      const saved = await saveSetupFile(context(), resource, file, readSelectedCompanyId(organizationId))
       toast.success(single ? "HR settings saved." : `${saved.inserted} ${plural} saved.`)
       setUpload(null)
       onSaved()
@@ -135,23 +130,6 @@ export function HrSetupFileMenu({
     }
   }
 
-  const exportAction = (key: string, label: string, query: Record<string, string>, name: string): AppBulkUploadMenuAction => ({
-    key,
-    label,
-    busyLabel: "Exporting...",
-    icon: <FileDown className="size-3.5" />,
-    busy: busy === key,
-    onSelect: () => void download(key, "export", query, `${name}-${today()}.xlsx`),
-  })
-  const actions = single
-    ? [exportAction("export", `Export ${plural}`, { companyId: company?.id ?? "" }, slug)]
-    : companyOwned && company
-      ? [
-          exportAction("own", `Export only ${company.name}'s`, { ...filters, own: "true" }, `${slug}-own`),
-          exportAction("export", `Export all ${plural}`, filters, slug),
-        ]
-      : [exportAction("export", `Export ${plural}`, filters, slug)]
-
   return (
     <>
       <AppBulkUploadMenu
@@ -159,29 +137,27 @@ export function HrSetupFileMenu({
         downloading={busy === "template"}
         uploading={upload?.phase === "verifying" || upload?.phase === "saving"}
         onDownload={() => void download("template", "upload/template", {}, `${slug}-upload-template.xlsx`)}
-        onUpload={(file) => void pick(file, companyOwned ? readSelectedCompanyId() : "")}
-        actions={actions}
+        onUpload={(file) => void pick(file)}
+        actions={[
+          {
+            key: "export",
+            label: `Export ${plural}`,
+            busyLabel: "Exporting...",
+            icon: <FileDown className="size-3.5" />,
+            busy: busy === "export",
+            onSelect: () => void download("export", "export", single ? { companyId: company?.id ?? "" } : filters, `${slug}-${today()}.xlsx`),
+          },
+        ]}
       />
       <HrSetupFileDialog
         upload={upload}
         title={`Upload ${plural}`}
         saveLabel={`Save ${plural}`}
         saveNote={saveNote}
-        company={
-          companyOwned
-            ? {
-                value: target,
-                options: setupCompanyOptions(company, target),
-                onChange: (next) => {
-                  setTarget(next)
-                  if (upload) void verify(upload.file, next)
-                },
-              }
-            : undefined
-        }
+        companyName={company?.name}
         canSave={admin?.organizationId === organizationId && admin.value}
-        onPick={(file) => void pick(file, target)}
-        onVerify={() => (upload ? void verify(upload.file, target) : undefined)}
+        onPick={(file) => void pick(file)}
+        onVerify={() => (upload ? void verify(upload.file) : undefined)}
         onSave={() => (upload?.phase === "verified" ? void save(upload.file, upload.verified) : undefined)}
         onClose={() => {
           session.current += 1

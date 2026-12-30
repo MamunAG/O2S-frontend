@@ -2,16 +2,9 @@
 
 import { useMemo, useState } from "react"
 import { FileText, Loader2, Plus, TestTube2, Trash2 } from "lucide-react"
-import {
-  AppCombobox,
-  type AppComboboxLoadParams,
-  type AppComboboxLoadResult,
-  type AppComboboxOption,
-} from "@/components/app-combobox"
 import { APP_FORM_SECTION_BUTTON_CLASS } from "@/components/app-form-section"
 import { AppGridTable, AppGridTh, type AppGridColumn } from "@/components/app-grid-column-resize"
 import { appGridCell } from "@/components/app-grid-keyboard"
-import { AppListPageLink } from "@/components/app-list-page-link"
 import {
   APP_RECORD_VIEW_DESCRIPTION,
   AppRecordViewActions,
@@ -52,7 +45,6 @@ import {
   HR_SCROLL_AREA_CLASS,
   HR_SCROLL_VIEWPORT_CLASS,
 } from "../../shared/hr-form-dialog"
-import { COMPANY_LIST_PAGE } from "../../shared/hr-options"
 
 type SecretDraft = {
   /** The row's key on screen; the saved secret's id is `id`. */
@@ -66,7 +58,6 @@ type SecretDraft = {
 export type AttendancePullDraft = {
   name: string
   source: string
-  company: AppComboboxOption | null
   endpointUrl: string
   method: "GET" | "POST"
   headersJson: string
@@ -174,7 +165,6 @@ export function emptyPullDraft(): AttendancePullDraft {
   return {
     name: "",
     source: "",
-    company: null,
     endpointUrl: "",
     method: "GET",
     headersJson: "{}",
@@ -196,9 +186,6 @@ export function draftFromIntegration(
   return {
     name: record.name,
     source: record.source,
-    company: record.companyId
-      ? { value: record.companyId, label: record.companyName || "-" }
-      : null,
     endpointUrl: record.endpointUrl,
     method: record.method,
     headersJson: JSON.stringify(record.headers ?? {}, null, 2),
@@ -271,7 +258,6 @@ export function pullDraftPayload(
     integrationId,
     name: draft.name.trim(),
     source: draft.source.trim().toUpperCase(),
-    companyId: draft.company?.value ?? null,
     endpointUrl: draft.endpointUrl.trim(),
     method: draft.method,
     headers,
@@ -350,7 +336,6 @@ export function AttendancePullIntegrationDialog({
   testing,
   error,
   viewing,
-  loadCompanies,
   onAddNew,
   onEdit,
   onOpenChange,
@@ -367,9 +352,6 @@ export function AttendancePullIntegrationDialog({
   viewing: boolean
   onAddNew: () => void
   onEdit: () => void
-  loadCompanies: (
-    params: AppComboboxLoadParams
-  ) => Promise<AppComboboxLoadResult<AppComboboxOption>>
   onOpenChange: (open: boolean) => void
   onSave: (draft: AttendancePullDraft) => void
   onTest: (
@@ -469,26 +451,6 @@ export function AttendancePullIntegrationDialog({
                       update("source", event.target.value.toUpperCase())
                     }
                     placeholder="ZKTECO_HEAD_OFFICE"
-                  />
-                </Field>
-                <Field
-                  label="Company"
-                  className="sm:col-span-2"
-                  link={
-                    <AppListPageLink
-                      href={COMPANY_LIST_PAGE.href}
-                      label={COMPANY_LIST_PAGE.label}
-                    />
-                  }
-                  hint="কোন কোম্পানির কর্মী কোড ভেন্ডর পাঠায়। একই কোড দুই কোম্পানিতে থাকলে এটি দিতেই হবে, না হলে সেই পাঞ্চ নেওয়া হয় না।"
-                >
-                  <AppCombobox
-                    value={draft.company}
-                    onValueChange={(company) => update("company", company)}
-                    loadItems={loadCompanies}
-                    placeholder="Any company"
-                    showClear
-                    inputClassName="h-7"
                   />
                 </Field>
                 <Field
@@ -878,26 +840,21 @@ function Field({
   label,
   required,
   className,
-  link,
   hint,
   children,
 }: {
   label: string
   required?: boolean
   className?: string
-  link?: React.ReactNode
   hint?: string
   children: React.ReactNode
 }) {
   return (
     <div className={`min-w-0 space-y-0.5 ${className ?? ""}`}>
-      <div className="flex items-center gap-1">
-        <Label className={HR_FIELD_LABEL_CLASS}>
-          {label}
-          {required ? <span className="text-destructive"> *</span> : null}
-        </Label>
-        {link}
-      </div>
+      <Label className={HR_FIELD_LABEL_CLASS}>
+        {label}
+        {required ? <span className="text-destructive"> *</span> : null}
+      </Label>
       {children}
       {hint ? <p className="text-[11px] text-muted-foreground">{hint}</p> : null}
     </div>

@@ -32,6 +32,7 @@ import { deleteBooking, fetchBookings } from "./gmt-booking.api"
 import type { BookingListItem } from "./gmt-booking.types"
 import { GmtBookingFormDialog, type GmtBookingDialogMode } from "./component/gmt-booking-form-dialog"
 import { AppDatePicker } from "@/components/app-date-picker"
+import { PageScopeNote } from "@/components/page-scope-note"
 
 /** The API's menu name (GmtBookingEndpoints.menuName). */
 export const GMT_BOOKING_MENU_NAME = "Create Fabric Booking"
@@ -264,6 +265,7 @@ export function GmtBookingWorkspace({ apiUrl }: { apiUrl: string }) {
                   <p className="text-sm font-medium tracking-[0.18em] text-slate-500 uppercase dark:text-slate-400">Costing &amp; budget</p>
                   <h1 className="text-2xl font-semibold tracking-tight text-slate-950 sm:text-4xl dark:text-white">Booking</h1>
                   <p className="max-w-2xl text-sm leading-6 text-slate-600 dark:text-slate-300">
+                    <PageScopeNote />
                     Book a PO and style&apos;s fabric, yarn and other items from its GMT budget. One booking per PO and style.
                   </p>
                   <div className="flex flex-wrap gap-2 pt-2">

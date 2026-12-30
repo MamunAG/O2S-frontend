@@ -955,8 +955,6 @@ export function EmployeeWorkspace({ apiUrl }: { apiUrl: string }) {
           await createMasterData({
             ...masterCall,
             values: {
-              // As its setup page does: a new one is for the selected company only.
-              companyId: config.companyOwned ? readSelectedCompanyId(organizationId) || undefined : undefined,
               code: name.slice(0, 80).trim(),
               name,
               nameBn: "",

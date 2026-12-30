@@ -4,7 +4,7 @@ const options = (values: string[]): FieldOption[] =>
   values.map((value) => ({ value, label: value.replaceAll("_", " ").toLowerCase().replace(/^./, (first) => first.toUpperCase()) }))
 
 // The HR core masters (O2S `HR_MASTER_DATA` kinds). Settings keys and limits follow the API's
-// HrMasterDataSettingsRules; keys it does not know (description, color, sortOrder, companyName) are kept as sent.
+// HrMasterDataSettingsRules; keys it does not know (description, color, sortOrder) are kept as sent.
 export const MASTER_DATA_CONFIGS = {
   employmentType: {
     slug: "employment-type",
@@ -52,7 +52,6 @@ export const MASTER_DATA_CONFIGS = {
     description: "বেতনের সময়সূচি (মাসিক, সাপ্তাহিক …), কাট-অফ আর বেতন দেওয়ার দিন ঠিক করুন।",
     deletedNote: "কোনো কর্মী বা পে-রোল এটি ব্যবহার করলে মোছা যাবে না।",
     permissionMenuName: "Pay Group Setup",
-    companyOwned: true,
     columns: ["frequency", "cutoffRule", "paymentOffsetDays", "defaultWorkingDays"],
     fields: [
       { key: "frequency", label: "Payroll frequency", kind: "select", required: true, defaultValue: "MONTHLY", options: options(["WEEKLY", "BIWEEKLY", "SEMIMONTHLY", "MONTHLY"]) },
@@ -70,10 +69,9 @@ export const MASTER_DATA_CONFIGS = {
     description: "কারখানা, অফিস, গুদামসহ কর্মীদের কাজের জায়গা আর তাদের টাইমজোন ঠিক করুন।",
     deletedNote: "কোনো কর্মী এটি ব্যবহার করলে মোছা যাবে না।",
     permissionMenuName: "Work Location Setup",
-    columns: ["locationType", "companyId", "district", "timezone"],
+    columns: ["locationType", "district", "timezone"],
     fields: [
       { key: "locationType", label: "Location type", kind: "select", required: true, defaultValue: "COMPANY", options: options(["COMPANY", "OFFICE", "WAREHOUSE", "REMOTE", "OTHER"]) },
-      { key: "companyId", label: "Company", kind: "company" },
       { key: "address", label: "Address", kind: "text" },
       { key: "district", label: "District", kind: "text" },
       { key: "timezone", label: "Timezone", kind: "text", defaultValue: "Asia/Dhaka", placeholder: "Asia/Dhaka", hint: "IANA নাম, যেমন Asia/Dhaka।" },
@@ -88,8 +86,6 @@ export const MASTER_DATA_CONFIGS = {
     description: "বছরের ছুটির দিন আর সাপ্তাহিক বিশ্রামের দিন ঠিক করুন; হাজিরা আর ছুটির হিসাব এগুলো মানে।",
     deletedNote: "আগের হাজিরা বদলায় না।",
     permissionMenuName: "Holiday Calendar Setup",
-    companyOwned: true,
-    companyHint: "কোনো বছরে কোম্পানির নিজের ক্যালেন্ডার থাকলে সেই বছর শুধু সেটিই চলে, সবার ক্যালেন্ডার নয়; তাই সব ছুটি এতেই দিন।",
     columns: ["year", "weeklyRestDays", "holidays"],
     fields: [
       { key: "year", label: "Calendar year", kind: "number", required: true, min: 2000, max: 2200, defaultValue: new Date().getFullYear() },

@@ -288,6 +288,21 @@ export function LeaveWorkspace({ apiUrl }: { apiUrl: string }) {
   // The employee: an admin picks one; anyone else applies for their own.
   const formValues = useMemo(() => (isAdmin || editing ? form : { ...form, employee: ownEmployee }), [editing, form, isAdmin, ownEmployee])
 
+  // Its leave types are those of the employee's company, whichever company is selected (their own leave needs no company).
+  const formEmployeeId = applyOpen ? (formValues.employee?.value ?? "") : ""
+  const { data: formTypeRows } = useHrLoad<LeaveTypeRecord[]>(
+    organizationId && formEmployeeId ? JSON.stringify(["form-types", organizationId, formEmployeeId, refreshVersion]) : null,
+    async () =>
+      (
+        await hrRequest<{ items: LeaveTypeRecord[] }>(context(), "/api/v1/hr/master-data/leave-types", {
+          query: { page: 1, limit: 100, isActive: "true", employeeId: formEmployeeId },
+        })
+      ).items ?? [],
+    EMPTY_TYPES,
+    (caught) => handleError(caught, "Unable to load the leave types."),
+  )
+  const formLeaveTypes = useMemo(() => leaveTypeOptions(formTypeRows), [formTypeRows])
+
   function openApply() {
     setForm(EMPTY_LEAVE_FORM)
     setEditing(null)
@@ -315,7 +330,7 @@ export function LeaveWorkspace({ apiUrl }: { apiUrl: string }) {
     setForm((current) => {
       const next = { ...current, [name]: value }
       if (name === "leaveTypeId") {
-        const allowed = durationOptions(leaveTypeRows.find((item) => item.id === next.leaveTypeId)?.settings)
+        const allowed = durationOptions(formTypeRows.find((item) => item.id === next.leaveTypeId)?.settings)
         if (!allowed.some((option) => option.value === next.durationType)) next.durationType = "FULL_DAY"
       }
       // half a day or some hours are of one day
@@ -335,7 +350,7 @@ export function LeaveWorkspace({ apiUrl }: { apiUrl: string }) {
     }
   }
 
-  const formType = leaveTypeRows.find((item) => item.id === formValues.leaveTypeId)
+  const formType = formTypeRows.find((item) => item.id === formValues.leaveTypeId)
   const formDurations = useMemo(() => durationOptions(formType?.settings), [formType])
   const previewBody = leavePayload(formValues)
   const previewReady =
@@ -629,7 +644,7 @@ export function LeaveWorkspace({ apiUrl }: { apiUrl: string }) {
         values={formValues}
         isAdmin={isAdmin}
         editing={editing}
-        leaveTypes={leaveTypes}
+        leaveTypes={formLeaveTypes}
         durationOptions={formDurations}
         preview={preview}
         previewing={Boolean(previewKey) && previewing}

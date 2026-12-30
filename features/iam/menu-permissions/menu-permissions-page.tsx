@@ -18,6 +18,7 @@ import {
 import { Input } from "@/components/ui/input"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { PageScopeNote } from "@/components/page-scope-note"
 import { fetchMenus } from "@/features/app-config/menu/menu.service"
 import type { MenuRecord } from "@/features/app-config/menu/menu.types"
 import type { OrganizationRecord } from "@/features/organization/organization.types"
@@ -437,6 +438,7 @@ export function MenuPermissionsPage() {
                 User menu access
               </h1>
               <p className="mt-3 max-w-3xl text-sm leading-7 text-slate-600 dark:text-slate-300">
+                <PageScopeNote />
                 Select a user first, choose one of their organizations, map the available menus to
                 that organization, then grant the user view, create, update, and delete access.
               </p>

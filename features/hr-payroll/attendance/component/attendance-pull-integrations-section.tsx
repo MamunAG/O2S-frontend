@@ -61,7 +61,6 @@ export function AttendancePullIntegrationsSection({
               {record.name}
             </button>
             <p className="text-[11px] break-all text-slate-500 dark:text-slate-400">{record.source}</p>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400">{record.companyName || "Any company"}</p>
           </div>
         ),
       },

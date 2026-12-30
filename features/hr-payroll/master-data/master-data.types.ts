@@ -1,6 +1,5 @@
 export type MasterDataRecord = {
   id: string
-  /** null = all companies (only the kinds with `companyOwned`). */
   companyId?: string | null
   companyName?: string | null
   organizationId: string
@@ -28,14 +27,14 @@ export type PaginationMeta = {
 }
 
 export type PaginatedMasterData = { items: MasterDataRecord[]; meta: PaginationMeta }
-export type MasterDataFormValues = { companyId?: string; code: string; name: string; nameBn: string; settings: Record<string, unknown>; isActive: boolean; sortOrder?: number | null; rowVersion?: number }
+export type MasterDataFormValues = { code: string; name: string; nameBn: string; settings: Record<string, unknown>; isActive: boolean; sortOrder?: number | null; rowVersion?: number }
 export type HolidayRow = { date: string; name: string; nameBn?: string }
 
 export type FieldOption = { label: string; value: string }
 export type MasterDataField = {
   key: string
   label: string
-  kind: "text" | "number" | "select" | "boolean" | "company" | "weekday-multi" | "holidays"
+  kind: "text" | "number" | "select" | "boolean" | "weekday-multi" | "holidays"
   /** A one-line hint in Bangla (R34). */
   hint?: string
   placeholder?: string
@@ -59,10 +58,6 @@ export type MasterDataConfig = {
   /** Bangla: what deleting a record keeps or blocks. */
   deletedNote: string
   permissionMenuName: string
-  /** A company may have its own records beside the shared ones (the API's HrMasterDataTypes.CompanyOwned). */
-  companyOwned?: boolean
-  /** Bangla: how the company's own records and the shared ones work together. */
-  companyHint?: string
   /** The code is a variable in formulas: letters, digits and _. */
   codeIsVariable?: boolean
   /** The form has a Sorting number, and the list shows it (the API orders by it, then by name). */

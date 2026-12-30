@@ -23,6 +23,7 @@ import { readSelectedOrganizationId, SELECTED_ORGANIZATION_CHANGED_EVENT } from 
 import { toast } from "sonner"
 
 import { APP_GRID_HEADER_CELL_CLASS, useAppGridColumnWidths, type AppGridColumn } from "@/components/app-grid-column-resize"
+import { PageScopeNote } from "@/components/page-scope-note"
 import { cn } from "@/lib/utils"
 
 import { TnaFormDialog } from "./component/tna-form-dialog"
@@ -733,7 +734,7 @@ export function TnaReportWorkspace({ apiUrl }: { apiUrl: string }) {
                 <div>
                   <p className="text-sm font-medium uppercase tracking-[0.18em] text-slate-500 dark:text-slate-400">Merchandising production</p>
                   <h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-950 dark:text-white sm:text-3xl">TNA Report</h1>
-                  <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Right-click a report row for context actions.</p>
+                  <p className="mt-1 text-xs text-slate-500 dark:text-slate-400"><PageScopeNote />Right-click a report row for context actions.</p>
                 </div>
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 print:hidden">
                   <Button type="button" variant="outline" onClick={() => router.push("/merchandising/production/tna")} className="rounded-xl">

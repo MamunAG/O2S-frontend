@@ -5,6 +5,7 @@ import AppAddNewButton from "@/components/app-add-new-button"
 import AppRefreshButton from "@/components/app-refresh-button"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent } from "@/components/ui/card"
+import { PageScopeNote } from "@/components/page-scope-note"
 
 export type ModulePageHeaderProps = {
   eyebrow: string
@@ -63,6 +64,7 @@ export function ModulePageHeader({
               className="max-w-3xl truncate text-xs leading-5 text-slate-600 dark:text-slate-300"
               title={description}
             >
+              <PageScopeNote />
               {description}
             </p>
           </div>

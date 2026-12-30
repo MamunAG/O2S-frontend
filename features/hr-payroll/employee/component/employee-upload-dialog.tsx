@@ -204,7 +204,6 @@ function MissingBlock({
 }) {
   const shown = group.items.slice(0, MAX_MISSING_SHOWN)
   const hidden = group.items.length - shown.length
-  const companyOwned = findMasterDataConfig(group.kind)?.companyOwned
 
   return (
     <div className="space-y-2">
@@ -225,7 +224,7 @@ function MissingBlock({
           />
         ))}
       </div>
-      {companyOwned && group.canCreate && group.items.some((item) => item.reason === "missing") ? (
+      {group.canCreate && group.items.some((item) => item.reason === "missing") ? (
         <p className={NOTE_CLASS}>Add করলে {group.label} শুধু উপরের বারে বাছাই করা কোম্পানির জন্য তৈরি হয়।</p>
       ) : null}
       {hidden > 0 ? <p className={NOTE_CLASS}>And {hidden} more. Add these first, then verify the file again.</p> : null}

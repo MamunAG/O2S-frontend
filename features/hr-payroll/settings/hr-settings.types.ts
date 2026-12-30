@@ -1,6 +1,6 @@
 export type HrSettingsRecord = {
   id?: string | null
-  /** The company whose own settings they are; null = the shared ones (also the answer to a company without its own). */
+  /** The company whose settings they are. */
   companyId?: string | null
   timezone: string
   currency: string

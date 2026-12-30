@@ -12,6 +12,7 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Separator } from "@/components/ui/separator"
+import { PageScopeNote } from "@/components/page-scope-note"
 import { parseStoredAuthUser } from "@/lib/auth-session"
 import { fetchUserOrganizationMappings } from "@/features/organization/organization.service"
 
@@ -228,6 +229,7 @@ export function OrganizationAccessRequestAdminPage() {
               Review pending requests and grant membership
             </h1>
             <p className="mt-3 max-w-2xl text-sm leading-6 text-slate-600 dark:text-slate-300">
+              <PageScopeNote />
               Approve or reject requests from the IAM access queue. You can assign the requester to
               one or multiple organizations and set the role for each assignment.
             </p>

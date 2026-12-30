@@ -47,7 +47,7 @@ async function send<T>(context: HrRequestContext, path: string, file: File, comp
   throw new Error(payload?.message || "Unable to read the uploaded file right now.")
 }
 
-/** Step 1: checks every row and saves nothing. companyId "" = the records are for all companies. */
+/** Step 1: checks every row and saves nothing. companyId = whose records they become. */
 export const verifySetupFile = (context: HrRequestContext, resource: string, file: File, companyId: string) =>
   send<SetupFileVerified>(context, `${resource}/upload/verify`, file, companyId)
 

@@ -4,8 +4,6 @@ export type ShiftFilters = { code: string; name: string; isActive: string }
 export const EMPTY_SHIFT_FILTERS: ShiftFilters = { code: "", name: "", isActive: "" }
 
 export type ShiftFormValues = {
-  /** "" = all companies. */
-  companyId: string
   code: string
   name: string
   startTime: string
@@ -20,7 +18,6 @@ export type ShiftFormValues = {
 }
 
 export const EMPTY_SHIFT_VALUES: ShiftFormValues = {
-  companyId: "",
   code: "",
   name: "",
   startTime: "08:00",
@@ -49,7 +46,6 @@ export function shiftTime12Hour(value?: string | null) {
 
 export function shiftValuesFrom(record: ShiftRecord): ShiftFormValues {
   return {
-    companyId: record.companyId ?? "",
     code: record.code ?? "",
     name: record.name ?? "",
     startTime: shiftTime(record.startTime),
@@ -74,7 +70,6 @@ export function shiftPayload(values: ShiftFormValues): Record<string, unknown> |
     return "Code, name, start time, and end time are required."
   }
   return {
-    companyId: values.companyId || null,
     code: values.code.trim().toUpperCase(),
     name: values.name.trim(),
     startTime: values.startTime,

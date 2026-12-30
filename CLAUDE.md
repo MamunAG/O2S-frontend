@@ -21,6 +21,10 @@ Guidance for Claude Code when working in this repository.
 - **"Compensation Setup" is "Salary Structure"** (2026-12-24, the user's request, with the backend's migration
   RenameCompensationToSalaryStructure): menu, page `/hr-payroll/salary-structure` (the old path redirects in `next.config.mjs`),
   feature folder and the API's `/hr/salary-structure` and `/hr/salary-assignment`.
+- **HR & Payroll is company-wise** (2026-12-30, the user's request, with the backend's migration HrSetupCompanyOnly): every record, setups
+  included, belongs to the company of the page's URL. No form there has a Company field, no list a Company column, nothing is shared by "All
+  companies"; the API takes the company from `x-company-id`. Exceptions: the timezone in HR Settings and the HR Audit Log are the organization's.
+- **Every page's hero description says whose records it shows** ("Company wise", "Organization wise", ...): `lib/page-scope.ts` (new-page skill, R13).
 - **Merchandising backlog**: `docs/merchandising-todo.md` lists what the merchandising module still lacks for a garments
   buying house (stable ids M-01 … M-22, with status). Compare against it when asked what is pending, and update an
   item's status when it ships.

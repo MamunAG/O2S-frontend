@@ -4,7 +4,6 @@ import { useRef } from "react"
 import { CheckCircle2, FileText, Loader2 } from "lucide-react"
 
 import { AppGridTable, AppGridTh, type AppGridColumn } from "@/components/app-grid-column-resize"
-import { AppSelect } from "@/components/app-select"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { ScrollArea } from "@/components/ui/scroll-area"
@@ -14,7 +13,6 @@ import {
   HR_DIALOG_BUTTONS_CLASS,
   HR_DIALOG_FOOTER_CLASS,
   HR_DIALOG_HEADER_CLASS,
-  HR_FIELD_LABEL_CLASS,
   HR_SAVE_BUTTON_CLASS,
   HR_SCROLL_AREA_CLASS,
   HR_SCROLL_VIEWPORT_CLASS,
@@ -175,7 +173,7 @@ export function HrSetupFileDialog({
   title,
   saveLabel,
   saveNote,
-  company,
+  companyName,
   canSave,
   onPick,
   onVerify,
@@ -187,8 +185,8 @@ export function HrSetupFileDialog({
   saveLabel: string
   /** Bangla: what the save does beyond adding the records. */
   saveNote?: string
-  /** Whose records they become; left out when they are always the whole organization's. */
-  company?: { value: string; options: Array<{ value: string; label: string }>; onChange: (value: string) => void }
+  /** The page's company: whose records they become. */
+  companyName?: string
   /** An admin of the selected organization: nobody else saves an uploaded file. */
   canSave: boolean
   onPick: (file: File) => void
@@ -218,19 +216,10 @@ export function HrSetupFileDialog({
             </div>
             <ScrollArea className={HR_SCROLL_AREA_CLASS} viewportClassName={HR_SCROLL_VIEWPORT_CLASS}>
               <div className="space-y-4 px-6 py-4">
-                {company ? (
-                  <div className="min-w-0 space-y-0.5 sm:max-w-sm">
-                    <label htmlFor="hr-setup-file-company" className={HR_FIELD_LABEL_CLASS}>Save for</label>
-                    <AppSelect
-                      triggerId="hr-setup-file-company"
-                      triggerClassName="h-7 w-full"
-                      value={company.value}
-                      onValueChange={company.onChange}
-                      options={company.options}
-                      disabled={saving || upload.phase === "verifying"}
-                    />
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400">বদলালে ফাইলটি আবার যাচাই হয়; কোড এই কোম্পানিতে আগে থেকে থাকলে তা ভুল হিসেবে দেখাবে।</p>
-                  </div>
+                {companyName ? (
+                  <p className="text-xs text-slate-600 dark:text-slate-300">
+                    এগুলো শুধু <span className="font-medium">{companyName}</span>-এর জন্য সেভ হবে। অন্য কোম্পানির জন্য উপরের বারে সেই কোম্পানি বেছে ফাইলটি আবার দিন।
+                  </p>
                 ) : null}
                 <Body upload={upload} canSave={canSave} saveNote={saveNote} />
               </div>

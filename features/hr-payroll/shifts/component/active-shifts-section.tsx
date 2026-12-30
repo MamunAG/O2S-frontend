@@ -4,7 +4,6 @@ import { Badge } from "@/components/ui/badge"
 import type { HrPaginationMeta } from "../../shared/hr.types"
 import { HrRecordsSection, type HrDisplayColumn } from "../../shared/hr-records-section"
 import { HrRowActions } from "../../shared/hr-row-actions"
-import { setupCompanyColumn } from "../../shared/hr-setup-company"
 import type { ShiftRecord } from "../../operations/operations.types"
 import { shiftTime, shiftTime12Hour, type ShiftFilters } from "../shift.types"
 
@@ -20,7 +19,6 @@ export function shiftColumns(): HrDisplayColumn<ShiftRecord>[] {
         </div>
       ),
     },
-    setupCompanyColumn<ShiftRecord>(),
     {
       id: "hours",
       header: "Hours",

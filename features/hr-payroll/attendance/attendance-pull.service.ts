@@ -20,7 +20,6 @@ export type AttendancePullPayload = {
   integrationId?: string
   name: string
   source: string
-  companyId: string | null
   endpointUrl: string
   method: "GET" | "POST"
   headers: Record<string, unknown>
@@ -45,7 +44,7 @@ export type AttendancePullIntegration = {
   id: string
   name: string
   source: string
-  /** Whose employee codes the vendor sends; none = any company. */
+  /** Whose employee codes the vendor sends. */
   companyId?: string | null
   companyName?: string | null
   endpointUrl: string

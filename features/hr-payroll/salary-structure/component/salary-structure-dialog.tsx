@@ -16,7 +16,6 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
 import { cn } from "@/lib/utils"
 import { HR_FIELD_LABEL_CLASS, HrFormDialog } from "../../shared/hr-form-dialog"
-import { ALL_COMPANIES, SETUP_COMPANY_HINT } from "../../shared/hr-setup-company"
 import { SALARY_COMPONENT_LIST_PAGE, type SalaryComponentOption } from "../../shared/hr-options"
 import {
   COMPONENT_TYPES,
@@ -105,7 +104,6 @@ function FormulaCell({ row, disabled, onOpen, onClear }: { row: ComponentFormRow
 export function SalaryStructureDialog({
   open,
   values,
-  companyOptions,
   structure,
   editing,
   loading,
@@ -120,7 +118,6 @@ export function SalaryStructureDialog({
 }: {
   open: boolean
   values: StructureFormValues
-  companyOptions: Array<{ value: string; label: string }>
   structure: StructureRow | null
   editing: StructureRow | null
   loading: boolean
@@ -164,7 +161,7 @@ export function SalaryStructureDialog({
           <Badge variant={structure.isActive ? "secondary" : "outline"} className="rounded-full">{structure.isActive ? "Active" : "Draft"}</Badge>
         </Field>
         <Field label="Company">
-          <p className="text-sm">{structure.companyId ? structure.companyName || "-" : ALL_COMPANIES}</p>
+          <p className="text-sm">{structure.companyName || "-"}</p>
         </Field>
         <Field label="Effective period">
           <p className="text-sm">{period(structure.effectiveFrom, structure.effectiveTo)}</p>
@@ -240,11 +237,6 @@ export function SalaryStructureDialog({
       <div className="min-w-0 space-y-0.5">
         <label className={HR_FIELD_LABEL_CLASS}>Effective to</label>
         <AppDatePicker value={values.effectiveTo} onValueChange={(value) => set("effectiveTo", value)} min={values.effectiveFrom || undefined} disabled={submitting} className="h-7 w-full" />
-      </div>
-      <div className="min-w-0 space-y-0.5 sm:col-span-2">
-        <label htmlFor="structure-company" className={HR_FIELD_LABEL_CLASS}>Company</label>
-        <AppSelect triggerId="structure-company" value={values.companyId} onValueChange={(value) => set("companyId", value)} options={companyOptions} disabled={submitting} triggerClassName="h-7 w-full" />
-        <p className="text-[11px] text-slate-500 dark:text-slate-400">{SETUP_COMPANY_HINT}</p>
       </div>
       <div className="min-w-0 space-y-1 sm:col-span-2">
         <div className="flex flex-wrap items-center justify-between gap-2">

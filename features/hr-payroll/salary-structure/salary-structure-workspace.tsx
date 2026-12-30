@@ -4,7 +4,6 @@ import { useCallback, useMemo, useState } from "react"
 import { toast } from "sonner"
 
 import type { AppComboboxLoadParams } from "@/components/app-combobox"
-import { readSelectedCompanyId } from "@/lib/company-selection"
 
 import { ActiveSalaryStructureSection } from "./component/active-salary-structure-section"
 import { DeletedSalaryStructureSection } from "./component/deleted-salary-structure-section"
@@ -23,7 +22,6 @@ import { HrConfirmDialog } from "../shared/hr-confirm-dialog"
 import { loadSalaryComponentOptions } from "../shared/hr-options"
 import { HrPageHeader } from "../shared/hr-page-header"
 import { HrRecentlyDeleted } from "../shared/hr-recently-deleted"
-import { setupCompanyOptions, useSetupCompany } from "../shared/hr-setup-company"
 import { HrSetupFileMenu } from "../shared/hr-setup-file-menu"
 import { HrWorkspaceLayout } from "../shared/hr-workspace-layout"
 import { useHrLoad } from "../shared/use-hr-load"
@@ -38,7 +36,6 @@ function pageOf<T>(rows: T[], page: number, size: number) {
 
 export function SalaryStructureWorkspace({ apiUrl }: { apiUrl: string }) {
   const { organizationId, context, handleError, refreshVersion, triggerRefresh } = useHrWorkspace(apiUrl)
-  const company = useSetupCompany(organizationId)
   const [search, setSearch] = useState("")
   const [page, setPage] = useState(1)
   const [limit, setLimit] = useState(10)
@@ -89,8 +86,7 @@ export function SalaryStructureWorkspace({ apiUrl }: { apiUrl: string }) {
   }
 
   function openNewStructure() {
-    // a new structure is this company's own unless "All companies" is chosen
-    setStructureValues(emptyStructureValues(readSelectedCompanyId()))
+    setStructureValues(emptyStructureValues())
     setEditing(null)
     setViewed(null)
     setStructureError("")
@@ -234,7 +230,6 @@ export function SalaryStructureWorkspace({ apiUrl }: { apiUrl: string }) {
             resource={BASE}
             plural="salary structures"
             filters={{ search }}
-            companyOwned
             saveNote="সেভের পর কাঠামোগুলো Draft থাকে; পেরোলে ব্যবহার করতে তালিকার মেনু থেকে Activate করুন।"
             onSaved={triggerRefresh}
           />
@@ -291,7 +286,6 @@ export function SalaryStructureWorkspace({ apiUrl }: { apiUrl: string }) {
       <SalaryStructureDialog
         open={structureOpen}
         values={structureValues}
-        companyOptions={setupCompanyOptions(company, structureValues.companyId, editing?.companyName)}
         structure={viewed}
         editing={editing}
         loading={structureLoading}

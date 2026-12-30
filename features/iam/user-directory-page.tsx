@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { PageScopeNote } from "@/components/page-scope-note"
 import {
   fetchOrganizationMemberships,
   fetchUserOrganizationMappings,
@@ -220,6 +221,7 @@ export function UserDirectoryPage() {
               Manage organization access
             </h1>
             <p className="mt-4 max-w-2xl text-base leading-8 text-slate-600 dark:text-slate-300">
+              <PageScopeNote />
               Review members in organizations where you are an admin. Change roles when responsibility
               shifts, or revoke access when a user should no longer be mapped to that organization.
             </p>

@@ -1,13 +1,10 @@
 "use client"
 
-import { useCallback } from "react"
 import { Plus, Trash2 } from "lucide-react"
 
-import { AppCombobox, type AppComboboxLoadParams } from "@/components/app-combobox"
 import { AppDatePicker } from "@/components/app-date-picker"
 import { AppGridTable, AppGridTh, type AppGridColumn } from "@/components/app-grid-column-resize"
 import { appGridCell } from "@/components/app-grid-keyboard"
-import { AppListPageLink } from "@/components/app-list-page-link"
 import { AppSelect } from "@/components/app-select"
 import { APP_FORM_SECTION_BUTTON_CLASS } from "@/components/app-form-section"
 import { Button } from "@/components/ui/button"
@@ -16,8 +13,6 @@ import { Input } from "@/components/ui/input"
 import { HR_FIELD_LABEL_CLASS } from "../shared/hr-form-dialog"
 import { ConfigField, ConfigToggle, HrMasterDataDialog } from "../shared/hr-master-data-dialog"
 import type { HrMasterDataFormProps } from "../shared/hr-master-data-page"
-import { SETUP_COMPANY_HINT, setupCompanyOptions, useSetupCompany } from "../shared/hr-setup-company"
-import { COMPANY_LIST_PAGE, loadCompanyOptions } from "../shared/hr-options"
 import type { HolidayRow, MasterDataConfig, MasterDataField } from "./master-data.types"
 
 export const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
@@ -37,9 +32,7 @@ export function MasterDataForm({ form, config, apiUrl, organizationId }: { form:
   const { values, submitting, loading, onValuesChange } = form
   const busy = submitting || loading
   const settings = values.settings
-  const company = useSetupCompany(config.companyOwned ? organizationId : "")
   const set = (patch: Record<string, unknown>) => onValuesChange({ ...values, settings: { ...settings, ...patch } })
-  const loadCompanies = useCallback((params: AppComboboxLoadParams) => loadCompanyOptions({ apiUrl, organizationId }, params), [apiUrl, organizationId])
 
   const field = (item: MasterDataField) => {
     const value = settings[item.key]
@@ -71,24 +64,6 @@ export function MasterDataForm({ form, config, apiUrl, organizationId }: { form:
             />
             {hint}
           </ConfigField>
-        )
-      case "company":
-        return (
-          <div key={item.key} className="min-w-0 space-y-0.5">
-            <div className="flex items-center gap-1">
-              <span className={HR_FIELD_LABEL_CLASS}>{label}</span>
-              <AppListPageLink href={COMPANY_LIST_PAGE.href} label={COMPANY_LIST_PAGE.label} />
-            </div>
-            <AppCombobox
-              value={value ? { value: String(value), label: String(settings.companyName ?? value) } : null}
-              onValueChange={(next) => set({ companyId: next?.value ?? null, companyName: next?.label ?? null })}
-              loadItems={loadCompanies}
-              placeholder="No company"
-              showClear
-              disabled={busy}
-              inputClassName="h-9 text-sm"
-            />
-          </div>
         )
       case "weekday-multi": {
         const days = Array.isArray(value) ? (value as number[]) : []
@@ -132,19 +107,6 @@ export function MasterDataForm({ form, config, apiUrl, organizationId }: { form:
   return (
     <HrMasterDataDialog
       translateNameBn={config.translateNameBn ? { apiUrl, organizationId } : undefined} form={form} label={config.singular} description={config.description} wide={config.fields.some((item) => item.kind === "holidays")}>
-      {config.companyOwned ? (
-        <ConfigField label="Company" htmlFor="md-company" wide>
-          <AppSelect
-            triggerId="md-company"
-            value={values.companyId ?? ""}
-            onValueChange={(companyId) => onValuesChange({ ...values, companyId })}
-            options={setupCompanyOptions(company, values.companyId)}
-            disabled={busy}
-            triggerClassName="h-9 w-full text-sm"
-          />
-          <p className="text-[11px] text-muted-foreground">{config.companyHint ?? SETUP_COMPANY_HINT}</p>
-        </ConfigField>
-      ) : null}
       {config.hasSortOrder ? (
         <ConfigField label="Sorting number" htmlFor="md-sort-order">
           <Input

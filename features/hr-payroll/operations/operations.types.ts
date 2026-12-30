@@ -1,7 +1,6 @@
 import type { HrBaseRecord, HrPaginationMeta } from "../shared/hr.types"
 
 export type ShiftRecord = HrBaseRecord & {
-  /** null = all companies (shared/hr-setup-company.ts). */
   companyId?: string | null
   companyName?: string | null
   code: string

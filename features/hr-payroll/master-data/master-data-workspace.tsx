@@ -2,7 +2,6 @@
 
 import type { HrDisplayColumn } from "../shared/hr-records-section"
 import { HrMasterDataPage, identityColumn, isRecordActive, settingText, StatusBadge } from "../shared/hr-master-data-page"
-import { setupCompanyColumn } from "../shared/hr-setup-company"
 import { useHrWorkspace } from "../shared/use-hr-workspace"
 import { MasterDataForm, WEEKDAYS } from "./master-data-form"
 import { defaultMasterDataSettings } from "./master-data.config"
@@ -18,8 +17,6 @@ function cellText(field: MasterDataField, record: MasterDataRecord) {
       return value ? "Yes" : "No"
     case "select":
       return field.options?.find((option) => option.value === value)?.label ?? settingText(value)
-    case "company":
-      return settingText(record.settings.companyName) || (value ? "Company set" : "")
     case "weekday-multi":
       return Array.isArray(value) ? value.map((day) => WEEKDAYS[Number(day)] ?? day).join(", ") : ""
     case "holidays":
@@ -37,7 +34,6 @@ function columnsFor(config: MasterDataConfig): HrDisplayColumn<MasterDataRecord>
   })
   return [
     identityColumn(config.singular.replace(/^./, (first) => first.toUpperCase())),
-    ...(config.companyOwned ? [setupCompanyColumn<MasterDataRecord>()] : []),
     ...(config.showNameBn ? [{ id: "nameBn", header: "Name (Bangla)", render: (row: MasterDataRecord) => <span className="text-xs">{row.nameBn || "-"}</span> }] : []),
     ...(config.hasSortOrder ? [{ id: "sortOrder", header: "Sorting No.", render: (row: MasterDataRecord) => <span className="text-xs tabular-nums">{row.sortOrder ?? 0}</span> }] : []),
     ...settingColumns,
@@ -99,7 +95,6 @@ export function MasterDataWorkspace({ apiUrl, config }: { apiUrl: string; config
       nameLabel={label.replace(/^./, (first) => first.toUpperCase())}
       deletedNote={config.deletedNote}
       validate={validateFor(config)}
-      companyOwned={config.companyOwned}
       hasFile
       renderForm={(form) => <MasterDataForm form={form} config={config} apiUrl={apiUrl} organizationId={organizationId} />}
     />

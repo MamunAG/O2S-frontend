@@ -119,10 +119,12 @@ export function EmployeeLifecycleDialog({
   const canRecord = canUpdate && Boolean(lifecycle?.allowedActions.length)
   const disabled = submitting || loading
 
+  // A transfer to another company picks that company's departments, designations, grades and pay groups.
+  const companyId = values.company?.value
   const loader = useCallback(
     (load: (ctx: ApiContext, p: LoadParams) => Promise<Loaded>) => (params: AppComboboxLoadParams) =>
-      load({ apiUrl, organizationId }, params),
-    [apiUrl, organizationId],
+      load({ apiUrl, organizationId, companyId }, params),
+    [apiUrl, companyId, organizationId],
   )
   // The companies the user may move someone to: their own (not cached, R18).
   const loadCompanies = async ({ query }: AppComboboxLoadParams) => {
@@ -194,7 +196,7 @@ export function EmployeeLifecycleDialog({
         </div>
         <AppCombobox
           value={values[name]}
-          onValueChange={(option) => set({ [name]: option })}
+          onValueChange={(option) => set(name === "company" ? { company: option, department: null, designation: null, supervisor: null, grade: null, payGroup: null } : { [name]: option })}
           loadItems={load}
           placeholder={placeholder}
           showClear={Boolean(values[name])}
@@ -321,6 +323,11 @@ export function EmployeeLifecycleDialog({
                     {lookup("supervisor", "New supervisor", EMPLOYEE_LIST_PAGE, loader(loadEmployeeOptions))}
                     {lookup("grade", "New grade", { href: "/hr-payroll/core/grade", label: "grade" }, loader(loadGradeOptions))}
                     {lookup("payGroup", "New pay group", { href: "/hr-payroll/core/pay-group", label: "pay group" }, loader(loadPayGroupOptions))}
+                    {values.company ? (
+                      <p className="text-[11px] text-slate-500 sm:col-span-2 dark:text-slate-400">
+                        খালি রাখলে নতুন কোম্পানির একই নামের বিভাগ, পদবি, গ্রেড আর পে গ্রুপ বসবে; না থাকলে এখানে বেছে দিতে হবে। ছুটির ব্যালান্সও একই কোডের leave type-এ যাবে।
+                      </p>
+                    ) : null}
                   </>
                 ) : null}
                 {separating
