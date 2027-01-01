@@ -4,13 +4,14 @@
 // (components/page-permission-guard.tsx, components/iam-access-guard.tsx).
 
 import { useState, type ReactNode } from "react"
-import { CircleCheck, House, Loader2, LockKeyhole, RefreshCw, Send } from "lucide-react"
+import { CircleCheck, CircleX, Clock, House, Loader2, LockKeyhole, RefreshCw, Send } from "lucide-react"
 import { toast } from "sonner"
 
 import Link from "@/components/app-link"
 import { Button } from "@/components/ui/button"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Textarea } from "@/components/ui/textarea"
+import { cn } from "@/lib/utils"
 
 export type AccessNoticeProps = {
   title: string
@@ -22,11 +23,13 @@ export type AccessNoticeProps = {
   steps: ReactNode[]
   /** "Request access": tells the admins, and answers how many. Left out = nobody can give it. */
   onRequest?: (message: string) => Promise<number>
+  /** What became of the last request: waiting, or declined. */
+  lastRequest?: { tone: "waiting" | "declined"; text: string } | null
   onCheckAgain?: () => void
   checking?: boolean
 }
 
-export function AccessNotice({ title, description, descriptionBn, facts, steps, onRequest, onCheckAgain, checking }: AccessNoticeProps) {
+export function AccessNotice({ title, description, descriptionBn, facts, steps, onRequest, lastRequest, onCheckAgain, checking }: AccessNoticeProps) {
   const [message, setMessage] = useState("")
   const [sending, setSending] = useState(false)
   const [sentTo, setSentTo] = useState<number | null>(null)
@@ -88,6 +91,20 @@ export function AccessNotice({ title, description, descriptionBn, facts, steps, 
               </ol>
             </div>
 
+            {lastRequest && sentTo === null ? (
+              <p
+                role="status"
+                className={cn(
+                  "flex items-start gap-2 rounded-lg border px-3 py-2 text-sm wrap-anywhere",
+                  lastRequest.tone === "waiting"
+                    ? "border-sky-200 bg-sky-50 text-sky-900 dark:border-sky-500/30 dark:bg-sky-500/10 dark:text-sky-200"
+                    : "border-red-200 bg-red-50 text-red-900 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-200",
+                )}
+              >
+                {lastRequest.tone === "waiting" ? <Clock className="mt-0.5 size-4 shrink-0" aria-hidden /> : <CircleX className="mt-0.5 size-4 shrink-0" aria-hidden />}
+                <span>{lastRequest.text}</span>
+              </p>
+            ) : null}
             {onRequest && sentTo === null ? (
               <div className="space-y-1">
                 <label htmlFor="access-request-message" className="block text-xs font-semibold text-slate-950 dark:text-white">
@@ -108,7 +125,7 @@ export function AccessNotice({ title, description, descriptionBn, facts, steps, 
               <p role="status" className="flex items-start gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-200">
                 <CircleCheck className="mt-0.5 size-4 shrink-0" aria-hidden />
                 <span>
-                  Request sent to {sentTo} {sentTo === 1 ? "admin" : "admins"}. When they have given you the permission, press Check again.
+                  Request sent to {sentTo} {sentTo === 1 ? "admin" : "admins"}. You get a notification when one of them answers; then press Check again.
                 </span>
               </p>
             ) : null}
@@ -130,7 +147,7 @@ export function AccessNotice({ title, description, descriptionBn, facts, steps, 
             {onRequest && sentTo === null ? (
               <Button type="button" disabled={sending} onClick={() => void send()} className="h-9 rounded-lg px-3 text-sm sm:h-8 sm:text-xs">
                 {sending ? <Loader2 className="size-3.5 animate-spin" /> : <Send className="size-3.5" />}
-                Request access
+                {lastRequest ? "Request again" : "Request access"}
               </Button>
             ) : null}
           </div>
