@@ -12,7 +12,7 @@ description: >
   Report, HR Reports, PO Summary, salary sheet, …: R20's Export Excel + Print toolbar, R36's report design: a formal ruled document, a record's report in a new blank tab). Also use for ANY change to an existing CRUD page in O2S-frontend (Company,
   Designation, Materials, Units, Buyers, HR masters, …) — adding filters, columns, form
   fields, a lookup combobox or an image upload, restyling, fixing a bug, or refactoring —
-  because ALL the rules (R1–R36 and every rule added later) apply to every page, whether the page is new or
+  because ALL the rules (R1–R37 and every rule added later) apply to every page, whether the page is new or
   existing, on every request to create or modify it.
 ---
 
@@ -22,7 +22,7 @@ A new page is **1 route file + 6 feature files**, and **2–3 edits** to shared 
 
 > **ALL RULES APPLY TO EVERY PAGE, WHETHER THE PAGE IS NEW OR EXISTING** (the user's standing rule, restated
 > 2026-12-04). It has no exceptions:
-> - **Every rule, every page.** All of "Rules (R1–R36)" below apply to a page you create **and** to an existing page
+> - **Every rule, every page.** All of "Rules (R1–R37)" below apply to a page you create **and** to an existing page
 >   you modify. There are no "new pages only" rules, no rule only some pages follow, and an existing page is never
 >   "grandfathered" in the way it was built.
 > - **Every request.** Whatever you were asked to do to an existing page (a field, a column, a filter, a bug fix, a
@@ -34,7 +34,7 @@ A new page is **1 route file + 6 feature files**, and **2–3 edits** to shared 
 > - **No "later".** A break is fixed in the change that finds it, not noted for a future request. The only things
 >   left as they are: a rule that cannot apply to the page (say why, e.g. no soft delete in the API), and a visible
 >   control the user said to keep when asked (step 4 of "Applying the rules").
-> - **Report it.** Every change to a page ends with the R1–R36 table (✅ met / 🔧 fixed / ⏸ left, with the reason), and
+> - **Report it.** Every change to a page ends with the R1–R37 table (✅ met / 🔧 fixed / ⏸ left, with the reason), and
 >   the page's row in "Known state of the reference pages" is updated.
 
 The live reference is the Company Setup page — when this document and that code disagree, read both and ask:
@@ -153,7 +153,7 @@ upload, Excel upload) are in **`references/add-ons.md`**. Write each file from i
     to `MENU_NAME_TO_O2S` in `lib/o2s/menus.ts`. Without it, non-admin users with the O2S permission
     still don't see the item.
 
-## Rules (R1–R36) — one set for every page
+## Rules (R1–R37) — one set for every page
 
 Every CRUD page follows all of these, new or existing, on every request to create or modify it. The templates
 already meet them; a page built another way is brought to them in the same change — see "Applying the rules".
@@ -927,13 +927,29 @@ Print) still applies; this rule is how the report's body looks and where a docum
   totals) and `salary-sheet-table.tsx` (the body's ruled table), `lib/amount-in-words.ts`, `lib/return-path.ts`
   (`REPORT_PAGE_OWNERS`), `middleware.ts` (2026-12-24).
 
+**R37 — The help assistant's guide is part of the page: every change to a page updates it in the same piece of work.** Set 2027-01-01 at
+the user's request ("while any update of the page this page infos must be updated so ai assistance can answer correctly"). "Ask O2S"
+answers how-to questions only from the guides in `../O2S-backend/O2S/Assets/Guides/*.md`, so an old guide is a wrong answer.
+- **What counts**: a new page; a button, field, column, filter, tab, step, status, message or permission added, renamed, moved or removed; a page
+  moved, renamed or deleted; a backend rule that changes what the page allows. Only a change no user could ask about (a colour, spacing, a
+  refactor) needs nothing: say so in the report.
+- **How**: find the file with `grep -rl "<page path>" ../O2S-backend/O2S/Assets/Guides`, read all of it, and correct every sentence that is no
+  longer true, not only add a line. A page without one gets its own file: `# Title`, one `page: <sidebar label> | <path> | <O2S menuName>` line per page
+  (the **O2S** name, as `MENU_NAME_TO_O2S` gives it; `@admin` = the organization's admins; no third part = everyone), then short facts in English:
+  what it is for, the steps with the exact button labels in bold, the rules that stop a save, why a record may not show, what its errors mean.
+  Every user gets every guide, with or without the page's permission, so a guide holds facts from the code only, never a record's data.
+- **Also read** `01`-`03` (processes) when a step of a process changed, `04-errors.md` when a message did, `00-general.md` for the top bar, lists and menus.
+- **Check**: `node scripts/check-guides.mjs` (pages without a guide, guides of pages that are gone) must end with 0 and 0.
+- **Ships together**: the guides are in the backend repo, so the change has a commit in both, and the backend is deployed first or with it. No
+  O2S-backend beside this repo? Say in the summary which guide has to change and how.
+
 ## Applying the rules
 
 The same steps for every request, whether it creates a page or modifies one (a new field, a filter, a column,
 a bug fix, a restyle):
 
 1. **Do the requested change** (a new page: the Steps above, from the templates).
-2. **Audit the whole page against R1–R36**, not only the lines the request touched — its route, feature
+2. **Audit the whole page against R1–R37**, not only the lines the request touched — its route, feature
    folder, adapter rule, sidebar item and menu-name entry. Run `npx eslint <feature folder>` and read the
    backend `<Thing>Params` / DTO.
 3. **Fix every rule the page breaks**, in the same change, using the templates as the target shape. Keep the
@@ -942,7 +958,7 @@ a bug fix, a restyle):
 4. **Ask before removing anything users can see.** R3 (a filter the backend ignores) and R4 (a bulk-upload
    menu that always errors) remove visible controls: list them and get a yes before deleting them. If the
    user says keep, leave them and note it in the summary.
-5. **Report** a short R1–R36 table for the page: ✅ already met / 🔧 fixed / ⏸ left as is (and why).
+5. **Report** a short R1–R37 table for the page: ✅ already met / 🔧 fixed / ⏸ left as is (and why).
 
 Known state of the reference pages (update this list when you fix one):
 
@@ -1023,8 +1039,9 @@ Known state of the reference pages (update this list when you fix one):
 ## Verify
 
 1. R10: `npm run typecheck` and `npx eslint <the new and touched files>` — no errors and no warnings.
-2. Re-check R1–R36 against the finished files: this is the report in step 5 of "Applying the rules".
-3. If the dev server is running (`npm run dev`, port 3000) and the backend is up, open
+2. R37: `node scripts/check-guides.mjs` — no page without a guide, no guide of a page that is gone; the page's guide was read and is right.
+3. Re-check R1–R37 against the finished files: this is the report in step 5 of "Applying the rules".
+4. If the dev server is running (`npm run dev`, port 3000) and the backend is up, open
    `http://localhost:3000<route>` and walk through: list loads → filter → create → edit → delete →
    restore from the banner → delete → expand the deleted card (collapsed at first, R14) → permanently delete from it.
    If you cannot run it, say so in your summary rather than claiming it works.

@@ -17,7 +17,6 @@ import { AssistantAnswer } from "./assistant-answer"
 
 const EXAMPLES = [
   "এই পেজে কী কী করা যায়?",
-  "এক মাসের বেতন প্রসেস করতে শুরু থেকে শেষ পর্যন্ত কী কী করতে হয়?",
   "তালিকায় আমার ডেটা দেখা যাচ্ছে না কেন?",
 ]
 const ERROR_QUESTION = "এই এররটি কেন এসেছে এবং কীভাবে ঠিক করব?"
@@ -103,7 +102,7 @@ export function AssistantPanel({ ctx, status, onClose }: { ctx: ApiContext; stat
           <div className="space-y-3">
             <p className="text-slate-600 dark:text-slate-300">
               অ্যাপে কোন কাজ কীভাবে করবেন, ডেটা কেন আসছে না, কোনো এরর কেন এলো বা কোনো অঙ্ক কীভাবে হিসাব হয় — যেকোনো ভাষায় লিখে জিজ্ঞেস করুন,
-              উত্তর বাংলায় পাবেন। সহকারী শুধু সেই তথ্যই দেখে ও জানায়, যা দেখার অনুমতি আপনার আছে।
+              উত্তর বাংলায় পাবেন। যেকোনো পেজে কীভাবে কাজ করতে হয় জানতে পারবেন। বেতন বা ছুটির মতো তথ্য শুধু তখনই দেখাবে, যখন তা দেখার অনুমতি আপনার আছে।
             </p>
             <div className="flex flex-col items-start gap-1.5">
               {EXAMPLES.map((example) => (

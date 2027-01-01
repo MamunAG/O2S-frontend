@@ -1,7 +1,7 @@
 "use client"
 
 // The help assistant's button: in the top bar from `sm` up, a round button at the bottom right on a phone, where the top bar
-// has no room. Shown only when the API has the assistant set up. The panel is no dialog: the page stays visible and
+// has no room (and where the profile menu has it too, components/auth-avatar-menu.tsx). Shown only when the API has the assistant set up. The panel is no dialog: the page stays visible and
 // usable beside it, so the user can follow the steps. Both are portals: the top bar's blur would hold a fixed child inside it.
 
 import { createPortal } from "react-dom"
@@ -17,16 +17,22 @@ import { AssistantPanel } from "./assistant-panel"
 
 export const ASSISTANT_QUERY_KEY = "assistant"
 
-export function AssistantButton({ apiUrl }: { apiUrl: string }) {
+/** Whether the API has the assistant set up, and the questions left today; the button and the profile menu share the answer. */
+export function useAssistantStatus(apiUrl: string) {
   const { ctx, organizationId } = useRemindersContext(apiUrl)
-  const { open } = useAssistantState()
   const status = useQuery({
     queryKey: [ASSISTANT_QUERY_KEY, "status", organizationId],
     queryFn: () => fetchAssistantStatus(ctx),
     enabled: Boolean(organizationId),
     staleTime: 10 * 60_000,
   })
-  if (!status.data?.isAvailable) return null
+  return { ctx, status: status.data }
+}
+
+export function AssistantButton({ apiUrl }: { apiUrl: string }) {
+  const { ctx, status } = useAssistantStatus(apiUrl)
+  const { open } = useAssistantState()
+  if (!status?.isAvailable) return null
 
   const button = (className: string) => (
     <button
@@ -49,7 +55,7 @@ export function AssistantButton({ apiUrl }: { apiUrl: string }) {
       {button("hidden size-9 sm:inline-flex")}
       {createPortal(
         open ? (
-          <AssistantPanel ctx={ctx} status={status.data} onClose={() => setAssistantOpen(false)} />
+          <AssistantPanel ctx={ctx} status={status} onClose={() => setAssistantOpen(false)} />
         ) : (
           button("fixed right-3 bottom-4 z-30 inline-flex size-11 shadow-lg dark:bg-slate-900 sm:hidden print:hidden")
         ),

@@ -1,7 +1,9 @@
 "use client"
 
+import { useRef } from "react"
+
 import Link from "@/components/app-link"
-import { BellRing, ClipboardCheck, LogOut, UserRound, Settings2 } from "lucide-react"
+import { BellRing, ClipboardCheck, LogOut, MessageCircleQuestion, UserRound, Settings2 } from "lucide-react"
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import {
@@ -11,6 +13,8 @@ import {
   getAuthInitials,
   clearStoredAuthSession,
 } from "@/lib/auth-session"
+import { setAssistantOpen } from "@/features/assistant/assistant-store"
+import { useAssistantStatus } from "@/features/assistant/component/assistant-button"
 import { removeFirebaseToken } from "@/features/notifications/notification.service"
 import { FCM_TOKEN_STORAGE_KEY } from "@/lib/firebase-client"
 import {
@@ -27,6 +31,9 @@ type AuthAvatarMenuProps = {
 }
 
 export function AuthAvatarMenu({ userLabel, imageUrl }: AuthAvatarMenuProps) {
+  const { status: assistant } = useAssistantStatus(process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5299")
+  const openAssistant = useRef(false)
+
   async function handleLogout() {
     const apiUrl = process.env.NEXT_PUBLIC_API_URL
     const accessToken = window.localStorage.getItem("access_token")
@@ -64,6 +71,13 @@ export function AuthAvatarMenu({ userLabel, imageUrl }: AuthAvatarMenuProps) {
 
       <DropdownMenuContent
         align="end"
+        // The chat opens once the menu has closed: before that the menu takes the focus back from the chat's text box.
+        onCloseAutoFocus={(event) => {
+          if (!openAssistant.current) return
+          openAssistant.current = false
+          event.preventDefault()
+          setAssistantOpen(true)
+        }}
         className="w-60 overflow-hidden rounded-2xl border border-slate-200 bg-white/95 p-2 shadow-[0_18px_45px_rgba(15,23,42,0.14)] ring-1 ring-slate-950/5 backdrop-blur dark:border-white/10 dark:bg-slate-950/95 dark:shadow-[0_18px_45px_rgba(0,0,0,0.38)]"
       >
         <div className="flex items-center gap-3 rounded-xl bg-slate-50 px-3 py-2.5 dark:bg-white/5">
@@ -121,6 +135,18 @@ export function AuthAvatarMenu({ userLabel, imageUrl }: AuthAvatarMenuProps) {
             Approvals
           </Link>
         </DropdownMenuItem>
+        {/* On a phone only: from `sm` up the top bar has the assistant's button. */}
+        {assistant?.isAvailable ? (
+          <DropdownMenuItem
+            className="cursor-pointer gap-2 rounded-md text-xs text-slate-700 transition-colors hover:bg-slate-900/40 hover:text-slate-100 dark:text-slate-200 dark:hover:bg-white/5 dark:hover:text-slate-100 sm:hidden"
+            onSelect={() => {
+              openAssistant.current = true
+            }}
+          >
+            <MessageCircleQuestion className="size-3.5 text-slate-400 dark:text-slate-500" />
+            AI Assistant
+          </DropdownMenuItem>
+        ) : null}
         <DropdownMenuSeparator className="my-2 bg-slate-200/80 dark:bg-white/10" />
         <DropdownMenuItem
           className="gap-2 rounded-md text-xs text-red-600 transition-colors hover:bg-red-500/10 hover:text-red-700 dark:text-red-400 dark:hover:bg-red-500/10 dark:hover:text-red-300"

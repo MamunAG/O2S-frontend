@@ -30,5 +30,6 @@ Guidance for Claude Code when working in this repository.
   item's status when it ships.
 - **Help assistant ("Ask O2S")** (2027-01-01): `features/assistant` — the button in `components/entry-top-nav.tsx`, the chat panel and its in-memory
   conversation (one per user + organization); `lib/last-error.ts` keeps the last `toast.error` so the user can ask about it. The admins' question log is
-  `/iam/security/assistant-questions`. **A new or changed page adds / updates its guide** in `../O2S-backend/O2S/Assets/Guides` (path, menu, button labels), or the
-  assistant gives old instructions.
+  `/iam/security/assistant-questions`. **Every change to a page updates its guide** (the user's rule) in
+  `../O2S-backend/O2S/Assets/Guides`, in the same piece of work, or the assistant gives old instructions: `new-page` skill, R37;
+  `node scripts/check-guides.mjs` lists the pages without one.
