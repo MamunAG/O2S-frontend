@@ -968,6 +968,18 @@ export const MODULE_NAVIGATION: ModuleNavigationItem[] = [
           },
         ],
       },
+      {
+        label: "Reset",
+        description: "Delete a module's data for good.",
+        items: [
+          {
+            // No permissionMenuName and no children: shown to global admins only (the API checks the admin role too).
+            label: "Reset HR-Payroll",
+            href: "/iam/reset/hr-payroll",
+            description: "See how much data each HR & Payroll page of the selected company holds, and delete it for good.",
+          },
+        ],
+      },
     ],
   },
 ]
