@@ -218,12 +218,17 @@ export type EmployeeUploadMissingGroup = {
 
 export type EmployeeUploadReport = {
   rowCount: number
+  /** Rows whose employee code the selected company already has. */
+  existingCount?: number
   missing: EmployeeUploadMissingGroup[]
   errors: EmployeeUploadError[]
 }
 
 export type EmployeeUploadRow = {
   row: number
+  /** What saving the row does; `changes` = the columns an UPDATE changes. */
+  action?: "NEW" | "UPDATE" | "UNCHANGED"
+  changes?: string[]
   employeeCode: string
   employeeName: string
   designation?: string | null
@@ -236,6 +241,9 @@ export type EmployeeUploadRow = {
 export type EmployeeUploadVerified = {
   valid: true
   rowCount: number
+  newCount?: number
+  updateCount?: number
+  unchangedCount?: number
   rows: EmployeeUploadRow[]
 }
 
@@ -253,13 +261,17 @@ export function quickAddKey(kind: string, value: string) {
   return `${kind}:${value}`
 }
 
-/** The upload dialog: step 1 (verify), its answer, then step 2 (save). */
-export type EmployeeUploadState =
+/**
+ * The upload dialog: step 1 (verify), its answer, then step 2 (save). `updateExisting` = what the file was checked with: a row
+ * whose employee code the company already has updates that employee, instead of being an error.
+ */
+export type EmployeeUploadState = { updateExisting: boolean } & (
   | { phase: "verifying"; file: File }
   | { phase: "failed"; file: File; message: string }
   | { phase: "report"; file: File; report: EmployeeUploadReport; quickAdds: Record<string, EmployeeUploadQuickAdd> }
   | { phase: "verified"; file: File; verified: EmployeeUploadVerified; forbidden?: boolean }
   | { phase: "saving"; file: File; verified: EmployeeUploadVerified }
+)
 
 /** The form's HR master data choices (employment type, grade, work location). */
 export type EmployeeSetupOptions = {

@@ -385,6 +385,7 @@ type EmployeeUploadArgs = {
   accessToken: string
   file: File
   organizationId: string
+  updateExisting: boolean
 }
 
 function isUploadReport(data: unknown): data is EmployeeUploadReport {
@@ -392,11 +393,14 @@ function isUploadReport(data: unknown): data is EmployeeUploadReport {
 }
 
 /** Step 1 (verify) or step 2 (save): the same file, a different route. */
-async function sendEmployeeUpload<T>(path: string, { apiUrl, accessToken, file, organizationId }: EmployeeUploadArgs) {
+async function sendEmployeeUpload<T>(path: string, { apiUrl, accessToken, file, organizationId, updateExisting }: EmployeeUploadArgs) {
   const body = new FormData()
   body.append("file", file)
 
-  const response = await fetch(buildApiUrl(apiUrl, path), {
+  const url = buildApiUrl(apiUrl, path)
+  if (updateExisting) url.searchParams.set("updateExisting", "true")
+
+  const response = await fetch(url, {
     method: "POST",
     headers: buildHrRequestHeaders({ accessToken, organizationId }),
     body,
@@ -430,7 +434,7 @@ export function verifyEmployeeUpload(args: EmployeeUploadArgs) {
   return sendEmployeeUpload<EmployeeUploadVerified>("/api/v1/hr/employee/upload/verify", args)
 }
 
-/** Step 2 (organization admins only): the API checks the file again, then adds every row or none. */
+/** Step 2 (organization admins only): the API checks the file again, then saves every row or none. */
 export function saveEmployeeUpload(args: EmployeeUploadArgs) {
   return sendEmployeeUpload<EmployeeUploadSaved>("/api/v1/hr/employee/upload", args)
 }

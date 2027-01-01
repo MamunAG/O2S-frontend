@@ -285,7 +285,9 @@ built in the browser. Headers only, no example row; the same columns the verify 
 upload still answers with an error, and ask before building the rest.
 
 **U8 — An upload only adds.** A key (name, code, …) already in use, or repeated in the file, is an error of the report; it
-never overwrites a record. Updating existing records is built only when the user asks for it. Attendance
+never overwrites a record. Updating existing records is built only when the user asks for it. Employee has it (2027-01-01, the user's request): the report
+dialog's **Update existing employees** checkbox checks the file again with `?updateExisting=true`; rows are matched by Employee Code, an
+empty cell changes nothing, and the preview shows each row's action and changed columns. Off for every newly picked file. Attendance
 punches (2027-01-01, the user's request) replace: the file's employees' punches on their rows' dates are deleted for good, so the
 dialog shows a red warning with the count (`replaces` in the verify's answer) and a destructive Save.
 
