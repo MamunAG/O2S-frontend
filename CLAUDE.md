@@ -35,4 +35,4 @@ Guidance for Claude Code when working in this repository.
   `node scripts/check-guides.mjs` lists the pages without one.
 - **A page without permission** (2027-01-01, the user's request): every module layout wraps its pages in `components/page-permission-guard.tsx`. Without View on
   the sidebar item's `permissionMenuName` the user sees `components/access-notice.tsx` (which menu and permission, how to get it) with **Request access** (the
-  admins get a notification and an email linking to `/iam/access/menu-permissions?user=&menu=`) and **Check again**. A new page gets this from its sidebar item.
+  admins get a notification and an email linking to `/iam/access/menu-permissions?user=&menu=&organization=`) and **Check again**. A new page gets this from its sidebar item.

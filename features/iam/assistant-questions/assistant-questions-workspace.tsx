@@ -43,6 +43,23 @@ const FEEDBACK_OPTIONS = [
 ]
 
 const userLabel = (row: AssistantQuestionRecord) => row.fullName || row.userName || "-"
+const formatTokens = (count: number) => count.toLocaleString("en-US")
+const formatCost = (cost: number) => `$${cost.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: cost < 1 ? 5 : 2 })}`
+
+/** "6,210 tokens · $0.0012", "" when the AI service reported nothing. */
+function usageText(row: AssistantQuestionRecord) {
+  if (row.inputTokens == null) return ""
+  const tokens = `${formatTokens(row.inputTokens + (row.outputTokens ?? 0))} tokens`
+  return row.cost == null ? tokens : `${tokens} · ${formatCost(row.cost)}`
+}
+
+function usageDetail(row: AssistantQuestionRecord) {
+  if (row.inputTokens == null) return ""
+  const cached = row.cachedTokens ? ` (${formatTokens(row.cachedTokens)} cached)` : ""
+  const cost = row.cost == null ? "" : ` · ${formatCost(row.cost)}`
+  return `AI calls: ${row.aiCalls ?? 1} · ${formatTokens(row.inputTokens)} tokens in${cached} · ${formatTokens(row.outputTokens ?? 0)} out${cost}`
+}
+
 const isSessionError = (message: string) => /session expired|unauthorized/i.test(message)
 
 function StatusCell({ row }: { row: AssistantQuestionRecord }) {
@@ -100,6 +117,7 @@ export function AssistantQuestionsWorkspace({ apiUrl }: { apiUrl: string }) {
       },
       { id: "page", header: "Page", cell: ({ row }) => <span className="text-[11px] break-all">{row.original.pagePath || "-"}</span> },
       { id: "status", header: "Answer", cell: ({ row }) => <StatusCell row={row.original} /> },
+      { id: "usage", header: "Tokens", cell: ({ row }) => <span className="text-[11px] wrap-break-word" title={usageDetail(row.original)}>{usageText(row.original) || "-"}</span> },
       { id: "user", header: "User", cell: ({ row }) => <span className="wrap-break-word">{userLabel(row.original)}</span> },
       { id: "createdDate", header: "Asked", cell: ({ row }) => <span className="text-[11px]">{formatAuditDateTime(row.original.createdDate)}</span> },
       {
@@ -130,6 +148,10 @@ export function AssistantQuestionsWorkspace({ apiUrl }: { apiUrl: string }) {
                     { label: `Users ${summary.userCount}`, variant: "outline" as const },
                     { label: `No answer ${summary.notFoundCount}`, variant: "outline" as const },
                     { label: `Not helpful ${summary.notHelpfulCount}`, variant: "outline" as const },
+                    {
+                      label: `30 days: ${formatTokens((summary.monthInputTokens ?? 0) + (summary.monthOutputTokens ?? 0))} tokens${summary.monthCost == null ? "" : `, ${formatCost(summary.monthCost)}`}`,
+                      variant: "outline" as const,
+                    },
                   ]
                 : []
             }
@@ -172,6 +194,7 @@ export function AssistantQuestionsWorkspace({ apiUrl }: { apiUrl: string }) {
               question: "w-80",
               page: "w-48",
               status: "w-56",
+              usage: "w-32",
               user: "w-36",
               createdDate: "w-40",
               actions: "w-10 px-0.5 sticky right-0 z-10 border-l bg-white dark:bg-slate-950",
@@ -183,6 +206,7 @@ export function AssistantQuestionsWorkspace({ apiUrl }: { apiUrl: string }) {
                 <p className="text-[11px] break-all text-slate-500 dark:text-slate-400">
                   {userLabel(row)} · {formatAuditDateTime(row.createdDate)} · {row.pagePath || "-"}
                 </p>
+                {usageText(row) ? <p className="text-[11px] text-slate-500 dark:text-slate-400">{usageText(row)}</p> : null}
                 <Button type="button" variant="outline" size="sm" onClick={() => setViewing(row)}>View answer</Button>
               </div>
             )}
@@ -204,6 +228,7 @@ export function AssistantQuestionsWorkspace({ apiUrl }: { apiUrl: string }) {
             <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4 text-[13px] leading-relaxed">
               {viewing?.errorText ? <p className="border-l-2 border-red-400 pl-2 text-xs text-red-700 dark:text-red-300">{viewing.errorText}</p> : null}
               {viewing?.answer ? <AssistantAnswer text={viewing.answer} /> : <p className="text-slate-500">{viewing ? (viewing.failureReason || STATUS_LABELS[viewing.status]) : ""}</p>}
+              {viewing && usageDetail(viewing) ? <p className="border-t pt-2 text-[11px] text-slate-500 dark:text-slate-400">{usageDetail(viewing)}</p> : null}
             </div>
           </div>
         </DialogContent>

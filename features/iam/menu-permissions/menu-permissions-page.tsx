@@ -24,6 +24,7 @@ import type { MenuRecord } from "@/features/app-config/menu/menu.types"
 import type { OrganizationRecord } from "@/features/organization/organization.types"
 import { getAuthInitials, parseStoredAuthUser } from "@/lib/auth-session"
 import { readSelectedOrganizationId } from "@/lib/organization-selection"
+import { cn } from "@/lib/utils"
 import {
   fetchManageableUserMappings,
   fetchMenuCompanyLimits,
@@ -81,7 +82,25 @@ function buildDefaultPermissions(menus: MenuRecord[], records: MenuPermissionRec
   })
 }
 
-export function MenuPermissionsPage({ initialUserId = "", initialMenuName = "" }: { initialUserId?: string; initialMenuName?: string }) {
+/** Menus are compared as the API does: case and outer spaces do not count. */
+const isSameMenu = (left: string, right: string) => left.trim().toLowerCase() === right.trim().toLowerCase()
+
+/** A page access request's View is ticked for the admin, who still has to save it. */
+function withRequestedView(permissions: MenuPermissionValue[], requestedMenuId: string | undefined, mappedMenuIds: string[]) {
+  if (!requestedMenuId || !mappedMenuIds.includes(requestedMenuId)) return permissions
+  return permissions.map((permission) => (permission.menuId === requestedMenuId ? { ...permission, canView: true } : permission))
+}
+
+/** initial...: what a page access request asks for (the link of its notification or email). */
+export function MenuPermissionsPage({
+  initialUserId = "",
+  initialMenuName = "",
+  initialOrganizationId = "",
+}: {
+  initialUserId?: string
+  initialMenuName?: string
+  initialOrganizationId?: string
+}) {
   const [users, setUsers] = useState<UserOption[]>([])
   const [manageableMappings, setManageableMappings] = useState<ManageableUserMappingRecord[]>([])
   const [organizations, setOrganizations] = useState<OrganizationRecord[]>([])
@@ -95,7 +114,9 @@ export function MenuPermissionsPage({ initialUserId = "", initialMenuName = "" }
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState("")
-  const [menuSearch, setMenuSearch] = useState(initialMenuName)
+  const [menuSearch, setMenuSearch] = useState("")
+  // Only the requested menu is listed until the admin searches, filters or presses "Show all menus".
+  const [requestedMenuOnly, setRequestedMenuOnly] = useState(Boolean(initialMenuName))
   const [menuFilterMode, setMenuFilterMode] = useState<MenuFilterMode>("all")
   const [userComboboxOpen, setUserComboboxOpen] = useState(false)
   const menusRef = useRef<MenuRecord[]>([])
@@ -126,7 +147,14 @@ export function MenuPermissionsPage({ initialUserId = "", initialMenuName = "" }
     [permissions],
   )
 
+  const requestedMenu = useMemo(
+    () => (initialMenuName ? menus.find((menu) => isSameMenu(menu.menuName, initialMenuName)) ?? null : null),
+    [initialMenuName, menus],
+  )
+  const isRequester = Boolean(initialUserId) && selectedUserId === initialUserId
+
   const filteredMenus = useMemo(() => {
+    if (requestedMenuOnly && requestedMenu) return [requestedMenu]
     const normalizedSearch = menuSearch.trim().toLowerCase()
 
     return menus.filter((menu) => {
@@ -143,7 +171,7 @@ export function MenuPermissionsPage({ initialUserId = "", initialMenuName = "" }
 
       return matchesMode && matchesSearch
     })
-  }, [mappedMenuIdSet, menuFilterMode, menuSearch, menus])
+  }, [mappedMenuIdSet, menuFilterMode, menuSearch, menus, requestedMenu, requestedMenuOnly])
 
   const hasMenuFilters = Boolean(menuSearch.trim() || menuFilterMode !== "all")
 
@@ -178,8 +206,11 @@ export function MenuPermissionsPage({ initialUserId = "", initialMenuName = "" }
         fetchMenuCompanyLimits({ apiUrl, accessToken, userId, organizationId }),
       ])
 
-      setMappedMenuIds(menuMaps.map((mapping) => mapping.menuId))
-      setPermissions(buildDefaultPermissions(menuList, existingPermissions))
+      const nextMappedMenuIds = menuMaps.map((mapping) => mapping.menuId)
+      const requestedMenuId =
+        initialMenuName && userId === initialUserId ? menuList.find((menu) => isSameMenu(menu.menuName, initialMenuName))?.id : undefined
+      setMappedMenuIds(nextMappedMenuIds)
+      setPermissions(withRequestedView(buildDefaultPermissions(menuList, existingPermissions), requestedMenuId, nextMappedMenuIds))
       setCompanyLimits(nextCompanyLimits)
     } catch (loadError) {
       const message = loadError instanceof Error ? loadError.message : "Unable to load menu access."
@@ -188,7 +219,7 @@ export function MenuPermissionsPage({ initialUserId = "", initialMenuName = "" }
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [initialMenuName, initialUserId])
 
   const loadUserOrganizations = useCallback(
     async (
@@ -267,7 +298,7 @@ export function MenuPermissionsPage({ initialUserId = "", initialMenuName = "" }
           apiUrl,
           accessToken,
           page: 1,
-          limit: 100,
+          limit: 1000, // every menu: there are more than 100
         }),
       ])
       const editableMappings = nextUsers.filter((mapping) => mapping.userId !== storedUser.id)
@@ -285,7 +316,11 @@ export function MenuPermissionsPage({ initialUserId = "", initialMenuName = "" }
       }
 
       const editableUsers = [...userById.values()]
-      const nextUserId = (editableUsers.find((user) => user.id === initialUserId) ?? editableUsers[0])?.id ?? ""
+      // The requester, or nobody: never another user, who would get the permission by mistake.
+      const nextUserId = (initialUserId ? editableUsers.find((user) => user.id === initialUserId) : editableUsers[0])?.id ?? ""
+      if (initialUserId && !nextUserId) {
+        setError("The user who asked for access was not found in your organizations. They may have been removed since. Choose a user yourself.")
+      }
 
       setManageableMappings(editableMappings)
       setUsers(editableUsers)
@@ -296,11 +331,12 @@ export function MenuPermissionsPage({ initialUserId = "", initialMenuName = "" }
         await loadUserOrganizations(
           nextUserId,
           editableMappings,
-          nextUserId === initialUserId ? readSelectedOrganizationId() : undefined,
+          nextUserId === initialUserId ? initialOrganizationId || readSelectedOrganizationId() : undefined,
           menuResult.items,
         )
       } else {
         setOrganizations([])
+        setSelectedOrganizationId("")
         setMappedMenuIds([])
         setPermissions(buildDefaultPermissions(menuResult.items, []))
       }
@@ -311,7 +347,7 @@ export function MenuPermissionsPage({ initialUserId = "", initialMenuName = "" }
     } finally {
       setLoading(false)
     }
-  }, [initialUserId, loadUserOrganizations])
+  }, [initialOrganizationId, initialUserId, loadUserOrganizations])
 
   useEffect(() => {
     const loadTimer = window.setTimeout(() => {
@@ -376,6 +412,7 @@ export function MenuPermissionsPage({ initialUserId = "", initialMenuName = "" }
   }
 
   function resetMenuFilters() {
+    setRequestedMenuOnly(false)
     setMenuSearch("")
     setMenuFilterMode("all")
   }
@@ -552,6 +589,29 @@ export function MenuPermissionsPage({ initialUserId = "", initialMenuName = "" }
           </section>
         ) : null}
 
+        {initialMenuName && !loading && isRequester ? (
+          <section className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-violet-200 bg-violet-50 p-4 text-sm text-violet-950 dark:border-violet-500/30 dark:bg-violet-500/10 dark:text-violet-100">
+            <p className="min-w-0 flex-1 wrap-break-word">
+              {requestedMenu ? (
+                <>
+                  <span className="font-bold">{selectedUser ? getUserLabel(selectedUser) : "This user"}</span> asked for View permission on{" "}
+                  <span className="font-bold">{requestedMenu.menuName}</span>.{" "}
+                  {mappedMenuIdSet.has(requestedMenu.id)
+                    ? "View is ticked below. Add more permissions if needed, then press Save access; nothing is saved before that."
+                    : "This organization does not have the menu: tick Map, then View, and press Save access."}
+                </>
+              ) : (
+                <>The requested menu &quot;{initialMenuName}&quot; was not found. It may have been renamed since.</>
+              )}
+            </p>
+            {requestedMenu && requestedMenuOnly ? (
+              <Button type="button" variant="outline" className="rounded-full" onClick={resetMenuFilters}>
+                Show all menus
+              </Button>
+            ) : null}
+          </section>
+        ) : null}
+
         <section className="mt-5 rounded-[1.75rem] border border-slate-200/80 bg-white/80 p-5 shadow-xl shadow-slate-200/50 dark:border-white/10 dark:bg-slate-950/75 dark:shadow-black/20">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
             <div>
@@ -579,7 +639,10 @@ export function MenuPermissionsPage({ initialUserId = "", initialMenuName = "" }
                 <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                 <Input
                   value={menuSearch}
-                  onChange={(event) => setMenuSearch(event.target.value)}
+                  onChange={(event) => {
+                    setRequestedMenuOnly(false)
+                    setMenuSearch(event.target.value)
+                  }}
                   placeholder="Search menu by name, module, or description"
                   className="h-11 rounded-xl bg-white pl-9 dark:bg-slate-950"
                 />
@@ -592,7 +655,10 @@ export function MenuPermissionsPage({ initialUserId = "", initialMenuName = "" }
                     type="button"
                     variant={menuFilterMode === mode ? "default" : "outline"}
                     className="h-10 rounded-full capitalize"
-                    onClick={() => setMenuFilterMode(mode)}
+                    onClick={() => {
+                      setRequestedMenuOnly(false)
+                      setMenuFilterMode(mode)
+                    }}
                   >
                     {mode}
                   </Button>
@@ -670,7 +736,10 @@ export function MenuPermissionsPage({ initialUserId = "", initialMenuName = "" }
                 return (
                   <article
                     key={menu.id}
-                    className="grid gap-4 rounded-2xl border border-slate-200 bg-slate-50 p-4 dark:border-white/10 dark:bg-white/5 lg:grid-cols-[1fr_auto]"
+                    className={cn(
+                      "grid gap-4 rounded-2xl border border-slate-200 bg-slate-50 p-4 dark:border-white/10 dark:bg-white/5 lg:grid-cols-[1fr_auto]",
+                      isRequester && menu.id === requestedMenu?.id && "border-violet-400 ring-2 ring-violet-400/40 dark:border-violet-400/60",
+                    )}
                   >
                     <div className="min-w-0">
                       <div className="flex items-center gap-3">

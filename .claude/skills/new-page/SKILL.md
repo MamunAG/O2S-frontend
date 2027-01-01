@@ -939,6 +939,9 @@ answers how-to questions only from the guides in `../O2S-backend/O2S/Assets/Guid
   what it is for, the steps with the exact button labels in bold, the rules that stop a save, why a record may not show, what its errors mean.
   Every user gets every guide, with or without the page's permission, so a guide holds facts from the code only, never a record's data.
 - **Also read** `01`-`03` (processes) when a step of a process changed, `04-errors.md` when a message did, `00-general.md` for the top bar, lists and menus.
+- **The page's data has a tool** (2027-01-01): "how many ... are open?" is answered by a tool in the backend slice's own folder,
+  `../O2S-backend/O2S/Features/<Module>/<Thing>/<Thing>.AssistantTools.cs`. A new page with a list needs one, and a filter, field, status or route it
+  names that is renamed is corrected there. The rules are A1-A8 in the backend's `production-feature` skill ("Help assistant tools").
 - **Check**: `node scripts/check-guides.mjs` (pages without a guide, guides of pages that are gone) must end with 0 and 0.
 - **Ships together**: the guides are in the backend repo, so the change has a commit in both, and the backend is deployed first or with it. No
   O2S-backend beside this repo? Say in the summary which guide has to change and how.
