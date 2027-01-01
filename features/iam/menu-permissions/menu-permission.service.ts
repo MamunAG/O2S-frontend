@@ -86,11 +86,14 @@ export async function requestMenuAccess({
   accessToken,
   menuName,
   message,
+  pagePath,
 }: {
   apiUrl: string
   accessToken: string
   menuName: string
   message: string
+  /** The page they tried to open: the approval's link. */
+  pagePath: string
 }): Promise<number> {
   const response = await fetch(buildApiUrl(apiUrl, "/api/v1/menu-permission/request"), {
     method: "POST",
@@ -99,7 +102,7 @@ export async function requestMenuAccess({
       Accept: "application/json",
       "Content-Type": "application/json",
     },
-    body: JSON.stringify({ menuName, message: message.trim() || null }),
+    body: JSON.stringify({ menuName, message: message.trim() || null, pagePath }),
   })
   const payload = await readJsonResponse<{ sentTo: number }>(response, "Unable to send the request right now.")
   return payload.data?.sentTo ?? 0

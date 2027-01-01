@@ -83,6 +83,11 @@ const quickActions = [
     icon: ShieldHalf,
   },
   {
+    label: "Page access requests",
+    href: "/iam/access/page-requests",
+    icon: KeyRound,
+  },
+  {
     label: "Access requests",
     href: "/iam/access/organization-requests",
     icon: ScrollText,

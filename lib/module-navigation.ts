@@ -890,6 +890,12 @@ export const MODULE_NAVIGATION: ModuleNavigationItem[] = [
             description: "Choose who approves each kind of document, level by level.",
           },
           {
+            label: "Page access requests",
+            href: "/iam/access/page-requests",
+            organizationAdmins: true,
+            description: "Approve or reject what members asked for with Request access on a page.",
+          },
+          {
             label: "Access requests",
             href: "/iam/access/organization-requests",
             organizationAdmins: true,

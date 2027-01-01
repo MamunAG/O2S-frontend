@@ -4,11 +4,14 @@
 // Otherwise AccessNotice names the menu and the permission to ask for, e.g. after a link from the help assistant or a colleague.
 // A courtesy only: the API checks every request itself, so when the permissions can't be read the page opens as before.
 
-import { useEffect, useState, type ReactNode } from "react"
+import { useEffect, useState, type ComponentProps, type ReactNode } from "react"
+import { useQuery } from "@tanstack/react-query"
 import { Loader2 } from "lucide-react"
 
 import { AccessNotice } from "@/components/access-notice"
+import { formatAuditDateTime } from "@/components/app-audit-columns"
 import { fetchMenuPermissions, requestMenuAccess } from "@/features/iam/menu-permissions/menu-permission.service"
+import { fetchMyPageAccessRequests } from "@/features/iam/page-access-requests/page-access-requests.api"
 import { isGlobalAdmin, parseStoredAuthUser } from "@/lib/auth-session"
 import { readSelectedCompanyId } from "@/lib/company-selection"
 import { isOrganizationAdmin } from "@/lib/iam-access"
@@ -41,6 +44,35 @@ async function loadAccess(): Promise<Access> {
   } catch {
     return EVERYTHING
   }
+}
+
+/** The notice of a menu that can be asked for, with what became of the user's last request for it. */
+function MenuAccessNotice({ menuName, onCheckAgain, ...notice }: { menuName: string } & ComponentProps<typeof AccessNotice>) {
+  const organizationId = readSelectedOrganizationId()
+  // Only a help: when it can't be read, the page is as without a request.
+  const last = useQuery({
+    queryKey: ["my-page-access-requests", organizationId, menuName],
+    queryFn: () => fetchMyPageAccessRequests({ apiUrl: process.env.NEXT_PUBLIC_API_URL ?? "", organizationId }, menuName),
+    retry: false,
+  })
+  const request = last.data?.[0]
+  const note = request?.reviewNote ? ` Note: ${request.reviewNote}` : ""
+  return (
+    <AccessNotice
+      {...notice}
+      lastRequest={
+        request?.status === "PENDING"
+          ? { tone: "waiting", text: `You asked for this on ${formatAuditDateTime(request.createdDate)}. It is waiting for an admin.` }
+          : request?.status === "REJECTED"
+            ? { tone: "declined", text: `${request.reviewedByName || "An admin"} declined your request on ${formatAuditDateTime(request.reviewedDate)}.${note}` }
+            : null
+      }
+      onCheckAgain={() => {
+        void last.refetch()
+        onCheckAgain?.()
+      }}
+    />
+  )
 }
 
 // Another organization or company is a new page load, so what was read holds until then or "Check again".
@@ -98,7 +130,8 @@ export function PagePermissionGuard({ children }: { children: ReactNode }) {
   const menuName = toO2sMenuName(page.permissionMenuName)
   const companyName = pageScope(pathname) === "company" ? access.companyName : ""
   return (
-    <AccessNotice
+    <MenuAccessNotice
+      menuName={menuName}
       title={`You do not have permission to open "${page.label}"`}
       // another page's notice starts afresh: its own message, nothing sent yet
       key={menuName}
@@ -112,7 +145,7 @@ export function PagePermissionGuard({ children }: { children: ReactNode }) {
       ]}
       steps={[
         <>Press <strong>Request access</strong>. The admins of your organization get a notification and an email.</>,
-        <>An admin turns on <strong>View</strong> for <strong>{menuName}</strong> on IAM → User menu access. To add or change records you also need Create or Update there.</>,
+        <>An admin approves it on IAM → Page access requests, and you get a notification. To add or change records you also need Create or Update: say so in the message.</>,
         <>Press <strong>Check again</strong>.{companyName ? " If you have this permission in another company, switch to it in the top bar." : ""}</>,
       ]}
       onRequest={(message) =>
@@ -121,6 +154,7 @@ export function PagePermissionGuard({ children }: { children: ReactNode }) {
           accessToken: window.localStorage.getItem("access_token") ?? "",
           menuName,
           message,
+          pagePath: pathname,
         })
       }
       onCheckAgain={() => void checkAgain()}
