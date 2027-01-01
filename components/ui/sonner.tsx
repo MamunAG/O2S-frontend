@@ -4,6 +4,8 @@ import { useTheme } from "next-themes"
 import { Toaster as Sonner, toast, type ExternalToast, type ToasterProps } from "sonner"
 import { CheckCircleIcon, InfoIcon, WarningIcon, XCircleIcon, SpinnerIcon } from "@phosphor-icons/react"
 
+import { rememberError } from "@/lib/last-error"
+
 // Where toasts appear (rule R12 in the new-page skill, 2026-12-17): a success at the bottom middle; an error and every
 // other toast (warning, info, loading, plain) at the top middle, where it is seen. The Toaster's position is the top
 // middle; toast.success defaults to the bottom middle here, once, for every import of `toast` from "sonner", so screens
@@ -18,6 +20,12 @@ if (!toastRecord[patched]) {
   toastRecord[patched] = true
   const original: ToastFn = toast.success
   toast.success = (message, data) => original(message, { position: SUCCESS_TOAST_POSITION, ...data })
+  // The help assistant offers to explain the last error shown (lib/last-error.ts).
+  const originalError: ToastFn = toast.error
+  toast.error = (message, data) => {
+    rememberError(message)
+    return originalError(message, data)
+  }
 }
 
 const Toaster = ({ ...props }: ToasterProps) => {
