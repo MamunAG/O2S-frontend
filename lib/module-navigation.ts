@@ -1090,3 +1090,21 @@ export function filterModuleSidebarGroupsByPermissions(
       : []
   })
 }
+
+export function flattenNavItems(items: ModuleNavItem[]): ModuleNavItem[] {
+  return items.flatMap((item) => [item, ...flattenNavItems(item.children ?? [])])
+}
+
+/** The sidebar page a path (without its company) belongs to: the longest href that is the path or a parent of it. */
+export function findNavigationPage(path: string): ModuleNavItem | undefined {
+  return MODULE_NAVIGATION.flatMap((module) => module.groups.flatMap((group) => flattenNavItems(group.items)))
+    .filter((item) => path === item.href || path.startsWith(`${item.href}/`))
+    .sort((a, b) => b.href.length - a.href.length)[0]
+}
+
+/** Whether the user (not a global admin) may open a sidebar page: View on its menu, as the sidebar; a plain group is open to everyone. */
+export function mayOpenPage(page: ModuleNavItem, permissions: NavigationPermissionRecord[], isOrganizationAdmin: boolean) {
+  if (isOrganizationAdmin && page.organizationAdmins) return true
+  const menuName = normalizeNavigationKey(page.permissionMenuName)
+  return menuName ? buildVisibleMenuNameSet(permissions).has(menuName) : Boolean(page.children?.length)
+}

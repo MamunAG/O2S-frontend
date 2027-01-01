@@ -3,6 +3,7 @@ import { type ReactNode } from "react"
 import { MerchandisingWorkspace } from "@/app/merchandising/merchandising-workspace"
 import { CompanyRequiredGuard } from "@/components/company-required-guard"
 import { ModuleShell } from "@/components/module-shell"
+import { PagePermissionGuard } from "@/components/page-permission-guard"
 
 export default function MerchandisingLayout({
   children,
@@ -16,7 +17,9 @@ export default function MerchandisingLayout({
     >
       {/* No company in the organization: no left menu and no page, only how to get one. */}
       <CompanyRequiredGuard>
-        <MerchandisingWorkspace>{children}</MerchandisingWorkspace>
+        <MerchandisingWorkspace>
+          <PagePermissionGuard>{children}</PagePermissionGuard>
+        </MerchandisingWorkspace>
       </CompanyRequiredGuard>
     </ModuleShell>
   )

@@ -392,6 +392,12 @@ export const configurationRules: O2sRule[] = [
     match: /^\/api\/v1\/user-company-permission\/request$/,
     to: (_m, ctx) => organizationPath(ctx, "/configuration/user-company-permission/request"),
   },
+  // "Request access" on a page the user may not open (components/page-permission-guard.tsx)
+  {
+    methods: ["POST"],
+    match: /^\/api\/v1\/menu-permission\/request$/,
+    to: (_m, ctx) => organizationPath(ctx, "/configuration/user-menu-permission/request"),
+  },
   // the caller's own companies (the top bar's company switcher); before the /{userId} rule below
   {
     methods: ["GET"],

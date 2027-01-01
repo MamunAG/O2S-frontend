@@ -3,6 +3,7 @@ import { type ReactNode } from "react"
 import { AppConfigWorkspace } from "@/app/app-config/app-config-workspace"
 import { CompanyRequiredGuard } from "@/components/company-required-guard"
 import { ModuleShell } from "@/components/module-shell"
+import { PagePermissionGuard } from "@/components/page-permission-guard"
 
 export default function AppConfigLayout({
   children,
@@ -16,7 +17,9 @@ export default function AppConfigLayout({
     >
       {/* No company in the organization: no left menu and no page, only how to get one. */}
       <CompanyRequiredGuard>
-        <AppConfigWorkspace>{children}</AppConfigWorkspace>
+        <AppConfigWorkspace>
+          <PagePermissionGuard>{children}</PagePermissionGuard>
+        </AppConfigWorkspace>
       </CompanyRequiredGuard>
     </ModuleShell>
   )
