@@ -513,7 +513,12 @@ export function AttendancePullIntegrationDialog({
                 <p className="text-xs text-muted-foreground">
                   ভেন্ডরের নিজের প্যারামিটার নামগুলোই লিখুন। JSON-এর মানে {"{{now}}"}, {"{{lastSuccessAt}}"},{" "}
                   {"{{cursor}}"} ও {"{{organizationId}}"} লেখা যায়; প্রতিবার চালানোর সময় এগুলোর জায়গায় আসল মান
-                  বসে। {"{{lastSuccessAt}}"} হলো সর্বশেষ সফল সিঙ্ক শুরুর সময় ({"{{lastRunAt}}"} একই মান দেয়)।
+                  বসে। {"{{lastSuccessAt}}"} হলো সর্বশেষ সফল সিঙ্ক শুরুর সময় ({"{{lastRunAt}}"} একই মান দেয়); প্রথম সফল সিঙ্কের আগে এটি খালি থাকে।
+                </p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  ভেন্ডর শুধু তারিখ চাইলে ফরম্যাট দিন: {"{{lastSuccessAt:yyyy-MM-dd}}"}, {"{{now:yyyy-MM-dd}}"}। দিন আগে-পরে
+                  করতে {"{{lastSuccessAt-1d:yyyy-MM-dd}}"}। ফরম্যাট দিলে সময়টি প্রতিষ্ঠানের টাইমজোনে হয়, আর প্রথম সফল সিঙ্কের
+                  আগে {"lastSuccessAt"} হয় ৭ দিন আগের তারিখ।
                 </p>
               </div>
               <div className="grid gap-x-3 gap-y-2 sm:grid-cols-2">
