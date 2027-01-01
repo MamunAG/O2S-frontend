@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react"
 import { useQueryClient } from "@tanstack/react-query"
-import { CircleAlert, Loader2, MessageCircleQuestion, RotateCcw, SendHorizontal, ThumbsDown, ThumbsUp, X } from "lucide-react"
+import { Check, CircleAlert, Copy, Loader2, MessageCircleQuestion, RotateCcw, SendHorizontal, ThumbsDown, ThumbsUp, X } from "lucide-react"
 import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
@@ -12,6 +12,7 @@ import { readLastError, subscribeLastError } from "@/lib/last-error"
 import { cn } from "@/lib/utils"
 
 import { MAX_QUESTION_LENGTH, saveAssistantFeedback, type ApiContext, type AssistantStatus } from "../assistant.api"
+import { copyText, plainAnswer, plainChat } from "../assistant-copy"
 import { ask, setMessageFeedback, startNewChat, useAssistantState, type ChatMessage } from "../assistant-store"
 import { AssistantAnswer } from "./assistant-answer"
 
@@ -21,7 +22,36 @@ const EXAMPLES = [
 ]
 const ERROR_QUESTION = "এই এররটি কেন এসেছে এবং কীভাবে ঠিক করব?"
 
-function Feedback({ message, ctx }: { message: Extract<ChatMessage, { role: "assistant" }>; ctx: ApiContext }) {
+/** `copied` stays true for two seconds after a copy, so the button can show its tick. */
+function useCopy() {
+  const [copied, setCopied] = useState(false)
+  const timer = useRef<number | undefined>(undefined)
+  useEffect(() => () => window.clearTimeout(timer.current), [])
+  async function copy(text: string) {
+    if (!(await copyText(text))) {
+      toast.error("The browser did not allow copying. Select the text and copy it by hand.")
+      return
+    }
+    setCopied(true)
+    window.clearTimeout(timer.current)
+    timer.current = window.setTimeout(() => setCopied(false), 2000)
+  }
+  return { copied, copy }
+}
+
+function CopyChatButton({ messages }: { messages: ChatMessage[] }) {
+  const { copied, copy } = useCopy()
+  return (
+    <Button type="button" variant="ghost" size="sm" className="h-9 sm:h-6" aria-label={copied ? "Copied" : "Copy chat"} title="Copy chat"
+      onClick={() => void copy(plainChat(messages))}>
+      {copied ? <Check className="size-3 text-emerald-600 dark:text-emerald-400" aria-hidden /> : <Copy className="size-3" aria-hidden />}
+      {copied ? "Copied" : "Copy chat"}
+    </Button>
+  )
+}
+
+function AnswerActions({ message, ctx }: { message: Extract<ChatMessage, { role: "assistant" }>; ctx: ApiContext }) {
+  const { copied, copy } = useCopy()
   async function give(value: boolean) {
     const before = message.isHelpful
     const next = before === value ? null : value
@@ -36,6 +66,10 @@ function Feedback({ message, ctx }: { message: Extract<ChatMessage, { role: "ass
   const className = "inline-flex size-7 cursor-pointer items-center justify-center rounded-md hover:bg-slate-200/70 dark:hover:bg-white/10"
   return (
     <div className="-mb-1 mt-1 flex items-center gap-0.5 text-slate-400">
+      <button type="button" aria-label={copied ? "Copied" : "Copy answer"} title={copied ? "Copied" : "Copy answer"}
+        onClick={() => void copy(plainAnswer(message.text))} className={cn(className, copied && "text-emerald-600 dark:text-emerald-400")}>
+        {copied ? <Check className="size-3.5" aria-hidden /> : <Copy className="size-3.5" aria-hidden />}
+      </button>
       <button type="button" aria-label="Helpful" title="Helpful" aria-pressed={message.isHelpful === true} onClick={() => void give(true)}
         className={cn(className, message.isHelpful === true && "text-emerald-600 dark:text-emerald-400")}>
         <ThumbsUp className="size-3.5" aria-hidden />
@@ -102,16 +136,19 @@ export function AssistantPanel({ ctx, status, onClose }: { ctx: ApiContext; stat
       className="fixed inset-x-2 top-[calc(var(--visible-top,0px)+var(--visible-height,100dvh)*0.05)] z-40 flex h-[calc(var(--visible-height,100dvh)*0.9)] flex-col overflow-hidden rounded-xl border [container-type:size] border-slate-200 bg-white text-slate-900 shadow-2xl dark:border-white/10 dark:bg-slate-950 dark:text-slate-100 sm:inset-x-auto sm:top-16 sm:right-3 sm:bottom-3 sm:h-auto sm:w-96 print:hidden"
     >
       <header className="flex items-center justify-between gap-2 border-b border-slate-200 px-4 py-2 dark:border-white/10 sm:px-3">
-        <h2 className="flex items-center gap-2 text-sm font-semibold">
+        <h2 className="flex shrink-0 items-center gap-2 text-sm font-semibold">
           <MessageCircleQuestion className="size-4" aria-hidden />
           Ask O2S
         </h2>
-        <div className="flex items-center gap-1">
+        <div className="flex items-center sm:gap-1">
           {messages.length > 0 ? (
-            <Button type="button" variant="ghost" size="sm" className="h-9 sm:h-6" onClick={startNewChat}>
-              <RotateCcw className="size-3" />
-              New chat
-            </Button>
+            <>
+              <CopyChatButton messages={messages} />
+              <Button type="button" variant="ghost" size="sm" className="h-9 sm:h-6" onClick={startNewChat}>
+                <RotateCcw className="size-3" />
+                New chat
+              </Button>
+            </>
           ) : null}
           <Button type="button" variant="ghost" size="icon-sm" className="-mr-2 size-9 sm:mr-0 sm:size-6" onClick={onClose} aria-label="Close">
             <X className="size-4 sm:size-3.5" />
@@ -151,7 +188,7 @@ export function AssistantPanel({ ctx, status, onClose }: { ctx: ApiContext; stat
           ) : (
             <div key={message.key} className="rounded-xl sm:mr-4 bg-slate-100 px-3 py-2 dark:bg-white/5">
               <AssistantAnswer text={message.text} />
-              <Feedback message={message} ctx={ctx} />
+              <AnswerActions message={message} ctx={ctx} />
             </div>
           ),
         )}
