@@ -6,6 +6,7 @@ import { Check, CheckCircle2, Loader2, FileText } from "lucide-react"
 import { AppSelect } from "@/components/app-select"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { Checkbox } from "@/components/ui/checkbox"
 import {
   Dialog,
   DialogContent,
@@ -52,6 +53,15 @@ const UPLOAD_ROW_COLUMNS: AppGridColumn[] = [
   { id: "active", width: 72 },
 ]
 
+const UPLOAD_UPDATE_COLUMNS: AppGridColumn[] = [
+  { id: "code", width: 100 },
+  { id: "name", width: 180 },
+  { id: "action", width: 100 },
+  { id: "changes", width: 300 },
+]
+
+const ACTION_LABELS = { NEW: "New", UPDATE: "Update", UNCHANGED: "No change" }
+
 type EmployeeUploadDialogProps = {
   upload: EmployeeUploadState | null
   /** An admin of the selected organization: nobody else saves an uploaded file. */
@@ -66,6 +76,8 @@ type EmployeeUploadDialogProps = {
   onPick: (file: File) => void
   /** The same file again. */
   onVerify: () => void
+  /** The same file again, with the employees it already knows updated or refused. */
+  onUpdateExistingChange: (updateExisting: boolean) => void
   onSave: () => void
   onClose: () => void
 }
@@ -75,6 +87,7 @@ const MAX_ERRORS_SHOWN = 200
 const MAX_MISSING_SHOWN = 200
 const MAX_ROW_NUMBERS_SHOWN = 10
 const MAX_ROWS_SHOWN = 5
+const MAX_CHANGES_SHOWN = 100
 
 const HEAD_CLASS = "px-2 py-1 text-left font-medium text-slate-500 dark:text-slate-400"
 const CELL_CLASS = "px-2 py-1 align-top break-words"
@@ -280,6 +293,88 @@ function ErrorsTable({ errors }: { errors: EmployeeUploadError[] }) {
   )
 }
 
+/** With "Update existing employees": what the save does to each row, the rows that do something first. */
+function ChangesPreview({ rows }: { rows: EmployeeUploadRow[] }) {
+  const ordered = [
+    ...rows.filter((row) => row.action === "UPDATE"),
+    ...rows.filter((row) => row.action === "NEW"),
+    ...rows.filter((row) => row.action === "UNCHANGED"),
+  ]
+  const shown = ordered.slice(0, MAX_CHANGES_SHOWN)
+  const hidden = ordered.length - shown.length
+  const changesOf = (row: EmployeeUploadRow) => row.changes?.join(", ") || "-"
+
+  return (
+    <div className="space-y-2">
+      <div className={MOBILE_LIST_CLASS}>
+        {shown.map((row) => (
+          <div key={row.row} className="space-y-0.5 px-2 py-1.5">
+            <p className="break-words font-medium">
+              {row.employeeCode} · {row.employeeName}
+            </p>
+            <p className="break-words text-slate-500 dark:text-slate-400">
+              {ACTION_LABELS[row.action ?? "NEW"]}
+              {row.changes?.length ? `: ${changesOf(row)}` : ""}
+            </p>
+          </div>
+        ))}
+      </div>
+      <div className={`hidden sm:block ${TABLE_BOX_CLASS}`}>
+        <AppGridTable gridId="employee-upload-changes" columns={UPLOAD_UPDATE_COLUMNS} className="table-fixed text-xs">
+          <thead className="bg-slate-50 dark:bg-white/5">
+            <tr>
+              <AppGridTh column="code" className={HEAD_CLASS}>Code</AppGridTh>
+              <AppGridTh column="name" className={HEAD_CLASS}>Name</AppGridTh>
+              <AppGridTh column="action" className={HEAD_CLASS}>Action</AppGridTh>
+              <AppGridTh column="changes" className={HEAD_CLASS}>Columns changed</AppGridTh>
+            </tr>
+          </thead>
+          <tbody>
+            {shown.map((row) => (
+              <tr key={row.row} className="border-t border-slate-200 dark:border-white/10">
+                <td className={CELL_CLASS}>{row.employeeCode}</td>
+                <td className={CELL_CLASS}>{row.employeeName}</td>
+                <td className={CELL_CLASS}>{ACTION_LABELS[row.action ?? "NEW"]}</td>
+                <td className={CELL_CLASS}>{changesOf(row)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </AppGridTable>
+      </div>
+      {hidden > 0 ? <p className={NOTE_CLASS}>And {plural(hidden, "more row")}.</p> : null}
+    </div>
+  )
+}
+
+/** Off: a code the company already has is an error. On: that employee is updated. Changing it checks the file again. */
+function UpdateExistingChoice({ upload, onChange }: { upload: EmployeeUploadState; onChange: (updateExisting: boolean) => void }) {
+  const existing = upload.phase === "report" ? (upload.report.existingCount ?? 0) : 0
+  const busy =
+    upload.phase === "report" && Object.values(upload.quickAdds).some((quickAdd) => quickAdd.status === "saving")
+
+  return (
+    <label className="flex cursor-pointer items-start gap-2.5 rounded-lg border border-slate-200 px-3 py-2 dark:border-white/10">
+      <Checkbox
+        className="mt-0.5"
+        checked={upload.updateExisting}
+        disabled={busy}
+        onCheckedChange={(checked) => onChange(checked === true)}
+      />
+      <span className="min-w-0 space-y-0.5">
+        <span className="block text-xs font-medium">Update existing employees</span>
+        {!upload.updateExisting && existing > 0 ? (
+          <span className="block text-xs text-amber-700 dark:text-amber-300">
+            {plural(existing, "employee")} in this file already {existing === 1 ? "exists" : "exist"}. Tick this to update {existing === 1 ? "it" : "them"}.
+          </span>
+        ) : null}
+        <span className={`block ${NOTE_CLASS}`}>
+          Employee Code মিলিয়ে বাছাই করা কোম্পানির কর্মীর তথ্য আপডেট হবে, নতুন কোড হলে যোগ হবে। ফাইলের খালি ঘর আগের তথ্য বদলায় না।
+        </span>
+      </span>
+    </label>
+  )
+}
+
 function RowsPreview({ rows }: { rows: EmployeeUploadRow[] }) {
   const shown = rows.slice(0, MAX_ROWS_SHOWN)
   const hidden = rows.length - shown.length
@@ -384,7 +479,8 @@ function EmployeeUploadBody({
     )
   }
 
-  const { rowCount, rows } = upload.verified
+  const { verified } = upload
+  const { rowCount, rows } = verified
   const refused = !canSave || (upload.phase === "verified" && upload.forbidden)
 
   return (
@@ -393,9 +489,13 @@ function EmployeeUploadBody({
         <CheckCircle2 className="size-4 shrink-0" />
         {rowCount === 1 ? "The 1 row is valid." : `All ${rowCount} rows are valid.`}
       </p>
-      <p className={NOTE_CLASS}>The employees are added to the company selected in the top bar.</p>
+      <p className={NOTE_CLASS}>
+        {upload.updateExisting
+          ? `${verified.newCount ?? 0} new · ${verified.updateCount ?? 0} to update · ${verified.unchangedCount ?? 0} unchanged, in the company selected in the top bar.`
+          : "The employees are added to the company selected in the top bar."}
+      </p>
       {refused ? <UploadAccessNotice /> : null}
-      <RowsPreview rows={rows} />
+      {upload.updateExisting ? <ChangesPreview rows={rows} /> : <RowsPreview rows={rows} />}
     </>
   )
 }
@@ -407,13 +507,20 @@ export function EmployeeUploadDialog({
   onQuickAdd,
   onPick,
   onVerify,
+  onUpdateExistingChange,
   onSave,
   onClose,
 }: EmployeeUploadDialogProps) {
   const inputRef = useRef<HTMLInputElement | null>(null)
 
   const saving = upload?.phase === "saving"
-  const savable = saving || (upload?.phase === "verified" && canSave && !upload.forbidden)
+  // Every row may already be as the file says: then there is nothing to save.
+  const savable =
+    saving ||
+    (upload?.phase === "verified" &&
+      canSave &&
+      !upload.forbidden &&
+      (upload.verified.unchangedCount ?? 0) < upload.verified.rowCount)
   const adding =
     upload?.phase === "report" && Object.values(upload.quickAdds).some((quickAdd) => quickAdd.status === "saving")
 
@@ -437,6 +544,9 @@ export function EmployeeUploadDialog({
 
             <ScrollArea className={HR_SCROLL_AREA_CLASS} viewportClassName={`max-h-[60dvh] ${HR_SCROLL_VIEWPORT_CLASS}`}>
               <div className="space-y-4 px-3 py-3 sm:px-6 sm:py-5">
+                {upload.phase === "verifying" || upload.phase === "saving" ? null : (
+                  <UpdateExistingChoice upload={upload} onChange={onUpdateExistingChange} />
+                )}
                 <EmployeeUploadBody upload={upload} canSave={canSave} onQuickAdd={onQuickAdd} />
               </div>
             </ScrollArea>

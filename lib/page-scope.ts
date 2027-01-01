@@ -28,6 +28,7 @@ const SCOPES: Array<[path: string, scope: PageScope]> = [
   ["/app-config/core/menu", "global"],
   ["/app-config/data/exchange-rates", "global"],
   ["/iam/security/test-push", "global"],
+  ["/iam/reset/hr-payroll", "company"],
   ["/reminders", "personal"],
 ]
 

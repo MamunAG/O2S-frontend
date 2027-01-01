@@ -33,6 +33,9 @@ Guidance for Claude Code when working in this repository.
   `/iam/security/assistant-questions`. **Every change to a page updates its guide** (the user's rule) in
   `../O2S-backend/O2S/Assets/Guides`, in the same piece of work, or the assistant gives old instructions: `new-page` skill, R37;
   `node scripts/check-guides.mjs` lists the pages without one.
+- **Reset HR-Payroll** (2027-01-01, the user's request): IAM → Reset (`features/iam/reset-hr-payroll`, `/iam/reset/hr-payroll`), app admins (role
+  `admin`) only: the selected company's HR data per page, deleted for good after typing "Delete". **Any change in HR & Payroll updates it too** (the
+  user's rule): `new-page` skill, R38.
 - **A page without permission** (2027-01-01, the user's request): every module layout wraps its pages in `components/page-permission-guard.tsx`. Without View on
   the sidebar item's `permissionMenuName` the user sees `components/access-notice.tsx` (which menu and permission, how to get it, what became of the last
   request) with **Request access** (kept by the API; the admins get a notification and an email linking to `/iam/access/page-requests?request=&organization=`,

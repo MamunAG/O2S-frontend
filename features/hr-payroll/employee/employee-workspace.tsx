@@ -996,64 +996,68 @@ export function EmployeeWorkspace({ apiUrl }: { apiUrl: string }) {
   }, [apiUrl, handleAuthFailure, organizationId, readToken])
 
   /** Step 1: the API checks the file and saves nothing; the dialog shows its answer. */
-  const verifyUpload = useCallback(async (file: File) => {
+  const verifyUpload = useCallback(async (file: File, updateExisting: boolean) => {
     const session = ++uploadSessionRef.current
     const isCurrent = () => uploadSessionRef.current === session
 
-    setUpload({ phase: "verifying", file })
+    setUpload({ phase: "verifying", file, updateExisting })
     try {
       const token = readToken()
       if (!token) return
 
-      const verified = await verifyEmployeeUpload({ apiUrl, accessToken: token, file, organizationId })
-      if (isCurrent()) setUpload({ phase: "verified", file, verified })
+      const verified = await verifyEmployeeUpload({ apiUrl, accessToken: token, file, organizationId, updateExisting })
+      if (isCurrent()) setUpload({ phase: "verified", file, verified, updateExisting })
     } catch (caught) {
       if (!isCurrent()) return
       if (caught instanceof EmployeeUploadReportError) {
-        setUpload({ phase: "report", file, report: caught.report, quickAdds: {} })
+        setUpload({ phase: "report", file, report: caught.report, quickAdds: {}, updateExisting })
         return
       }
       const message = errorMessage(caught, "Unable to check the employee file right now.")
-      if (!handleAuthFailure(message)) setUpload({ phase: "failed", file, message })
+      if (!handleAuthFailure(message)) setUpload({ phase: "failed", file, message, updateExisting })
     }
   }, [apiUrl, handleAuthFailure, organizationId, readToken])
 
   /** A picked file. Its bytes are copied, so editing it on disk does not break Verify again or Save. */
-  const pickUpload = useCallback(async (file: File) => {
+  const pickUpload = useCallback(async (file: File, updateExisting: boolean) => {
     try {
-      await verifyUpload(new File([await file.arrayBuffer()], file.name, { type: file.type }))
+      await verifyUpload(new File([await file.arrayBuffer()], file.name, { type: file.type }), updateExisting)
     } catch {
       toast.error("The file could not be read. Pick it again.")
     }
   }, [verifyUpload])
 
-  /** Step 2: the API checks the file again, then adds every row or none. */
-  const saveUpload = useCallback(async (file: File, verified: EmployeeUploadVerified) => {
+  /** Step 2: the API checks the file again, then saves every row or none. */
+  const saveUpload = useCallback(async (file: File, verified: EmployeeUploadVerified, updateExisting: boolean) => {
     const session = uploadSessionRef.current
     const isCurrent = () => uploadSessionRef.current === session
 
-    setUpload({ phase: "saving", file, verified })
+    setUpload({ phase: "saving", file, verified, updateExisting })
     try {
       const token = readToken()
       if (!token) return
 
-      const saved = await saveEmployeeUpload({ apiUrl, accessToken: token, file, organizationId })
-      toast.success(`${saved.inserted} ${saved.inserted === 1 ? "employee" : "employees"} saved.`)
+      const saved = await saveEmployeeUpload({ apiUrl, accessToken: token, file, organizationId, updateExisting })
+      toast.success(
+        updateExisting
+          ? `${saved.inserted} added, ${saved.updated} updated, ${saved.skipped} unchanged.`
+          : `${saved.inserted} ${saved.inserted === 1 ? "employee" : "employees"} saved.`,
+      )
       if (isCurrent()) closeUpload()
       triggerRefresh()
     } catch (caught) {
       if (caught instanceof EmployeeUploadReportError) {
-        if (isCurrent()) setUpload({ phase: "report", file, report: caught.report, quickAdds: {} })
+        if (isCurrent()) setUpload({ phase: "report", file, report: caught.report, quickAdds: {}, updateExisting })
         return
       }
       if (caught instanceof EmployeeUploadForbiddenError) {
-        if (isCurrent()) setUpload({ phase: "verified", file, verified, forbidden: true })
+        if (isCurrent()) setUpload({ phase: "verified", file, verified, forbidden: true, updateExisting })
         return
       }
       const message = errorMessage(caught, "Unable to save the employees right now.")
       if (handleAuthFailure(message)) return
       toast.error(message)
-      if (isCurrent()) setUpload({ phase: "verified", file, verified })
+      if (isCurrent()) setUpload({ phase: "verified", file, verified, updateExisting })
     }
   }, [apiUrl, closeUpload, handleAuthFailure, organizationId, readToken, triggerRefresh])
 
@@ -1100,7 +1104,7 @@ export function EmployeeWorkspace({ apiUrl }: { apiUrl: string }) {
             downloading={downloadingTemplate}
             uploading={upload?.phase === "verifying" || upload?.phase === "saving"}
             onDownload={() => void downloadTemplate()}
-            onUpload={(file) => void pickUpload(file)}
+            onUpload={(file) => void pickUpload(file, false)}
           />
         ) : undefined
       }
@@ -1272,12 +1276,15 @@ export function EmployeeWorkspace({ apiUrl }: { apiUrl: string }) {
         upload={upload}
         canSave={loadedAccess?.canSaveUpload ?? false}
         onQuickAdd={(group, item, settings) => void quickAdd(group, item, settings)}
-        onPick={(file) => void pickUpload(file)}
+        onPick={(file) => void pickUpload(file, upload?.updateExisting ?? false)}
         onVerify={() => {
-          if (upload) void verifyUpload(upload.file)
+          if (upload) void verifyUpload(upload.file, upload.updateExisting)
+        }}
+        onUpdateExistingChange={(updateExisting) => {
+          if (upload) void verifyUpload(upload.file, updateExisting)
         }}
         onSave={() => {
-          if (upload?.phase === "verified") void saveUpload(upload.file, upload.verified)
+          if (upload?.phase === "verified") void saveUpload(upload.file, upload.verified, upload.updateExisting)
         }}
         onClose={closeUpload}
       />
