@@ -31,11 +31,26 @@ export type AssistantQuestionRecord = {
   errorText?: string | null
   /** Why there is no answer (FAILED), as the user was told. */
   failureReason?: string | null
+  /** What it cost; cachedTokens = the cheaper part of inputTokens, cost = US dollars. Null = not known. */
+  aiCalls?: number | null
+  inputTokens?: number | null
+  cachedTokens?: number | null
+  outputTokens?: number | null
+  cost?: number | null
   isHelpful?: boolean | null
   createdDate: string
 }
 
-export type AssistantQuestionSummary = { questionCount: number; userCount: number; notFoundCount: number; notHelpfulCount: number }
+export type AssistantQuestionSummary = {
+  questionCount: number
+  userCount: number
+  notFoundCount: number
+  notHelpfulCount: number
+  /** The last 30 days; the cost is null when the AI service reports no price. */
+  monthInputTokens?: number
+  monthOutputTokens?: number
+  monthCost?: number | null
+}
 
 export type AssistantQuestionFilters = {
   search: string
