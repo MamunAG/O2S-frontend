@@ -54,6 +54,27 @@ export function AssistantPanel({ ctx, status, onClose }: { ctx: ApiContext; stat
   const lastError = useSyncExternalStore(subscribeLastError, readLastError, () => null)
   const [draft, setDraft] = useState("")
   const endRef = useRef<HTMLDivElement>(null)
+  const panelRef = useRef<HTMLElement>(null)
+
+  // On a phone the keyboard covers the page without changing `dvh`: the panel is sized by the part of the screen still visible.
+  useEffect(() => {
+    const viewport = window.visualViewport
+    if (!viewport) return
+    const fit = () => {
+      const panel = panelRef.current
+      // Zoomed in by pinching, the visible part is small too, but the panel should stay as it is.
+      if (!panel || viewport.scale > 1.01) return
+      panel.style.setProperty("--visible-top", `${viewport.offsetTop}px`)
+      panel.style.setProperty("--visible-height", `${viewport.height}px`)
+    }
+    fit()
+    viewport.addEventListener("resize", fit)
+    viewport.addEventListener("scroll", fit)
+    return () => {
+      viewport.removeEventListener("resize", fit)
+      viewport.removeEventListener("scroll", fit)
+    }
+  }, [])
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ block: "end" })
@@ -73,31 +94,32 @@ export function AssistantPanel({ ctx, status, onClose }: { ctx: ApiContext; stat
 
   return (
     <section
+      ref={panelRef}
       aria-label="Ask O2S"
       onKeyDown={(event) => {
         if (event.key === "Escape") onClose()
       }}
-      className="fixed inset-x-0 bottom-0 z-40 flex h-[85dvh] flex-col rounded-t-xl border border-slate-200 bg-white text-slate-900 shadow-2xl dark:border-white/10 dark:bg-slate-950 dark:text-slate-100 sm:inset-x-auto sm:top-16 sm:right-3 sm:bottom-3 sm:h-auto sm:w-96 sm:rounded-xl print:hidden"
+      className="fixed inset-x-2 top-[calc(var(--visible-top,0px)+var(--visible-height,100dvh)*0.05)] z-40 flex h-[calc(var(--visible-height,100dvh)*0.9)] flex-col overflow-hidden rounded-xl border [container-type:size] border-slate-200 bg-white text-slate-900 shadow-2xl dark:border-white/10 dark:bg-slate-950 dark:text-slate-100 sm:inset-x-auto sm:top-16 sm:right-3 sm:bottom-3 sm:h-auto sm:w-96 print:hidden"
     >
-      <header className="flex items-center justify-between gap-2 border-b border-slate-200 px-3 py-2 dark:border-white/10">
+      <header className="flex items-center justify-between gap-2 border-b border-slate-200 px-4 py-2 dark:border-white/10 sm:px-3">
         <h2 className="flex items-center gap-2 text-sm font-semibold">
           <MessageCircleQuestion className="size-4" aria-hidden />
           Ask O2S
         </h2>
         <div className="flex items-center gap-1">
           {messages.length > 0 ? (
-            <Button type="button" variant="ghost" size="sm" onClick={startNewChat}>
+            <Button type="button" variant="ghost" size="sm" className="h-9 sm:h-6" onClick={startNewChat}>
               <RotateCcw className="size-3" />
               New chat
             </Button>
           ) : null}
-          <Button type="button" variant="ghost" size="icon-sm" onClick={onClose} aria-label="Close">
-            <X className="size-3.5" />
+          <Button type="button" variant="ghost" size="icon-sm" className="-mr-2 size-9 sm:mr-0 sm:size-6" onClick={onClose} aria-label="Close">
+            <X className="size-4 sm:size-3.5" />
           </Button>
         </div>
       </header>
 
-      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain p-3 text-[13px] leading-relaxed" aria-live="polite">
+      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overflow-x-hidden overscroll-contain px-4 py-3 text-sm leading-relaxed sm:px-3 sm:text-[13px]" aria-live="polite">
         {messages.length === 0 ? (
           <div className="space-y-3">
             <p className="text-slate-600 dark:text-slate-300">
@@ -124,10 +146,10 @@ export function AssistantPanel({ ctx, status, onClose }: { ctx: ApiContext; stat
           ) : message.role === "failure" ? (
             <p key={message.key} role="alert" className="flex gap-2 rounded-xl bg-red-50 px-3 py-2 text-red-700 dark:bg-red-500/10 dark:text-red-300">
               <CircleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden />
-              {message.text}
+              <span className="min-w-0 flex-1 wrap-break-word">{message.text}</span>
             </p>
           ) : (
-            <div key={message.key} className="mr-4 rounded-xl bg-slate-100 px-3 py-2 dark:bg-white/5">
+            <div key={message.key} className="rounded-xl sm:mr-4 bg-slate-100 px-3 py-2 dark:bg-white/5">
               <AssistantAnswer text={message.text} />
               <Feedback message={message} ctx={ctx} />
             </div>
@@ -142,7 +164,7 @@ export function AssistantPanel({ ctx, status, onClose }: { ctx: ApiContext; stat
         <div ref={endRef} />
       </div>
 
-      <footer className="space-y-2 border-t border-slate-200 p-3 dark:border-white/10">
+      <footer className="space-y-2 border-t border-slate-200 px-4 py-3 dark:border-white/10 sm:px-3">
         {lastError && !asking ? (
           <div className="flex items-center gap-2 rounded-lg bg-red-50 px-2.5 py-1.5 text-xs text-red-700 dark:bg-red-500/10 dark:text-red-300">
             <span className="min-w-0 flex-1 truncate" title={lastError.message}>{lastError.message}</span>
@@ -159,7 +181,8 @@ export function AssistantPanel({ ctx, status, onClose }: { ctx: ApiContext; stat
           }}
         >
           <textarea
-            autoFocus
+            // Not on a phone: the keyboard would cover half of the panel before anything is read.
+            autoFocus={window.matchMedia("(min-width: 640px)").matches}
             rows={2}
             value={draft}
             maxLength={MAX_QUESTION_LENGTH}
@@ -174,11 +197,12 @@ export function AssistantPanel({ ctx, status, onClose }: { ctx: ApiContext; stat
             }}
             className="max-h-32 min-h-14 min-w-0 flex-1 resize-none rounded-lg border border-slate-200 bg-transparent px-2.5 py-2 text-base outline-none focus-visible:ring-2 focus-visible:ring-slate-300 dark:border-white/10 dark:focus-visible:ring-white/20 sm:text-[13px]"
           />
-          <Button type="submit" size="icon" className="size-9 rounded-lg" disabled={asking || !draft.trim()} aria-label="Send">
+          <Button type="submit" size="icon" className="size-11 rounded-lg sm:size-9" disabled={asking || !draft.trim()} aria-label="Send">
             <SendHorizontal className="size-4" />
           </Button>
         </form>
-        <p className="text-[11px] text-slate-500 dark:text-slate-400">
+        {/* Left out while the panel is short (the keyboard is open), so the conversation keeps its room. */}
+        <p className="text-[11px] leading-snug text-slate-500 max-sm:[@container_(max-height:30rem)]:hidden dark:text-slate-400">
           আজ আর {status.remainingToday}টি প্রশ্ন করা যাবে। উত্তর AI দেয়, ভুল হতে পারে: জরুরি অঙ্ক পেজে মিলিয়ে নিন। প্রশ্ন ও উত্তর অ্যাডমিনরা দেখতে পারেন।
         </p>
       </footer>
