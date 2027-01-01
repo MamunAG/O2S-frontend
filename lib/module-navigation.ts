@@ -927,6 +927,12 @@ export const MODULE_NAVIGATION: ModuleNavigationItem[] = [
             ],
           },
           {
+            label: "Assistant Questions",
+            href: "/iam/security/assistant-questions",
+            organizationAdmins: true,
+            description: "See what the users ask the help assistant, and which questions it could not answer.",
+          },
+          {
             // No permissionMenuName and no children: shown to global admins only (the API checks the admin role too).
             label: "Test Push Notification",
             href: "/iam/security/test-push",

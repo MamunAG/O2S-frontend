@@ -7,6 +7,7 @@ import { MenuSearchDialog } from "@/components/menu-search-dialog"
 import { ModuleNavMenu } from "@/components/module-nav-menu"
 import { NotificationBell } from "@/components/notification-bell"
 import { ThemeToggle } from "@/components/theme-toggle"
+import { AssistantButton } from "@/features/assistant/component/assistant-button"
 import { RemindFollowButton } from "@/features/reminders/component/remind-follow-button"
 import {
   AUTH_COOKIE_NAME,
@@ -100,6 +101,7 @@ export async function EntryTopNav({ current }: EntryTopNavProps) {
             <div className="hidden sm:flex">
               <RemindFollowButton />
             </div>
+            <AssistantButton apiUrl={process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5299"} />
             <NotificationBell />
             <AuthAvatarMenu userLabel={userLabel} imageUrl={userImageUrl} />
           </div>

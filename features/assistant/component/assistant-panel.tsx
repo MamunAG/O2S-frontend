@@ -1,0 +1,188 @@
+"use client"
+
+import { useEffect, useRef, useState, useSyncExternalStore } from "react"
+import { useQueryClient } from "@tanstack/react-query"
+import { CircleAlert, Loader2, MessageCircleQuestion, RotateCcw, SendHorizontal, ThumbsDown, ThumbsUp, X } from "lucide-react"
+import { toast } from "sonner"
+
+import { Button } from "@/components/ui/button"
+import { endSession } from "@/lib/auth-session"
+import { splitCompanyPath } from "@/lib/company-path"
+import { readLastError, subscribeLastError } from "@/lib/last-error"
+import { cn } from "@/lib/utils"
+
+import { MAX_QUESTION_LENGTH, saveAssistantFeedback, type ApiContext, type AssistantStatus } from "../assistant.api"
+import { ask, setMessageFeedback, startNewChat, useAssistantState, type ChatMessage } from "../assistant-store"
+import { AssistantAnswer } from "./assistant-answer"
+
+const EXAMPLES = [
+  "এই পেজে কী কী করা যায়?",
+  "এক মাসের বেতন প্রসেস করতে শুরু থেকে শেষ পর্যন্ত কী কী করতে হয়?",
+  "তালিকায় আমার ডেটা দেখা যাচ্ছে না কেন?",
+]
+const ERROR_QUESTION = "এই এররটি কেন এসেছে এবং কীভাবে ঠিক করব?"
+
+function Feedback({ message, ctx }: { message: Extract<ChatMessage, { role: "assistant" }>; ctx: ApiContext }) {
+  async function give(value: boolean) {
+    const before = message.isHelpful
+    const next = before === value ? null : value
+    setMessageFeedback(message.id, next)
+    try {
+      await saveAssistantFeedback(ctx, message.id, next)
+    } catch (error) {
+      setMessageFeedback(message.id, before)
+      toast.error(error instanceof Error ? error.message : "Your feedback could not be saved.")
+    }
+  }
+  const className = "inline-flex size-7 cursor-pointer items-center justify-center rounded-md hover:bg-slate-200/70 dark:hover:bg-white/10"
+  return (
+    <div className="-mb-1 mt-1 flex items-center gap-0.5 text-slate-400">
+      <button type="button" aria-label="Helpful" title="Helpful" aria-pressed={message.isHelpful === true} onClick={() => void give(true)}
+        className={cn(className, message.isHelpful === true && "text-emerald-600 dark:text-emerald-400")}>
+        <ThumbsUp className="size-3.5" aria-hidden />
+      </button>
+      <button type="button" aria-label="Not helpful" title="Not helpful" aria-pressed={message.isHelpful === false} onClick={() => void give(false)}
+        className={cn(className, message.isHelpful === false && "text-red-600 dark:text-red-400")}>
+        <ThumbsDown className="size-3.5" aria-hidden />
+      </button>
+    </div>
+  )
+}
+
+export function AssistantPanel({ ctx, status, onClose }: { ctx: ApiContext; status: AssistantStatus; onClose: () => void }) {
+  const queryClient = useQueryClient()
+  const { messages, asking } = useAssistantState()
+  const lastError = useSyncExternalStore(subscribeLastError, readLastError, () => null)
+  const [draft, setDraft] = useState("")
+  const endRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    endRef.current?.scrollIntoView({ block: "end" })
+  }, [messages.length, asking])
+
+  async function send(text: string, errorText: string | null = null) {
+    const question = text.trim()
+    if (!question || asking) return
+    setDraft("")
+    try {
+      const remaining = await ask(ctx, question, splitCompanyPath(window.location.pathname).path, errorText)
+      if (remaining != null) queryClient.setQueryData(["assistant", "status", ctx.organizationId], { ...status, remainingToday: remaining })
+    } catch {
+      endSession()
+    }
+  }
+
+  return (
+    <section
+      aria-label="Ask O2S"
+      onKeyDown={(event) => {
+        if (event.key === "Escape") onClose()
+      }}
+      className="fixed inset-x-0 bottom-0 z-40 flex h-[85dvh] flex-col rounded-t-xl border border-slate-200 bg-white text-slate-900 shadow-2xl dark:border-white/10 dark:bg-slate-950 dark:text-slate-100 sm:inset-x-auto sm:top-16 sm:right-3 sm:bottom-3 sm:h-auto sm:w-96 sm:rounded-xl print:hidden"
+    >
+      <header className="flex items-center justify-between gap-2 border-b border-slate-200 px-3 py-2 dark:border-white/10">
+        <h2 className="flex items-center gap-2 text-sm font-semibold">
+          <MessageCircleQuestion className="size-4" aria-hidden />
+          Ask O2S
+        </h2>
+        <div className="flex items-center gap-1">
+          {messages.length > 0 ? (
+            <Button type="button" variant="ghost" size="sm" onClick={startNewChat}>
+              <RotateCcw className="size-3" />
+              New chat
+            </Button>
+          ) : null}
+          <Button type="button" variant="ghost" size="icon-sm" onClick={onClose} aria-label="Close">
+            <X className="size-3.5" />
+          </Button>
+        </div>
+      </header>
+
+      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain p-3 text-[13px] leading-relaxed" aria-live="polite">
+        {messages.length === 0 ? (
+          <div className="space-y-3">
+            <p className="text-slate-600 dark:text-slate-300">
+              অ্যাপে কোন কাজ কীভাবে করবেন, ডেটা কেন আসছে না, কোনো এরর কেন এলো বা কোনো অঙ্ক কীভাবে হিসাব হয় — যেকোনো ভাষায় লিখে জিজ্ঞেস করুন,
+              উত্তর বাংলায় পাবেন। সহকারী শুধু সেই তথ্যই দেখে ও জানায়, যা দেখার অনুমতি আপনার আছে।
+            </p>
+            <div className="flex flex-col items-start gap-1.5">
+              {EXAMPLES.map((example) => (
+                <button key={example} type="button" onClick={() => void send(example)}
+                  className="cursor-pointer rounded-lg border border-slate-200 px-2.5 py-1.5 text-left text-xs hover:bg-slate-50 dark:border-white/10 dark:hover:bg-white/5">
+                  {example}
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : null}
+
+        {messages.map((message) =>
+          message.role === "user" ? (
+            <div key={message.key} className="ml-auto w-fit max-w-[85%] rounded-xl bg-slate-900 px-3 py-2 wrap-break-word whitespace-pre-wrap text-white dark:bg-white dark:text-slate-900">
+              {message.text}
+              {message.errorText ? <p className="mt-1 border-l-2 border-red-400 pl-2 text-xs opacity-80">{message.errorText}</p> : null}
+            </div>
+          ) : message.role === "failure" ? (
+            <p key={message.key} role="alert" className="flex gap-2 rounded-xl bg-red-50 px-3 py-2 text-red-700 dark:bg-red-500/10 dark:text-red-300">
+              <CircleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+              {message.text}
+            </p>
+          ) : (
+            <div key={message.key} className="mr-4 rounded-xl bg-slate-100 px-3 py-2 dark:bg-white/5">
+              <AssistantAnswer text={message.text} />
+              <Feedback message={message} ctx={ctx} />
+            </div>
+          ),
+        )}
+        {asking ? (
+          <p className="flex items-center gap-2 text-slate-500 dark:text-slate-400">
+            <Loader2 className="size-3.5 animate-spin" aria-hidden />
+            উত্তর তৈরি হচ্ছে…
+          </p>
+        ) : null}
+        <div ref={endRef} />
+      </div>
+
+      <footer className="space-y-2 border-t border-slate-200 p-3 dark:border-white/10">
+        {lastError && !asking ? (
+          <div className="flex items-center gap-2 rounded-lg bg-red-50 px-2.5 py-1.5 text-xs text-red-700 dark:bg-red-500/10 dark:text-red-300">
+            <span className="min-w-0 flex-1 truncate" title={lastError.message}>{lastError.message}</span>
+            <Button type="button" variant="outline" size="sm" onClick={() => void send(ERROR_QUESTION, lastError.message)}>
+              Ask why
+            </Button>
+          </div>
+        ) : null}
+        <form
+          className="flex items-end gap-2"
+          onSubmit={(event) => {
+            event.preventDefault()
+            void send(draft)
+          }}
+        >
+          <textarea
+            autoFocus
+            rows={2}
+            value={draft}
+            maxLength={MAX_QUESTION_LENGTH}
+            aria-label="Your question"
+            placeholder="আপনার প্রশ্ন লিখুন…"
+            onChange={(event) => setDraft(event.target.value)}
+            onKeyDown={(event) => {
+              // A Bangla keyboard composes its letters: that Enter is not "send".
+              if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return
+              event.preventDefault()
+              void send(draft)
+            }}
+            className="max-h-32 min-h-14 min-w-0 flex-1 resize-none rounded-lg border border-slate-200 bg-transparent px-2.5 py-2 text-base outline-none focus-visible:ring-2 focus-visible:ring-slate-300 dark:border-white/10 dark:focus-visible:ring-white/20 sm:text-[13px]"
+          />
+          <Button type="submit" size="icon" className="size-9 rounded-lg" disabled={asking || !draft.trim()} aria-label="Send">
+            <SendHorizontal className="size-4" />
+          </Button>
+        </form>
+        <p className="text-[11px] text-slate-500 dark:text-slate-400">
+          আজ আর {status.remainingToday}টি প্রশ্ন করা যাবে। উত্তর AI দেয়, ভুল হতে পারে: জরুরি অঙ্ক পেজে মিলিয়ে নিন। প্রশ্ন ও উত্তর অ্যাডমিনরা দেখতে পারেন।
+        </p>
+      </footer>
+    </section>
+  )
+}

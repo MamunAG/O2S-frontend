@@ -31,6 +31,7 @@ const STEPS: { match: RegExp; label: string; isStartup: boolean }[] = [
   { match: /\/account\/switch-organization/, label: "Opening your organization", isStartup: true },
   { match: /\/user-company-permission\/mine/, label: "Loading your companies", isStartup: true },
   { match: /\/user-menu-permission\/current/, label: "Loading your modules and menus", isStartup: true },
+  { match: /\/support\/assistant\/ask/, label: "Writing the answer", isStartup: false },
   { match: /\/notifications/, label: "Loading notifications", isStartup: false },
 ]
 
