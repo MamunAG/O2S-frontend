@@ -53,6 +53,7 @@ function StatusCell({ row }: { row: AssistantQuestionRecord }) {
       </Badge>
       {row.isHelpful === true ? <ThumbsUp className="size-3 text-emerald-600 dark:text-emerald-400" aria-label="Helpful" /> : null}
       {row.isHelpful === false ? <ThumbsDown className="size-3 text-red-600 dark:text-red-400" aria-label="Not helpful" /> : null}
+      {row.failureReason ? <p className="line-clamp-3 basis-full text-[11px] wrap-break-word text-red-700 dark:text-red-300" title={row.failureReason}>{row.failureReason}</p> : null}
     </div>
   )
 }
@@ -170,7 +171,7 @@ export function AssistantQuestionsWorkspace({ apiUrl }: { apiUrl: string }) {
             columnClassNames={{
               question: "w-80",
               page: "w-48",
-              status: "w-36",
+              status: "w-56",
               user: "w-36",
               createdDate: "w-40",
               actions: "w-10 px-0.5 sticky right-0 z-10 border-l bg-white dark:bg-slate-950",
@@ -202,7 +203,7 @@ export function AssistantQuestionsWorkspace({ apiUrl }: { apiUrl: string }) {
             </div>
             <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4 text-[13px] leading-relaxed">
               {viewing?.errorText ? <p className="border-l-2 border-red-400 pl-2 text-xs text-red-700 dark:text-red-300">{viewing.errorText}</p> : null}
-              {viewing?.answer ? <AssistantAnswer text={viewing.answer} /> : <p className="text-slate-500">{viewing ? STATUS_LABELS[viewing.status] : ""}</p>}
+              {viewing?.answer ? <AssistantAnswer text={viewing.answer} /> : <p className="text-slate-500">{viewing ? (viewing.failureReason || STATUS_LABELS[viewing.status]) : ""}</p>}
             </div>
           </div>
         </DialogContent>

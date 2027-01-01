@@ -29,6 +29,8 @@ export type AssistantQuestionRecord = {
   status: AssistantQuestionStatus
   pagePath?: string | null
   errorText?: string | null
+  /** Why there is no answer (FAILED), as the user was told. */
+  failureReason?: string | null
   isHelpful?: boolean | null
   createdDate: string
 }
