@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react"
 import { useQueryClient } from "@tanstack/react-query"
-import { Check, CircleAlert, Copy, Loader2, MessageCircleQuestion, RotateCcw, SendHorizontal, ThumbsDown, ThumbsUp, X } from "lucide-react"
+import { Check, CircleAlert, Copy, Loader2, MessageCircleQuestion, RefreshCw, RotateCcw, SendHorizontal, ThumbsDown, ThumbsUp, X } from "lucide-react"
 import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
@@ -13,7 +13,7 @@ import { cn } from "@/lib/utils"
 
 import { MAX_QUESTION_LENGTH, saveAssistantFeedback, type ApiContext, type AssistantStatus } from "../assistant.api"
 import { copyText, plainAnswer, plainChat } from "../assistant-copy"
-import { ask, setMessageFeedback, startNewChat, useAssistantState, type ChatMessage } from "../assistant-store"
+import { ask, askAgain, setMessageFeedback, startNewChat, useAssistantState, type ChatMessage } from "../assistant-store"
 import { AssistantAnswer } from "./assistant-answer"
 
 const EXAMPLES = [
@@ -50,7 +50,7 @@ function CopyChatButton({ messages }: { messages: ChatMessage[] }) {
   )
 }
 
-function AnswerActions({ message, ctx }: { message: Extract<ChatMessage, { role: "assistant" }>; ctx: ApiContext }) {
+function AnswerActions({ message, ctx, onTryAgain }: { message: Extract<ChatMessage, { role: "assistant" }>; ctx: ApiContext; onTryAgain?: () => void }) {
   const { copied, copy } = useCopy()
   async function give(value: boolean) {
     const before = message.isHelpful
@@ -78,6 +78,11 @@ function AnswerActions({ message, ctx }: { message: Extract<ChatMessage, { role:
         className={cn(className, message.isHelpful === false && "text-red-600 dark:text-red-400")}>
         <ThumbsDown className="size-3.5" aria-hidden />
       </button>
+      {onTryAgain ? (
+        <button type="button" aria-label="Try again" title="Try again" onClick={onTryAgain} className={className}>
+          <RefreshCw className="size-3.5" aria-hidden />
+        </button>
+      ) : null}
     </div>
   )
 }
@@ -114,16 +119,24 @@ export function AssistantPanel({ ctx, status, onClose }: { ctx: ApiContext; stat
     endRef.current?.scrollIntoView({ block: "end" })
   }, [messages.length, asking])
 
-  async function send(text: string, errorText: string | null = null) {
-    const question = text.trim()
-    if (!question || asking) return
-    setDraft("")
+  async function run(asked: Promise<number | null>) {
     try {
-      const remaining = await ask(ctx, question, splitCompanyPath(window.location.pathname).path, errorText)
+      const remaining = await asked
       if (remaining != null) queryClient.setQueryData(["assistant", "status", ctx.organizationId], { ...status, remainingToday: remaining })
     } catch {
       endSession()
     }
+  }
+
+  // Only the latest message can be tried again: an older one has others that follow from it.
+  const lastKey = asking ? null : messages.at(-1)?.key
+  const tryAgain = () => void run(askAgain(ctx))
+
+  async function send(text: string, errorText: string | null = null) {
+    const question = text.trim()
+    if (!question || asking) return
+    setDraft("")
+    await run(ask(ctx, question, splitCompanyPath(window.location.pathname).path, errorText))
   }
 
   return (
@@ -181,14 +194,22 @@ export function AssistantPanel({ ctx, status, onClose }: { ctx: ApiContext; stat
               {message.errorText ? <p className="mt-1 border-l-2 border-red-400 pl-2 text-xs opacity-80">{message.errorText}</p> : null}
             </div>
           ) : message.role === "failure" ? (
-            <p key={message.key} role="alert" className="flex gap-2 rounded-xl bg-red-50 px-3 py-2 text-red-700 dark:bg-red-500/10 dark:text-red-300">
+            <div key={message.key} role="alert" className="flex gap-2 rounded-xl bg-red-50 px-3 py-2 text-red-700 dark:bg-red-500/10 dark:text-red-300">
               <CircleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden />
-              <span className="min-w-0 flex-1 wrap-break-word">{message.text}</span>
-            </p>
+              <div className="min-w-0 flex-1 wrap-break-word">
+                <p>{message.text}</p>
+                {message.key === lastKey ? (
+                  <Button type="button" variant="outline" size="sm" className="mt-2 h-9 sm:h-6" onClick={tryAgain}>
+                    <RefreshCw className="size-3" aria-hidden />
+                    Try again
+                  </Button>
+                ) : null}
+              </div>
+            </div>
           ) : (
             <div key={message.key} className="rounded-xl sm:mr-4 bg-slate-100 px-3 py-2 dark:bg-white/5">
               <AssistantAnswer text={message.text} />
-              <AnswerActions message={message} ctx={ctx} />
+              <AnswerActions message={message} ctx={ctx} onTryAgain={message.key === lastKey ? tryAgain : undefined} />
             </div>
           ),
         )}
