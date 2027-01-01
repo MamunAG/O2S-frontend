@@ -38,6 +38,7 @@ export function HrSetupFileMenu({
   plural,
   filters = {},
   single,
+  canExport = true,
   saveNote,
   onSaved,
 }: {
@@ -50,6 +51,8 @@ export function HrSetupFileMenu({
   filters?: Record<string, string>
   /** One record, not a list (HR settings). */
   single?: boolean
+  /** False where the API has no export route (attendance punches). */
+  canExport?: boolean
   saveNote?: string
   onSaved: () => void
 }) {
@@ -117,7 +120,8 @@ export function HrSetupFileMenu({
     setUpload({ phase: "saving", file, verified })
     try {
       const saved = await saveSetupFile(context(), resource, file, readSelectedCompanyId(organizationId))
-      toast.success(single ? "HR settings saved." : `${saved.inserted} ${plural} saved.`)
+      const deleted = saved.deleted ? ` ${saved.deleted} previous ones were deleted.` : ""
+      toast.success(single ? "HR settings saved." : `${saved.inserted} ${plural} saved.${deleted}`)
       setUpload(null)
       onSaved()
     } catch (caught) {
@@ -138,16 +142,21 @@ export function HrSetupFileMenu({
         uploading={upload?.phase === "verifying" || upload?.phase === "saving"}
         onDownload={() => void download("template", "upload/template", {}, `${slug}-upload-template.xlsx`)}
         onUpload={(file) => void pick(file)}
-        actions={[
-          {
-            key: "export",
-            label: `Export ${plural}`,
-            busyLabel: "Exporting...",
-            icon: <FileDown className="size-3.5" />,
-            busy: busy === "export",
-            onSelect: () => void download("export", "export", single ? { companyId: company?.id ?? "" } : filters, `${slug}-${today()}.xlsx`),
-          },
-        ]}
+        actions={
+          canExport
+            ? [
+                {
+                  key: "export",
+                  label: `Export ${plural}`,
+                  busyLabel: "Exporting...",
+                  icon: <FileDown className="size-3.5" />,
+                  busy: busy === "export",
+                  onSelect: () =>
+                    void download("export", "export", single ? { companyId: company?.id ?? "" } : filters, `${slug}-${today()}.xlsx`),
+                },
+              ]
+            : undefined
+        }
       />
       <HrSetupFileDialog
         upload={upload}

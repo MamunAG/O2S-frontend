@@ -1,9 +1,10 @@
 "use client"
 
 import { useRef } from "react"
-import { CheckCircle2, FileText, Loader2 } from "lucide-react"
+import { AlertTriangle, CheckCircle2, FileText, Loader2 } from "lucide-react"
 
 import { AppGridTable, AppGridTh, type AppGridColumn } from "@/components/app-grid-column-resize"
+import { reportDay } from "@/components/app-report-document"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { ScrollArea } from "@/components/ui/scroll-area"
@@ -17,7 +18,7 @@ import {
   HR_SCROLL_AREA_CLASS,
   HR_SCROLL_VIEWPORT_CLASS,
 } from "./hr-form-dialog"
-import type { SetupFilePreview, SetupFileReport, SetupFileVerified } from "./hr-setup-file.service"
+import type { SetupFilePreview, SetupFileReplaces, SetupFileReport, SetupFileVerified } from "./hr-setup-file.service"
 
 export type SetupFileState =
   | { phase: "verifying"; file: File }
@@ -38,6 +39,7 @@ const PREVIEW_COLUMNS: AppGridColumn[] = [
   { id: "name", width: 280 },
   { id: "lines", width: 90 },
 ]
+const DETAIL_COLUMN: AppGridColumn = { id: "detail", width: 230 }
 // A file can have thousands of problems; the dialog shows the first ones.
 const MAX_ERRORS_SHOWN = 200
 
@@ -102,16 +104,19 @@ function ErrorsTable({ report }: { report: SetupFileReport }) {
 
 function PreviewTable({ records, hidden }: { records: SetupFilePreview[]; hidden: number }) {
   const hasLines = records.some((record) => record.lines > 0)
+  const hasDetail = records.some((record) => record.detail)
+  const columns = [...(hasLines ? PREVIEW_COLUMNS : PREVIEW_COLUMNS.slice(0, 3)), ...(hasDetail ? [DETAIL_COLUMN] : [])]
   return (
     <div className="space-y-2">
       <div className={TABLE_BOX_CLASS}>
-        <AppGridTable gridId="hr-setup-file-preview" columns={hasLines ? PREVIEW_COLUMNS : PREVIEW_COLUMNS.slice(0, 3)} className="text-xs">
+        <AppGridTable gridId="hr-setup-file-preview" columns={columns} className="text-xs">
           <thead className="bg-slate-50 dark:bg-white/5">
             <tr>
               <AppGridTh column="row" className={HEAD_CLASS}>Row</AppGridTh>
               <AppGridTh column="code" className={HEAD_CLASS}>Code</AppGridTh>
               <AppGridTh column="name" className={HEAD_CLASS}>Name</AppGridTh>
               {hasLines ? <AppGridTh column="lines" className={HEAD_CLASS}>Lines</AppGridTh> : null}
+              {hasDetail ? <AppGridTh column="detail" className={HEAD_CLASS}>Details</AppGridTh> : null}
             </tr>
           </thead>
           <tbody>
@@ -121,6 +126,7 @@ function PreviewTable({ records, hidden }: { records: SetupFilePreview[]; hidden
                 <td className={`${CELL_CLASS} font-mono`}>{record.code}</td>
                 <td className={CELL_CLASS}>{record.name}</td>
                 {hasLines ? <td className={CELL_CLASS}>{record.lines}</td> : null}
+                {hasDetail ? <td className={CELL_CLASS}>{record.detail}</td> : null}
               </tr>
             ))}
           </tbody>
@@ -131,7 +137,28 @@ function PreviewTable({ records, hidden }: { records: SetupFilePreview[]; hidden
   )
 }
 
-function Body({ upload, canSave, saveNote }: { upload: SetupFileState; canSave: boolean; saveNote?: string }) {
+/** An upload that replaces what is there: what will be deleted for good, before Save. */
+function ReplacesWarning({ replaces, companyName }: { replaces: SetupFileReplaces; companyName?: string }) {
+  const from = reportDay(replaces.fromDate)
+  const to = reportDay(replaces.toDate)
+  return (
+    <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs leading-5 text-red-800 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-200">
+      <p className="flex items-center gap-1.5 font-semibold">
+        <AlertTriangle className="size-3.5 shrink-0" />
+        Previous data will be deleted permanently
+      </p>
+      <p>
+        সেভ করলে {companyName ? `${companyName}-এর ` : ""}এই ফাইলের {replaces.employees} জন কর্মীর, ফাইলে যার যে তারিখ আছে সেই তারিখের ({from === to ? from : `${from} – ${to}`}) আগের
+        সব ডাটা স্থায়ীভাবে মুছে যাবে এবং ফাইলের ডাটা বসবে। হাতে দেওয়া, ডিভাইস বা ভেন্ডর API থেকে আসা পাঞ্চও মুছবে; আর ফেরানো যাবে না।
+      </p>
+      <p className="font-medium">
+        {replaces.count > 0 ? `এখন মুছবে: ${replaces.count}টি পাঞ্চ।` : "এখন ওই তারিখগুলোতে আগের কোনো পাঞ্চ নেই।"}
+      </p>
+    </div>
+  )
+}
+
+function Body({ upload, canSave, saveNote, companyName }: { upload: SetupFileState; canSave: boolean; saveNote?: string; companyName?: string }) {
   if (upload.phase === "verifying")
     return (
       <div className="flex items-center justify-center gap-2 py-8 text-sm text-slate-500 dark:text-slate-400">
@@ -147,7 +174,7 @@ function Body({ upload, canSave, saveNote }: { upload: SetupFileState; canSave: 
     )
   if (upload.phase === "report") return <ErrorsTable report={upload.report} />
 
-  const { rowCount, recordCount, records } = upload.verified
+  const { rowCount, recordCount, records, replaces } = upload.verified
   const named = records.filter((record) => record.code)
   return (
     <>
@@ -161,6 +188,7 @@ function Body({ upload, canSave, saveNote }: { upload: SetupFileState; canSave: 
           <p>Send the file to an admin of this organization to upload and save it.</p>
         </div>
       ) : null}
+      {replaces ? <ReplacesWarning replaces={replaces} companyName={companyName} /> : null}
       {saveNote ? <p className="text-xs text-slate-500 dark:text-slate-400">{saveNote}</p> : null}
       {named.length ? <PreviewTable records={named} hidden={recordCount - named.length} /> : null}
     </>
@@ -196,6 +224,7 @@ export function HrSetupFileDialog({
 }) {
   const inputRef = useRef<HTMLInputElement | null>(null)
   const saving = upload?.phase === "saving"
+  const deletes = upload && "verified" in upload ? (upload.verified.replaces?.count ?? 0) > 0 : false
   const savable = saving || (upload?.phase === "verified" && canSave && !upload.forbidden)
   return (
     <Dialog
@@ -221,7 +250,7 @@ export function HrSetupFileDialog({
                     এগুলো শুধু <span className="font-medium">{companyName}</span>-এর জন্য সেভ হবে। অন্য কোম্পানির জন্য উপরের বারে সেই কোম্পানি বেছে ফাইলটি আবার দিন।
                   </p>
                 ) : null}
-                <Body upload={upload} canSave={canSave} saveNote={saveNote} />
+                <Body upload={upload} canSave={canSave} saveNote={saveNote} companyName={companyName} />
               </div>
             </ScrollArea>
             <div className={HR_DIALOG_FOOTER_CLASS}>
@@ -240,9 +269,9 @@ export function HrSetupFileDialog({
                   </>
                 ) : null}
                 {savable ? (
-                  <Button type="button" className={HR_SAVE_BUTTON_CLASS} disabled={saving} onClick={onSave}>
+                  <Button type="button" variant={deletes ? "destructive" : "default"} className={HR_SAVE_BUTTON_CLASS} disabled={saving} onClick={onSave}>
                     {saving ? <Loader2 className="size-4 animate-spin sm:size-3.5" /> : <FileText className="size-4 sm:size-3.5" />}
-                    {saveLabel}
+                    {deletes ? `Delete previous & ${saveLabel.charAt(0).toLowerCase()}${saveLabel.slice(1)}` : saveLabel}
                   </Button>
                 ) : null}
               </DialogFooter>

@@ -52,6 +52,7 @@ import {
 } from "./attendance.types"
 import { hrRequest } from "../shared/hr-api"
 import { HrConfirmDialog } from "../shared/hr-confirm-dialog"
+import { HrSetupFileMenu } from "../shared/hr-setup-file-menu"
 import { loadEmployeeOptions } from "../shared/hr-options"
 import { HrPageHeader } from "../shared/hr-page-header"
 import type { HrPaginatedResponse } from "../shared/hr.types"
@@ -383,6 +384,18 @@ export function AttendanceWorkspace({ apiUrl }: { apiUrl: string }) {
         title="Attendance Management"
         description="পাঞ্চ থেকে দিনের হাজিরা, সংশোধন, ওভারটাইম এবং ডিভাইস ও ভেন্ডর API পরিচালনা করুন।"
         badges={[{ label: `${total} ${countLabel}`, variant: "secondary" }]}
+        leadingActions={
+          view === "punches" ? (
+            <HrSetupFileMenu
+              apiUrl={apiUrl}
+              resource={`${BASE}/punches`}
+              plural="punches"
+              canExport={false}
+              saveNote="তারিখ ও সময় ঠিক পড়া হয়েছে কি না Details কলামে দেখে নিন। সেভের পর হাজিরায় আনতে Attendance days ট্যাবে Derive attendance চালান।"
+              onSaved={triggerRefresh}
+            />
+          ) : undefined
+        }
         onRefresh={triggerRefresh}
         onCreate={
           create

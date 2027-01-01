@@ -27,6 +27,13 @@ export const hrRules: O2sRule[] = [
     file: true,
   },
 
+  // --- attendance punches: the same upload (template, verify, save); no export ---
+  {
+    match: /^\/api\/v1\/hr\/attendance\/punches\/upload(\/(?:template|verify))?$/,
+    to: (m, ctx) => organizationPath(ctx, `/hr/attendance/punches/upload${m[1] ?? ""}`),
+    file: true,
+  },
+
   // --- employees ---
   ...crudRules("hr/employee", "/hr/employee", {
     label: "This employee",

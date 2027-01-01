@@ -285,7 +285,9 @@ built in the browser. Headers only, no example row; the same columns the verify 
 upload still answers with an error, and ask before building the rest.
 
 **U8 — An upload only adds.** A key (name, code, …) already in use, or repeated in the file, is an error of the report; it
-never overwrites a record. Updating existing records is built only when the user asks for it.
+never overwrites a record. Updating existing records is built only when the user asks for it. Attendance
+punches (2027-01-01, the user's request) replace: the file's employees' punches on their rows' dates are deleted for good, so the
+dialog shows a red warning with the count (`replaces` in the verify's answer) and a destructive Save.
 
 **U9 — Nothing in the file is dropped or changed without a word.** A column the template does not have is refused, by name. Every
 problem of every row is reported at once, with its row number; a file with one bad row saves none of its rows.

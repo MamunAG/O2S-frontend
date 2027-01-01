@@ -2,13 +2,20 @@ import { requireSelectedOrganizationId } from "@/lib/organization-selection"
 
 import { buildHrUrl, type HrRequestContext } from "./hr-api"
 
-// The Excel upload of an HR setup page (the API's Features/Hr/SetupFile). Template and export go through `hrDownload`.
+// The Excel upload of an HR setup page (the API's Features/Hr/SetupFile) and of attendance punches. Template and export go through `hrDownload`.
 
 export type SetupFileError = { row: number; column: string; value?: string | null; message: string }
 export type SetupFileReport = { rowCount: number; errors: SetupFileError[] }
-export type SetupFilePreview = { row: number; code: string; name: string; lines: number }
-export type SetupFileVerified = { rowCount: number; recordCount: number; records: SetupFilePreview[] }
-export type SetupFileSaved = { inserted: number }
+export type SetupFilePreview = { row: number; code: string; name: string; lines: number; detail?: string | null }
+/** What the save deletes for good first (attendance punches): these employees' records on the dates of their rows. */
+export type SetupFileReplaces = { count: number; employees: number; fromDate: string; toDate: string }
+export type SetupFileVerified = {
+  rowCount: number
+  recordCount: number
+  records: SetupFilePreview[]
+  replaces?: SetupFileReplaces | null
+}
+export type SetupFileSaved = { inserted: number; deleted?: number }
 
 /** The API's 400 with the file's problems. */
 export class SetupFileReportError extends Error {
