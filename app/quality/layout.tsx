@@ -3,6 +3,7 @@ import { type ReactNode } from "react"
 import { CompanyRequiredGuard } from "@/components/company-required-guard"
 import { ModuleShell } from "@/components/module-shell"
 import { ModuleSidebarWorkspace } from "@/components/module-sidebar-workspace"
+import { PagePermissionGuard } from "@/components/page-permission-guard"
 
 export default function QualityLayout({
   children,
@@ -16,7 +17,9 @@ export default function QualityLayout({
     >
       {/* No company in the organization: no left menu and no page, only how to get one. */}
       <CompanyRequiredGuard>
-        <ModuleSidebarWorkspace moduleKey="quality">{children}</ModuleSidebarWorkspace>
+        <ModuleSidebarWorkspace moduleKey="quality">
+          <PagePermissionGuard>{children}</PagePermissionGuard>
+        </ModuleSidebarWorkspace>
       </CompanyRequiredGuard>
     </ModuleShell>
   )

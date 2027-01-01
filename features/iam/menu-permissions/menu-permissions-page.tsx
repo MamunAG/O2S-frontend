@@ -23,6 +23,7 @@ import { fetchMenus } from "@/features/app-config/menu/menu.service"
 import type { MenuRecord } from "@/features/app-config/menu/menu.types"
 import type { OrganizationRecord } from "@/features/organization/organization.types"
 import { getAuthInitials, parseStoredAuthUser } from "@/lib/auth-session"
+import { readSelectedOrganizationId } from "@/lib/organization-selection"
 import {
   fetchManageableUserMappings,
   fetchMenuCompanyLimits,
@@ -80,7 +81,7 @@ function buildDefaultPermissions(menus: MenuRecord[], records: MenuPermissionRec
   })
 }
 
-export function MenuPermissionsPage() {
+export function MenuPermissionsPage({ initialUserId = "", initialMenuName = "" }: { initialUserId?: string; initialMenuName?: string }) {
   const [users, setUsers] = useState<UserOption[]>([])
   const [manageableMappings, setManageableMappings] = useState<ManageableUserMappingRecord[]>([])
   const [organizations, setOrganizations] = useState<OrganizationRecord[]>([])
@@ -94,7 +95,7 @@ export function MenuPermissionsPage() {
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState("")
-  const [menuSearch, setMenuSearch] = useState("")
+  const [menuSearch, setMenuSearch] = useState(initialMenuName)
   const [menuFilterMode, setMenuFilterMode] = useState<MenuFilterMode>("all")
   const [userComboboxOpen, setUserComboboxOpen] = useState(false)
   const menusRef = useRef<MenuRecord[]>([])
@@ -284,7 +285,7 @@ export function MenuPermissionsPage() {
       }
 
       const editableUsers = [...userById.values()]
-      const nextUserId = editableUsers[0]?.id ?? ""
+      const nextUserId = (editableUsers.find((user) => user.id === initialUserId) ?? editableUsers[0])?.id ?? ""
 
       setManageableMappings(editableMappings)
       setUsers(editableUsers)
@@ -292,7 +293,12 @@ export function MenuPermissionsPage() {
       setSelectedUserId(nextUserId)
 
       if (nextUserId) {
-        await loadUserOrganizations(nextUserId, editableMappings, undefined, menuResult.items)
+        await loadUserOrganizations(
+          nextUserId,
+          editableMappings,
+          nextUserId === initialUserId ? readSelectedOrganizationId() : undefined,
+          menuResult.items,
+        )
       } else {
         setOrganizations([])
         setMappedMenuIds([])
@@ -305,7 +311,7 @@ export function MenuPermissionsPage() {
     } finally {
       setLoading(false)
     }
-  }, [loadUserOrganizations])
+  }, [initialUserId, loadUserOrganizations])
 
   useEffect(() => {
     const loadTimer = window.setTimeout(() => {

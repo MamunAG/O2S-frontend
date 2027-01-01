@@ -8,8 +8,9 @@ import { canOpenIam } from "@/lib/iam-access"
 import {
   filterModuleNavigationByPermissions,
   filterModuleSidebarGroupsByPermissions,
+  findNavigationPage,
+  flattenNavItems,
   MODULE_NAVIGATION,
-  type ModuleNavItem,
 } from "@/lib/module-navigation"
 import { readSelectedOrganizationId } from "@/lib/organization-selection"
 
@@ -34,17 +35,6 @@ function takeReturnPath() {
   }
 }
 
-function flatten(items: ModuleNavItem[]): ModuleNavItem[] {
-  return items.flatMap((item) => [item, ...flatten(item.children ?? [])])
-}
-
-/** The sidebar page a path belongs to: the longest href that is the path or a parent of it. */
-function findNavItem(path: string, items: ModuleNavItem[]) {
-  return items
-    .filter((item) => path === item.href || path.startsWith(`${item.href}/`))
-    .sort((a, b) => b.href.length - a.href.length)[0]
-}
-
 /**
  * The page to open after signing in. The remembered page when it is a page of this app that the signed-in user may
  * open (a sidebar page they have a menu permission for, a module they see, or a page open to everyone); "/" when there
@@ -67,8 +57,7 @@ export async function resolveReturnPath({
   if (AUTH_PAGES.includes(path)) return "/"
   if (OPEN_PAGES.includes(path)) return target
 
-  const allItems = MODULE_NAVIGATION.flatMap((module) => module.groups.flatMap((group) => flatten(group.items)))
-  const navItem = findNavItem(path, allItems)
+  const navItem = findNavigationPage(path)
   const moduleHome = MODULE_NAVIGATION.find((entry) => path === entry.href)
   if (!navItem && !moduleHome) return "/"
   if (isGlobalAdmin(user)) return target
@@ -85,7 +74,7 @@ export async function resolveReturnPath({
       return filterModuleNavigationByPermissions([moduleHome], permissions, false).length ? target : "/"
     }
     const visible = MODULE_NAVIGATION.flatMap((entry) =>
-      filterModuleSidebarGroupsByPermissions(entry.groups, permissions, false).flatMap((group) => flatten(group.items)),
+      filterModuleSidebarGroupsByPermissions(entry.groups, permissions, false).flatMap((group) => flattenNavItems(group.items)),
     )
     return visible.some((item) => item.href === navItem!.href) ? target : "/"
   } catch {

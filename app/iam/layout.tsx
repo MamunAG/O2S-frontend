@@ -4,6 +4,7 @@ import { CompanyRequiredGuard } from "@/components/company-required-guard"
 import { IamAccessGuard } from "@/components/iam-access-guard"
 import { ModuleShell } from "@/components/module-shell"
 import { ModuleSidebarWorkspace } from "@/components/module-sidebar-workspace"
+import { PagePermissionGuard } from "@/components/page-permission-guard"
 
 export default function IamLayout({
   children,
@@ -18,7 +19,9 @@ export default function IamLayout({
       {/* Not an admin of the organization: the notice only, no left menu. Otherwise the module's left menu, as the others. */}
       <IamAccessGuard>
         <CompanyRequiredGuard>
-          <ModuleSidebarWorkspace moduleKey="iam">{children}</ModuleSidebarWorkspace>
+          <ModuleSidebarWorkspace moduleKey="iam">
+            <PagePermissionGuard>{children}</PagePermissionGuard>
+          </ModuleSidebarWorkspace>
         </CompanyRequiredGuard>
       </IamAccessGuard>
     </ModuleShell>

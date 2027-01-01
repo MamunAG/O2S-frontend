@@ -3,6 +3,7 @@ import { type ReactNode } from "react"
 import { HrPayrollWorkspace } from "@/app/hr-payroll/hr-payroll-workspace"
 import { CompanyRequiredGuard } from "@/components/company-required-guard"
 import { ModuleShell } from "@/components/module-shell"
+import { PagePermissionGuard } from "@/components/page-permission-guard"
 
 export default function HrPayrollLayout({
   children,
@@ -16,7 +17,9 @@ export default function HrPayrollLayout({
     >
       {/* No company in the organization: no left menu and no page, only how to get one. */}
       <CompanyRequiredGuard>
-        <HrPayrollWorkspace>{children}</HrPayrollWorkspace>
+        <HrPayrollWorkspace>
+          <PagePermissionGuard>{children}</PagePermissionGuard>
+        </HrPayrollWorkspace>
       </CompanyRequiredGuard>
     </ModuleShell>
   )

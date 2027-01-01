@@ -80,6 +80,31 @@ export async function fetchMenuPermissions({
   return responseData.data
 }
 
+/** Asks the organization's admins for View on a menu (the API's name); answers how many were told. */
+export async function requestMenuAccess({
+  apiUrl,
+  accessToken,
+  menuName,
+  message,
+}: {
+  apiUrl: string
+  accessToken: string
+  menuName: string
+  message: string
+}): Promise<number> {
+  const response = await fetch(buildApiUrl(apiUrl, "/api/v1/menu-permission/request"), {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      Accept: "application/json",
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ menuName, message: message.trim() || null }),
+  })
+  const payload = await readJsonResponse<{ sentTo: number }>(response, "Unable to send the request right now.")
+  return payload.data?.sentTo ?? 0
+}
+
 export async function fetchCurrentMenuPermission({
   apiUrl,
   accessToken,
